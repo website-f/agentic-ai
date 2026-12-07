@@ -1,9 +1,43 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable, ServiceUnavailableException, UnauthorizedException, createParamDecorator } from '@nestjs/common';
-import { RULES, accessClosed, dateOf, fromMs, inPilot, rolloutAdmits, rolloutsOn, type User, inFinanceRollout, checkWebSession, WEB_SESSION_ID, WEB_SESSION_MESSAGES, type WebSession, type SignInCheck as HrSignInCheck, linkRefusal, type SiteDeviceLink } from '@prima/core';
+import {
+  CanActivate,
+  ExecutionContext,
+  ForbiddenException,
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+  createParamDecorator,
+} from '@nestjs/common';
+import {
+  RULES,
+  accessClosed,
+  dateOf,
+  fromMs,
+  inPilot,
+  rolloutAdmits,
+  rolloutsOn,
+  type User,
+  inFinanceRollout,
+  checkWebSession,
+  WEB_SESSION_ID,
+  WEB_SESSION_MESSAGES,
+  type WebSession,
+  type SignInCheck as HrSignInCheck,
+  linkRefusal,
+  type SiteDeviceLink,
+} from '@prima/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { Db } from './db';
-import { EntraTokenError, entraConfig, microsoftKeys, verifyEntraSignInTime, verifyEntraToken, type EntraConfig, type EntraIdentity, type KeySource } from './entra';
+import {
+  EntraTokenError,
+  entraConfig,
+  microsoftKeys,
+  verifyEntraSignInTime,
+  verifyEntraToken,
+  type EntraConfig,
+  type EntraIdentity,
+  type KeySource,
+} from './entra';
 import { leadershipOnboardingPermits } from './arisha-pilot';
 import { isOfficeCall, verifyOffice, type OfficeCall } from './office';
 import { GUARD_TOKEN_PREFIX, guardPhoneConfig, verifyGuardToken } from './guard-phone';
@@ -101,7 +135,8 @@ export async function webSessionGate(db: Db, req: AuthedRequest, userId: string,
   if (!(await webSessionsOn(db))) return;
   const id = header1(req, 'x-prima-session');
   if (!id) {
-    if (process.env.WEB_SESSION_REQUIRED === 'true') throw new UnauthorizedException({ message: 'Reload Prima to sign in again.', code: 'session_locked' });
+    if (process.env.WEB_SESSION_REQUIRED === 'true')
+      throw new UnauthorizedException({ message: 'Reload Prima to sign in again.', code: 'session_locked' });
     return;
   }
   if (!WEB_SESSION_ID.test(id)) throw new UnauthorizedException({ message: 'Reload Prima to sign in again.', code: 'session_locked' });
@@ -116,10 +151,14 @@ export async function webSessionGate(db: Db, req: AuthedRequest, userId: string,
     await client.query('SET LOCAL ROLE prima_app');
     await client.query(`SELECT set_config('app.user_id', $1, true)`, [user.id]);
     await client.query(`SELECT set_config('app.group_user', 'off', true)`);
-    const existing = ((await client.query('SELECT data FROM prima.web_sessions WHERE id = $1', [id])).rows[0]?.data as WebSession | undefined) ?? null;
+    const existing =
+      ((await client.query('SELECT data FROM prima.web_sessions WHERE id = $1', [id])).rows[0]?.data as WebSession | undefined) ?? null;
     // HR's idle lock and Microsoft sign-in check for this person (module sign-in-checks-v1), read as the person.
     const checks = await signInChecksOn(db);
-    const setting = checks ? (((await client.query('SELECT data FROM prima.sign_in_checks WHERE id = $1', [user.id])).rows[0]?.data as HrSignInCheck | undefined) ?? null) : null;
+    const setting = checks
+      ? (((await client.query('SELECT data FROM prima.sign_in_checks WHERE id = $1', [user.id])).rows[0]?.data as
+          HrSignInCheck | undefined) ?? null)
+      : null;
     let signedInMs: number | null | undefined;
     const setup = entraSetup();
     if (checks && oid && setup && signInCheckSwitch()) {
@@ -130,9 +169,21 @@ export async function webSessionGate(db: Db, req: AuthedRequest, userId: string,
         if (idToken) signedInMs = await verifyEntraSignInTime(idToken, oid, setup.cfg, setup.keys).catch(() => null);
       }
     }
-    c = checkWebSession({ existing, user, id, label: header1(req, 'x-prima-device'), idleSeconds: Number(header1(req, 'x-prima-idle')), nowMs: Date.now(), setting, ...(signedInMs !== undefined ? { signedInMs } : {}) });
+    c = checkWebSession({
+      existing,
+      user,
+      id,
+      label: header1(req, 'x-prima-device'),
+      idleSeconds: Number(header1(req, 'x-prima-idle')),
+      nowMs: Date.now(),
+      setting,
+      ...(signedInMs !== undefined ? { signedInMs } : {}),
+    });
     if (c.kind === 'new') {
-      const ins = await client.query('INSERT INTO prima.web_sessions (id, company_id, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING', [id, c.session.companyId, c.session]);
+      const ins = await client.query(
+        'INSERT INTO prima.web_sessions (id, company_id, data) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING',
+        [id, c.session.companyId, c.session],
+      );
       // A line id already held by someone else's tab (hidden by the row wall) is never shared.
       if (ins.rowCount === 0) {
         throw new UnauthorizedException({ message: WEB_SESSION_MESSAGES.ended_remotely, code: 'session_locked' });
@@ -147,7 +198,11 @@ export async function webSessionGate(db: Db, req: AuthedRequest, userId: string,
   } finally {
     client.release();
   }
-  if (c.kind === 'locked') throw new UnauthorizedException({ message: WEB_SESSION_MESSAGES[c.reason], code: c.reason === 'fresh_sign_in' ? 'signin_check' : 'session_locked' });
+  if (c.kind === 'locked')
+    throw new UnauthorizedException({
+      message: WEB_SESSION_MESSAGES[c.reason],
+      code: c.reason === 'fresh_sign_in' ? 'signin_check' : 'session_locked',
+    });
   req.webSessionId = id;
 }
 
@@ -160,7 +215,8 @@ export async function guardPhoneAdmits(db: Db, userId: string): Promise<User> {
   const user = res.rows[0]?.data as User | undefined;
   if (!user || user.integration || (user.role !== 'guard' && user.role !== 'supervisor') || !user.personId)
     throw new UnauthorizedException('This phone is not enrolled. Ask the company office for a new code.');
-  if (accessClosed(user, dateOf(fromMs(Date.now())))) throw new ForbiddenException(`This Prima account was closed from ${user.accessClosedFrom}. If you still work here, ask HR.`);
+  if (accessClosed(user, dateOf(fromMs(Date.now()))))
+    throw new ForbiddenException(`This Prima account was closed from ${user.accessClosedFrom}. If you still work here, ask HR.`);
   // Same pilot gate as every other way in (pilotSignInOnly: the office's PRIMA_SIGNIN_EVERYONE applies here too).
   if (pilotSignInOnly() && !pilotAdmits(user)) throw new ForbiddenException('Guards are not part of the pilot yet.');
   if (!leadershipOnboardingPermits(user)) throw new ForbiddenException('Prima is in leadership-only onboarding mode.');
@@ -191,7 +247,8 @@ export async function siteDeviceLineOpen(db: Db, userId: string, linkId: string)
     async (store) => {
       const l = (await store.get('siteDeviceLinks', linkId)) as SiteDeviceLink | undefined;
       const why = linkRefusal(l, userId);
-      if (!why && l && (!l.lastSeenAt || Date.now() - Date.parse(l.lastSeenAt) > every)) await store.update('siteDeviceLinks', linkId, { lastSeenAt: fromMs(Date.now()) });
+      if (!why && l && (!l.lastSeenAt || Date.now() - Date.parse(l.lastSeenAt) > every))
+        await store.update('siteDeviceLinks', linkId, { lastSeenAt: fromMs(Date.now()) });
       return why;
     },
     userId,
@@ -240,7 +297,14 @@ export async function userForEntra(db: Db, who: EntraIdentity, req?: Request): P
   if (res.rowCount === 0)
     throw new ForbiddenException(`This Microsoft account is not linked to a Prima staff record yet. Ask IT to link account ID ${who.oid}.`);
   // Staging post switch (posts.ts): only a View as account on staging may hold several posts; anyone else is refused.
-  const user = res.rowCount === 1 ? (res.rows[0].data as User) : choosePost(req, res.rows.map((r) => r.data as User), who.oid);
+  const user =
+    res.rowCount === 1
+      ? (res.rows[0].data as User)
+      : choosePost(
+          req,
+          res.rows.map((r) => r.data as User),
+          who.oid,
+        );
   if (!user)
     throw new ForbiddenException(
       req && manyPostsAllowed(who.oid)
@@ -328,7 +392,10 @@ export function pilotSignInOnly(env: NodeJS.ProcessEnv = process.env): boolean {
 /** The staff record the Agentic Office named on a verified call (office.ts), under the same sign-in rules. */
 export async function userForOffice(db: Db, userId: string): Promise<User> {
   const res = await db.pool.query(`SELECT data FROM prima.users WHERE id = $1`, [userId]);
-  if (res.rowCount !== 1) throw new ForbiddenException('This office account is linked to a Prima staff record that no longer exists. Ask the office owner to link it again.');
+  if (res.rowCount !== 1)
+    throw new ForbiddenException(
+      'This office account is linked to a Prima staff record that no longer exists. Ask the office owner to link it again.',
+    );
   return admitted(res.rows[0].data as User);
 }
 
@@ -346,7 +413,12 @@ export class AuthGuard implements CanActivate {
     // The Agentic Office (office.ts): a signed call naming a staff record. Once the headers are present the call
     // must verify; it never falls through to another way in.
     if (isOfficeCall(req.headers as Record<string, unknown>)) {
-      const call = verifyOffice(req.headers as Record<string, unknown>, req.method, req.originalUrl, (req as AuthedRequest & { rawBody?: Buffer }).rawBody);
+      const call = verifyOffice(
+        req.headers as Record<string, unknown>,
+        req.method,
+        req.originalUrl,
+        (req as AuthedRequest & { rawBody?: Buffer }).rawBody,
+      );
       // A system call (no person) only lists staff for linking (OfficeController), never a screen or a record.
       if (!call || call.via === 'system') throw new UnauthorizedException('Open Prima from the office again.');
       req.userId = (await userForOffice(this.db, call.user)).id;
@@ -382,7 +454,8 @@ export class AuthGuard implements CanActivate {
       return true;
     }
     const c = await signInCheck(req, header);
-    if (c.kind === 'unavailable') throw new ServiceUnavailableException('Microsoft sign-in cannot be checked right now. Try again in a minute.');
+    if (c.kind === 'unavailable')
+      throw new ServiceUnavailableException('Microsoft sign-in cannot be checked right now. Try again in a minute.');
     if (c.kind === 'invalid' && c.microsoft) throw new UnauthorizedException('Sign in again with Microsoft.');
     if (c.kind === 'entra') {
       const user = await userForEntra(this.db, c.who, req);
@@ -391,7 +464,8 @@ export class AuthGuard implements CanActivate {
       // assertion for the person viewed.
       const runAs = await applyViewAs(this.db, req, user, c.who.oid);
       req.userId = runAs;
-      if (runAs === user.id) verifiedEntraAssertions.set(req, Object.freeze({ userId: req.userId, oid: c.who.oid, tenantId: c.who.tid, accessToken: c.token }));
+      if (runAs === user.id)
+        verifiedEntraAssertions.set(req, Object.freeze({ userId: req.userId, oid: c.who.oid, tenantId: c.who.tid, accessToken: c.token }));
       return true;
     }
     if (c.kind !== 'dev') throw new UnauthorizedException('Sign in again.');
@@ -408,7 +482,9 @@ export class AuthGuard implements CanActivate {
 }
 
 /** This request's signed-in-computer line, or null (no module, or the tab sent none). */
-export const WebSessionId = createParamDecorator((_: unknown, ctx: ExecutionContext): string | null => ctx.switchToHttp().getRequest<AuthedRequest>().webSessionId ?? null);
+export const WebSessionId = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): string | null => ctx.switchToHttp().getRequest<AuthedRequest>().webSessionId ?? null,
+);
 
 /** The guard phone session of this request; refused when the request did not come from a signed-in guard phone. */
 export const GuardSession = createParamDecorator((_: unknown, ctx: ExecutionContext): string => {
@@ -434,7 +510,12 @@ function same(a: string, b: string): boolean {
   return timingSafeEqual(x, y);
 }
 
-export function verifyFeed(headers: Record<string, unknown>, rawBody: Buffer | undefined, now = Date.now(), feed: 'JA' | 'DOOR' | 'PLANNER' | 'ANALYTICS' | 'INHOUSE' = 'JA'): boolean {
+export function verifyFeed(
+  headers: Record<string, unknown>,
+  rawBody: Buffer | undefined,
+  now = Date.now(),
+  feed: 'JA' | 'DOOR' | 'PLANNER' | 'ANALYTICS' | 'INHOUSE' = 'JA',
+): boolean {
   const key = process.env[`${feed}_API_KEY`];
   const secret = process.env[`${feed}_SIGNING_SECRET`];
   if (!key || !secret || !rawBody) return false;
@@ -451,7 +532,8 @@ export function verifyFeed(headers: Record<string, unknown>, rawBody: Buffer | u
 export class FeedGuard implements CanActivate {
   canActivate(ctx: ExecutionContext): boolean {
     const req = ctx.switchToHttp().getRequest<Request & { rawBody?: Buffer }>();
-    if (!verifyFeed(req.headers as Record<string, unknown>, req.rawBody)) throw new UnauthorizedException('Feed key or signature not valid.');
+    if (!verifyFeed(req.headers as Record<string, unknown>, req.rawBody))
+      throw new UnauthorizedException('Feed key or signature not valid.');
     return true;
   }
 }

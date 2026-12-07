@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, GROUP_EMPLOYER_ID, MemoryStore, PrimaService, generateDataset, myt, sqlCloseBlockers, sqlEnqueue, sqlPostingKey, sqlPvPayload, syncKey, RULES } from '../src';
+import {
+  AccessDenied,
+  GROUP_EMPLOYER_ID,
+  MemoryStore,
+  PrimaService,
+  generateDataset,
+  myt,
+  sqlCloseBlockers,
+  sqlEnqueue,
+  sqlPostingKey,
+  sqlPvPayload,
+  syncKey,
+  RULES,
+} from '../src';
 import { FakeSqlPoster } from './fakes/fake-sql-poster';
 type FinStatusT = import('../src').FinStatus;
 type Job = import('../src').SqlPostingJob;
@@ -41,18 +54,47 @@ const setUp = (f: FinStatusT) => {
     recorded: sign('u-fin-t1-de1'),
     confirmed: sign('u-fd'),
   };
-  f.coaMaps = [{ version: 1, from: '2026-01', accounts: [], na: [], banks: f.banks.map((b, i) => ({ bankId: b.id, code: `310-00${i}` })), projects: [], note: '', proposed: sign('u-fin-t1-de1'), approved: sign('u-fd'), returned: null }];
+  f.coaMaps = [
+    {
+      version: 1,
+      from: '2026-01',
+      accounts: [],
+      na: [],
+      banks: f.banks.map((b, i) => ({ bankId: b.id, code: `310-00${i}` })),
+      projects: [],
+      note: '',
+      proposed: sign('u-fin-t1-de1'),
+      approved: sign('u-fd'),
+      returned: null,
+    },
+  ];
 };
 
 let seq = 0;
 async function release(svc: PrimaService, F: () => FinStatusT, amount: number) {
   const [de, de2, dep, fd] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-de2', 'u-fin-t1-dep', 'u-fd');
   seq += 1;
-  const p = await svc.finance.createPayment(de, T1, { payeeId: PAYEE, purpose: `Synthetic supplies ${seq}`, amount, dueOn: '2026-09-20', bankId: F().banks[0].id, sqlRef: `PI-SYN-${seq}`, evidence: ['i.pdf'], invoiceNo: `SYN-${seq}` });
+  const p = await svc.finance.createPayment(de, T1, {
+    payeeId: PAYEE,
+    purpose: `Synthetic supplies ${seq}`,
+    amount,
+    dueOn: '2026-09-20',
+    bankId: F().banks[0].id,
+    sqlRef: `PI-SYN-${seq}`,
+    evidence: ['i.pdf'],
+    invoiceNo: `SYN-${seq}`,
+  });
   await svc.finance.paymentStep(dep, T1, p.id, 'review', { comment: 'ok' });
   await svc.finance.paymentStep(fd, T1, p.id, 'approve', { comment: 'Synthetic supplies approved.' });
-  F().payments!.find((x) => x.id === p.id)!.steps.find((x) => x.step === 'approved')!.at = myt('2026-09-18', '09:00');
-  await svc.finance.paymentStep(de2, T1, p.id, 'release', { bankRef: `M2U-${seq}`, releasedOn: '2026-09-18', accountLast4: '1000', accountName: NAME });
+  F()
+    .payments!.find((x) => x.id === p.id)!
+    .steps.find((x) => x.step === 'approved')!.at = myt('2026-09-18', '09:00');
+  await svc.finance.paymentStep(de2, T1, p.id, 'release', {
+    bankRef: `M2U-${seq}`,
+    releasedOn: '2026-09-18',
+    accountLast4: '1000',
+    accountName: NAME,
+  });
   return p.id;
 }
 
@@ -62,7 +104,11 @@ async function switchOn(svc: PrimaService, F: () => FinStatusT, fake: FakeSqlPos
   setUp(F());
   svc.sqlPostingEnabled = true;
   svc.sqlPoster = fake;
-  await svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { GL_PV: true }, reason: 'Parallel month on the copy book (synthetic).' });
+  await svc.financeSqlPosting.setSwitch(fd, T1, {
+    on: true,
+    docTypes: { GL_PV: true },
+    reason: 'Parallel month on the copy book (synthetic).',
+  });
   await svc.financeSqlPosting.codeAction(de, T1, 'payeeCode', { payeeId: PAYEE, code: '400-S001' });
   await svc.financeSqlPosting.codeAction(dep, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'Matches the SQL supplier list' });
 }
@@ -72,7 +118,16 @@ describe('L2 the posting queue', () => {
     const { svc, F, jobs } = fresh();
     const de = await svc.user('u-fin-t1-de1');
     const before = jobs().length;
-    await svc.finance.createPayment(de, T1, { payeeId: PAYEE, purpose: 'Draft only', amount: 77, dueOn: '2026-09-20', bankId: F().banks[0].id, sqlRef: 'PI-SYN-D', evidence: ['i.pdf'], invoiceNo: 'SYN-D' });
+    await svc.finance.createPayment(de, T1, {
+      payeeId: PAYEE,
+      purpose: 'Draft only',
+      amount: 77,
+      dueOn: '2026-09-20',
+      bankId: F().banks[0].id,
+      sqlRef: 'PI-SYN-D',
+      evidence: ['i.pdf'],
+      invoiceNo: 'SYN-D',
+    });
     expect(jobs().length).toBe(before);
     const id = await release(svc, F, 101.5);
     const mine = jobs().filter((j) => j.sourceId === id);
@@ -91,7 +146,13 @@ describe('L2 the posting queue', () => {
     expect(again!.id).toBe(jobs().find((j) => j.sourceId === id)!.id);
     const changed = await sqlEnqueue(store, F(), 'payment', id, { ...sqlPvPayload(F(), p)!, amount: 203 }, NOW);
     expect(changed!.revision).toBe(2);
-    expect(new Set(jobs().filter((j) => j.sourceId === id).map((j) => j.key)).size).toBe(2);
+    expect(
+      new Set(
+        jobs()
+          .filter((j) => j.sourceId === id)
+          .map((j) => j.key),
+      ).size,
+    ).toBe(2);
   });
 
   it('item register keys use the shared key with the confirmed book', () => {
@@ -105,13 +166,24 @@ describe('the payment SQL document number once Prima posts vouchers (Fauzan, 14 
   it('is required while posting is off; optional and the bill only once payment vouchers are switched on', async () => {
     const { svc, F } = fresh();
     const [de, fd] = await who(svc, 'u-fin-t1-de1', 'u-fd');
-    const base = { payeeId: PAYEE, purpose: 'Synthetic bill pay', amount: 55, dueOn: '2026-09-20', bankId: F().banks[0].id, evidence: ['i.pdf'] };
-    await expect(svc.finance.createPayment(de, T1, { ...base, sqlRef: '', invoiceNo: 'SYN-R1' })).rejects.toThrow(/SQL Account document number is needed/);
+    const base = {
+      payeeId: PAYEE,
+      purpose: 'Synthetic bill pay',
+      amount: 55,
+      dueOn: '2026-09-20',
+      bankId: F().banks[0].id,
+      evidence: ['i.pdf'],
+    };
+    await expect(svc.finance.createPayment(de, T1, { ...base, sqlRef: '', invoiceNo: 'SYN-R1' })).rejects.toThrow(
+      /SQL Account document number is needed/,
+    );
     setUp(F());
     await svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { GL_PV: true }, reason: 'Parallel month on the copy book.' });
     const p = await svc.finance.createPayment(de, T1, { ...base, sqlRef: '', invoiceNo: 'SYN-R2' });
     expect(p.sqlRef).toBe('');
-    await expect(svc.finance.createPayment(de, T1, { ...base, amount: 56, sqlRef: 'PV-000777', invoiceNo: 'SYN-R3' })).rejects.toThrow(/posts the payment voucher itself/);
+    await expect(svc.finance.createPayment(de, T1, { ...base, amount: 56, sqlRef: 'PV-000777', invoiceNo: 'SYN-R3' })).rejects.toThrow(
+      /posts the payment voucher itself/,
+    );
   });
 });
 
@@ -128,8 +200,12 @@ describe('L4 codes before anything posts', () => {
     expect(job().reasons.join(' ')).toMatch(/no checked SQL Account code/);
     await svc.financeSqlPosting.codeAction(de, T1, 'payeeCode', { payeeId: PAYEE, code: '400-s001' });
     expect(job().status).toBe('not_ready');
-    await expect(svc.financeSqlPosting.codeAction(de, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'self' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.financeSqlPosting.codeAction(de2, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'clerk' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.financeSqlPosting.codeAction(de, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'self' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    await expect(svc.financeSqlPosting.codeAction(de2, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'clerk' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     await svc.financeSqlPosting.codeAction(dep, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'Matches the SQL supplier list' });
     expect(job()).toMatchObject({ status: 'ready', reasons: [] });
     expect((job().payload as { payeeCode: string }).payeeCode).toBe('400-S001');
@@ -139,11 +215,19 @@ describe('L4 codes before anything posts', () => {
     const { svc, F } = fresh();
     const [lead, fd] = await who(svc, 'u-fin-t1-lead', 'u-fd');
     setUp(F());
-    await expect(svc.financeSqlPosting.setSwitch(lead, T1, { on: true, docTypes: { GL_PV: true }, reason: 'Leader tries it here.' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { GL_PV: true }, reason: 'short' })).rejects.toThrow(/reason/);
-    await expect(svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { AP_PI: true }, reason: 'Supplier bills as well please.' })).rejects.toThrow(/waits for SQL support/);
+    await expect(
+      svc.financeSqlPosting.setSwitch(lead, T1, { on: true, docTypes: { GL_PV: true }, reason: 'Leader tries it here.' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { GL_PV: true }, reason: 'short' })).rejects.toThrow(
+      /reason/,
+    );
+    await expect(
+      svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { AP_PI: true }, reason: 'Supplier bills as well please.' }),
+    ).rejects.toThrow(/waits for SQL support/);
     F().sqlDiscovery!.confirmed = null;
-    await expect(svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { GL_PV: true }, reason: 'Not confirmed yet though.' })).rejects.toThrow(/Confirm the company's SQL Account set-up/);
+    await expect(
+      svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { GL_PV: true }, reason: 'Not confirmed yet though.' }),
+    ).rejects.toThrow(/Confirm the company's SQL Account set-up/);
   });
 });
 
@@ -233,7 +317,9 @@ describe('L6 daily match check and the exceptions list', () => {
     const store = new MemoryStore(ds);
     expect((await sqlCloseBlockers(store, T1)).join(' ')).toMatch(/not explained and checked/);
     await expect(svc.financeSqlPosting.exceptionAction(de, ex.id, 'explain', { comment: 'short' })).rejects.toThrow(/10 characters/);
-    await svc.financeSqlPosting.exceptionAction(de, ex.id, 'explain', { comment: 'Typed over in SQL Account by mistake; corrected back to 707.' });
+    await svc.financeSqlPosting.exceptionAction(de, ex.id, 'explain', {
+      comment: 'Typed over in SQL Account by mistake; corrected back to 707.',
+    });
     await expect(svc.financeSqlPosting.exceptionAction(de, ex.id, 'check', { comment: 'mine' })).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.financeSqlPosting.exceptionAction(de2, ex.id, 'check', { comment: 'clerk' })).rejects.toBeInstanceOf(AccessDenied);
     await svc.financeSqlPosting.exceptionAction(dep, ex.id, 'check', { comment: 'Seen PV corrected in SQL Account' });
@@ -260,7 +346,9 @@ describe('L6 daily match check and the exceptions list', () => {
     expect(kinds).toContain(`stuck:${a}`);
     expect(kinds).toContain(`reverse:${b}`);
     const rev = ds.sqlPostingExceptions.find((e) => e.kind === 'reverse')!;
-    await expect(svc.financeSqlPosting.exceptionAction(de, rev.id, 'explain', { comment: 'Reversed in SQL Account today.' })).rejects.toThrow(/reverses or corrects/);
+    await expect(
+      svc.financeSqlPosting.exceptionAction(de, rev.id, 'explain', { comment: 'Reversed in SQL Account today.' }),
+    ).rejects.toThrow(/reverses or corrects/);
     await svc.financeSqlPosting.check();
     expect(ds.sqlPostingExceptions.filter((e) => e.kind === 'reverse').length).toBe(1);
   });
@@ -278,7 +366,11 @@ describe('L6 daily match check and the exceptions list', () => {
     await svc.financeSqlPosting.check();
     expect(ds.sqlPostingExceptions.some((e) => e.kind === 'no_job' && e.sourceId === `payment:${b}`)).toBe(true);
     const pv = jobs().find((j) => j.sourceId === a)!;
-    const r = await svc.financeSqlPosting.pasteListing(de, T1, `${pv.sqlDocNo},2026-09-18,909.00,PRIMA-${a}-r1\nPV-HAND-1,2026-09-18,909.00,typed`);
+    const r = await svc.financeSqlPosting.pasteListing(
+      de,
+      T1,
+      `${pv.sqlDocNo},2026-09-18,909.00,PRIMA-${a}-r1\nPV-HAND-1,2026-09-18,909.00,typed`,
+    );
     expect(r.raised).toBe(1);
     expect(ds.sqlPostingExceptions.find((e) => e.kind === 'not_from_prima')).toMatchObject({ origin: 'pasted_export', sqlDocNo: null });
   });
@@ -290,7 +382,14 @@ describe('L3.3 customer receipts and L7 who sees what', () => {
     const [de1, lead] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-lead');
     const ar = svc.financeControls;
     const bankId = F().banks[0].id;
-    const c = (await ar.arAction(de1, T1, 'open', { invoiceNo: 'IV-SQ-1', invoiceDate: '2026-05-01', customer: 'Client (mock)', amount: 3000, reason: 'refused', detail: 'Client delayed payment.' })) as { id: string };
+    const c = (await ar.arAction(de1, T1, 'open', {
+      invoiceNo: 'IV-SQ-1',
+      invoiceDate: '2026-05-01',
+      customer: 'Client (mock)',
+      amount: 3000,
+      reason: 'refused',
+      detail: 'Client delayed payment.',
+    })) as { id: string };
     await ar.arAction(de1, T1, 'payment', { caseId: c.id, amount: 3000, ref: 'OR-SQ-1', on: '2026-09-15', bankId });
     expect(jobs().filter((j) => j.docType === 'AR_PM').length).toBe(0);
     const csv = ['Date,Description,Ref,Amount', '2026-09-16,IBG CLIENT MOCK,OR-SQ-1,3000.00'].join('\n');
@@ -359,7 +458,12 @@ describe('upload file first (Fauzan, 1 Dec 2026: "Sql we use upload document fir
     const b = await release(svc, F, 400);
     const c = await release(svc, F, 500);
     await codesOnly(svc, F);
-    const csv = [`PV-00101,2026-09-18,300.00,PRIMA-${a}-r1`, `PV-00102,2026-09-18,400.00,PRIMA-${b}-r1`, `PV-00103,2026-09-18,400.00,PRIMA-${b}-r1`, `PV-00104,2026-09-18,555.00,PRIMA-${c}-r1`].join('\n');
+    const csv = [
+      `PV-00101,2026-09-18,300.00,PRIMA-${a}-r1`,
+      `PV-00102,2026-09-18,400.00,PRIMA-${b}-r1`,
+      `PV-00103,2026-09-18,400.00,PRIMA-${b}-r1`,
+      `PV-00104,2026-09-18,555.00,PRIMA-${c}-r1`,
+    ].join('\n');
     const r = await svc.financeSqlPosting.pasteListing(de, T1, csv);
     expect(r.uploaded).toBe(1);
     const ja = jobs().find((j) => j.sourceId === a)!;
@@ -389,7 +493,22 @@ describe('upload file first (Fauzan, 1 Dec 2026: "Sql we use upload document fir
 
   it('a cell that a spreadsheet would run as a formula is kept as text', async () => {
     const { sqlUploadCsv } = await import('../src');
-    const csv = sqlUploadCsv('GL_PV', [{ docType: 'GL_PV', companyId: T1, book: BOOK, date: '2026-09-18', payee: '=HYPERLINK("x")', payeeCode: '400-S001', bankCode: '310-000', amount: 10, description: '+cmd', bankRef: '', paysSqlDoc: null, ourRef: 'PRIMA-p-r1' }]);
+    const csv = sqlUploadCsv('GL_PV', [
+      {
+        docType: 'GL_PV',
+        companyId: T1,
+        book: BOOK,
+        date: '2026-09-18',
+        payee: '=HYPERLINK("x")',
+        payeeCode: '400-S001',
+        bankCode: '310-000',
+        amount: 10,
+        description: '+cmd',
+        bankRef: '',
+        paysSqlDoc: null,
+        ourRef: 'PRIMA-p-r1',
+      },
+    ]);
     expect(csv).toContain(`"'=HYPERLINK(""x"")"`);
     expect(csv).toContain(`"'+cmd"`);
   });

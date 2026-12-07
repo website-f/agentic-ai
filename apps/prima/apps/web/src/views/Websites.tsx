@@ -2471,7 +2471,7 @@ function DnsDrawer({ data, id, onClose }: { data: B; id: string; onClose: () => 
         </Panel>
       )}
       {c.status === 'draft' && row.canWork && (
-        <button className="btn btn-sm" disabled={act.busy} onClick={() => step('cancel', {}, 'Cancelled.')}>
+        <button data-step="final" className="btn btn-sm" disabled={act.busy} onClick={() => step('cancel', {}, 'Cancelled.')}>
           Cancel change
         </button>
       )}

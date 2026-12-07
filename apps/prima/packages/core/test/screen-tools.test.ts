@@ -53,7 +53,8 @@ describe('screen tools: every screen is covered', () => {
   });
 
   it('puts each record form on a screen that the record engine says holds it', () => {
-    for (const [screen, t] of Object.entries(SCREEN_TOOLS)) for (const k of t.records ?? []) expect(RECORD_KINDS[k as RecordKind], `${screen}: ${k}`).toBeTruthy();
+    for (const [screen, t] of Object.entries(SCREEN_TOOLS))
+      for (const k of t.records ?? []) expect(RECORD_KINDS[k as RecordKind], `${screen}: ${k}`).toBeTruthy();
     // Every record kind has a Key in place somewhere.
     const placed = new Set(Object.values(SCREEN_TOOLS).flatMap((t) => t.records ?? []));
     const missing = (Object.keys(RECORD_KINDS) as RecordKind[]).filter((k) => !placed.has(k));
@@ -82,12 +83,22 @@ describe('screen tools: sensitive downloads', () => {
     expect(plain.sensitivity).toBe(null);
     const hr = await svc.user('u-pwvsb-hr');
     await expect(svc.exports.log(hr, { screen: 'staffpay', tab: 'Pay runs', format: 'pdf', rows: 3 })).rejects.toThrow(/Say why/);
-    await expect(svc.exports.log(hr, { screen: 'staffpay', tab: 'Pay runs', format: 'pdf', rows: 3, reason: 'short' })).rejects.toThrow(/Say why/);
-    const pay = await svc.exports.log(hr, { screen: 'staffpay', tab: 'Pay runs', format: 'pdf', rows: 3, reason: 'November payroll check for HR Director' });
+    await expect(svc.exports.log(hr, { screen: 'staffpay', tab: 'Pay runs', format: 'pdf', rows: 3, reason: 'short' })).rejects.toThrow(
+      /Say why/,
+    );
+    const pay = await svc.exports.log(hr, {
+      screen: 'staffpay',
+      tab: 'Pay runs',
+      format: 'pdf',
+      rows: 3,
+      reason: 'November payroll check for HR Director',
+    });
     expect(pay.sensitivity).toBe('pay');
     // Speak-up: HR handles reports; a company manager does not.
     expect(exportAllowed(cm, 'grc', 'Speak up')).toBe(false);
-    await expect(svc.exports.log(cm, { screen: 'grc', tab: 'Speak up', format: 'xlsx', rows: 1, reason: 'I want the whole list' })).rejects.toThrow(/Not allowed/);
+    await expect(
+      svc.exports.log(cm, { screen: 'grc', tab: 'Speak up', format: 'xlsx', rows: 1, reason: 'I want the whole list' }),
+    ).rejects.toThrow(/Not allowed/);
     expect(exportAllowed(hr, 'grc', 'Speak up')).toBe(true);
     // Unknown screens, the site device, bad formats and huge files are refused; integrations never download.
     await expect(svc.exports.log(cm, { screen: 'nope', format: 'xlsx', rows: 1 })).rejects.toThrow(/no download/);
@@ -117,7 +128,14 @@ describe('screen tools: files', () => {
     const x = unzip(
       exportXlsx(
         [
-          { name: 'Posts', header: ['Name', 'Guards', 'IC', 'Note'], rows: [['Gate <A>', '2', '900101015555', '=HYPERLINK("x")'], ['Lobby', '1,250.50', '0123456789', '']] },
+          {
+            name: 'Posts',
+            header: ['Name', 'Guards', 'IC', 'Note'],
+            rows: [
+              ['Gate <A>', '2', '900101015555', '=HYPERLINK("x")'],
+              ['Lobby', '1,250.50', '0123456789', ''],
+            ],
+          },
           { name: 'Posts', header: ['Other'], rows: [] },
         ],
         stamp,
@@ -140,15 +158,38 @@ describe('screen tools: files', () => {
   });
 
   it('makes a CSV another system can read: no stamp, quoted where needed, no formulas', () => {
-    const csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(exportCsv([{ name: 'EPF', header: ['Name', 'IC', 'Amount', 'Note'], rows: [['Ali, bin Abu', '900101015555', '-12.50', '=SUM(A1)'], ['Siti "Ct"', '0123', '1250', '@x']] }]));
+    const csv = new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+      exportCsv([
+        {
+          name: 'EPF',
+          header: ['Name', 'IC', 'Amount', 'Note'],
+          rows: [
+            ['Ali, bin Abu', '900101015555', '-12.50', '=SUM(A1)'],
+            ['Siti "Ct"', '0123', '1250', '@x'],
+          ],
+        },
+      ]),
+    );
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv.slice(1).split('\r\n')).toEqual(['Name,IC,Amount,Note', `"Ali, bin Abu",900101015555,-12.50,'=SUM(A1)`, `"Siti ""Ct""",0123,1250,'@x`, '']);
-    const two = new TextDecoder().decode(exportCsv([{ name: 'A', header: ['x'], rows: [['1']] }, { name: 'B', header: ['y'], rows: [] }]));
+    expect(csv.slice(1).split('\r\n')).toEqual([
+      'Name,IC,Amount,Note',
+      `"Ali, bin Abu",900101015555,-12.50,'=SUM(A1)`,
+      `"Siti ""Ct""",0123,1250,'@x`,
+      '',
+    ]);
+    const two = new TextDecoder().decode(
+      exportCsv([
+        { name: 'A', header: ['x'], rows: [['1']] },
+        { name: 'B', header: ['y'], rows: [] },
+      ]),
+    );
     expect(two).toContain('A\r\nx\r\n1\r\n\r\nB\r\ny');
   });
 
   it('makes a PDF with the stamp and each row', () => {
-    const pdf = Buffer.from(exportPdf([{ name: 'Posts', header: ['Name', 'Guards'], rows: [['Gate', '2']] }], { ...stamp, sensitivity: null })).toString('latin1');
+    const pdf = Buffer.from(
+      exportPdf([{ name: 'Posts', header: ['Name', 'Guards'], rows: [['Gate', '2']] }], { ...stamp, sensitivity: null }),
+    ).toString('latin1');
     expect(pdf.startsWith('%PDF')).toBe(true);
     expect(pdf).toContain('EXP-20261123-ABC123');
     expect(pdf).toContain('1. Name: Gate');

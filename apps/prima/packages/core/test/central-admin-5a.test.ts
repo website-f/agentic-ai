@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, MemoryStore, PrimaService, generateDataset, inCentralAdminRollout, inPilot, isCompanySecretary, isCorpAdminOwner, myt } from '../src';
+import {
+  AccessDenied,
+  MemoryStore,
+  PrimaService,
+  generateDataset,
+  inCentralAdminRollout,
+  inPilot,
+  isCompanySecretary,
+  isCorpAdminOwner,
+  myt,
+} from '../src';
 
 // Central Admin 5A (Fauzan, 1 Nov 2026): head office Corporate Admin (the Deputy Chief of Staff) records filings; the
 // Chief of Staff and the company secretary monitor; each company views its own; every approval carries a reason;
@@ -29,7 +39,8 @@ describe('Central Admin roles', () => {
   it('admits only the Central Admin team to the rollout, and none of them is in the IT pilot by default', async () => {
     const { svc } = fresh();
     for (const id of ['u-cos', 'u-dcos', 'u-pwvsb-doa', 'u-cosec']) expect(inCentralAdminRollout(await svc.user(id))).toBe(true);
-    for (const id of ['u-cm-sasa', 'u-ae-arsh', 'u-fd', 'u-legal', 'u-pwvsb-hr', 'u-vchair']) expect(inCentralAdminRollout(await svc.user(id))).toBe(false);
+    for (const id of ['u-cm-sasa', 'u-ae-arsh', 'u-fd', 'u-legal', 'u-pwvsb-hr', 'u-vchair'])
+      expect(inCentralAdminRollout(await svc.user(id))).toBe(false);
     expect(inPilot(await svc.user('u-cosec'))).toBe(false);
   });
 });
@@ -123,10 +134,19 @@ describe('Company record form (5A part 3): the Head of Company drafts, Corporate
     const dcos = await svc.user('u-dcos');
     await svc.saveRecord(dcos, 'company', null, 'co-inas', { ...draft, name: 'Inas Guard Services Sdn Bhd (mock)', ssmNo: '201801009999' });
     await expect(
-      svc.saveRecord(dcos, 'company', null, 'co-inas', { ...draft, name: 'Inas Guard Services Sdn Bhd (mock)', ssmNo: '201801009999', verificationStatus: 'verified' }),
+      svc.saveRecord(dcos, 'company', null, 'co-inas', {
+        ...draft,
+        name: 'Inas Guard Services Sdn Bhd (mock)',
+        ssmNo: '201801009999',
+        verificationStatus: 'verified',
+      }),
     ).rejects.toThrow(/someone else/);
     await svc.saveRecord(await svc.user('u-cm-sasa'), 'company', null, 'co-sasa', draft);
     await svc.saveRecord(dcos, 'company', null, 'co-sasa', { ...draft, verificationStatus: 'verified' });
-    expect(ds.companies.find((c) => c.id === 'co-sasa')).toMatchObject({ verificationStatus: 'verified', verifiedBy: dcos.name, draftById: 'u-cm-sasa' });
+    expect(ds.companies.find((c) => c.id === 'co-sasa')).toMatchObject({
+      verificationStatus: 'verified',
+      verifiedBy: dcos.name,
+      draftById: 'u-cm-sasa',
+    });
   });
 });

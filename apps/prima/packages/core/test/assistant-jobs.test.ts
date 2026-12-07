@@ -7,7 +7,11 @@ import { MemoryStore, PrimaService, generateDataset, myt } from '../src';
 const TODAY = '2026-11-23';
 const NOW = myt(TODAY, '10:00');
 let n = 0;
-const doc = () => ({ kind: 'document' as const, name: `synthetic-${++n}.pdf`, data: 'data:application/pdf;base64,' + Buffer.from(`%PDF-1.4 synthetic ${n}`).toString('base64') });
+const doc = () => ({
+  kind: 'document' as const,
+  name: `synthetic-${++n}.pdf`,
+  data: 'data:application/pdf;base64,' + Buffer.from(`%PDF-1.4 synthetic ${n}`).toString('base64'),
+});
 
 async function setup() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -18,23 +22,126 @@ async function setup() {
 
 type Case = { who: string; job: string; text: string; expect: Record<string, unknown>; add?: Record<string, unknown> };
 const CASES: Case[] = [
-  { who: 'u-finance-am', job: 'staff-claim', text: 'Tuntutan klinik RM 85.50 pada 22/11, demam', expect: { kind: 'MEDICAL', date: '2026-11-22', amount: 85.5 }, add: { proof: [doc()] } },
-  { who: 'u-cm-sasa', job: 'office-request', text: 'Bil elektrik pejabat November RM 420', expect: { category: 'UTILITIES', period: '2026-11', amount: 420 }, add: { proof: [doc()] } },
-  { who: 'u-cm-sasa', job: 'client-request', text: 'Pelanggan minta tambah pengawal 2 orang untuk acara', expect: { kind: 'more_guards' }, add: { from: 'Encik Ali (mock)' } },
-  { who: 'u-cm-sasa', job: 'vacancy', text: 'Jawatan kosong 3 orang pengawal di Selangor gaji RM 1700 hingga RM 1900 sebab tapak baru', expect: { category: 'guard', headcount: 3, payFrom: 1700, payTo: 1900 }, add: { title: 'Pengawal keselamatan', state: 'Selangor' } },
-  { who: 'u-cm-sasa', job: 'payment-request', text: 'Permohonan bayaran operasi kerajaan RM 1,200 untuk baiki pagar tapak sebelum 30/11', expect: { subject: 'operations', sector: 'government', amount: 1200, dueOn: '2026-11-30' }, add: { payee: 'Pembekal (mock)', calc: '2 pintu x RM600', evidence: 'sebut harga, gambar' } },
-  { who: 'u-cm-sasa', job: 'police-help', text: 'Polis telefon minta pemeriksaan bilik kebal, hubungi 012-3456789', expect: { kind: 'PHONE_CALL', reason: 'ARMOURY_CHECK', contactPhone: '012-3456789' }, add: { policeUnit: 'IPD Klang (mock)', contactName: 'Pengurus (mock)' } },
-  { who: 'u-cm-sasa', job: 'leave-for', text: 'Masukkan cuti sakit untuk pengawal esok', expect: { kind: 'SICK', from: '2026-11-24', to: '2026-11-24' }, add: { illness: 'Demam (mock)', clinic: 'Klinik X (mock)', mcNo: 'MC-0001 (mock)', proof: [doc()] } },
-  { who: 'u-cm-sasa', job: 'case-report', text: 'Insiden kecurian di tapak malam tadi, serius', expect: { type: 'INCIDENT', severity: 'P2' }, add: { proof: [doc()] } },
-  { who: 'u-proc-exec', job: 'purchase-request', text: 'Beli 50 pasang kasut uniform RM 45 seunit', expect: { category: 'UNIFORM', qty: 50, unitPrice: 45 }, add: { item: 'Kasut uniform (mock)' } },
+  {
+    who: 'u-finance-am',
+    job: 'staff-claim',
+    text: 'Tuntutan klinik RM 85.50 pada 22/11, demam',
+    expect: { kind: 'MEDICAL', date: '2026-11-22', amount: 85.5 },
+    add: { proof: [doc()] },
+  },
+  {
+    who: 'u-cm-sasa',
+    job: 'office-request',
+    text: 'Bil elektrik pejabat November RM 420',
+    expect: { category: 'UTILITIES', period: '2026-11', amount: 420 },
+    add: { proof: [doc()] },
+  },
+  {
+    who: 'u-cm-sasa',
+    job: 'client-request',
+    text: 'Pelanggan minta tambah pengawal 2 orang untuk acara',
+    expect: { kind: 'more_guards' },
+    add: { from: 'Encik Ali (mock)' },
+  },
+  {
+    who: 'u-cm-sasa',
+    job: 'vacancy',
+    text: 'Jawatan kosong 3 orang pengawal di Selangor gaji RM 1700 hingga RM 1900 sebab tapak baru',
+    expect: { category: 'guard', headcount: 3, payFrom: 1700, payTo: 1900 },
+    add: { title: 'Pengawal keselamatan', state: 'Selangor' },
+  },
+  {
+    who: 'u-cm-sasa',
+    job: 'payment-request',
+    text: 'Permohonan bayaran operasi kerajaan RM 1,200 untuk baiki pagar tapak sebelum 30/11',
+    expect: { subject: 'operations', sector: 'government', amount: 1200, dueOn: '2026-11-30' },
+    add: { payee: 'Pembekal (mock)', calc: '2 pintu x RM600', evidence: 'sebut harga, gambar' },
+  },
+  {
+    who: 'u-cm-sasa',
+    job: 'police-help',
+    text: 'Polis telefon minta pemeriksaan bilik kebal, hubungi 012-3456789',
+    expect: { kind: 'PHONE_CALL', reason: 'ARMOURY_CHECK', contactPhone: '012-3456789' },
+    add: { policeUnit: 'IPD Klang (mock)', contactName: 'Pengurus (mock)' },
+  },
+  {
+    who: 'u-cm-sasa',
+    job: 'leave-for',
+    text: 'Masukkan cuti sakit untuk pengawal esok',
+    expect: { kind: 'SICK', from: '2026-11-24', to: '2026-11-24' },
+    add: { illness: 'Demam (mock)', clinic: 'Klinik X (mock)', mcNo: 'MC-0001 (mock)', proof: [doc()] },
+  },
+  {
+    who: 'u-cm-sasa',
+    job: 'case-report',
+    text: 'Insiden kecurian di tapak malam tadi, serius',
+    expect: { type: 'INCIDENT', severity: 'P2' },
+    add: { proof: [doc()] },
+  },
+  {
+    who: 'u-proc-exec',
+    job: 'purchase-request',
+    text: 'Beli 50 pasang kasut uniform RM 45 seunit',
+    expect: { category: 'UNIFORM', qty: 50, unitPrice: 45 },
+    add: { item: 'Kasut uniform (mock)' },
+  },
   { who: 'u-fwm-ex1', job: 'fwm-task', text: 'Tugas FOMEMA untuk pekerja sebelum 5/12', expect: { kind: 'FOMEMA', dueOn: '2026-12-05' } },
-  { who: 'u-pwvsb-hr', job: 'vehicle-request', text: 'Pinjam kereta esok 2pm hingga 4pm mesyuarat pelanggan', expect: { date: '2026-11-24', start: '14:00', end: '16:00' } },
-  { who: 'u-transport', job: 'fuel', text: 'Isi minyak diesel WXY 1234, 40 liter RM 82 odometer 84500 km kad minyak hari ini 9.30', expect: { vehicleId: 'veh-sasa-1', fuel: 'DIESEL', litres: 40, amountRm: 82, odometerKm: 84500, paidWith: 'FUEL_CARD', time: '09:30', cardId: 'vc-veh-sasa-1-2' }, add: { station: 'Petronas (mock)', driver: 'Pemandu (mock)', proof: [doc()] } },
-  { who: 'u-asset-re1', job: 'rent-payment', text: 'Bayaran sewa RES-006 RM 650 pindahan semalam', expect: { unitId: 'am-u-006', amount: 650, method: 'TRANSFER', on: '2026-11-22' }, add: { ref: 'IBG-1 (mock)' } },
-  { who: 'u-act-aud1', job: 'act-finding', text: 'Penemuan: stok tidak dikira bulan ini, serius', expect: { severity: 'high' }, add: { area: 'PURCHASING' } },
-  { who: 'u-it-ex1', job: 'it-purchase', text: 'Beli laptop baru 2 unit RM 3500 untuk staf baharu', expect: { kind: 'LAPTOP', qty: 2, unitPrice: 3500 } },
-  { who: 'u-pdpa', job: 'pdpa-request', text: 'Permintaan akses data peribadi daripada pengawal hari ini', expect: { kind: 'ACCESS', subjectKind: 'guard', receivedOn: TODAY }, add: { subjectName: 'Pengawal (mock)' } },
-  { who: 'u-legal', job: 'legal-matter', text: 'Notis tuntutan daripada pembekal, kita dituntut RM 20,000', expect: { kind: 'DEMAND', side: 'respondent', exposure: 20000 }, add: { counterparty: 'Pembekal (mock)', lawyer: 'Tetuan X (mock)' } },
+  {
+    who: 'u-pwvsb-hr',
+    job: 'vehicle-request',
+    text: 'Pinjam kereta esok 2pm hingga 4pm mesyuarat pelanggan',
+    expect: { date: '2026-11-24', start: '14:00', end: '16:00' },
+  },
+  {
+    who: 'u-transport',
+    job: 'fuel',
+    text: 'Isi minyak diesel WXY 1234, 40 liter RM 82 odometer 84500 km kad minyak hari ini 9.30',
+    expect: {
+      vehicleId: 'veh-sasa-1',
+      fuel: 'DIESEL',
+      litres: 40,
+      amountRm: 82,
+      odometerKm: 84500,
+      paidWith: 'FUEL_CARD',
+      time: '09:30',
+      cardId: 'vc-veh-sasa-1-2',
+    },
+    add: { station: 'Petronas (mock)', driver: 'Pemandu (mock)', proof: [doc()] },
+  },
+  {
+    who: 'u-asset-re1',
+    job: 'rent-payment',
+    text: 'Bayaran sewa RES-006 RM 650 pindahan semalam',
+    expect: { unitId: 'am-u-006', amount: 650, method: 'TRANSFER', on: '2026-11-22' },
+    add: { ref: 'IBG-1 (mock)' },
+  },
+  {
+    who: 'u-act-aud1',
+    job: 'act-finding',
+    text: 'Penemuan: stok tidak dikira bulan ini, serius',
+    expect: { severity: 'high' },
+    add: { area: 'PURCHASING' },
+  },
+  {
+    who: 'u-it-ex1',
+    job: 'it-purchase',
+    text: 'Beli laptop baru 2 unit RM 3500 untuk staf baharu',
+    expect: { kind: 'LAPTOP', qty: 2, unitPrice: 3500 },
+  },
+  {
+    who: 'u-pdpa',
+    job: 'pdpa-request',
+    text: 'Permintaan akses data peribadi daripada pengawal hari ini',
+    expect: { kind: 'ACCESS', subjectKind: 'guard', receivedOn: TODAY },
+    add: { subjectName: 'Pengawal (mock)' },
+  },
+  {
+    who: 'u-legal',
+    job: 'legal-matter',
+    text: 'Notis tuntutan daripada pembekal, kita dituntut RM 20,000',
+    expect: { kind: 'DEMAND', side: 'respondent', exposure: 20000 },
+    add: { counterparty: 'Pembekal (mock)', lawyer: 'Tetuan X (mock)' },
+  },
 ];
 
 describe('Department jobs: understood from words, sent as the person', () => {
@@ -88,7 +195,20 @@ describe('Each job only for the people its screen allows', () => {
     await expect(a.send(de, { actionId: 'payment-request', values: { companyId: 'co-sasa' } })).rejects.toThrow(/not one the agent fills/);
     const ae = await svc.user('u-ae-arsh');
     const other = (await svc.store.list('companies', {})).find((c) => !ae.companyIds.includes(c.id))!;
-    await expect(a.send(ae, { actionId: 'police-help', values: { companyId: other.id, kind: 'PHONE_CALL', reason: 'OTHER', policeUnit: 'x', asked: 'x', contactName: 'x', contactPhone: '0123456789' } })).rejects.toThrow();
+    await expect(
+      a.send(ae, {
+        actionId: 'police-help',
+        values: {
+          companyId: other.id,
+          kind: 'PHONE_CALL',
+          reason: 'OTHER',
+          policeUnit: 'x',
+          asked: 'x',
+          contactName: 'x',
+          contactPhone: '0123456789',
+        },
+      }),
+    ).rejects.toThrow();
   });
 
   it('a uniform for one guard is offered only to a government OM', async () => {

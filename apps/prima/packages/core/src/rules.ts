@@ -1,42 +1,9 @@
-import type { CredentialType } from "./types";
-import type { GovArea } from "./types";
-import type { GrcStream } from "./types";
-import type { InsuranceKind } from "./types";
-import type { LicenceType } from "./types";
-import type { Severity } from "./types";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import type { CredentialType } from './types';
+import type { GovArea } from './types';
+import type { GrcStream } from './types';
+import type { InsuranceKind } from './types';
+import type { LicenceType } from './types';
+import type { Severity } from './types';
 
 export type RuleLabel = 'Law' | 'Secondary' | 'Policy' | 'Unverified';
 
@@ -100,8 +67,18 @@ export const RULES = {
     'Policy',
     'Fauzan, 2 Dec 2026, plan "GEP, TrackerHero and clocking device uploads" (ticked: "Let it be uploaded monthly"; who uploads, the 4-hour gap and go to build): each site\'s clocking file (GEP, TrackerHero, thumbprint machine, punch card scan or clocking device) for a month is uploaded by the OM covering the site or the company office; from the 3rd of the next month a site with duties and no file is on their Home list. Rostered and clocked hours for a guard more than 4 hours apart in the month are flagged only. Fauzan, 2 Dec 2026: "Old files are store in one library" (each uploaded file is kept in the file library, Document desk, under its keep periods); "Do ai reading" (the online reader takes at most 150 lines a file and 300 guards to match, my proposal, and only what the rules left); "Use ai to coorelate staff numbering in our system, with ja system. With gep with tracker hero. So each guard need a files of its numbering". Fauzan, 2 Dec 2026, plan "Finish the unfinished workflows" step 4 and card "Build steps 2-5, library 7 years": what Prima read from a clocking file (times, scans and unread lines) is cleared 12 months after its month; the attendance and patrol records filled from it are pay records and stay; the file in the library keeps the normal 7-year period.',
   ),
-  lateGraceMin: rule('OPS-LATE-GRACE', 10, 'Policy', 'Approved by Fauzan, 11 Nov 2026: 10 minutes clock-in grace (G5, was 15); a guard 11 minutes late is marked late'),
-  earlyLeaveGraceMin: rule('OPS-EARLY-GRACE', 10, 'Policy', 'Approved by Fauzan, 11 Nov 2026: 10 minutes early clock-out grace (G5, was 15)'),
+  lateGraceMin: rule(
+    'OPS-LATE-GRACE',
+    10,
+    'Policy',
+    'Approved by Fauzan, 11 Nov 2026: 10 minutes clock-in grace (G5, was 15); a guard 11 minutes late is marked late',
+  ),
+  earlyLeaveGraceMin: rule(
+    'OPS-EARLY-GRACE',
+    10,
+    'Policy',
+    'Approved by Fauzan, 11 Nov 2026: 10 minutes early clock-out grace (G5, was 15)',
+  ),
   offlineSyncMin: rule('OPS-OFFLINE', 5, 'Policy', 'Records reaching the server 5+ minutes late are marked as offline sync'),
   kdnVettingUsualDays: rule(
     'HR-KDN-VETTING',
@@ -109,7 +86,12 @@ export const RULES = {
     'Policy',
     'Fauzan, 24 Oct 2026: a guard may work while KDN vetting is pending, only once the application is submitted in eSIMS. Vetting usually takes up to 3 weeks.',
   ),
-  csgDeadlineMonths: rule('HR-CSG-FIRST-YEAR', 12, 'Policy', 'Fauzan, 24 Oct 2026: CSG training must be completed within the first year of work'),
+  csgDeadlineMonths: rule(
+    'HR-CSG-FIRST-YEAR',
+    12,
+    'Policy',
+    'Fauzan, 24 Oct 2026: CSG training must be completed within the first year of work',
+  ),
   injuryMcPay: rule(
     'HR-INJURY-MC',
     3,
@@ -122,7 +104,12 @@ export const RULES = {
     'Policy',
     'Fauzan, 26 Oct 2026: reminders at 120, 90, 60, 30 and 15 days before a foreign-worker paper expires, 15 days is urgent; escalation FWM, then Chief of Staff, COO and CEO; the CEO is alerted 7 days before expiry. Per FW design v3, the Chief of Staff is alerted at 30 days and the COO at 15 days if the step is not yet submitted. A renewal submitted with its receipt pauses the ladder. Approved by Fauzan, 11 Nov 2026 (round 3, G10).',
   ),
-  fwPrivateOnly: rule('FWM-PRIVATE-ONLY', true, 'Policy', 'Fauzan, 26 Oct 2026: Nepali guards may work only in the private sector, never at government sites.'),
+  fwPrivateOnly: rule(
+    'FWM-PRIVATE-ONLY',
+    true,
+    'Policy',
+    'Fauzan, 26 Oct 2026: Nepali guards may work only in the private sector, never at government sites.',
+  ),
   fwmYearCap: rule(
     'FWM-YEAR-CAP',
     10,
@@ -191,7 +178,13 @@ export const RULES = {
   ),
   armsMaint: rule(
     'ARMS-MAINT-DAYS',
-    { maintenanceDays: 120, dueSoonDays: 14, inspectDays: 120 as number | null, vaultInspectDays: 30 as number | null, jacketInspectDays: 182 as number | null },
+    {
+      maintenanceDays: 120,
+      dueSoonDays: 14,
+      inspectDays: 120 as number | null,
+      vaultInspectDays: 30 as number | null,
+      jacketInspectDays: 182 as number | null,
+    },
     'Policy',
     'Fauzan 14 Nov 2026 00:24Z (R-X11, inventory workshop day 3): every firearm gets a maintenance check every 120 days, due from its last maintenance record; due in 14 days shows on the Arms Control board, overdue warns at issue. Routine firearm inspection, vault inspection and bulletproof jacket inspection frequencies are "belum ditetapkan" until Arms Control sets them. Fauzan, 2 Dec 2026 (preset numbers, item 13, "Yes"): routine firearm inspection every 120 days (with the maintenance check), vault inspection every month (30 days, listed on the Arms Control board when due) and bulletproof jacket inspection every 6 months (182 days); Arms Control can still change a value with a reason.',
   ),
@@ -202,7 +195,17 @@ export const RULES = {
       buyRemindDays: [7, 10],
       renewalLeadDays: 90,
       followUpDays: 30,
-      expected: { licenceHqDays: 30, licenceIpdMonths: 6, licenceBookMonths: 6, vaultIpdDays: 30, vaultInspectMonths: 12, vaultApprovalMonths: 3, vaultSetupDays: 3, buyIpdMonths: 8, buyPdrmWorkingDays: 180 },
+      expected: {
+        licenceHqDays: 30,
+        licenceIpdMonths: 6,
+        licenceBookMonths: 6,
+        vaultIpdDays: 30,
+        vaultInspectMonths: 12,
+        vaultApprovalMonths: 3,
+        vaultSetupDays: 3,
+        buyIpdMonths: 8,
+        buyPdrmWorkingDays: 180,
+      },
       recordsKeepYears: 7,
       jacketKeepYears: 5,
       jacketSplitDays: 30,
@@ -215,17 +218,65 @@ export const RULES = {
     'AM-OFFICE',
     {
       inForce: '2026-11-18',
-      repair: { checkHours: 1, quotesHours: 2, approvalHours: 24, repairDays: 7, paymentDays: 1, closeDays: 1, criticalResponseDays: 1, quotesNeeded: 3, quoteOnlyUpTo: 5000, ceoAbove: 50000, vcAbove: 5000, confirmRemindDays: [3, 5] },
+      repair: {
+        checkHours: 1,
+        quotesHours: 2,
+        approvalHours: 24,
+        repairDays: 7,
+        paymentDays: 1,
+        closeDays: 1,
+        criticalResponseDays: 1,
+        quotesNeeded: 3,
+        quoteOnlyUpTo: 5000,
+        ceoAbove: 50000,
+        vcAbove: 5000,
+        confirmRemindDays: [3, 5],
+      },
       inventory: { checkDays: 1, confirmDays: 3, fileDays: 1, firstLoadBy: '2026-12-31', warrantyRemindDays: 30, countMonths: 12 },
-      disposal: { photosNeeded: 3, collectHours: 1, inspectHours: 1, approvalHours: 24, disposeDays: 1, updateDays: 1, totalDays: 3, vcConsentNbv: 10000 },
-      building: { documentsDays: 5, bankDays: 14, gapDays: 3, downPaymentDays: 2, formDays: 2, registerDays: 2, confirmDay: 15, confirmCallDays: 2 },
-      rent: { invoiceFrom: 20, invoiceTo: 22, checkDay: 23, sendFrom: 24, sendTo: 29, receiveFrom: 28, receiveTo: 10, lateFrom: 11, arrearsTellDays: 30, cashBankDays: 2, largeCash: 5000, wrongChequeReturnDays: 2, replacementDays: 3, bounceLimit: 2, bounceWindowMonths: 12, expiryRemindDays: 60 },
+      disposal: {
+        photosNeeded: 3,
+        collectHours: 1,
+        inspectHours: 1,
+        approvalHours: 24,
+        disposeDays: 1,
+        updateDays: 1,
+        totalDays: 3,
+        vcConsentNbv: 10000,
+      },
+      building: {
+        documentsDays: 5,
+        bankDays: 14,
+        gapDays: 3,
+        downPaymentDays: 2,
+        formDays: 2,
+        registerDays: 2,
+        confirmDay: 15,
+        confirmCallDays: 2,
+      },
+      rent: {
+        invoiceFrom: 20,
+        invoiceTo: 22,
+        checkDay: 23,
+        sendFrom: 24,
+        sendTo: 29,
+        receiveFrom: 28,
+        receiveTo: 10,
+        lateFrom: 11,
+        arrearsTellDays: 30,
+        cashBankDays: 2,
+        largeCash: 5000,
+        wrongChequeReturnDays: 2,
+        replacementDays: 3,
+        bounceLimit: 2,
+        bounceWindowMonths: 12,
+        expiryRemindDays: 60,
+      },
       visit: { everyMonths: 3, totalDays: 4, approvalHours: 24, followUpDays: 1, fileDays: 1 },
       jmb: { followUpDays: 3, criticalFollowUpDays: 1 },
       policyReviewYears: 2,
     },
     'Policy',
-    'Prisma (Asset Management) office papers 2.0 sent 13-14 Nov 2026, Fauzan 13 Nov 2026 23:47Z and 14 Nov 2026 01:43Z, 01:51Z and 03:12Z (S-X1..S-X40): in Prima from 18 Nov 2026; 3 quotes for every office repair (fewer only with the Asset Director\'s reason), quote-only up to RM5,000, Asset Director with the Vice Chairman\'s consent and the CEO above RM50,000; critical response within 1 working day; requester confirms, reminders day 3 and 5, then the Asset Director may confirm; the 2.0 time targets are alerts only and the unit may set a new date per job with a reason; office inventory checked in 1, confirmed in 3, filed in 1 working day, first load by 31 Dec 2026; office disposal 3 working days, Vice Chairman consent at RM10,000 book value or a sale, donation or transfer outside the group; building purchase chart B timings; office rent invoiced 20th-22nd, checked 23rd, sent 24th-29th, received 28th-10th, late from the 11th, cash banked within 2 working days, large cash RM5,000; offices visited every 3 months, 4 working days visit to filing; JMB follow-up every 3 working days (critical every day); policies reviewed every 2 years. The unit changes a value with a reason.',
+    "Prisma (Asset Management) office papers 2.0 sent 13-14 Nov 2026, Fauzan 13 Nov 2026 23:47Z and 14 Nov 2026 01:43Z, 01:51Z and 03:12Z (S-X1..S-X40): in Prima from 18 Nov 2026; 3 quotes for every office repair (fewer only with the Asset Director's reason), quote-only up to RM5,000, Asset Director with the Vice Chairman's consent and the CEO above RM50,000; critical response within 1 working day; requester confirms, reminders day 3 and 5, then the Asset Director may confirm; the 2.0 time targets are alerts only and the unit may set a new date per job with a reason; office inventory checked in 1, confirmed in 3, filed in 1 working day, first load by 31 Dec 2026; office disposal 3 working days, Vice Chairman consent at RM10,000 book value or a sale, donation or transfer outside the group; building purchase chart B timings; office rent invoiced 20th-22nd, checked 23rd, sent 24th-29th, received 28th-10th, late from the 11th, cash banked within 2 working days, large cash RM5,000; offices visited every 3 months, 4 working days visit to filing; JMB follow-up every 3 working days (critical every day); policies reviewed every 2 years. The unit changes a value with a reason.",
   ),
   staffHours: rule(
     'HR-STAFF-HOURS',
@@ -263,15 +314,35 @@ export const RULES = {
       ssmSearchFreshDays: 90,
       governmentLicences: ['KDN_LICENCE', 'MOF_REGISTRATION', 'MOF_DIGITAL_CERT', 'SSM_ANNUAL_RETURN'] as import('./types').LicenceType[],
       privateLicences: ['KDN_LICENCE', 'SSM_ANNUAL_RETURN'] as import('./types').LicenceType[],
-      governmentPapers: ['SSM_FORMS', 'SSM_PROFILE', 'COMPANY_PROFILE', 'BANK_STATEMENT', 'AUDITED_ACCOUNTS', 'EPF_REGISTRATION', 'SOCSO_REGISTRATION'] as import('./company-papers').CompanyPaperKind[],
-      privatePapers: ['SSM_FORMS', 'COMPANY_PROFILE', 'BANK_STATEMENT', 'EXPERIENCE_LETTER'] as import('./company-papers').CompanyPaperKind[],
+      governmentPapers: [
+        'SSM_FORMS',
+        'SSM_PROFILE',
+        'COMPANY_PROFILE',
+        'BANK_STATEMENT',
+        'AUDITED_ACCOUNTS',
+        'EPF_REGISTRATION',
+        'SOCSO_REGISTRATION',
+      ] as import('./company-papers').CompanyPaperKind[],
+      privatePapers: [
+        'SSM_FORMS',
+        'COMPANY_PROFILE',
+        'BANK_STATEMENT',
+        'EXPERIENCE_LETTER',
+      ] as import('./company-papers').CompanyPaperKind[],
     },
     'Policy',
     'Fauzan, 23 Nov 2026 (Marketing item AH7, "Build"): each company keeps the papers bids need, with end dates and a 30-day warning. Fauzan, 23 Nov 2026 09:52 MYT: "Yes bid need 3 month" (last 3 months of bank statements) and "1 year audited" (the latest year of audited accounts). The July ready month, the 90-day freshness of the SSM company search and the usual paper lists are proposals from public tender papers seen in the 23 Nov 2026 research; each tender document decides.',
   ),
   marketingDesk: rule(
     'TENDER-MARKETING',
-    { noBidNoticeHours: 24, companiesPerExecutive: 6, warnDaysToClose: 3, escalateDaysToClose: 1, approvalReminderHours: 24, visitUrgentDays: 3 },
+    {
+      noBidNoticeHours: 24,
+      companiesPerExecutive: 6,
+      warnDaysToClose: 3,
+      escalateDaysToClose: 1,
+      approvalReminderHours: 24,
+      visitUrgentDays: 3,
+    },
     'Policy',
     'Fauzan, 22-23 Nov 2026: one central Marketing department (1 Manager, 1 Deputy, 7 Tender Executives, under the COO) prepares and lodges every tender and proposal for the group companies; quotations stay with the company ("Marketing does all", no hybrid). Each company stays the bidder. The company manager has 1 day to say "do not bid" and silence means go ("Give 1 day to reply"). The Marketing preparer signs, the Marketing Manager or Deputy checks (never the preparer), and the company manager alone approves the price and the bid at every value ("Company Manager for all is enough"). Each executive looks after 5 to 6 companies. A bid not at the check 3 days before closing is flagged to the executive and the Marketing Manager, and 1 day before closing to the COO; an approval not given within 1 day is chased. The 3-day, 1-day and reminder timings are proposals. Site visits and briefings (item AH13, 23 Nov 2026): the company names who attends from day 1; a mandatory one with nobody named 3 days before also goes to the COO (proposal).',
   ),
@@ -357,8 +428,18 @@ export const RULES = {
     'Policy',
     'Fauzan, 27 Oct 2026 (D3): a "Stuck, need help" request not answered by the line manager within 30 minutes shows to the manager’s manager.',
   ),
-  workCheckInBy: rule('WORK-CHECKIN', '10:00', 'Policy', 'Fauzan, 27 Oct 2026 (D2): the morning check-in (hours, top 3 priorities, support needed) is sent by 10:00.'),
-  workOneOnOneDays: rule('WORK-1TO1', 7, 'Policy', 'Fauzan, 27 Oct 2026 (D3): a one-to-one with each team member every week; missing after 7 days shows on the manager’s list.'),
+  workCheckInBy: rule(
+    'WORK-CHECKIN',
+    '10:00',
+    'Policy',
+    'Fauzan, 27 Oct 2026 (D2): the morning check-in (hours, top 3 priorities, support needed) is sent by 10:00.',
+  ),
+  workOneOnOneDays: rule(
+    'WORK-1TO1',
+    7,
+    'Policy',
+    'Fauzan, 27 Oct 2026 (D3): a one-to-one with each team member every week; missing after 7 days shows on the manager’s list.',
+  ),
   cooMonitors: rule(
     'COO-MONITORS',
     ['it', 'operations', 'fwm', 'procurement', 'transport'] as const,
@@ -372,7 +453,12 @@ export const RULES = {
     'Policy',
     'Proposed (D4): results are at standard when at least 80% of tasks over the last 4 weeks were done on time and each role measure met its weekly standard. No tasks means UNKNOWN, never at standard.',
   ),
-  workProbationMonths: rule('WORK-WFH-PROBATION', 3, 'Policy', 'Fauzan, 27 Oct 2026 (D5): working from home only after the 3-month probation, with the playbook signed off and results at standard.'),
+  workProbationMonths: rule(
+    'WORK-WFH-PROBATION',
+    3,
+    'Policy',
+    'Fauzan, 27 Oct 2026 (D5): working from home only after the 3-month probation, with the playbook signed off and results at standard.',
+  ),
   branchVisitCycle: rule(
     'BRANCH-VISITS',
     { omPerMonth: 2, romPerMonth: 1, actPerHalf: 1, spotPerMonth: 2 },
@@ -492,7 +578,7 @@ export const RULES = {
     'CLAIM-RATE-CARRY',
     { on: true },
     'Policy',
-    "Staff ease recheck, 29 Nov 2026 (Fauzan confirmed 29 Nov 2026: Proceed comfirm): a month the Chief of Staff has not set uses the last published mileage rate per vehicle, so staff can claim travel from the 1st. The Chief of Staff changes a rate only when it changes (Fauzan, 26 Oct 2026: the Chief of Staff publishes the rates).",
+    'Staff ease recheck, 29 Nov 2026 (Fauzan confirmed 29 Nov 2026: Proceed comfirm): a month the Chief of Staff has not set uses the last published mileage rate per vehicle, so staff can claim travel from the 1st. The Chief of Staff changes a rate only when it changes (Fauzan, 26 Oct 2026: the Chief of Staff publishes the rates).',
   ),
   paperRemind: rule(
     'PAPER-REMIND',
@@ -555,7 +641,14 @@ export const RULES = {
   ),
   familyLeave: rule(
     'EA-FAMILY-LEAVE',
-    { maternityDays: 98, maternityPaidMinDays: 90, maternityPaidUnderChildren: 5, paternityDays: 7, paternityMinMonths: 12, paternityMaxBirths: 5 },
+    {
+      maternityDays: 98,
+      maternityPaidMinDays: 90,
+      maternityPaidUnderChildren: 5,
+      paternityDays: 7,
+      paternityMinMonths: 12,
+      paternityMaxBirths: 5,
+    },
     'Law',
     'Employment Act 1955 as amended from 1 Jan 2023. s.37: maternity leave of at least 98 consecutive days, paid at the ordinary rate when the employee worked at least 90 days in the 9 months before the birth and has fewer than five surviving children. s.41A: a pregnant employee, or one with an illness from the pregnancy, is not dismissed except for misconduct, wilful breach of the contract or closure of the business. s.60FA: paternity leave of 7 consecutive days for a married male employee with at least 12 months of service, for up to five births, told to the employer at least 30 days before the expected birth or as soon as possible after it. Fauzan, 2 Nov 2026: HR may give more than the Act for a staff member, never less.',
   ),
@@ -596,7 +689,7 @@ export const RULES = {
     'HR-VACANCY',
     { needsCeo: true, headSigns: true },
     'Policy',
-    "Fauzan, 2 Nov 2026: a vacancy is approved by the CEO, and the company head signs the approval (the company is the employer). HR or the company manager raises it; for PWVSB central posts the HR Director (the CoS or the DCoS) signs after the CEO approves (Fauzan, 2 Dec 2026: \"Yes hr director or cos\", replacing C2 of 11 Nov 2026 where the CEO signed). Every step carries a comment; nobody approves their own request.",
+    'Fauzan, 2 Nov 2026: a vacancy is approved by the CEO, and the company head signs the approval (the company is the employer). HR or the company manager raises it; for PWVSB central posts the HR Director (the CoS or the DCoS) signs after the CEO approves (Fauzan, 2 Dec 2026: "Yes hr director or cos", replacing C2 of 11 Nov 2026 where the CEO signed). Every step carries a comment; nobody approves their own request.',
   ),
   perkesoVacancy: rule(
     'HR-PERKESO-VACANCY',
@@ -612,21 +705,27 @@ export const RULES = {
   ),
   hrCases: rule(
     'HR-CASE',
-    { showCauseReplyDays: 7, refuseInquiryWithinDays: 30, suspensionPendingMaxDays: 14, suspensionPayMin: 0.5, outcomeSuspensionMaxDays: 14 },
+    {
+      showCauseReplyDays: 7,
+      refuseInquiryWithinDays: 30,
+      suspensionPendingMaxDays: 14,
+      suspensionPayMin: 0.5,
+      outcomeSuspensionMaxDays: 14,
+    },
     'Law',
-    "HR Phase 3, slice 3E (Fauzan, 2 Nov 2026: a file on what happens with each staff member; sexual harassment inquiry). Employment Act 1955 s.14: after due inquiry the employer may dismiss, downgrade or suspend without wages for up to 2 weeks; pending the inquiry the employee may be suspended for up to 2 weeks on at least half pay. Natural justice: the charge in writing, a fair time to answer (Prima suggests 7 days), and a panel of people not involved. Part XVA (s.81A-81H): the employer inquires into every sexual harassment complaint; it may refuse only if the matter was inquired before with no finding of harassment, or the complaint is frivolous, vexatious or not in good faith, and then tells the complainant in writing with the reasons within 30 days of receiving it; a notice on sexual harassment is displayed at the workplace at all times. Anti-Sexual Harassment Act 2022: the complainant may also go to the Tribunal. HR records; a dismissal, downgrade or suspension is recorded by the HR Director (CoS or DCoS); the app never decides.",
+    'HR Phase 3, slice 3E (Fauzan, 2 Nov 2026: a file on what happens with each staff member; sexual harassment inquiry). Employment Act 1955 s.14: after due inquiry the employer may dismiss, downgrade or suspend without wages for up to 2 weeks; pending the inquiry the employee may be suspended for up to 2 weeks on at least half pay. Natural justice: the charge in writing, a fair time to answer (Prima suggests 7 days), and a panel of people not involved. Part XVA (s.81A-81H): the employer inquires into every sexual harassment complaint; it may refuse only if the matter was inquired before with no finding of harassment, or the complaint is frivolous, vexatious or not in good faith, and then tells the complainant in writing with the reasons within 30 days of receiving it; a notice on sexual harassment is displayed at the workplace at all times. Anti-Sexual Harassment Act 2022: the complainant may also go to the Tribunal. HR records; a dismissal, downgrade or suspension is recorded by the HR Director (CoS or DCoS); the app never decides.',
   ),
   disciplineAppeal: rule(
     'HR-APPEAL',
     { withinDays: 14 },
     'Policy',
-    "IKEA IWAY audit finding (Fauzan, 6 Nov 2026): discipline needs an appeal step. A guard or staff member may appeal in writing against a warning, a suspension, a downgrade or a dismissal; within 14 days of the step (Fauzan, 8 Nov 2026: yes). The guard lodges it on their own sign-in, or the company or HR records it from the letter. The HR Director (CoS or DCoS) or the CEO decides, with written reasons, never the person who recorded the step or who is part of the case: upheld, varied to a lighter step, or overturned. An overturned step no longer counts on the discipline ladder. Fauzan, 8 Nov 2026 confirmed the 14 days and that the HR Director or the CEO decides, never someone who made the original decision. Industrial Relations Act 1967 s.20 representations stay open to a dismissed worker whatever the appeal decides.",
+    'IKEA IWAY audit finding (Fauzan, 6 Nov 2026): discipline needs an appeal step. A guard or staff member may appeal in writing against a warning, a suspension, a downgrade or a dismissal; within 14 days of the step (Fauzan, 8 Nov 2026: yes). The guard lodges it on their own sign-in, or the company or HR records it from the letter. The HR Director (CoS or DCoS) or the CEO decides, with written reasons, never the person who recorded the step or who is part of the case: upheld, varied to a lighter step, or overturned. An overturned step no longer counts on the discipline ladder. Fauzan, 8 Nov 2026 confirmed the 14 days and that the HR Director or the CEO decides, never someone who made the original decision. Industrial Relations Act 1967 s.20 representations stay open to a dismissed worker whatever the appeal decides.',
   ),
   policyLanguages: rule(
     'HR-POLICY-LANG',
     { required: ['en', 'ms'], siteRosterDays: 30 },
     'Policy',
-    "IKEA IWAY audit finding (Fauzan, 6 Nov 2026): HR builds and governs the handbook and code of conduct, for everyone, a specific job or a specific site. Every version has an English and a Malay copy; each worker also gets a copy in their mother tongue (Nepali for Nepali workers unless HR sets otherwise). Prima records the language each worker signed or was briefed in, and shows HR the mother tongues still missing a copy. A material change needs the translations again. A site policy reaches people rostered at that site within 30 days either side of today (Fauzan, 8 Nov 2026: yes). More languages are added when needed (Fauzan, 8 Nov 2026: not yet). Translations are made and checked by people HR names; Prima never machine-translates a policy.",
+    'IKEA IWAY audit finding (Fauzan, 6 Nov 2026): HR builds and governs the handbook and code of conduct, for everyone, a specific job or a specific site. Every version has an English and a Malay copy; each worker also gets a copy in their mother tongue (Nepali for Nepali workers unless HR sets otherwise). Prima records the language each worker signed or was briefed in, and shows HR the mother tongues still missing a copy. A material change needs the translations again. A site policy reaches people rostered at that site within 30 days either side of today (Fauzan, 8 Nov 2026: yes). More languages are added when needed (Fauzan, 8 Nov 2026: not yet). Translations are made and checked by people HR names; Prima never machine-translates a policy.',
   ),
   officeOsh: rule(
     'HR-OSH-OFFICE',
@@ -642,9 +741,19 @@ export const RULES = {
   ),
   minimumWage: rule(
     'HR-MIN-WAGE',
-    { monthly: 1700, from: '2025-02-01', before: 1500 },
+    {
+      monthly: 1700,
+      from: '2025-02-01',
+      before: 1500,
+      next: { monthly: 2000, from: '2027-06-01', gazetted: false, salesAtLeast: 50_000_000 } as {
+        monthly: number;
+        from: string;
+        gazetted: boolean;
+        salesAtLeast: number | null;
+      } | null,
+    },
     'Law',
-    "HR Phase 3, slice 3D (Fauzan, 2 Nov 2026: minimum wage yes). Minimum Wages Order 2024: RM1,700 a month from 1 February 2025 (1 August 2025 for employers of fewer than five), RM1,500 before. Prima flags a basic pay below it on the staff payslip and on guards from JA; HR corrects it. Prima never pays less on its own.",
+    "HR Phase 3, slice 3D (Fauzan, 2 Nov 2026: minimum wage yes). Minimum Wages Order 2024: RM1,700 a month from 1 February 2025 (1 August 2025 for employers of fewer than five), RM1,500 before. Prima flags a basic pay below it on the staff payslip and on guards from JA; HR corrects it. Prima never pays less on its own. Next step (Fauzan, 6 Dec 2026: 'New minimum wage is for 50 mil company only'; Budget 2027): RM2,000 a month from 1 June 2027 only for employers with yearly sales of RM50 million or more, smaller employers stay at RM1,700; it binds once gazetted, until then Prima flags it and prices quotations on it. Each company's sales are its gross income under Finance > tax size; none recorded counts as below the line (Fauzan, 6 Dec 2026: 'Still no company achive 50 mil yet').",
   ),
   staffOvertime: rule(
     'HR-OT',
@@ -778,7 +887,12 @@ export const RULES = {
         'Room, Teams link and equipment checked',
       ],
       byKind: {
-        board: ['Notice of meeting sent as the constitution requires', 'Quorum confirmed', 'Company secretary informed', 'Draft resolutions prepared'],
+        board: [
+          'Notice of meeting sent as the constitution requires',
+          'Quorum confirmed',
+          'Company secretary informed',
+          'Draft resolutions prepared',
+        ],
         management: ['Department reports collected'],
         operations: ['Attendance, absence and incident figures pulled', 'Open cases and client complaints listed'],
         department: [],
@@ -798,7 +912,10 @@ export const RULES = {
   fixedAssets: rule(
     'AST-DEPN',
     {
-      lifeYears: { FURNITURE: 10, FITTING: 10, RENOVATION: 10, OTHER: 10 } as Record<'FURNITURE' | 'FITTING' | 'RENOVATION' | 'OTHER', number>,
+      lifeYears: { FURNITURE: 10, FITTING: 10, RENOVATION: 10, OTHER: 10 } as Record<
+        'FURNITURE' | 'FITTING' | 'RENOVATION' | 'OTHER',
+        number
+      >,
       fdApprovesUpTo: 10000,
       /** A written-off asset kept in use is checked again after this many months. */
       endOfLifeReviewMonths: 12,
@@ -837,7 +954,12 @@ export const RULES = {
   it: rule(
     'IT-WATCH',
     {
-      serviceMonths: 6, domainWarnDays: 60, sslWarnDays: 21, checkStaleHours: 24, warrantyWarnDays: 60, checkMonths: 6,
+      serviceMonths: 6,
+      domainWarnDays: 60,
+      sslWarnDays: 21,
+      checkStaleHours: 24,
+      warrantyWarnDays: 60,
+      checkMonths: 6,
       /** Merdeka IT-POL-004 section 4 (Fauzan, 13 Nov 2026 "Use policy"): first-RESPONSE targets. P1-P3 in clock minutes, P4 in working days. */
       responseMinutes: { P1: 15, P2: 60, P3: 240 },
       p4ResponseWorkingDays: 1,
@@ -893,7 +1015,13 @@ export const RULES = {
   ),
   itBuy: rule(
     'IT-BUY',
-    { quotesNeeded: 3, onlineChecksNeeded: 1, onlineTolerancePct: 5, approvers: ['coo', 'ceo'] as ('coo' | 'ceo')[], route: 'procurement' as 'it' | 'procurement' },
+    {
+      quotesNeeded: 3,
+      onlineChecksNeeded: 1,
+      onlineTolerancePct: 5,
+      approvers: ['coo', 'ceo'] as ('coo' | 'ceo')[],
+      route: 'procurement' as 'it' | 'procurement',
+    },
     'Policy',
     'Fauzan, 27 and 28 Oct 2026: every IT and electronic purchase follows the group buying rule: three supplier quotes and an online or marketplace price check, all with documents; the chosen quote more than 5% above the online price needs a reason (10% proposed, cut to 5% by Fauzan on 28 Oct); the COO and then the CEO approve before anything is bought; approvals are given in Microsoft Teams (Approvals) or in Prima; the approval then goes to Finance, who pay. IT receives and tags the goods against the delivery order. During the pilot IT runs these steps itself because Procurement and Finance are not on the system yet. Merdeka IT policies, 13 Nov 2026 (Q-X3 "Prima"): the counts stay 3 supplier quotes and 1 online price with the 5% tolerance; each quote now records its type (physical or online), number, date, warranty, lead time, payment terms, contact and expiry, and IT (the IT Lead or an IT Executive, never the IT Manager who agrees the need) recommends one with a reason. Q-X4: the assigned Merdeka Finance person records the budget check before the PO; two payment routes: (a) pay after delivery and invoice match, the default, or (b) pay before delivery when the supplier\'s terms need it, covered by the same COO and CEO approval, with delivery, inspection and invoice match recorded afterwards and an undelivered paid purchase flagged after the quoted lead time. A staff claim for IT equipment or software without an approved IT purchase is refused (circular MN/CIR/IT/003/2026 point 3). Fauzan, 23 Nov 2026 (IT department check, "Do the gap"): IT buys its own equipment and gets the quotes itself (route "it"), whether or not the pilot switch is on; Procurement buys for operations, not for IT (his 31 Oct 2026 split of the three kinds of procurement). Replaced 2 Dec 2026 (workflow recheck, card "Both, then fix all"): IT asks and the IT Manager agrees the need (the COO when the IT Manager asked), then Procurement buys it (route "procurement"), so the group has one buying chain.',
   ),
@@ -936,13 +1064,16 @@ export const RULES = {
       ] as [string, string, 'manager' | 'exec' | 'lead' | 'leader', string | null, number | null][],
     },
     'Policy',
-    'Fauzan, 28 Oct 2026: all IT tenders come from eP (ePerolehan) or other government tenders. The IT Manager finds them and deals with the company holding the IT codes; one IT Executive is paired with the IT Manager and does every IT tender; the IT Lead checks the technical part; the COO or CEO sees the price before the bid pack is handed over; the IT tender executive submits in eP and the company then checks in eP that it is in (Fauzan, 28 Oct 2026, on the study). Every stage has a target time in minutes and its clock starts when the stage before it is done, because the earlier the bid is in, the better its chances; the closing date is only the last line, and the bid goes into eP at least a day before it. Minutes as edited by Fauzan on 28 Oct (reading 60, drafting 360): an open tender is about 13 hours of IT work, but the company\'s papers (a day) set the pace, so about 27 hours from found to submitted; a quotation about 9.5 hours. Asking the company for its papers in the first hour is what makes it fast. Government practice (Treasury procurement circulars, to confirm for each notice): an open tender is advertised for at least 21 days and a quotation for at least 7; the closing time on the notice is final in eP.',
+    "Fauzan, 28 Oct 2026: all IT tenders come from eP (ePerolehan) or other government tenders. The IT Manager finds them and deals with the company holding the IT codes; one IT Executive is paired with the IT Manager and does every IT tender; the IT Lead checks the technical part; the COO or CEO sees the price before the bid pack is handed over; the IT tender executive submits in eP and the company then checks in eP that it is in (Fauzan, 28 Oct 2026, on the study). Every stage has a target time in minutes and its clock starts when the stage before it is done, because the earlier the bid is in, the better its chances; the closing date is only the last line, and the bid goes into eP at least a day before it. Minutes as edited by Fauzan on 28 Oct (reading 60, drafting 360): an open tender is about 13 hours of IT work, but the company's papers (a day) set the pace, so about 27 hours from found to submitted; a quotation about 9.5 hours. Asking the company for its papers in the first hour is what makes it fast. Government practice (Treasury procurement circulars, to confirm for each notice): an open tender is advertised for at least 21 days and a quotation for at least 7; the closing time on the notice is final in eP.",
   ),
   itRental: rule(
     'IT-RENTAL',
     {
       /** Monthly rent per device, RM. MADE UP for the test (Fauzan, 28 Oct 2026: real prices given when pilot phase 1 goes live). */
-      monthly: { LAPTOP: 120, DESKTOP: 90, PHONE: 45, TABLET: 40, PRINTER: 80, NETWORK: 60, CCTV: 150, OTHER: 30 } as Record<string, number>,
+      monthly: { LAPTOP: 120, DESKTOP: 90, PHONE: 45, TABLET: 40, PRINTER: 80, NETWORK: 60, CCTV: 150, OTHER: 30 } as Record<
+        string,
+        number
+      >,
       billByDay: 7,
     },
     'Unverified',
@@ -980,7 +1111,12 @@ export const RULES = {
   ),
   rosterEngine: rule(
     'ROSTER-ENGINE',
-    { onByDefault: false, approval: 'OM prepares -> Area/Zone Supervisor verifies (where the site has one) -> OD (private) / OGM (government) publishes', clientLimitsBlock: true, lawPointsFlag: true },
+    {
+      onByDefault: false,
+      approval: 'OM prepares -> Area/Zone Supervisor verifies (where the site has one) -> OD (private) / OGM (government) publishes',
+      clientLimitsBlock: true,
+      lawPointsFlag: true,
+    },
     'Policy',
     'Proposed, Part O (Fauzan, 13 Nov 2026): ALL sites go on the roster engine in batches, switched on per site (PO-1); client limits block publishing a roster, Employment Act points are flags to the CEO (PO-2); HR does not check guard rosters (PO-5). Roster and pay pack v3 (14 Nov 2026) is a draft for HR/Legal sign-off.',
   ),
@@ -988,13 +1124,19 @@ export const RULES = {
     'ROSTER-BREAKS',
     { unpaidOnlyIfConfirmedAndRelieved: true, interruptedMinutesPaid: true, singleGuardNoUnpaidBreak: true, needsClientPermission: true },
     'Policy',
-    'Proposed, Part O O6 and v3 section 5: an unpaid break is only time confirmed taken AND relieved with the client\'s written permission; interrupted minutes are paid; IKEA breaks are paid by IKEA and never deducted (Fauzan, 13 Nov 2026, L2).',
+    "Proposed, Part O O6 and v3 section 5: an unpaid break is only time confirmed taken AND relieved with the client's written permission; interrupted minutes are paid; IKEA breaks are paid by IKEA and never deducted (Fauzan, 13 Nov 2026, L2).",
   ),
   payHybrid: rule(
     'PAY-HYBRID',
-    { modes: ['count_days', 'roster_hybrid', 'hourly'], defaultMode: 'count_days', incompleteMonth: 'working_days', offDayWork: 'same_as_rest_day', lumpSumConsentNeverWaives: true },
+    {
+      modes: ['count_days', 'roster_hybrid', 'hourly'],
+      defaultMode: 'count_days',
+      incompleteMonth: 'working_days',
+      offDayWork: 'same_as_rest_day',
+      lumpSumConsentNeverWaives: true,
+    },
     'Policy',
-    'Proposed, Part O O7/O8 (Fauzan, 13 Nov 2026): pay mode per site on the ACT Director formula (PO-4); part month = basic / the site\'s normal working days (IKEA 22, some 24, default 26) (PO-3, 23:13Z); OFF-day work at fixed base x1 / x2 or the statutory amount if higher (23:16Z); OT rate the higher of company and statutory. Lump-sum agreements built fully (Fauzan, 14 Nov 2026): a target never lowers what is due. Guard pay stays trial (PAY-GUARD).',
+    "Proposed, Part O O7/O8 (Fauzan, 13 Nov 2026): pay mode per site on the ACT Director formula (PO-4); part month = basic / the site's normal working days (IKEA 22, some 24, default 26) (PO-3, 23:13Z); OFF-day work at fixed base x1 / x2 or the statutory amount if higher (23:16Z); OT rate the higher of company and statutory. Lump-sum agreements built fully (Fauzan, 14 Nov 2026): a target never lowers what is due. Guard pay stays trial (PAY-GUARD).",
   ),
   guardAdvance: rule(
     'GUARD-ADVANCE',
@@ -1018,9 +1160,13 @@ export const RULES = {
     'PAY-GUARD',
     {
       payByDay: 7,
-      /** Off while the JA Group app still pays guards: runs are side-by-side trials, never marked paid. Fauzan picks the switch date. */
-      primaPays: false,
-      /** Fauzan, 8 Nov 2026: Prima takes over guard pay on this date. */
+      /**
+       * On (Fauzan, 7 Dec 2026, card "Full build, on now everywhere"; "Ja app also run. We do parallel. With data import from
+       * ja app."): Prima's runs are approved, paid and give payslips, while JA keeps running and its salary file is still
+       * compared guard by guard. Finance confirms it checked before paying a guard JA already paid that month.
+       */
+      primaPays: true,
+      /** Fauzan, 8 Nov 2026: Prima takes over guard pay on this date. Overtaken on 7 Dec 2026 (primaPays on now); kept for the screen's rule. */
       switchDate: '2027-08-01',
       /** SQL Account codes for the journal draft; Finance replaces these with the group's chart of accounts. */
       accounts: {
@@ -1040,7 +1186,7 @@ export const RULES = {
       },
     },
     'Policy',
-    "Fauzan, 5 Nov 2026 (third audit, item 1: Build): Prima runs its own monthly guard pay from attendance under the ACT pay formulas (PAY-FORMULA), with payslips and a bank file. Fauzan, 26 Oct 2026: the COO approves all guard and officer salaries. HR prepares each company's month, the COO approves with a reason, Finance pays through the bank; Prima only drafts the files. Fauzan, 11 Nov 2026 (B1): each company prepares its own month; the Company Manager names the preparer(s) with a reason; the OM does not prepare (HR keeps preparing until the CEO installs module guard-pay-preparers-v1). Fauzan, 5 Nov 2026 00:55Z: the JA Group app keeps running until he picks a switch date, so until then a run is a side-by-side trial compared with JA's figures and cannot be marked paid. Fauzan, 8 Nov 2026: Prima takes over guard pay on 1 August 2027 (switchDate); until then the JA Group app keeps paying guards and Prima pay runs are side-by-side trials only, and the guard pay database is installed later as its own step. primaPays stays off until the switch is made on that date. Employment Act 1955 s.19: wages paid within 7 days after the wage period. KWSP: overtime is not wages for EPF. Public holidays are entered by HR from the gazette for each month; none are assumed.",
+    'Fauzan, 5 Nov 2026 (third audit, item 1: Build): Prima runs its own monthly guard pay from attendance under the ACT pay formulas (PAY-FORMULA), with payslips and a bank file. Fauzan, 26 Oct 2026: the COO approves all guard and officer salaries. HR prepares each company\'s month, the COO approves with a reason, Finance pays through the bank; Prima only drafts the files. Fauzan, 11 Nov 2026 (B1): each company prepares its own month; the Company Manager names the preparer(s) with a reason; the OM does not prepare (HR keeps preparing until the CEO installs module guard-pay-preparers-v1). Fauzan, 5 Nov 2026 00:55Z: the JA Group app keeps running until he picks a switch date, so until then a run is a side-by-side trial compared with JA\'s figures and cannot be marked paid. Fauzan, 7 Dec 2026 (card "Full build, on now everywhere"; "Ja app also run. We do parallel. With data import from ja app."): Prima pays guards now, everywhere; JA keeps running in parallel and its imported salary file is still compared guard by guard, and Finance must tick that it checked before the bank file or marking paid when JA already paid any guard of the month. Fauzan, 8 Nov 2026: Prima takes over guard pay on 1 August 2027 (switchDate); until then the JA Group app keeps paying guards and Prima pay runs are side-by-side trials only, and the guard pay database is installed later as its own step. primaPays stays off until the switch is made on that date. Employment Act 1955 s.19: wages paid within 7 days after the wage period. KWSP: overtime is not wages for EPF. Public holidays are entered by HR from the gazette for each month; none are assumed.',
   ),
   payLaw: rule(
     'PAY-LAW-CEO',
@@ -1155,18 +1301,38 @@ export const RULES = {
       warnDays: 90,
       /** Fauzan's rule (V12, 24 Oct 2026): every company matter is controlled by the licensed company or monitored by it; PWVSB acts only under a live mandate. */
       areas: [
-        { area: 'OPERATIONS', label: 'Operations, rosters and sites', company: 'Controls', pwvsb: 'Monitors; COO acts only under a mandate' },
-        { area: 'HR_PAYROLL', label: 'Hiring, discipline and payroll', company: 'Controls (employer)', pwvsb: 'Monitors; central HR serves under a mandate' },
+        {
+          area: 'OPERATIONS',
+          label: 'Operations, rosters and sites',
+          company: 'Controls',
+          pwvsb: 'Monitors; COO acts only under a mandate',
+        },
+        {
+          area: 'HR_PAYROLL',
+          label: 'Hiring, discipline and payroll',
+          company: 'Controls (employer)',
+          pwvsb: 'Monitors; central HR serves under a mandate',
+        },
         {
           area: 'FINANCE',
           label: 'Bank accounts, payments and accounts',
           company: 'Controls (own bank and SQL Account)',
           pwvsb: 'Monitors; Finance serves under a mandate',
         },
-        { area: 'PROCUREMENT', label: 'Buying and suppliers', company: 'Controls', pwvsb: 'Approves above the company limit under a mandate' },
+        {
+          area: 'PROCUREMENT',
+          label: 'Buying and suppliers',
+          company: 'Controls',
+          pwvsb: 'Approves above the company limit under a mandate',
+        },
         { area: 'CONTRACTS', label: 'Client contracts and tenders', company: 'Controls (signs)', pwvsb: 'Monitors' },
         { area: 'LICENSING', label: 'KDN licence and permits', company: 'Controls (licence holder)', pwvsb: 'Monitors' },
-        { area: 'ARMS', label: 'Firearms and the vault', company: 'Controls (permit holder)', pwvsb: 'Arms Control coordinates; CMS monitors' },
+        {
+          area: 'ARMS',
+          label: 'Firearms and the vault',
+          company: 'Controls (permit holder)',
+          pwvsb: 'Arms Control coordinates; CMS monitors',
+        },
         {
           area: 'CORPORATE',
           label: 'Board, shares and SSM filings',
@@ -1179,8 +1345,16 @@ export const RULES = {
       matrix: [
         { matter: 'Guard and officer salaries', approves: 'COO', source: 'Fauzan, 26 Oct 2026' },
         { matter: 'Staff payroll run (monthly)', approves: 'Chief of Staff approves, then the COO approves', source: 'Fauzan, 1 Nov 2026' },
-        { matter: 'Staff salary amounts (set yearly or on review)', approves: 'HR proposes, Chief of Staff or Deputy verifies, Vice Chairman consents', source: 'Fauzan, 1 Nov 2026' },
-        { matter: 'Office supplies, utilities and rent', approves: 'Company manager asks, Chief of Staff approves, COO final', source: 'Fauzan, 26 Oct 2026' },
+        {
+          matter: 'Staff salary amounts (set yearly or on review)',
+          approves: 'HR proposes, Chief of Staff or Deputy verifies, Vice Chairman consents',
+          source: 'Fauzan, 1 Nov 2026',
+        },
+        {
+          matter: 'Office supplies, utilities and rent',
+          approves: 'Company manager asks, Chief of Staff approves, COO final',
+          source: 'Fauzan, 26 Oct 2026',
+        },
         { matter: 'IT and electronic purchases', approves: 'IT Manager, then COO', source: 'Assumption, to confirm' },
         {
           matter: 'Operational and cleaning equipment purchases',
@@ -1188,18 +1362,28 @@ export const RULES = {
           source: 'Fauzan, 27 Oct 2026 (PUR-DOA)',
         },
         { matter: 'Guard and officer leave', approves: 'Operations Manager or above', source: 'Fauzan, 25 Oct 2026' },
-        { matter: 'Staff leave', approves: 'HR Administrator decides (Chief of Staff or Deputy if HR does not), Vice Chairman consents', source: 'Fauzan, 1 Nov 2026' },
-        { matter: 'Staff HR in every company', approves: 'HR department governs with full authority; each company monitors its own staff, view only', source: 'Fauzan, 1 Nov 2026' },
+        {
+          matter: 'Staff leave',
+          approves: 'HR Administrator decides (Chief of Staff or Deputy if HR does not), Vice Chairman consents',
+          source: 'Fauzan, 1 Nov 2026',
+        },
+        {
+          matter: 'Staff HR in every company',
+          approves: 'HR department governs with full authority; each company monitors its own staff, view only',
+          source: 'Fauzan, 1 Nov 2026',
+        },
         { matter: 'Memos to all staff / all guards', approves: 'Chief of Staff / COO', source: 'Fauzan, 26 Oct 2026' },
         {
           matter: 'Company SSM filings (annual return, accounts, change notices)',
-          approves: 'Head office Corporate Admin (Deputy Chief of Staff) records; the Chief of Staff and the company secretary monitor; each company views and supplies papers',
+          approves:
+            'Head office Corporate Admin (Deputy Chief of Staff) records; the Chief of Staff and the company secretary monitor; each company views and supplies papers',
           source: 'Fauzan, 1 Nov 2026',
         },
         { matter: 'Tender submission', approves: 'Preparer signs, then the company manager', source: 'Fauzan, 26 Oct 2026' },
         {
           matter: 'Corporate changes (directors, shares, bank signatories)',
-          approves: 'Company manager asks; the Deputy Chief of Staff approves for PWVSB with a reason and the signed clause; the Chief of Staff monitors; then the company board',
+          approves:
+            'Company manager asks; the Deputy Chief of Staff approves for PWVSB with a reason and the signed clause; the Chief of Staff monitors; then the company board',
           source: 'Fauzan, 24 Oct, 1 and 2 Nov 2026',
         },
         { matter: 'PWVSB credit default', approves: 'Credit officer and Finance Director (legal on first default)', source: 'V10' },
@@ -1225,7 +1409,12 @@ export const RULES = {
       /** Who handles a whistleblowing report, in order, skipping anyone named in it or the reporter (proposed). */
       whistleHandlers: ['u-audit', 'u-chair', 'u-vchair'],
       obligations: [
-        { stream: 'OSH', title: 'OSH coordinator appointed and named', basis: 'OSHA 1994 s.29A (5 or more employees), in force 1 Jun 2024', everyMonths: 12 },
+        {
+          stream: 'OSH',
+          title: 'OSH coordinator appointed and named',
+          basis: 'OSHA 1994 s.29A (5 or more employees), in force 1 Jun 2024',
+          everyMonths: 12,
+        },
         { stream: 'OSH', title: 'Risk assessment (HIRARC) reviewed for every site', basis: 'OSHA 1994 s.18B', everyMonths: 12 },
         {
           stream: 'OSH',
@@ -1234,9 +1423,24 @@ export const RULES = {
           everyMonths: 3,
         },
         { stream: 'ANTI_BRIBERY', title: 'Anti-bribery risk assessment', basis: 'MACC Act 2009 s.17A, TRUST principle R', everyMonths: 12 },
-        { stream: 'ANTI_BRIBERY', title: 'Anti-bribery training for managers and buyers', basis: 'MACC Act 2009 s.17A, TRUST principle T', everyMonths: 12 },
-        { stream: 'ANTI_BRIBERY', title: 'Gifts and hospitality register reviewed', basis: 'MACC Act 2009 s.17A, TRUST principle S', everyMonths: 3 },
-        { stream: 'TAX', title: 'PCB (MTD) paid by the 15th', basis: 'Income Tax (Deduction from Remuneration) Rules 1994', everyMonths: 1 },
+        {
+          stream: 'ANTI_BRIBERY',
+          title: 'Anti-bribery training for managers and buyers',
+          basis: 'MACC Act 2009 s.17A, TRUST principle T',
+          everyMonths: 12,
+        },
+        {
+          stream: 'ANTI_BRIBERY',
+          title: 'Gifts and hospitality register reviewed',
+          basis: 'MACC Act 2009 s.17A, TRUST principle S',
+          everyMonths: 3,
+        },
+        {
+          stream: 'TAX',
+          title: 'PCB (MTD) paid by the 15th',
+          basis: 'Income Tax (Deduction from Remuneration) Rules 1994',
+          everyMonths: 1,
+        },
         { stream: 'TAX', title: 'SST-02 return filed', basis: 'Service Tax Act 2018, two-monthly', everyMonths: 2 },
         { stream: 'TAX', title: 'Form E filed by 31 March', basis: 'Income Tax Act 1967 s.83', everyMonths: 12 },
         {
@@ -1245,7 +1449,12 @@ export const RULES = {
           basis: 'Employment Act 1955 s.81H (harassment complaints); company policy',
           everyMonths: 3,
         },
-        { stream: 'PRIVACY', title: 'Record of personal data processing reviewed', basis: 'PDPA 2010 as amended, in force 1 Jun 2025', everyMonths: 12 },
+        {
+          stream: 'PRIVACY',
+          title: 'Record of personal data processing reviewed',
+          basis: 'PDPA 2010 as amended, in force 1 Jun 2025',
+          everyMonths: 12,
+        },
         { stream: 'CONTINUITY', title: 'Backup restored in a test', basis: 'Group continuity policy (proposed)', everyMonths: 6 },
         { stream: 'INTERNAL_AUDIT', title: 'Internal audit plan approved by the board', basis: 'Group policy (V15)', everyMonths: 12 },
         { stream: 'SUPPLIER', title: 'Supplier due diligence reviewed', basis: 'MACC Act 2009 s.17A, TRUST principle U', everyMonths: 12 },
@@ -1282,7 +1491,7 @@ export const RULES = {
       legalSoonDays: 7,
     },
     'Law',
-    "V9 (24 Oct 2026) and Fauzan, 24 Oct 2026: every company keeps its own licensed secretary, filings and board; any change to a company's corporate structure needs PWVSB approval, citing the signed clause, before the board acts. Companies Act 2016: annual return within 30 days after the incorporation anniversary (s.68); a private company circulates its financial statements within 6 months of the year end (s.258) and lodges them within 30 days of circulating (s.259); changes of directors, secretary or beneficial owners notified within 14 days (s.58, s.236, s.60A). Only a licensed secretary lodges in MBRS. Prima never lodges, signs or files; a filing stays awaiting acknowledgement until the SSM receipt is recorded. Secretaries to confirm. Fauzan, 23 Nov 2026 (Director Office study, \"Do the gap\"): Prima opens each company's file, its annual return and financial statements 90 days ahead and its audit at each year end by itself; the audit is signed within 5 months of the year end (confirmed); the Chief of Staff stands in for the Deputy while the Deputy is on approved leave; the Deputy names a Chief of Staff office executive to record filing steps; the company secretary firm keys in lodgement and the SSM receipt, and the Deputy may key in on its behalf.",
+    'V9 (24 Oct 2026) and Fauzan, 24 Oct 2026: every company keeps its own licensed secretary, filings and board; any change to a company\'s corporate structure needs PWVSB approval, citing the signed clause, before the board acts. Companies Act 2016: annual return within 30 days after the incorporation anniversary (s.68); a private company circulates its financial statements within 6 months of the year end (s.258) and lodges them within 30 days of circulating (s.259); changes of directors, secretary or beneficial owners notified within 14 days (s.58, s.236, s.60A). Only a licensed secretary lodges in MBRS. Prima never lodges, signs or files; a filing stays awaiting acknowledgement until the SSM receipt is recorded. Secretaries to confirm. Fauzan, 23 Nov 2026 (Director Office study, "Do the gap"): Prima opens each company\'s file, its annual return and financial statements 90 days ahead and its audit at each year end by itself; the audit is signed within 5 months of the year end (confirmed); the Chief of Staff stands in for the Deputy while the Deputy is on approved leave; the Deputy names a Chief of Staff office executive to record filing steps; the company secretary firm keys in lodgement and the SSM receipt, and the Deputy may key in on its behalf.',
   ),
   branches: rule(
     'BRN-CONTROL',
@@ -1300,7 +1509,7 @@ export const RULES = {
     'FLOW-HANDOFFS',
     { contractChaseDays: 14, belowQuotePct: 1, seriousCaseDays: 30 },
     'Policy',
-    'Fauzan, 28 Nov 2026 (decision card "All 9 gaps", batch 2): a contract is started from the won tender or the accepted quotation and carries its price over; a contract below the approved monthly price (by more than 1%) needs the company manager\'s reason and the COO\'s confirmation before it goes live. A win or accepted quotation with no contract after 14 days is listed for the company manager and the COO. A serious incident (P1 or P2) in the last 30 days with no insurance decision is listed for the company desk: open the claim from the case, or say why there is none. Fauzan, 29 Nov 2026 (review finding): a serious case that is still unresolved stays listed after day 30 until that decision is recorded; only a resolved or closed case drops off after the 30 days. A client\'s loss claim is agreed, paid or credited, then recovered from the insurer or from the guard only with the guard\'s signed consent. Goods returned to a supplier hold the purchase from posting for payment until the replacement arrives or the credit note is recorded.',
+    "Fauzan, 28 Nov 2026 (decision card \"All 9 gaps\", batch 2): a contract is started from the won tender or the accepted quotation and carries its price over; a contract below the approved monthly price (by more than 1%) needs the company manager's reason and the COO's confirmation before it goes live. A win or accepted quotation with no contract after 14 days is listed for the company manager and the COO. A serious incident (P1 or P2) in the last 30 days with no insurance decision is listed for the company desk: open the claim from the case, or say why there is none. Fauzan, 29 Nov 2026 (review finding): a serious case that is still unresolved stays listed after day 30 until that decision is recorded; only a resolved or closed case drops off after the 30 days. A client's loss claim is agreed, paid or credited, then recovered from the insurer or from the guard only with the guard's signed consent. Goods returned to a supplier hold the purchase from posting for payment until the replacement arrives or the credit note is recorded.",
   ),
   webSessions: rule(
     'WEB-IDLE-LOCK',
@@ -1334,7 +1543,17 @@ export const RULES = {
   ),
   deploySizing: rule(
     'DEPLOY-SIZING',
-    { vehiclesPerGuardHour: 60, visitorsPerGuardHour: 40, camerasPerGuard: 32, walkMetresPerMin: 50, minutesPerPoint: 1, minOnSiteAtNight: 2, nightFrom: '22:00', nightTo: '06:00', supervisorFromOnDuty: 8 },
+    {
+      vehiclesPerGuardHour: 60,
+      visitorsPerGuardHour: 40,
+      camerasPerGuard: 32,
+      walkMetresPerMin: 50,
+      minutesPerPoint: 1,
+      minOnSiteAtNight: 2,
+      nightFrom: '22:00',
+      nightTo: '06:00',
+      supervisorFromOnDuty: 8,
+    },
     'Policy',
     'Fauzan, 1 Dec 2026 (on the Deployment proposal: "perhaps there also have parameters included in deployment guards, so client has realistic in deploy amount of guards"): each post can carry the premise\'s own parameters, and Prima works out how many guards the post needs on a shift and shows the client how. Proposed values: one guard checks about 60 vehicles an hour at a gate and about 40 visitors an hour at a lobby or pedestrian gate, one guard watches about 32 cameras live, a guard walks a patrol route at about 50 metres a minute and spends about 1 minute at each tour point, a patrol needs as many guards as it takes to finish each round before the next is due, a post marked two-person always has two, and at least 2 guards are on the premise on any shift that runs into 22:00 to 06:00 (no lone guard at night). Premise survey (decision card, 1 Dec 2026, recommended "Combine both"): the OM records the premise (gates open 24 hours or by day, busiest-hour vehicles and visitors, lobbies, cameras, patrol route and round interval, risk); Prima lists the posts the premise needs with the reason for each, sizes each with these values, gives a high-risk main gate and patrol two guards together, adds a shift supervisor from 8 guards on duty (proposed), and ticks whether the plan has the guards each shift needs. Day-only posts run on shifts starting 05:00 to 13:59. Planning only. Fauzan, 2 Dec 2026 (preset numbers, item 10, "Keep"): values confirmed; recheck after 3 months against real sites.',
   ),
@@ -1352,13 +1571,32 @@ export const RULES = {
   ),
   primaHomeGate: rule(
     'PRIMAHOME-GATE',
-    { keepYearsHome: 7, photoLinkMinutes: 10, maxCompanions: 20, maxPeople: 60, maxTimeAllowedMin: 1440, idMismatchReasons: ['id_face_mismatch', 'id_name_mismatch'] as string[], insideCheckNoteMax: 300 },
+    {
+      keepYearsHome: 7,
+      photoLinkMinutes: 10,
+      maxCompanions: 20,
+      maxPeople: 60,
+      maxTimeAllowedMin: 1440,
+      idMismatchReasons: ['id_face_mismatch', 'id_name_mismatch'] as string[],
+      insideCheckNoteMax: 300,
+    },
     'Unverified',
-    'Master Plan V3 Part 4.1 and 4.8 items 3 to 8; DEC-035, DEC-036, DEC-041; docs/prima-home/03-gate-record-changes.md: at a Prima Home site the gate record keeps the unit, pass and household answer, everyone in the vehicle, refused visitors and the patrol\'s still-inside check. Gate records there are kept 7 years until the PDPA officer or the Chief of Staff sets the site inside SITE-GATE\'s 2 to 7 years (L-013: one period for both systems is still open). Prima Home sees a face photo only through a signed link valid 10 minutes. Companion and people limits are proposals.',
+    "Master Plan V3 Part 4.1 and 4.8 items 3 to 8; DEC-035, DEC-036, DEC-041; docs/prima-home/03-gate-record-changes.md: at a Prima Home site the gate record keeps the unit, pass and household answer, everyone in the vehicle, refused visitors and the patrol's still-inside check. Gate records there are kept 7 years until the PDPA officer or the Chief of Staff sets the site inside SITE-GATE's 2 to 7 years (L-013: one period for both systems is still open). Prima Home sees a face photo only through a signed link valid 10 minutes. Companion and people limits are proposals.",
   ),
   homeGate: rule(
     'HOME-GATE',
-    { walkinExpiryMin: 3, askCallAfterSec: 60, codeTriesPerMin: 5, riderMinutes: 20, cutOffHour: 23, unsureAfterHours: 12, clockSkewMin: 5, spotCheckSample: 20, syncPassDays: 2, pushWithinSec: 10 },
+    {
+      walkinExpiryMin: 3,
+      askCallAfterSec: 60,
+      codeTriesPerMin: 5,
+      riderMinutes: 20,
+      cutOffHour: 23,
+      unsureAfterHours: 12,
+      clockSkewMin: 5,
+      spotCheckSample: 20,
+      syncPassDays: 2,
+      pushWithinSec: 10,
+    },
     'Unverified',
     'Master Plan V3 Part 4.5 and 4.8; workflows W2.1 to W2.20; docs/prima-home/04-gate-screens.md: a walk-in waits 3 minutes for the household, the guard is offered the masked call after 60 seconds, typed codes are limited to 5 tries a minute per device, riders get 20 minutes inside, the still-inside list goes to the patrol at 23:00, a device offline more than 12 hours or with its clock more than 5 minutes off checks passes with the resident, and the OM checks a random 20 entries a week. All proposals; each site may set its own walk-in wait, rider time and cut-off hour.',
   ),
@@ -1378,13 +1616,13 @@ export const RULES = {
     'HOME-ESTATE',
     { keepMonths: 12, rollCallMarkMax: 2000, foodNoteMax: 200, lostPhotoNeeded: true, parkingPhotoNeeded: true },
     'Unverified',
-    'Prima Home link additions 15 to 22 (Build 2: H4, C5, C7, D8, B19, E-lost and found, M9): the guard\'s estate steps are kept 12 months; a found item and a wrongly parked car need a photo; a fire roll call takes at most 2,000 unit marks. The extra jobs are only those the OM agreed and Prima Home lists in units.roll guardDuties. All proposals.',
+    "Prima Home link additions 15 to 22 (Build 2: H4, C5, C7, D8, B19, E-lost and found, M9): the guard's estate steps are kept 12 months; a found item and a wrongly parked car need a photo; a fire roll call takes at most 2,000 unit marks. The extra jobs are only those the OM agreed and Prima Home lists in units.roll guardDuties. All proposals.",
   ),
   homeCare: rule(
     'HOME-CARE',
     { watchPhotoNeeded: true, taskTextMax: 500, faceCheckWithinMin: 60, cmsEventDays: 7, hardwareDownMin: 10 },
     'Unverified',
-    'Prima Home link additions 25 to 30 (Build 4: D10 to D13, K6, B11, B22, B30, B31, K12, N11): a holiday watch pass needs a photo; a guard\'s note on a task is at most 500 characters; the guard\'s face check is sent within 60 minutes of the entry; acknowledged CMS alarms of the last 7 days are sent as cms.event where the OM switched it on; a device not heard from for 10 minutes shows offline in hardware.status. Tasks, children and face checks only where the OM agreed the job or Prima Home switched the route on. All proposals.',
+    "Prima Home link additions 25 to 30 (Build 4: D10 to D13, K6, B11, B22, B30, B31, K12, N11): a holiday watch pass needs a photo; a guard's note on a task is at most 500 characters; the guard's face check is sent within 60 minutes of the entry; acknowledged CMS alarms of the last 7 days are sent as cms.event where the OM switched it on; a device not heard from for 10 minutes shows offline in hardware.status. Tasks, children and face checks only where the OM agreed the job or Prima Home switched the route on. All proposals.",
   ),
   cmsClips: rule(
     'CMS-CLIPS',
@@ -1431,7 +1669,20 @@ export const RULES = {
   archiveKeep: rule(
     'ARCHIVE-KEEP',
     {
-      years: { finance: 7, clients: 7, tenders: 7, licences: 7, staff: 7, pay: 7, company: null, insurance: 7, assets: 7, operations: 7, letters: 7, other: 7 } as Record<string, number | null>,
+      years: {
+        finance: 7,
+        clients: 7,
+        tenders: 7,
+        licences: 7,
+        staff: 7,
+        pay: 7,
+        company: null,
+        insurance: 7,
+        assets: 7,
+        operations: 7,
+        letters: 7,
+        other: 7,
+      } as Record<string, number | null>,
       minYears: 1,
       maxYears: 30,
     },
@@ -1440,7 +1691,15 @@ export const RULES = {
   ),
   fiveGaps: rule(
     'FIVE-GAPS',
-    { actingMaxDays: 30, actingAheadDays: 60, splitWindowDays: 14, keyOutWarnDays: 30, lostHoldDays: 90, mandatoryMinDays: 3, mandatoryMaxDays: 15 },
+    {
+      actingMaxDays: 30,
+      actingAheadDays: 60,
+      splitWindowDays: 14,
+      keyOutWarnDays: 30,
+      lostHoldDays: 90,
+      mandatoryMinDays: 3,
+      mandatoryMaxDays: 15,
+    },
     'Policy',
     'Fauzan, 29 Nov 2026 (the five gaps left after the flow gaps): 1. "Yes do that head can delegate his acting": a company head or a department head names who acts for them while away, for up to 30 days at a time; for those dates the acting person holds the head\'s approvals (never their own work, and every step names who took it). Group leaders keep using the delegation register. 2. "All purchases need approval. Then we set limit along the way": every purchase keeps its approvers; within the CEO\'s purchase limit the COO approves alone, and purchases split to stay under that limit (same company and same supplier or item within 14 days) go to the full chain. 3. "Let cos set it": the Chief of Staff sets which staff in money posts take mandatory leave each year and how many days in a row. 4. "Yes": a keys register (who holds each site or office key; keys out over 30 days are listed). 5. "Yes": lost and found, logged with a photo and handed back against a signature; items held over 90 days are listed.',
   ),
@@ -1452,9 +1711,16 @@ export const RULES = {
   ),
   financeSqlPosting: rule(
     'FIN-SQLPOST',
-    { senderEveryMinutes: 5, retryMinutes: [5, 15, 60, 240, 1440], checkAt: '06:00', stuckWorkingDays: 1, exceptionCheckWorkingDays: 3, connectorAnswerMinutes: 10 },
+    {
+      senderEveryMinutes: 5,
+      retryMinutes: [5, 15, 60, 240, 1440],
+      checkAt: '06:00',
+      stuckWorkingDays: 1,
+      exceptionCheckWorkingDays: 3,
+      connectorAnswerMinutes: 10,
+    },
     'Policy',
-    'Fauzan, 13 Nov 2026 (Build 1): SQL Account stays the books; Prima posts approved, finished records into the right company\'s own SQL Account book through the vendor API only, never its tables. One installation, a separate book per company. A posting job is written in the same transaction that finishes the record; it waits, with its reason, until posting is switched on (SQL_POSTING_ENABLED, then the company, then the document type, each by the Finance Director or the CEO with a reason), the company\'s SQL Account set-up is confirmed with API = yes and every code it needs is entered and checked by a second person. Sender every 5 minutes, oldest first, one company at a time; a network error is retried after 5, 15, 60 and 240 minutes and the next day, then a person looks; a timeout after sending is looked up by our reference, never sent again. Daily check at 06:00: each posted document is read back and compared; jobs not posted after 1 working day, finished records with no job and records changed after posting are listed. Each exception is explained by Finance and checked by someone else; unchecked after 3 working days it shows on the Finance Director\'s home and holds the month-end close. Not posted in Build 1: client invoices (raised in SQL Account), guard and staff payroll, intercompany and other journals. Keys live only in Azure Key Vault. Fauzan, 29 Nov 2026 ("Can we tunnel to on premise server that host the sql?"): SQL Account\'s API runs on the office PC, so a Prima connector on that PC collects the work over an outbound link (no port opened on the office router); a job it does not answer within 10 minutes is looked up, never posted again (the 10 minutes is a proposal).',
+    "Fauzan, 13 Nov 2026 (Build 1): SQL Account stays the books; Prima posts approved, finished records into the right company's own SQL Account book through the vendor API only, never its tables. One installation, a separate book per company. A posting job is written in the same transaction that finishes the record; it waits, with its reason, until posting is switched on (SQL_POSTING_ENABLED, then the company, then the document type, each by the Finance Director or the CEO with a reason), the company's SQL Account set-up is confirmed with API = yes and every code it needs is entered and checked by a second person. Sender every 5 minutes, oldest first, one company at a time; a network error is retried after 5, 15, 60 and 240 minutes and the next day, then a person looks; a timeout after sending is looked up by our reference, never sent again. Daily check at 06:00: each posted document is read back and compared; jobs not posted after 1 working day, finished records with no job and records changed after posting are listed. Each exception is explained by Finance and checked by someone else; unchecked after 3 working days it shows on the Finance Director's home and holds the month-end close. Not posted in Build 1: client invoices (raised in SQL Account), guard and staff payroll, intercompany and other journals. Keys live only in Azure Key Vault. Fauzan, 29 Nov 2026 (\"Can we tunnel to on premise server that host the sql?\"): SQL Account's API runs on the office PC, so a Prima connector on that PC collects the work over an outbound link (no port opened on the office router); a job it does not answer within 10 minutes is looked up, never posted again (the 10 minutes is a proposal).",
   ),
   jaGroupApp: rule(
     'SYS-JA-OWNS',
@@ -1632,7 +1898,12 @@ export const RULES = {
       { id: 'FIRST_AID', name: 'First aid and CPR', by: 'Company in-house or approved provider', needs: 'Any guard' },
       { id: 'FIRE', name: 'Fire safety and emergency response', by: 'Company in-house or approved provider', needs: 'Any guard' },
       { id: 'CCTV', name: 'CCTV and control room operator', by: 'Company in-house', needs: 'Valid CSG' },
-      { id: 'SUPERVISOR', name: 'Supervisor course', by: 'Company in-house', needs: '2 years of service, valid CSG, no warning in 12 months' },
+      {
+        id: 'SUPERVISOR',
+        name: 'Supervisor course',
+        by: 'Company in-house',
+        needs: '2 years of service, valid CSG, no warning in 12 months',
+      },
       {
         id: 'ARMED',
         name: 'Armed guard (firearm handling, then police permit)',
@@ -1701,7 +1972,17 @@ export const RULES = {
   ),
   siteGate: rule(
     'SITE-GATE',
-    { keepYears: 7, keepYearsMin: 2, keepYearsMax: 7, shownIdChars: 4, postLogMaxChars: 1000, insideAlertHours: 12, sentLaterMin: 10, offlineMaxDays: 7, paperPagesMax: 10 },
+    {
+      keepYears: 7,
+      keepYearsMin: 2,
+      keepYearsMax: 7,
+      shownIdChars: 4,
+      postLogMaxChars: 1000,
+      insideAlertHours: 12,
+      sentLaterMin: 10,
+      offlineMaxDays: 7,
+      paperPagesMax: 10,
+    },
     'Policy',
     'Fauzan, 6 Nov 2026: the shared site device is the one-stop guard duty device: post log, visitor log with evidence, vehicle plates against the site list. Police require the full details of people coming in and out kept for 2 to 7 years, so the full ID number, the IC picture and written in/out book pages are kept, sealed on the device for the in-house server only (screens show the last 4 characters). Kept 7 years here, the top of the police range, until the PDPA officer and counsel set it within 2 to 7. With no internet the device keeps entries encrypted and sends them when the signal returns (up to 7 days, proposed). Visitors need a notice at the gate. Approved by Fauzan, 11 Nov 2026 (round 3, G9). One visitor ID rule with Prima Home (Fauzan, 5 Dec 2026, decision card "Number and card photo, as today"; Prima Home DEC-035 and DEC-036): an ID (MyKad, driving licence or passport) is recorded with its number; the full number and the card picture stay sealed for the in-house server and screens show the last 4 characters. Neither app sends a full ID number or an ID picture to the other. The 2025 National Registration Department statement on MyKad at the gate is still a question for counsel; the site switch stays with the OM.',
   ),
@@ -1715,11 +1996,19 @@ export const RULES = {
     'SITE-TASK',
     { maxActivePerSite: 40, titleMax: 120, detailMax: 600, boardDays: 7, needsAnswerMax: 600 },
     'Policy',
-    'Fauzan, 6 Nov 2026: the OM discusses with the client what the site needs and what can be done, then sets tasks for the patrolling officer, the officer or the guard; the shared device shows the tasks due today. A higher rank may do a lower rank\'s task. A task not done by the end of its day shows as missed to the OM. Limits are proposals.',
+    "Fauzan, 6 Nov 2026: the OM discusses with the client what the site needs and what can be done, then sets tasks for the patrolling officer, the officer or the guard; the shared device shows the tasks due today. A higher rank may do a lower rank's task. A task not done by the end of its day shows as missed to the OM. Limits are proposals.",
   ),
   clientCodes: rule(
     'CLIENT-CODE',
-    { selfAuditEveryMonths: 12, selfAuditRemindDays: [60, 30, 7], hoursLookbackDays: 14, inspectionFixDays: 14, maxRequirements: 120, maxFormItems: 40, maxRooms: 30 },
+    {
+      selfAuditEveryMonths: 12,
+      selfAuditRemindDays: [60, 30, 7],
+      hoursLookbackDays: 14,
+      inspectionFixDays: 14,
+      maxRequirements: 120,
+      maxFormItems: 40,
+      maxRooms: 30,
+    },
     'Policy',
     "Fauzan, 6 Nov 2026, after the IKEA IWAY audit of Sasa: a client's code of conduct checklist is kept on the site's client needs page and done by the OM or ACT, because not every client needs one. Working-hours and break checks, and the site and hostel inspection forms, apply only where the client's code asks for them, with the items the client asks for. Every company does its own self-audit every year, for the company, a site or everything, with reminders. Reminders at 60, 30 and 7 days, a 14-day fix target for inspection items and the 14-day hours look-back are proposals.",
   ),
@@ -1727,7 +2016,7 @@ export const RULES = {
     'RBA-READY',
     { traceSampleSize: 20, traceToleranceHours: 4, normalHoursPerDay: 8, grievanceOverdueDays: 30, maxCommittee: 6 },
     'Policy',
-    "Fauzan, 8 Nov 2026 (\"Yes\" to the RBA build order after the RBA Code of Conduct v8.0 readiness checklist): RBA is a client code beside IWAY, with green, yellow, orange and red grades, and red items go to ACT, the Chief of Staff and the COO the same day. ACT traces a sample of about 20 workers a month, foreign workers first, from roster to clock to overtime to pay to bank, and settles every mismatch. Each foreign worker has one master file in the nine RBA folders. Staff sign an ethics declaration once, on entering service. The discipline appeal step itself is HR-APPEAL (IWAY, PR #131). No fee, deposit, fine or penalty for leaving is taken from pay. Fauzan, 7 Nov 2026: the RBA committee is the Operations Director and a few company heads, chosen by the Chief of Staff every year. Fauzan, 8 Nov 2026 (\"Policy yes proceed\"): the 20-worker sample, 4-hour tolerance, 8-hour normal day and 30-day grievance target are approved; staff sign the ethics declaration once on entering service, and the committee has at most 6 members.",
+    'Fauzan, 8 Nov 2026 ("Yes" to the RBA build order after the RBA Code of Conduct v8.0 readiness checklist): RBA is a client code beside IWAY, with green, yellow, orange and red grades, and red items go to ACT, the Chief of Staff and the COO the same day. ACT traces a sample of about 20 workers a month, foreign workers first, from roster to clock to overtime to pay to bank, and settles every mismatch. Each foreign worker has one master file in the nine RBA folders. Staff sign an ethics declaration once, on entering service. The discipline appeal step itself is HR-APPEAL (IWAY, PR #131). No fee, deposit, fine or penalty for leaving is taken from pay. Fauzan, 7 Nov 2026: the RBA committee is the Operations Director and a few company heads, chosen by the Chief of Staff every year. Fauzan, 8 Nov 2026 ("Policy yes proceed"): the 20-worker sample, 4-hour tolerance, 8-hour normal day and 30-day grievance target are approved; staff sign the ethics declaration once on entering service, and the committee has at most 6 members.',
   ),
   siteDispatch: rule(
     'CMS-DISPATCH',
@@ -1835,7 +2124,12 @@ export const RULES = {
     'Policy',
     'Most policies say notify the insurer as soon as possible. Proposed: 30 days from the incident at the latest. Check each policy wording. Fauzan, 11 Nov 2026: confirmed, 30 days.',
   ),
-  insuranceClaimAgeDays: rule('INS-CLAIM-AGE', 90, 'Policy', 'Proposed: a claim still open 90 days after notice is chased with the insurer or broker.'),
+  insuranceClaimAgeDays: rule(
+    'INS-CLAIM-AGE',
+    90,
+    'Policy',
+    'Proposed: a claim still open 90 days after notice is chased with the insurer or broker.',
+  ),
   guaranteeLeadDays: rule(
     'INS-GUARANTEE',
     60,
@@ -1847,9 +2141,17 @@ export const RULES = {
     [
       { kind: 'PUBLIC_LIABILITY', when: 'all', why: 'Client contracts and tenders ask for it (COM-TENDER-ELIGIBLE)' },
       { kind: 'GROUP_PERSONAL_ACCIDENT', when: 'all', why: 'Proposed group policy for every guard' },
-      { kind: 'PROFESSIONAL_INDEMNITY', when: 'all', why: 'KDN renewal checklist 2027 item 3.6 (Fauzan, 14 Nov 2026: required cover for every company)' },
+      {
+        kind: 'PROFESSIONAL_INDEMNITY',
+        when: 'all',
+        why: 'KDN renewal checklist 2027 item 3.6 (Fauzan, 14 Nov 2026: required cover for every company)',
+      },
       { kind: 'FIDELITY_GUARANTEE', when: 'all', why: 'Proposed: covers theft by staff at client sites' },
-      { kind: 'FW_HOSPITALISATION', when: 'foreign', why: 'Foreign worker hospitalisation cover (SPIKPA) is needed for the work permit; to confirm' },
+      {
+        kind: 'FW_HOSPITALISATION',
+        when: 'foreign',
+        why: 'Foreign worker hospitalisation cover (SPIKPA) is needed for the work permit; to confirm',
+      },
       { kind: 'ARMED_SERVICE', when: 'armed', why: 'Armed-service liability, asked for in client arms agreements (V14)' },
       { kind: 'CASH_IN_TRANSIT', when: 'cit', why: 'Cash-in-transit cover for CIT, CDM and vault jobs' },
     ],
@@ -1935,15 +2237,29 @@ export const RULES = {
   ),
   financePayments: rule(
     'FIN-PAY',
-    { ceoNoticeFrom: 200_000, approvalExpiryDays: 30, cooSubjects: ['operations', 'it', 'fwm', 'inventory', 'transport', 'goodwill'] as string[], maxAmount: 50_000_000, maxEvidence: 10, reasonMin: 10, bankPackByDay: 10, paymentPackByDay: 15 },
+    {
+      ceoNoticeFrom: 200_000,
+      approvalExpiryDays: 30,
+      cooSubjects: ['operations', 'it', 'fwm', 'inventory', 'transport', 'goodwill'] as string[],
+      maxAmount: 50_000_000,
+      maxEvidence: 10,
+      reasonMin: 10,
+      bankPackByDay: 10,
+      paymentPackByDay: 15,
+    },
     'Policy',
     "Finance Phase 2 (Fauzan, 31 Oct 2026: Phase 2 is Finance, after the IT pilot). Policy (Fauzan): every approval gives at least a comment; the CEO has full authority alongside the Finance Director; SQL Account stays the books. Phase 2 gate (CEO roadmap, 28 Oct 2026): one user may not both authorise and pay a transaction. In Prima a payment is prepared with its SQL Account document and evidence, reviewed by someone else in the team (deputy or leader), approved by someone who neither prepared nor reviewed it, and released in the bank portal by someone who did not approve it, who records the bank's reference. A month-end close is approved by the Finance Director or the CEO only when SQL Account is closed, every bank account is reconciled with its report attached, FS-01, FS-02 and FS-06 are RM0.00 and every other exception is explained (V6). DECIDED (Fauzan, 1 Nov 2026): approval is by subject matter and only the Finance Director, the CEO and the COO approve anything; Finance payments are approved by the Finance Director or the CEO at any amount (team leaders and deputies review, never approve); payments for the departments the COO directly monitors (Operations, IT, Foreign Worker Management, Procurement & Inventory, Transport, Goodwill Empire; Fauzan 27 and 31 Oct 2026) are approved by the COO or the CEO, not the Finance Director; Finance still prepares, reviews and releases them; the CEO is also reminded of payments of RM500,000 or more. DECIDED (Fauzan, 1 Nov 2026): an approved payment not released within 30 days goes back for a fresh approval; the Finance Director sets this and the other Finance timings and thresholds in Prima. PROPOSED: the bank pack is due by the 10th and the payment pack by the 15th. Fauzan, 11 Nov 2026: the CEO is told of payments from RM200,000 (was RM500,000); the rest as is; the Finance Director can change the figure in the Finance settings.",
   ),
   financeRequestKinds: rule(
     'FIN-REQUEST-KINDS',
-    { ceoOnlyKinds: ['jv_expense'] as string[], cooKinds: ['loan_disbursement', 'hostel_transit'] as string[], odKinds: ['hostel_transit'] as string[], maxDetails: 6 },
+    {
+      ceoOnlyKinds: ['jv_expense'] as string[],
+      cooKinds: ['loan_disbursement', 'hostel_transit'] as string[],
+      odKinds: ['hostel_transit'] as string[],
+      maxDetails: 6,
+    },
     'Policy',
-    "Fauzan, 28 Nov 2026 (\"Settle the gap\"): the payment approvals HR runs today in Microsoft Teams Approvals (Nurshahirah's notebook \"APPROVAL APP TEMPLATE\", sections Finance, FWM, Goodwill, HR Admin, HR related finance, JV or Loan, Logistic and Sasa Teams, memos dated 31 Jul to 27 Nov 2026) become request types on Prima's Payment requests. Each type fixes which department it belongs to (so the existing chain applies: department head, Finance checks the calculation, then the COO or the CEO, or the Finance Director or the CEO for Finance) and asks its own fields. Types: guard pay (emolumen pengawal keselamatan, Goodwill for government or Operations for private sites), cleaner pay (emolumen pekerja pembersihan, Goodwill), operations fuel (tuntutan perbelanjaan bahan api operasi), state or private operations claims (tuntutan operasi negeri, private sector operational claim), company vehicle servicing (Logistic / Transport), asset maintenance, insurance and bond (HQ, Finance), hostel transit refunds (FWM; template titled \"APPROVER FWM, EN AZRI, EN FAUZAN\"), and joint venture project expenses and loan disbursements, which the CEO alone approves (templates titled \"SOLELY FAUZAN AS APPROVER\"). UNVERIFIED: built from the template titles only; the notebook pages (form fields and exact approver steps) could not be opened yet. Confirm each type's fields and approvers against HR's pages before switching any of them on. Prima does not work out guard or cleaner pay (guard pay stays in JA and trial-only); the request carries the amount and its working for Finance to check. DECIDED (Fauzan, 28 Nov 2026): HQ payments are submitted by the company head (\"Company head\"), as Prima does for every payment request; Fauzan, 29 Nov 2026 (\"Company leader or the person needed\"): the company head may also name the people a payment needs to submit for that company, each with a reason, and remove them; hostel transit refunds go to the FWM Manager, then the Operations Director (\"Azri is the operation director\"), then Finance checks the calculation, and only the CEO gives the final approval (the template's FWM, En Azri, En Fauzan). Fauzan, 2 Dec 2026 (preset numbers, item 2: \"Jv expense keep. Loan and hostel goes to coo.\"): JV project expenses stay with the CEO alone; loan disbursements and hostel transit refunds get their final approval from the COO (the CEO can still approve).",
+    'Fauzan, 28 Nov 2026 ("Settle the gap"): the payment approvals HR runs today in Microsoft Teams Approvals (Nurshahirah\'s notebook "APPROVAL APP TEMPLATE", sections Finance, FWM, Goodwill, HR Admin, HR related finance, JV or Loan, Logistic and Sasa Teams, memos dated 31 Jul to 27 Nov 2026) become request types on Prima\'s Payment requests. Each type fixes which department it belongs to (so the existing chain applies: department head, Finance checks the calculation, then the COO or the CEO, or the Finance Director or the CEO for Finance) and asks its own fields. Types: guard pay (emolumen pengawal keselamatan, Goodwill for government or Operations for private sites), cleaner pay (emolumen pekerja pembersihan, Goodwill), operations fuel (tuntutan perbelanjaan bahan api operasi), state or private operations claims (tuntutan operasi negeri, private sector operational claim), company vehicle servicing (Logistic / Transport), asset maintenance, insurance and bond (HQ, Finance), hostel transit refunds (FWM; template titled "APPROVER FWM, EN AZRI, EN FAUZAN"), and joint venture project expenses and loan disbursements, which the CEO alone approves (templates titled "SOLELY FAUZAN AS APPROVER"). UNVERIFIED: built from the template titles only; the notebook pages (form fields and exact approver steps) could not be opened yet. Confirm each type\'s fields and approvers against HR\'s pages before switching any of them on. Prima does not work out guard or cleaner pay (guard pay stays in JA and trial-only); the request carries the amount and its working for Finance to check. DECIDED (Fauzan, 28 Nov 2026): HQ payments are submitted by the company head ("Company head"), as Prima does for every payment request; Fauzan, 29 Nov 2026 ("Company leader or the person needed"): the company head may also name the people a payment needs to submit for that company, each with a reason, and remove them; hostel transit refunds go to the FWM Manager, then the Operations Director ("Azri is the operation director"), then Finance checks the calculation, and only the CEO gives the final approval (the template\'s FWM, En Azri, En Fauzan). Fauzan, 2 Dec 2026 (preset numbers, item 2: "Jv expense keep. Loan and hostel goes to coo."): JV project expenses stay with the CEO alone; loan disbursements and hostel transit refunds get their final approval from the COO (the CEO can still approve).',
   ),
   financeSst: rule(
     'FIN-SST',
@@ -2117,7 +2433,7 @@ export const RULES = {
       },
     },
     'Policy',
-    "Model 4B v2.0 (25 Nov 2026) lists these as proposed policy settings for the CEO to confirm before live launch: retained-margin floor, 15% employer reserve (planning only), 12 service-month marketing credit, KPI 80/100. Fauzan, 28 Nov 2026 (\"Make sure the system automatically calculate all the amount\"; chose \"Fix 1-5, rounding, automate\"): Prima proposes the site KPI from its own records (coverage from clocked against contracted hours, client service from the share of the month's complaints resolved, retention from whether a renewal is open when the contract ends within 90 days, collection support from the client's overdue days, full at 30 days or less and none from 90, cost control from net margin against the FD's target); patrols come from the JA Group app, so the COO enters that part. The COO confirms or changes the proposal with a reason. The 30, 90 and 90 days are proposals to confirm. Cost-bloating controls (Fauzan, 28 Nov 2026, decision card \"Build all six\"): cost spikes against the site's own months and similar sites hold the award until cleared with a reason, one-off costs over RM2,000 spread over 12 months, OM fuel against other OMs, a purchase order for site purchases, ACT checks every flagged site and 5% of the rest, and an award resting on bloated cost is recovered from the OM's later awards (never salary) with no award on that site for 3 months; the 20%, RM500, RM2,000, 12, RM300, 5% and 3 months are proposals, and recovery wording needs counsel before any payout. Fauzan, 28 Nov 2026: \"Sst is 8% from billing in Malaysia\": an SST-registered company's invoice is taken as including 8% SST. Fauzan, 28 Nov 2026 (\"So what flaw of our plan?. Do research is this the best way to improve profitability. Find any way anyone can try to fools the system\"; chose \"All 7 incl. improvement\"): no award under 95% face-verified coverage; held while more than 10% of hours are off the roster, guard pay is still estimated, cash payroll awaits evidence, a guard is past the first-year CSG deadline, required insurance is not in force, or the client's monthly slip is missing; a shared contract or invoice is split by each site's contracted posts; a closed month whose live net profit falls by more than RM1 is held and worked on the lower figure; close from the 10th of the next month; KPI cost control = hours clocked over the contract (full at 2% or less, none from 10%); a patrol score needs the JA patrol report reference; a duty weights change holds the award until someone else clears it; gates and rate over a rolling 3 months, the rate on a straight line between the tiers; the pool is the rate on net profit above the site's own baseline margin (its last 12 closed months, at least 3, never under the 10% gate). The 95%, 10%, 2%, 10%, 3, 12, 3, 10th, RM1 and 180 days are proposals. Fauzan, 28 Nov 2026 (register F3/G11): \"Minimum is csg. Arm handling and csg for arm guard\": every guard needs CSG; on an armed site each guard also needs a firearm permit in force and arms handling (range practice) not yet due, or the award is held. Fauzan, 2 Dec 2026 (preset numbers, item 3: \"Keep but need ceo approval every month before payment to proceed\"): the values above stand, and each month the CEO approves the month's awards (Site profit, Team award) before any is paid; until then every award of the month is held.",
+    'Model 4B v2.0 (25 Nov 2026) lists these as proposed policy settings for the CEO to confirm before live launch: retained-margin floor, 15% employer reserve (planning only), 12 service-month marketing credit, KPI 80/100. Fauzan, 28 Nov 2026 ("Make sure the system automatically calculate all the amount"; chose "Fix 1-5, rounding, automate"): Prima proposes the site KPI from its own records (coverage from clocked against contracted hours, client service from the share of the month\'s complaints resolved, retention from whether a renewal is open when the contract ends within 90 days, collection support from the client\'s overdue days, full at 30 days or less and none from 90, cost control from net margin against the FD\'s target); patrols come from the JA Group app, so the COO enters that part. The COO confirms or changes the proposal with a reason. The 30, 90 and 90 days are proposals to confirm. Cost-bloating controls (Fauzan, 28 Nov 2026, decision card "Build all six"): cost spikes against the site\'s own months and similar sites hold the award until cleared with a reason, one-off costs over RM2,000 spread over 12 months, OM fuel against other OMs, a purchase order for site purchases, ACT checks every flagged site and 5% of the rest, and an award resting on bloated cost is recovered from the OM\'s later awards (never salary) with no award on that site for 3 months; the 20%, RM500, RM2,000, 12, RM300, 5% and 3 months are proposals, and recovery wording needs counsel before any payout. Fauzan, 28 Nov 2026: "Sst is 8% from billing in Malaysia": an SST-registered company\'s invoice is taken as including 8% SST. Fauzan, 28 Nov 2026 ("So what flaw of our plan?. Do research is this the best way to improve profitability. Find any way anyone can try to fools the system"; chose "All 7 incl. improvement"): no award under 95% face-verified coverage; held while more than 10% of hours are off the roster, guard pay is still estimated, cash payroll awaits evidence, a guard is past the first-year CSG deadline, required insurance is not in force, or the client\'s monthly slip is missing; a shared contract or invoice is split by each site\'s contracted posts; a closed month whose live net profit falls by more than RM1 is held and worked on the lower figure; close from the 10th of the next month; KPI cost control = hours clocked over the contract (full at 2% or less, none from 10%); a patrol score needs the JA patrol report reference; a duty weights change holds the award until someone else clears it; gates and rate over a rolling 3 months, the rate on a straight line between the tiers; the pool is the rate on net profit above the site\'s own baseline margin (its last 12 closed months, at least 3, never under the 10% gate). The 95%, 10%, 2%, 10%, 3, 12, 3, 10th, RM1 and 180 days are proposals. Fauzan, 28 Nov 2026 (register F3/G11): "Minimum is csg. Arm handling and csg for arm guard": every guard needs CSG; on an armed site each guard also needs a firearm permit in force and arms handling (range practice) not yet due, or the award is held. Fauzan, 2 Dec 2026 (preset numbers, item 3: "Keep but need ceo approval every month before payment to proceed"): the values above stand, and each month the CEO approves the month\'s awards (Site profit, Team award) before any is paid; until then every award of the month is held.',
   ),
   financeMoneyIn: rule(
     'FIN-MONEYIN',
@@ -2132,7 +2448,7 @@ export const RULES = {
       unidentifiedDays: 7,
     },
     'Policy',
-    'Fauzan, 2 Nov 2026: yes to the Finance suggestions doc: every contract\'s monthly billing must have its invoice in SQL Account and a missing one is named at the close (1); a government claims tracker with the date submitted, reference, expected payment date and follow-up (2); and money in with no invoice goes to an unidentified list, to be allocated within 7 days (5). The 14-day government payment term (Treasury practice), the 14-day follow-up and the 1% billing difference are PROPOSALS for the Finance Director to confirm. Fauzan, 11 Nov 2026: confirmed; government usually pays late, so a late government claim is shown on the government claims tracker and is not raised as a red alarm on its own.',
+    "Fauzan, 2 Nov 2026: yes to the Finance suggestions doc: every contract's monthly billing must have its invoice in SQL Account and a missing one is named at the close (1); a government claims tracker with the date submitted, reference, expected payment date and follow-up (2); and money in with no invoice goes to an unidentified list, to be allocated within 7 days (5). The 14-day government payment term (Treasury practice), the 14-day follow-up and the 1% billing difference are PROPOSALS for the Finance Director to confirm. Fauzan, 11 Nov 2026: confirmed; government usually pays late, so a late government claim is shown on the government claims tracker and is not raised as a red alarm on its own.",
   ),
   financeWht: rule(
     'FIN-WHT',
@@ -2176,7 +2492,7 @@ export const RULES = {
       dueDays: 30,
     },
     'Policy',
-    "Fauzan, 2 Nov 2026: yes to suggestion 11 (quarterly supplier statement check for the biggest suppliers). Top 10 and 30 days are PROPOSALS for the Finance Director. Fauzan, 11 Nov 2026: confirmed.",
+    'Fauzan, 2 Nov 2026: yes to suggestion 11 (quarterly supplier statement check for the biggest suppliers). Top 10 and 30 days are PROPOSALS for the Finance Director. Fauzan, 11 Nov 2026: confirmed.',
   ),
   financeCredit: rule(
     'FIN-CREDIT',
@@ -2187,7 +2503,7 @@ export const RULES = {
       balanceStaleDays: 35,
     },
     'Policy',
-    "Fauzan, 2 Nov 2026: yes to suggestion 4 (credit limit per private client; warn Operations before adding posts for a client over its limit or over 90 days). Limits are set by the Finance Director or the CEO with a reason (Fauzan, 2 Nov 2026); Prima warns and Operations may still add the post with a reason that Finance sees. The 35 days is a PROPOSAL for the FD. Fauzan, 11 Nov 2026: confirmed.",
+    'Fauzan, 2 Nov 2026: yes to suggestion 4 (credit limit per private client; warn Operations before adding posts for a client over its limit or over 90 days). Limits are set by the Finance Director or the CEO with a reason (Fauzan, 2 Nov 2026); Prima warns and Operations may still add the post with a reason that Finance sees. The 35 days is a PROPOSAL for the FD. Fauzan, 11 Nov 2026: confirmed.',
   ),
   financeBanking: rule(
     'FIN-BANKING',
@@ -2195,10 +2511,25 @@ export const RULES = {
       /** Prima asks someone to decide (renew or uplift) this many days before a fixed deposit matures. */
       maturityAlertDays: 14,
       /** Words on a statement line that mark a bank charge or fee (money out). */
-      chargeWords: ['CHARGE', 'CHRG', 'FEE', 'COMMISSION', 'COMM ', 'SERVICE TAX', 'SST ON', 'STAMP DUTY', 'PENALTY', 'HANDLING', 'ANNUAL FEE', 'CHQ BOOK', 'INTEREST CHARGED', 'OD INTEREST'],
+      chargeWords: [
+        'CHARGE',
+        'CHRG',
+        'FEE',
+        'COMMISSION',
+        'COMM ',
+        'SERVICE TAX',
+        'SST ON',
+        'STAMP DUTY',
+        'PENALTY',
+        'HANDLING',
+        'ANNUAL FEE',
+        'CHQ BOOK',
+        'INTEREST CHARGED',
+        'OD INTEREST',
+      ],
     },
     'Policy',
-    'Fauzan, 2 Nov 2026: yes to the Finance suggestions doc: fixed deposits and idle cash with maturity alerts and where the money sits (15), and a monthly review of bank charges against what the bank agreed (16). The 14-day alert and the list of charge words are PROPOSALS for the Finance Director; each bank\'s agreed monthly charges are recorded per account by the team leader, the FD or the CEO. Fauzan, 11 Nov 2026: confirmed.',
+    "Fauzan, 2 Nov 2026: yes to the Finance suggestions doc: fixed deposits and idle cash with maturity alerts and where the money sits (15), and a monthly review of bank charges against what the bank agreed (16). The 14-day alert and the list of charge words are PROPOSALS for the Finance Director; each bank's agreed monthly charges are recorded per account by the team leader, the FD or the CEO. Fauzan, 11 Nov 2026: confirmed.",
   ),
   financeContractEnd: rule(
     'FIN-CONTRACT-END',
@@ -2213,7 +2544,7 @@ export const RULES = {
       showDays: 365,
     },
     'Policy',
-    "Fauzan, 2 Nov 2026: yes to the Finance suggestions doc: client deposits and retention sums held by clients with a claim-back at contract end (3); when a contract ends, billing stops and the deposit, IG or retention claim starts automatically (24); and automation A11, follow-up tasks open by themselves when a contract is cancelled or ends. The 30-day claim and 14-day final invoice limits are PROPOSALS for the Finance Director to confirm. Fauzan, 11 Nov 2026: confirmed; tenders also carry retention money, tracked per tender or contract with a status update asked every 2 months until it is claimed back (the Finance Director can change the months).",
+    'Fauzan, 2 Nov 2026: yes to the Finance suggestions doc: client deposits and retention sums held by clients with a claim-back at contract end (3); when a contract ends, billing stops and the deposit, IG or retention claim starts automatically (24); and automation A11, follow-up tasks open by themselves when a contract is cancelled or ends. The 30-day claim and 14-day final invoice limits are PROPOSALS for the Finance Director to confirm. Fauzan, 11 Nov 2026: confirmed; tenders also carry retention money, tracked per tender or contract with a status update asked every 2 months until it is claimed back (the Finance Director can change the months).',
   ),
   financeStamp: rule(
     'FIN-STAMP',
@@ -2227,7 +2558,12 @@ export const RULES = {
       /** Stamp Act 1949 s.47A(1): late stamping within 3 months of the deadline costs RM50 or 10% of the duty, whichever is higher; later, RM100 or 20%. */
       latePenalty: { withinMonths: 3, first: { min: 50, pct: 10 }, after: { min: 100, pct: 20 } },
       refundMinDocs: 3,
-      refundDocs: ['the stamped agreement and its STAMPS certificate', 'the cancellation letter or agreement signed by both parties', 'proof the duty was paid', 'a letter or statutory declaration that the agreement was not carried out and was not used in any court case (s.57)'],
+      refundDocs: [
+        'the stamped agreement and its STAMPS certificate',
+        'the cancellation letter or agreement signed by both parties',
+        'proof the duty was paid',
+        'a letter or statutory declaration that the agreement was not carried out and was not used in any court case (s.57)',
+      ],
       /** No answer from LHDN after this many days is followed up. */
       lhdnAnswerDays: 60,
       /** An approved refund not seen in the bank after this many days is followed up. */
@@ -2301,26 +2637,77 @@ export const RULES = {
       agencyReminderDays: 7,
       /** Starting paper checklists; the agency's current form decides and the company adds what it asks for. */
       papers: {
-        KDN_LICENCE: ['Renewal application in the KDN system', 'Current licence', 'SSM company profile', 'Directors and shareholders list', 'Latest audited accounts', 'Guard list with CSG training status', 'Office premises proof', 'Insurance cover'],
-        MOF_REGISTRATION: ['Online renewal in ePerolehan', 'SSM documents', 'Latest audited accounts or bank statements', 'Employee EPF and SOCSO statements', 'Office photos and tenancy agreement', 'Current certificate'],
+        KDN_LICENCE: [
+          'Renewal application in the KDN system',
+          'Current licence',
+          'SSM company profile',
+          'Directors and shareholders list',
+          'Latest audited accounts',
+          'Guard list with CSG training status',
+          'Office premises proof',
+          'Insurance cover',
+        ],
+        MOF_REGISTRATION: [
+          'Online renewal in ePerolehan',
+          'SSM documents',
+          'Latest audited accounts or bank statements',
+          'Employee EPF and SOCSO statements',
+          'Office photos and tenancy agreement',
+          'Current certificate',
+        ],
         INSURANCE: ['Quotes from insurers', 'Current policy schedule', 'Claims history'],
         SSM_ANNUAL_RETURN: ['Company secretary prepares the return', 'Directors and shareholders confirmed'],
-        MAJLIS_PREMISE: ['Council renewal form or portal entry', 'Current licence', 'SSM company profile', 'Tenancy agreement or title', 'Latest assessment tax receipt', 'Fire certificate where the council asks'],
+        MAJLIS_PREMISE: [
+          'Council renewal form or portal entry',
+          'Current licence',
+          'SSM company profile',
+          'Tenancy agreement or title',
+          'Latest assessment tax receipt',
+          'Fire certificate where the council asks',
+        ],
         MAJLIS_SIGNBOARD: ['Council renewal form or portal entry', 'Current licence', 'Signboard photo and size'],
-        VENDOR_PANEL: ["The client's or agency's renewal form", 'SSM company profile', 'Audited accounts', 'KDN, MOF and ISO certificates', 'Insurance', 'Bank confirmation letter'],
-        ISO_CERT: ['Internal audit report', 'Management review minutes', 'Open corrective actions closed', 'Audit booked with the certifying body', 'Nonconformities closed by the deadline'],
+        VENDOR_PANEL: [
+          "The client's or agency's renewal form",
+          'SSM company profile',
+          'Audited accounts',
+          'KDN, MOF and ISO certificates',
+          'Insurance',
+          'Bank confirmation letter',
+        ],
+        ISO_CERT: [
+          'Internal audit report',
+          'Management review minutes',
+          'Open corrective actions closed',
+          'Audit booked with the certifying body',
+          'Nonconformities closed by the deadline',
+        ],
         FIRE_CERT: ['Fire equipment service records', 'Inspection booked', 'Floor plan where asked'],
-        OFFICE_ALARM: ['Installer name and contact', 'Last service report', 'Test of each zone and the monitoring link', 'Next service booked'],
-        OFFICE_CCTV: ['Installer name and contact', 'Last service report', 'Recording kept for the agreed days, checked', 'Next service booked'],
-        PIKM_MEMBERSHIP: ["PIKM renewal form", "Current membership certificate", "KDN licence copy"],
-        MOF_DIGITAL_CERT: ["Digital certificate renewal with the certificate authority", "MOF profile up to date"],
-        BUMIPUTERA_STATUS: ["Renewal in ePerolehan (opens 3 months before)", "SSM documents", "Shareholders and directors list", "Latest audited accounts"],
-        BOND: ["Bond issuer renewal or release letter", "Contract the bond covers"],
-        CARRY_USE: ["Police renewal form", "Current permit", "Licence A holder details"],
-        CNU: ["Police application", "Client letter", "Guard list"],
-        AMRA: ["Police application", "Custodian details", "Vault approval"],
-        LHDN_TCC: ["Application in MyTax", "Tax payments up to date"],
-        CIDB: ["CIDB renewal in the portal", "SSM documents", "Audited accounts"],
+        OFFICE_ALARM: [
+          'Installer name and contact',
+          'Last service report',
+          'Test of each zone and the monitoring link',
+          'Next service booked',
+        ],
+        OFFICE_CCTV: [
+          'Installer name and contact',
+          'Last service report',
+          'Recording kept for the agreed days, checked',
+          'Next service booked',
+        ],
+        PIKM_MEMBERSHIP: ['PIKM renewal form', 'Current membership certificate', 'KDN licence copy'],
+        MOF_DIGITAL_CERT: ['Digital certificate renewal with the certificate authority', 'MOF profile up to date'],
+        BUMIPUTERA_STATUS: [
+          'Renewal in ePerolehan (opens 3 months before)',
+          'SSM documents',
+          'Shareholders and directors list',
+          'Latest audited accounts',
+        ],
+        BOND: ['Bond issuer renewal or release letter', 'Contract the bond covers'],
+        CARRY_USE: ['Police renewal form', 'Current permit', 'Licence A holder details'],
+        CNU: ['Police application', 'Client letter', 'Guard list'],
+        AMRA: ['Police application', 'Custodian details', 'Vault approval'],
+        LHDN_TCC: ['Application in MyTax', 'Tax payments up to date'],
+        CIDB: ['CIDB renewal in the portal', 'SSM documents', 'Audited accounts'],
         OTHER_COMPLIANCE: ['Renewal form', 'Current certificate'],
       } as Record<LicenceType, string[]>,
     },
@@ -2334,21 +2721,103 @@ export const RULES = {
       template: {
         year: 2027,
         lines: [
-          { item: '1.1', label: '-', name: 'Pengesahan pembaharuan dalam talian 2027 (eSIMS), ditandatangani pengarah', form: 'hardcopy', check: 'esims' },
-          { item: '1.2', label: '1', name: 'Sijil carian insolvensi syarikat dan setiap pengarah (September 2026 atau selepas)', form: 'softcopy', check: 'since', since: '2026-09-01' },
-          { item: '1.3', label: '2', name: 'SSM Corporate Info penuh (September 2026 atau selepas)', form: 'softcopy', check: 'since', since: '2026-09-01' },
+          {
+            item: '1.1',
+            label: '-',
+            name: 'Pengesahan pembaharuan dalam talian 2027 (eSIMS), ditandatangani pengarah',
+            form: 'hardcopy',
+            check: 'esims',
+          },
+          {
+            item: '1.2',
+            label: '1',
+            name: 'Sijil carian insolvensi syarikat dan setiap pengarah (September 2026 atau selepas)',
+            form: 'softcopy',
+            check: 'since',
+            since: '2026-09-01',
+          },
+          {
+            item: '1.3',
+            label: '2',
+            name: 'SSM Corporate Info penuh (September 2026 atau selepas)',
+            form: 'softcopy',
+            check: 'since',
+            since: '2026-09-01',
+          },
           { item: '1.4', label: '-', name: 'Surat Akuan Syarikat Anti Rasuah, ditandatangani pengarah', form: 'hardcopy', check: 'pledge' },
           { item: '2.1', label: '3', name: 'Salinan lesen senjata api (Pemegang Lesen A), jika ada', form: 'softcopy', ifApplicable: true },
-          { item: '3.1', label: '5', name: 'KWSP Borang A: resit rasmi dan penyata bayaran Jan-Jul 2026', form: 'softcopy', check: 'months', from: '2026-01', to: '2026-07' },
-          { item: '3.2', label: '6', name: 'PERKESO: resit rasmi dan penyata bayaran Jan-Jul 2026', form: 'softcopy', check: 'months', from: '2026-01', to: '2026-07' },
-          { item: '3.3', label: '7', name: 'Cukai pendapatan syarikat 2026 (CP204) dan pengesahan bayaran SST 2026', form: 'softcopy', check: 'year', year: 2026 },
+          {
+            item: '3.1',
+            label: '5',
+            name: 'KWSP Borang A: resit rasmi dan penyata bayaran Jan-Jul 2026',
+            form: 'softcopy',
+            check: 'months',
+            from: '2026-01',
+            to: '2026-07',
+          },
+          {
+            item: '3.2',
+            label: '6',
+            name: 'PERKESO: resit rasmi dan penyata bayaran Jan-Jul 2026',
+            form: 'softcopy',
+            check: 'months',
+            from: '2026-01',
+            to: '2026-07',
+          },
+          {
+            item: '3.3',
+            label: '7',
+            name: 'Cukai pendapatan syarikat 2026 (CP204) dan pengesahan bayaran SST 2026',
+            form: 'softcopy',
+            check: 'year',
+            year: 2026,
+          },
           { item: '3.4', label: '8', name: 'Penyata bayaran levi PSMB (HRD Corp) 2026', form: 'softcopy', check: 'year', year: 2026 },
-          { item: '3.5', label: '9', name: 'Penyata kewangan beraudit 2025 atau surat pengesahan juruaudit', form: 'softcopy', check: 'year', year: 2025 },
-          { item: '3.6', label: '10', name: 'Polisi insurans berkuat kuasa: Indemniti Profesional, Liabiliti Awam, Kemalangan Diri Berkumpulan', form: 'softcopy', check: 'insurance' },
-          { item: '3.7', label: '11', name: 'Penyata bank syarikat, 1 bulan terkini (bulan penuh sebelum janji temu)', form: 'softcopy', check: 'statement' },
-          { item: '4.1', label: '12', name: 'CSG: bilangan pengawal tempatan belum berlatih 2026 dan resit pendaftaran CSG 2026', form: 'softcopy', check: 'counts', count: 'CSG' },
-          { item: '4.2', label: '13', name: 'TNG: bilangan pengawal tempatan belum berlatih 2026 dan resit pendaftaran TNG 2026', form: 'softcopy', check: 'counts', count: 'TNG' },
-          { item: 'Akhir', label: '-', name: 'Akuan pengarah / pemegang saham pada senarai semak (nama, IC, jawatan, cop, tandatangan)', form: 'hardcopy', check: 'declaration' },
+          {
+            item: '3.5',
+            label: '9',
+            name: 'Penyata kewangan beraudit 2025 atau surat pengesahan juruaudit',
+            form: 'softcopy',
+            check: 'year',
+            year: 2025,
+          },
+          {
+            item: '3.6',
+            label: '10',
+            name: 'Polisi insurans berkuat kuasa: Indemniti Profesional, Liabiliti Awam, Kemalangan Diri Berkumpulan',
+            form: 'softcopy',
+            check: 'insurance',
+          },
+          {
+            item: '3.7',
+            label: '11',
+            name: 'Penyata bank syarikat, 1 bulan terkini (bulan penuh sebelum janji temu)',
+            form: 'softcopy',
+            check: 'statement',
+          },
+          {
+            item: '4.1',
+            label: '12',
+            name: 'CSG: bilangan pengawal tempatan belum berlatih 2026 dan resit pendaftaran CSG 2026',
+            form: 'softcopy',
+            check: 'counts',
+            count: 'CSG',
+          },
+          {
+            item: '4.2',
+            label: '13',
+            name: 'TNG: bilangan pengawal tempatan belum berlatih 2026 dan resit pendaftaran TNG 2026',
+            form: 'softcopy',
+            check: 'counts',
+            count: 'TNG',
+          },
+          {
+            item: 'Akhir',
+            label: '-',
+            name: 'Akuan pengarah / pemegang saham pada senarai semak (nama, IC, jawatan, cop, tandatangan)',
+            form: 'hardcopy',
+            check: 'declaration',
+          },
         ],
       } as import('./kdn-renewal').KdnTemplate,
       /** KDN's 2027 window and the Hari Bertemu Pelanggan sessions (Lampiran A), with the group's own dates (W-X3). */
@@ -2375,7 +2844,7 @@ export const RULES = {
       } as import('./kdn-renewal').KdnWindow,
     },
     'Policy',
-    "KDN letter KDN.K.S.700-3/1/8 Jld. 41 (1), 11 Sep 2026, with Lampiran A-C and the anti-corruption pledge. Fauzan, 14 Nov 2026 (W-X1..W-X13): the 2027 checklist is the template (\"KDN usually update this yearly\"; Central Admin loads a new year with a reason); a director of the same company signs; renewal opened by 18 Nov, appointment by 23 Nov, sessions 5 or 6, session 7 only after a return; not booked by 23 Nov = CoS, not accepted by 11 Dec = CEO; item 3.3 = CP204 and SST proof with Finance's no-arrears tick; bank statement = the full month before the appointment; the company head confirms the CSG/TNG counts; every Nepali guard in eSIMS before the director signs; every company holds a 2(b) licence; insolvency search for the company and every director.",
+    'KDN letter KDN.K.S.700-3/1/8 Jld. 41 (1), 11 Sep 2026, with Lampiran A-C and the anti-corruption pledge. Fauzan, 14 Nov 2026 (W-X1..W-X13): the 2027 checklist is the template ("KDN usually update this yearly"; Central Admin loads a new year with a reason); a director of the same company signs; renewal opened by 18 Nov, appointment by 23 Nov, sessions 5 or 6, session 7 only after a return; not booked by 23 Nov = CoS, not accepted by 11 Dec = CEO; item 3.3 = CP204 and SST proof with Finance\'s no-arrears tick; bank statement = the full month before the appointment; the company head confirms the CSG/TNG counts; every Nepali guard in eSIMS before the director signs; every company holds a 2(b) licence; insolvency search for the company and every director.',
   ),
   /**
    * Part T (Fitri package; papers T-D1..T-D9 sent 13 Nov 2026; Fauzan's answers T-X1..T-X9 13 Nov 23:49Z and round 2
@@ -2429,7 +2898,11 @@ export const RULES = {
       /** Occupants by bedrooms (V45): 2 -> 4, 3 -> 5, 4+ -> warn above 6, max 7. */
       occupants: { 2: 4, 3: 5, 4: 7 } as Record<number, number>,
       occupantsWarn4Bed: 6,
-      parking: { TERRACE: { cars: 2, motorcycles: 2 }, MULTI_STOREY: { cars: 1, motorcycles: 1 }, OTHER: { cars: 1, motorcycles: 1 } } as Record<string, { cars: number; motorcycles: number }>,
+      parking: {
+        TERRACE: { cars: 2, motorcycles: 2 },
+        MULTI_STOREY: { cars: 1, motorcycles: 1 },
+        OTHER: { cars: 1, motorcycles: 1 },
+      } as Record<string, { cars: number; motorcycles: number }>,
       depositMonths: 2,
       advanceMonths: 1,
       utilitiesHours: 72,
@@ -2462,12 +2935,25 @@ export const RULES = {
       stampDeadlineDays: 30,
       stampKeepYears: 7,
       /** Repairs (V78-V89, V-X31..V-X37). */
-      repair: { inspectWorkingDays: 1, adminHours: 48, quotesNeeded: 3, quoteOnlyLimit: 5000, vcAbove: 5000, ceoAbove: 50000, objectionDays: 7, objectionReplyWorkingDays: 3, tenantPayDays: 14, unclearWarnWorkingDays: 5, waterRefundMonths: 3, waterWarnMonths: 2 },
+      repair: {
+        inspectWorkingDays: 1,
+        adminHours: 48,
+        quotesNeeded: 3,
+        quoteOnlyLimit: 5000,
+        vcAbove: 5000,
+        ceoAbove: 50000,
+        objectionDays: 7,
+        objectionReplyWorkingDays: 3,
+        tenantPayDays: 14,
+        unclearWarnWorkingDays: 5,
+        waterRefundMonths: 3,
+        waterWarnMonths: 2,
+      },
       zakatExpiryWarnDays: 30,
       papersFrom: '2026-11-18',
     },
     'Policy',
-    'Prisma Wiramaju rental papers V-D6..V-D46 (advertising, application and selection, tenancy agreement, stamping online, monthly rent collection, 3-month arrears and notice to vacate, tenant moving out, repair responsibility and the maintenance request), sent by Fauzan 14 Nov 2026, with his answers V-X11..V-X37 (14 Nov 2026 00:40Z, 01:43Z, 01:51Z and 03:12Z): first enquiry reply within 2 office hours; rent, deposit, terms, platforms and agents proposed by the rental admin executive and approved by the Asset Director; a new tenant approved by the Asset Director then the Chairman or Vice Chairman; the papers\' income bands on applicant + spouse income (no separate one-earner guide; gaps use the band below; outside 800-2500 the Asset Director sets the minimum); company tenants on a company form; deposit 2 months + 1 month\'s rent to the OWNER company\'s account; only Finance confirms money from the bank, never a slip; no cash for rental home rent (CDM with the slip); rent invoices raised in SQL Account by Finance and checked against the tenancy; zakat body pays full or part, any shortfall by the 10th moves to the tenant and counts in arrears; two receipts for a zakat tenant; the 14-day notice is followed by the Asset Director\'s decision (lawyer\'s letter and court action by default, or a written payment plan; a lock-out only after the company\'s lawyer confirms in writing); final bills not out: hold only an estimate; a zakat-paid deposit is refunded to the zakat body unless its written release is on file; stamp duty paid to LHDN by Finance only after the tenant\'s money is confirmed; repairs proposed by the officer and approved by the Asset Director, the Vice Chairman\'s consent above RM5,000 and the CEO above RM50,000; tenant repair charges invoiced separately, 14 days, not counted in rent arrears; objection within 7 days; panel contractors per trade; water refund only when an owner leak is repaired more than 3 months after it was found.',
+    "Prisma Wiramaju rental papers V-D6..V-D46 (advertising, application and selection, tenancy agreement, stamping online, monthly rent collection, 3-month arrears and notice to vacate, tenant moving out, repair responsibility and the maintenance request), sent by Fauzan 14 Nov 2026, with his answers V-X11..V-X37 (14 Nov 2026 00:40Z, 01:43Z, 01:51Z and 03:12Z): first enquiry reply within 2 office hours; rent, deposit, terms, platforms and agents proposed by the rental admin executive and approved by the Asset Director; a new tenant approved by the Asset Director then the Chairman or Vice Chairman; the papers' income bands on applicant + spouse income (no separate one-earner guide; gaps use the band below; outside 800-2500 the Asset Director sets the minimum); company tenants on a company form; deposit 2 months + 1 month's rent to the OWNER company's account; only Finance confirms money from the bank, never a slip; no cash for rental home rent (CDM with the slip); rent invoices raised in SQL Account by Finance and checked against the tenancy; zakat body pays full or part, any shortfall by the 10th moves to the tenant and counts in arrears; two receipts for a zakat tenant; the 14-day notice is followed by the Asset Director's decision (lawyer's letter and court action by default, or a written payment plan; a lock-out only after the company's lawyer confirms in writing); final bills not out: hold only an estimate; a zakat-paid deposit is refunded to the zakat body unless its written release is on file; stamp duty paid to LHDN by Finance only after the tenant's money is confirmed; repairs proposed by the officer and approved by the Asset Director, the Vice Chairman's consent above RM5,000 and the CEO above RM50,000; tenant repair charges invoiced separately, 14 days, not counted in rent arrears; objection within 7 days; panel contractors per trade; water refund only when an owner leak is repaired more than 3 months after it was found.",
   ),
   inventoryControl: rule(
     'INV-CONTROL',
@@ -2485,13 +2971,26 @@ export const RULES = {
       inStockReadyDays: 7,
       disposalDays: 10,
       /** U-X5: other stage targets after one month of data (empty). */
-      stageTargets: { order: null as number | null, receiving: null as number | null, preparation: null as number | null, delivery: null as number | null },
+      stageTargets: {
+        order: null as number | null,
+        receiving: null as number | null,
+        preparation: null as number | null,
+        delivery: null as number | null,
+      },
       /** U6/U-X4: "Checked by PIC" by a second store person; skipped by a private store with one admin executive. */
       picStores: ['goodwill'] as string[],
       /** U3: the same item short in this many counts in a row is flagged to the OGM. */
       repeatShortCounts: 3,
       /** U9: the papers' targets (set by SOP-INV-001; Fauzan may change them). */
-      kpiTargets: { accuracyPct: 98, unauthorised: 0, recordedPct: 100, uniformRecordPct: 100, countCompletionPct: 100, investigatedPct: 100, stockOuts: 0 },
+      kpiTargets: {
+        accuracyPct: 98,
+        unauthorised: 0,
+        recordedPct: 100,
+        uniformRecordPct: 100,
+        countCompletionPct: 100,
+        investigatedPct: 100,
+        stockOuts: 0,
+      },
       /** U18: days for goods received to reach the store or register ("tempoh pendaftaran"), empty until set. */
       registerDays: null as number | null,
       /** U19: expected life in months per equipment kind, empty until set. */
@@ -2506,7 +3005,8 @@ export const RULES = {
       grnDoRequired: true,
       /** U8: a buffer level is reviewed at least every this many days. */
       bufferReviewDays: 90,
-      legalFlag: 'Employment Act 1955 s.24: a damage deduction generally needs the worker’s written agreement or the Labour Director General’s permission (s.24(4)); all deductions in a month within 50% of wages (s.24(8)).',
+      legalFlag:
+        'Employment Act 1955 s.24: a damage deduction generally needs the worker’s written agreement or the Labour Director General’s permission (s.24(4)); all deductions in a month within 50% of wages (s.24(8)).',
     },
     'Policy',
     'Fauzan, 14 Nov 2026 (U-X1 monthly count; U-X2/U-X10 major count 2-5 PM with freeze end June and December; U-X3 adjust only through the variance report, OGM above RM500; U-X4 store stages; U-X5/U-X11 7 and 10 working days; U-X6 CSG/TNG course buffer, U-X6b outside the allowance; U-X7 disposal RM1,000; U-X8 Admin = Procurement executive; U-X9 7 years; U-X12 negligence or misuse taken from pay with HR review; U-X14/U-X15 office purchases 3 quotes + 2 online, store stock 3 + 1)',
@@ -2626,7 +3126,14 @@ export const RULES = {
           { id: 'cm-petty', text: 'Wang runcit (termasuk pejabat cawangan) melalui Teams', every: 'monthly', fromDay: 28, toDay: 30 },
           { id: 'cm-rent', text: 'Rekod sewa pejabat dan kenderaan, slip kepada tuan rumah', every: 'monthly', fromDay: 1, toDay: 5 },
           { id: 'cm-esims', text: 'eSIMS KDN: cawangan, profil, pembaharuan lesen', every: 'yearly', month: 10, fromDay: 1, toDay: 31 },
-          { id: 'cm-insurance', text: 'Pembaharuan insurans syarikat (sebut harga melalui Teams)', every: 'yearly', month: 9, fromDay: 1, toDay: 30 },
+          {
+            id: 'cm-insurance',
+            text: 'Pembaharuan insurans syarikat (sebut harga melalui Teams)',
+            every: 'yearly',
+            month: 9,
+            fromDay: 1,
+            toDay: 30,
+          },
           { id: 'cm-pikm', text: 'Keahlian PIKM', every: 'yearly', month: 1, fromDay: 1, toDay: 31 },
           { id: 'cm-ssm', text: 'SSM MyData tahunan', every: 'yearly', month: 1, fromDay: 1, toDay: 31 },
           { id: 'cm-pbt', text: 'Lesen PBT', every: 'yearly', month: 2, fromDay: 1, toDay: 28 },
@@ -2635,20 +3142,41 @@ export const RULES = {
           { id: 'cm-bidprice', text: 'Luluskan harga bida yang disediakan Marketing (dengan komen)', every: 'adhoc' },
         ],
         admin_exec: [
-          { id: 'ae-email', text: 'Emel, telefon (termasuk pengesahan pekerjaan), kumpulan WhatsApp/Teams, surat dan fail', every: 'daily' },
+          {
+            id: 'ae-email',
+            text: 'Emel, telefon (termasuk pengesahan pekerjaan), kumpulan WhatsApp/Teams, surat dan fail',
+            every: 'daily',
+          },
           { id: 'ae-ep', text: 'Bayaran e-Perolehan PKK/KBK dan pengesahan invois', every: 'daily' },
           { id: 'ae-csg', text: 'Pendaftaran dan bayaran CSG/TNG dalam PIKM', every: 'daily' },
           { id: 'ae-vetting', text: 'Tapisan eSIMS (mohon, lulus/gagal, batal yang berhenti, sijil)', every: 'daily' },
           { id: 'ae-statutory', text: 'KWSP/PERKESO/SIP/PSMB, resit dan Borang 8A', every: 'monthly', fromDay: 5, toDay: 15 },
           { id: 'ae-permit', text: 'Permit/ePLKS Nepal dalam eSIMS', every: 'monthly', fromDay: 1, toDay: 15 },
           { id: 'ae-payslip', text: 'Slip gaji kepada Operasi', every: 'monthly', fromDay: 2, toDay: 8 },
-          { id: 'ae-papers', text: 'Kertas syarikat untuk tender dikemas kini (perpustakaan kertas syarikat)', every: 'monthly', fromDay: 1, toDay: 7 },
+          {
+            id: 'ae-papers',
+            text: 'Kertas syarikat untuk tender dikemas kini (perpustakaan kertas syarikat)',
+            every: 'monthly',
+            fromDay: 1,
+            toDay: 7,
+          },
           { id: 'ae-hrdf', text: 'Tuntutan HRDF untuk CSG', every: 'monthly', fromDay: 1, toDay: 28 },
           { id: 'ae-filing', text: 'Fail tahunan sedia sebelum 1 Januari', every: 'yearly', month: 12, fromDay: 1, toDay: 31 },
           { id: 'ae-kdn', text: 'Dokumen pembaharuan KDN', every: 'yearly', month: 10, fromDay: 1, toDay: 31 },
           { id: 'ae-newcontract', text: 'Dokumen kontrak baharu (pas, memo, nombor kecemasan, SOP, profil)', every: 'adhoc' },
         ],
-      } as Record<string, { id: string; text: string; every: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'adhoc'; fromDay?: number; toDay?: number; month?: number; weekday?: number }[]>,
+      } as Record<
+        string,
+        {
+          id: string;
+          text: string;
+          every: 'daily' | 'weekly' | 'monthly' | 'yearly' | 'adhoc';
+          fromDay?: number;
+          toDay?: number;
+          month?: number;
+          weekday?: number;
+        }[]
+      >,
       /**
        * Part Z2: the group monthly calendar from the companies' files (14 Nov 2026). Unit HR or the Director Office may
        * change it in the app with a reason; this list is only the starting value. every: monthly (default), bimonthly
@@ -2673,10 +3201,17 @@ export const RULES = {
         { id: 'cal-hp', text: 'Sewa beli (HP)', fromDay: 30, toDay: 30 },
         { id: 'cal-toolbox', text: 'Toolbox (dua kali sebulan)', every: 'twice' },
         { id: 'cal-balances', text: 'Baki kepada Ketua Kewangan', every: 'weekly', weekday: 4 },
-      ] as { id: string; text: string; fromDay?: number; toDay?: number; every?: 'monthly' | 'bimonthly' | 'twice' | 'weekly'; weekday?: number }[],
+      ] as {
+        id: string;
+        text: string;
+        fromDay?: number;
+        toDay?: number;
+        every?: 'monthly' | 'bimonthly' | 'twice' | 'weekly';
+        weekday?: number;
+      }[],
     },
     'Policy',
-    'Fauzan, 14 Nov 2026 (Part Y answers Y-Q6, Y-Q7 and Y11): the real duty checklists replace the draft role playbooks, with yearly and ad hoc duties, a date window and a named person (with a backup) on each line; each head loads theirs when real data is allowed; a checklist line done inside its window counts as on time in that person\'s KPI. The template is the common company HQ list found in every company\'s checklist (duty map, 14 Nov 2026). Fauzan, 22-23 Nov 2026: the central Marketing desk prepares and lodges every tender, so the office lines only answer Marketing\'s bid notice, approve the bid price and keep the company papers current.',
+    "Fauzan, 14 Nov 2026 (Part Y answers Y-Q6, Y-Q7 and Y11): the real duty checklists replace the draft role playbooks, with yearly and ad hoc duties, a date window and a named person (with a backup) on each line; each head loads theirs when real data is allowed; a checklist line done inside its window counts as on time in that person's KPI. The template is the common company HQ list found in every company's checklist (duty map, 14 Nov 2026). Fauzan, 22-23 Nov 2026: the central Marketing desk prepares and lodges every tender, so the office lines only answer Marketing's bid notice, approve the bid price and keep the company papers current.",
   ),
   armsLocalOnly: rule(
     'ARMS-LOCAL-ONLY',
@@ -2728,7 +3263,11 @@ export const RULES = {
         chief_of_staff: ['Policies and renewals against the insurance register', 'Claims against insurance claims'],
         cms: ['Alarms and calls against the CMS log'],
         // Director Office study B6 (Fauzan, 23 Nov 2026): Marketing now runs the bids; the Director Office is checked on its own work.
-        director_office: ['Reports received against the report list', 'Meetings and minutes against the meeting list', 'CEO instructions against the instruction tracker'],
+        director_office: [
+          'Reports received against the report list',
+          'Meetings and minutes against the meeting list',
+          'CEO instructions against the instruction tracker',
+        ],
         fwm: ['Permit renewals against foreign worker records'],
         pdpa: ['Data requests and breaches against the PDPA register'],
         transport: ['Vehicles, services and road tax against the fleet list'],
@@ -2839,7 +3378,13 @@ export const RULES = {
   ),
   m365Use: rule(
     'M365-USE',
-    { idleDays: 30, activeWithinDays: 30, mailboxFullPct: 90, managedProducts: ['BUSINESS PREMIUM', 'E3', 'E5'], p1Products: ['ENTRA ID P1', 'ACTIVE DIRECTORY PREMIUM P1'] },
+    {
+      idleDays: 30,
+      activeWithinDays: 30,
+      mailboxFullPct: 90,
+      managedProducts: ['BUSINESS PREMIUM', 'E3', 'E5'],
+      p1Products: ['ENTRA ID P1', 'ACTIVE DIRECTORY PREMIUM P1'],
+    },
     'Policy',
     'Fauzan, 23 Nov 2026: "Make sure prima secure can make sure every staff make full use of microsoft 365 premium", then "1. Ok 2. Ok" to (1) one read-only Microsoft report permission and (2) the PDPA officer agreeing to show names in the usage reports. Prima reads Microsoft\'s own usage records once a day and shows each office staff member\'s set-up and use: Authenticator and password reset registered, Teams, Outlook and OneDrive or SharePoint used in the last 30 days, mailbox under 90% full; for Business Premium staff also a managed, compliant device and desktop Office. A licence with no use in 30 days is shown so the Company Manager can move it. Coaching, never discipline; counts only, never the content of e-mail, chats or files. Labels are not measured yet and show Unknown, never green. Fauzan, 23 Nov 2026 (11:28 MYT): "1. Yes. 2. Agreed. Make sure every staff make full use of microsoft we buy": the board also covers every plan bought (Business Basic, Basic with the Entra ID P1 add-on, Business Premium), reads My Apps use from the Entra sign-in log (same read-only AuditLog.Read.All permission), and flags a Premium licence whose Premium-only features (managed device, desktop Office) are both unused. Fauzan, 23 Nov 2026 (11:49 MYT): "How about using the sharepoint?": OneDrive and SharePoint are separate checks; SharePoint is done when shared company or department files were opened or edited in the window (SharePoint activity report, same Reports.Read.All). Fauzan, 23 Nov 2026 (11:53 MYT): "Make sure we fully use the integration between prima secure and microsoft 365": sign-ins to Prima with Microsoft are counted from the same sign-in log, and IT and group leaders see every Prima to Microsoft 365 link with its state and what it still needs. Fauzan, 23 Nov 2026 (12:16 MYT): "One notes and loop?": OneNote use comes from the Microsoft 365 apps usage report (same Reports.Read.All); Loop has no per-person Microsoft report yet and shows Unknown with a how-to. Fauzan, 23 Nov 2026 (12:33 MYT): "Make sure guide can help them to do microsoft. Or help them to do it.": every item not done shows numbered steps, the official Microsoft page and "Ask IT to help" (an ordinary IT help request), and the guide has Microsoft 365 cards.',
   ),
@@ -2847,7 +3392,7 @@ export const RULES = {
     'FWM-PASSPORT-CHECK',
     90,
     'Policy',
-    'Approved by Fauzan, 3 Nov 2026: FWM checks where each foreign worker\'s passport is at least every 90 days. The worker keeps it; withholding a passport is an offence under the Passports Act 1966 s.12(1)(f).',
+    "Approved by Fauzan, 3 Nov 2026: FWM checks where each foreign worker's passport is at least every 90 days. The worker keeps it; withholding a passport is an offence under the Passports Act 1966 s.12(1)(f).",
   ),
   fwmWelfareCheckDays: rule(
     'FWM-WELFARE-CHECK',
@@ -2859,19 +3404,19 @@ export const RULES = {
     'FWM-PASSPORT-CONSENT',
     true,
     'Policy',
-    'Approved by Fauzan, 3 Nov 2026: a document attached to a passport check or follow-up counts as the worker\'s consent to company safekeeping. The app does not read the document, so it cannot tell whether it is a real, voluntary consent signed by the worker; the FWM officer attaching it is responsible for that. Legal flag kept (Passports Act 1966 s.12(1)(f)): reviewed by the directors, not shown to routine staff. Built into the workflow itself; this entry records the decision, and changing it alone changes nothing.',
+    "Approved by Fauzan, 3 Nov 2026: a document attached to a passport check or follow-up counts as the worker's consent to company safekeeping. The app does not read the document, so it cannot tell whether it is a real, voluntary consent signed by the worker; the FWM officer attaching it is responsible for that. Legal flag kept (Passports Act 1966 s.12(1)(f)): reviewed by the directors, not shown to routine staff. Built into the workflow itself; this entry records the decision, and changing it alone changes nothing.",
   ),
   fwmZeroFee: rule(
     'FWM-ZERO-FEE',
     true,
     'Policy',
-    'Best practice review BP-1, built on Fauzan\'s go-ahead of 3 Nov 2026: no worker pays to get the job. FWM asks each new worker privately what they paid; any fee found is followed up until the agency pays it back.',
+    "Best practice review BP-1, built on Fauzan's go-ahead of 3 Nov 2026: no worker pays to get the job. FWM asks each new worker privately what they paid; any fee found is followed up until the agency pays it back.",
   ),
   fwmRecruitmentCost: rule(
     'FWM-RECRUITMENT-COST',
     'full_month',
     'Policy',
-    'Fauzan, 3 Nov 2026: when a foreign worker of one company works under another company\'s job, the employer charges that company a recruitment cost to cover recruitment and renewal costs. Full month per worker: any day in the month counts as the whole month; when a worker works under two hosts in one month, the hosts split it half each (equal shares if more). The host pays FWM; FWM pays the owning company back at its own rate, once per worker per month. The Finance Director or CEO sets both RM rates per worker per month in the app; with no rate set the charge is Unknown and cannot be drafted. The worker keeps wearing the owning company\'s uniform (Fauzan checked with KDN, 3 Nov 2026).',
+    "Fauzan, 3 Nov 2026: when a foreign worker of one company works under another company's job, the employer charges that company a recruitment cost to cover recruitment and renewal costs. Full month per worker: any day in the month counts as the whole month; when a worker works under two hosts in one month, the hosts split it half each (equal shares if more). The host pays FWM; FWM pays the owning company back at its own rate, once per worker per month. The Finance Director or CEO sets both RM rates per worker per month in the app; with no rate set the charge is Unknown and cannot be drafted. The worker keeps wearing the owning company's uniform (Fauzan checked with KDN, 3 Nov 2026).",
   ),
   policeHelp: rule(
     'ARMS-POLICE-HELP',
@@ -2887,7 +3432,18 @@ export const RULES = {
   ),
   cleaningRates: rule(
     'CLEAN-RATES',
-    { toilet: '10 cubicles/h', sweep: '400 m²/h', mop: '250 m²/h', vacuum: '250 m²/h', grassCut: '300 m²/h', drain: '60 m/h', briefingMin: 10, moveMin: 5, inspectMin: 5, maxPartMin: 90 },
+    {
+      toilet: '10 cubicles/h',
+      sweep: '400 m²/h',
+      mop: '250 m²/h',
+      vacuum: '250 m²/h',
+      grassCut: '300 m²/h',
+      drain: '60 m/h',
+      briefingMin: 10,
+      moveMin: 5,
+      inspectMin: 5,
+      maxPartMin: 90,
+    },
     'Policy',
     'Fauzan, 4 Nov 2026: OMs plan each cleaning site minute by minute from the size of each area. Work rates per person are common industry figures (Fauzan said yes to defaults, 4 Nov 2026); the OM sets a different rate on any area to match the site. Breaks are taken in two turns as the KPM cleaning contract requires.',
   ),
@@ -2931,7 +3487,7 @@ export const RULES = {
     'FLEET-FUEL',
     { tankSlackPct: 5, kmPerLitreBandPct: 30, kmPerLitreMinFills: 3, tooSoonHours: 4, enterWithinDays: 31, trackerGapPct: 10 },
     'Policy',
-    'Fauzan, 5 Nov 2026: the Transport department monitors all transport usage: petrol cards where there is one, the subsidy card, the tracker and everything that happens with each vehicle. Proposed checks: litres over the tank size by more than 5%; km per litre more than 30% away from the same vehicle\'s usual (after 3 fill-ups); two fill-ups within 4 hours; a card used on a vehicle it is not kept for; the wrong fuel on a subsidy card; a card over its monthly limit or quota; no receipt; the odometer out of order. Fill-ups are entered within 31 days. Tracker distance more than 10% away from the odometer is flagged once the tracker is connected.',
+    "Fauzan, 5 Nov 2026: the Transport department monitors all transport usage: petrol cards where there is one, the subsidy card, the tracker and everything that happens with each vehicle. Proposed checks: litres over the tank size by more than 5%; km per litre more than 30% away from the same vehicle's usual (after 3 fill-ups); two fill-ups within 4 hours; a card used on a vehicle it is not kept for; the wrong fuel on a subsidy card; a card over its monthly limit or quota; no receipt; the odometer out of order. Fill-ups are entered within 31 days. Tracker distance more than 10% away from the odometer is flagged once the tracker is connected.",
   ),
   fwmAck: rule(
     'FWM-ACK',
@@ -2975,7 +3531,7 @@ export const RULES = {
     'FWM-HOSTEL-CERT',
     { remindDays: [90, 60, 30] as number[] },
     'Policy',
-    'Fauzan, 23 Nov 2026 (FWM check B2): the hostel accommodation certificate (Workers\' Minimum Standards of Housing and Amenities Act 1990, Act 446) is reminded 90, 60 and 30 days before it expires, to FWM and the owning company\'s manager; expired stays red. A reminder, never a block.',
+    "Fauzan, 23 Nov 2026 (FWM check B2): the hostel accommodation certificate (Workers' Minimum Standards of Housing and Amenities Act 1990, Act 446) is reminded 90, 60 and 30 days before it expires, to FWM and the owning company's manager; expired stays red. A reminder, never a block.",
   ),
   fwmLevy: rule(
     'FWM-LEVY',
@@ -2985,7 +3541,12 @@ export const RULES = {
   ),
   fwmExit: rule(
     'FWM-EXIT',
-    { reportDays: { END: 30, YEAR10: 30, REPATRIATED: 30, RESIGNED: 14, ABSCONDED: 14, TERMINATED: 14, DIED: 14, OTHER: 14 } as Record<string, number> },
+    {
+      reportDays: { END: 30, YEAR10: 30, REPATRIATED: 30, RESIGNED: 14, ABSCONDED: 14, TERMINATED: 14, DIED: 14, OTHER: 14 } as Record<
+        string,
+        number
+      >,
+    },
     'Policy',
     'Fauzan, 23 Nov 2026 (FWM check B4): FWM keeps one exit file for every foreign worker who leaves: reason, last day, check-out memo, flight (when going home), the report to the Labour Department and Immigration with its due date and proof. Report days (30 days for contract end or going home, 14 days for resigning, absconding, termination or death) are from the October 2026 lifecycle study, a secondary source; HR or FWM confirms them before go-live. Fauzan, 2 Dec 2026 (preset numbers, item 12, "Keep"): values confirmed; the FWM head checks them against the Immigration and Labour rules.',
   ),
@@ -2999,7 +3560,7 @@ export const RULES = {
     'FWM-QUOTA',
     { validMonths: 12, remindDays: [90, 60, 30] as number[] },
     'Policy',
-    'Fauzan, 23 Nov 2026 (FWM check D3, as recommended): FWM keeps a light tracker of each company\'s foreign worker quota applications (KESUMA eQuota): applied, approved with the letter, places and places used, and the expiry (12 months from approval unless the letter says otherwise), reminded 90, 60 and 30 days before while places are unused.',
+    "Fauzan, 23 Nov 2026 (FWM check D3, as recommended): FWM keeps a light tracker of each company's foreign worker quota applications (KESUMA eQuota): applied, approved with the letter, places and places used, and the expiry (12 months from approval unless the letter says otherwise), reminded 90, 60 and 30 days before while places are unused.",
   ),
   fwmCaseload: rule(
     'FWM-CASELOAD',
@@ -3051,7 +3612,7 @@ export const RULES = {
       dueSoonDays: 30,
     },
     'Policy',
-    "Fauzan, 5 Nov 2026: no public listing (KDN does not allow a listed security company), but follow listing-style governance a little. Related-party deals: the Deputy Chief of Staff records, the Chief of Staff reviews with a reason; a board resolution only above a limit the CEO sets (not set yet). Directors declare interests once a year (Companies Act 2016 s.221); the Deputy Chief of Staff collects the forms by hand and marks each done; only the DCoS, CoS and CEO see deals and declarations. Committees keep minutes. The risk register is in ACT only: the ACT Director scores, settles and directs the team; 5x5 scoring, high at 15 (proposal).",
+    'Fauzan, 5 Nov 2026: no public listing (KDN does not allow a listed security company), but follow listing-style governance a little. Related-party deals: the Deputy Chief of Staff records, the Chief of Staff reviews with a reason; a board resolution only above a limit the CEO sets (not set yet). Directors declare interests once a year (Companies Act 2016 s.221); the Deputy Chief of Staff collects the forms by hand and marks each done; only the DCoS, CoS and CEO see deals and declarations. Committees keep minutes. The risk register is in ACT only: the ACT Director scores, settles and directs the team; 5x5 scoring, high at 15 (proposal).',
   ),
   siteSurvey: rule(
     'SURVEY-OFFLINE',
@@ -3109,7 +3670,7 @@ export const RULES = {
       ],
     },
     'Policy',
-    "Fauzan, 26 Oct 2026: \"All operation will be monitor by coo. Its do montly operation meeting with each section in the company who under perview of operation.\" Fauzan, 5 Nov 2026: the five central sections below plus the existing monthly meeting with each company's operations. The 10th-of-month scheduling cut-off, the 3-day minutes window and the standing agenda are proposed for Fauzan to confirm (5 Nov 2026).",
+    'Fauzan, 26 Oct 2026: "All operation will be monitor by coo. Its do montly operation meeting with each section in the company who under perview of operation." Fauzan, 5 Nov 2026: the five central sections below plus the existing monthly meeting with each company\'s operations. The 10th-of-month scheduling cut-off, the 3-day minutes window and the standing agenda are proposed for Fauzan to confirm (5 Nov 2026).',
   ),
   meetingPlan: rule(
     'MTG-PLAN',
@@ -3128,7 +3689,13 @@ export const RULES = {
           dueDay: 3,
           kind: 'management',
           who: 'Director Office sets it; CEO, COO, Chief of Staff, Deputy, Finance Director and the Director Office attend',
-          agenda: ['Action items from the last meeting', 'Tenders and quotations closing', 'Collections and overdue clients', 'Escalated cases and risks', 'Decisions needed'],
+          agenda: [
+            'Action items from the last meeting',
+            'Tenders and quotations closing',
+            'Collections and overdue clients',
+            'Escalated cases and risks',
+            'Decisions needed',
+          ],
         },
         {
           key: 'grp-general',
@@ -3139,7 +3706,14 @@ export const RULES = {
           kind: 'management',
           who: 'Director Office sets it; all company managers, all department heads and Finance team leaders attend, with the Director Office, Chairman and Vice Chairman',
           // Part Y Y1: each company reports on the 14-item template (GROUP-MONTHLY) and each unit on its department pack.
-          agenda: ['Action items from the last meeting', 'Who has sent and who has not (Mesyuarat bulanan JA Group)', 'Each company: the 14-item monthly report', 'Each unit: department pack and unit sections', 'Internal Audit: accounts report tracker and findings', 'Announcements and decisions'],
+          agenda: [
+            'Action items from the last meeting',
+            'Who has sent and who has not (Mesyuarat bulanan JA Group)',
+            'Each company: the 14-item monthly report',
+            'Each unit: department pack and unit sections',
+            'Internal Audit: accounts report tracker and findings',
+            'Announcements and decisions',
+          ],
         },
         {
           key: 'grp-board-review',
@@ -3148,7 +3722,13 @@ export const RULES = {
           dueDay: 30,
           kind: 'board',
           who: 'Director Office sets it; Chairman, Vice Chairman, CEO, COO, Finance Director and Chief of Staff attend',
-          agenda: ['Minutes and actions of the last review', 'Group results and cash', 'Operations, licences and compliance', 'Legal matters and risks', 'Plans for next quarter'],
+          agenda: [
+            'Minutes and actions of the last review',
+            'Group results and cash',
+            'Operations, licences and compliance',
+            'Legal matters and risks',
+            'Plans for next quarter',
+          ],
         },
         {
           key: 'dept-toolbox',
@@ -3157,7 +3737,16 @@ export const RULES = {
           dueDay: 3,
           kind: 'toolbox',
           who: 'The head of each central department sets it; the whole department attends',
-          agenda: ['1 Kehadiran dan perkara terbuka', '2 Kakitangan', '3 Kerja dan KPI', '4 Kewangan', '5 Pematuhan dan risiko', '6 Aset dan sistem', '7 Rancangan 2 minggu', '8 Keputusan dan hal lain'],
+          agenda: [
+            '1 Kehadiran dan perkara terbuka',
+            '2 Kakitangan',
+            '3 Kerja dan KPI',
+            '4 Kewangan',
+            '5 Pematuhan dan risiko',
+            '6 Aset dan sistem',
+            '7 Rancangan 2 minggu',
+            '8 Keputusan dan hal lain',
+          ],
         },
         {
           key: 'fin-close',
@@ -3166,7 +3755,13 @@ export const RULES = {
           dueDay: 5,
           kind: 'department',
           who: 'The Finance Director sets it; team leaders and deputies attend',
-          agenda: ['Bank reconciliations', 'Receivables and collections', 'Payables and payments due', 'Statutory payments (EPF, SOCSO, EIS, PCB, HRD)', 'Close checklist and packs'],
+          agenda: [
+            'Bank reconciliations',
+            'Receivables and collections',
+            'Payables and payments due',
+            'Statutory payments (EPF, SOCSO, EIS, PCB, HRD)',
+            'Close checklist and packs',
+          ],
         },
         {
           key: 'co-office',
@@ -3175,7 +3770,24 @@ export const RULES = {
           dueDay: 3,
           kind: 'toolbox',
           who: 'The company manager sets it; the admin executives attend',
-          agenda: ['a) Kehadiran', 'b) Lesen KDN, cawangan negeri dan lesen PBT', 'c) Kontrak semasa', 'd) Bil dan bayaran pelanggan', 'e) Tuntutan PGM', 'f) Caruman berkanun dan cukai', 'g) Tugasan pentadbiran HQ', 'h) Kursus CSG dan TNG', 'i) Tender dan pendaftaran vendor', 'j) Penama MOF', 'k) Senjata api', 'l) Pengurus zon / JV', 'm) Kuota dan pekerja Nepal', 'n) Bil syarikat, pinjaman, sewa, audit, ISO', 'SULIT', 'o) Hal-hal lain'],
+          agenda: [
+            'a) Kehadiran',
+            'b) Lesen KDN, cawangan negeri dan lesen PBT',
+            'c) Kontrak semasa',
+            'd) Bil dan bayaran pelanggan',
+            'e) Tuntutan PGM',
+            'f) Caruman berkanun dan cukai',
+            'g) Tugasan pentadbiran HQ',
+            'h) Kursus CSG dan TNG',
+            'i) Tender dan pendaftaran vendor',
+            'j) Penama MOF',
+            'k) Senjata api',
+            'l) Pengurus zon / JV',
+            'm) Kuota dan pekerja Nepal',
+            'n) Bil syarikat, pinjaman, sewa, audit, ISO',
+            'SULIT',
+            'o) Hal-hal lain',
+          ],
         },
         {
           key: 'co-ops',
@@ -3184,7 +3796,13 @@ export const RULES = {
           dueDay: 15,
           kind: 'operations',
           who: 'The company manager sets it; admin executives and the COO attend',
-          agenda: ['Action items from the last meeting', 'Attendance, no-shows and incidents', 'Client complaints and requests', 'Staffing and equipment', 'Plan for the next two months'],
+          agenda: [
+            'Action items from the last meeting',
+            'Attendance, no-shows and incidents',
+            'Client complaints and requests',
+            'Staffing and equipment',
+            'Plan for the next two months',
+          ],
         },
         {
           key: 'co-board',
@@ -3193,9 +3811,23 @@ export const RULES = {
           dueDay: 180,
           kind: 'board',
           who: 'The company manager sets it with the company secretary; directors attend (add them as guests if they have no Prima account)',
-          agenda: ['Confirm the last minutes', 'Management accounts', 'Licence, KDN and compliance matters', 'Contracts and tenders above the board limit', 'Resolutions'],
+          agenda: [
+            'Confirm the last minutes',
+            'Management accounts',
+            'Licence, KDN and compliance matters',
+            'Contracts and tenders above the board limit',
+            'Resolutions',
+          ],
         },
-      ] as { key: string; label: string; every: 'fortnight' | 'month' | 'bimonth' | 'quarter' | 'year'; dueDay: number; kind: 'board' | 'management' | 'operations' | 'department' | 'toolbox'; who: string; agenda: string[] }[],
+      ] as {
+        key: string;
+        label: string;
+        every: 'fortnight' | 'month' | 'bimonth' | 'quarter' | 'year';
+        dueDay: number;
+        kind: 'board' | 'management' | 'operations' | 'department' | 'toolbox';
+        who: string;
+        agenda: string[];
+      }[],
     },
     'Policy',
     'Fauzan, 5 Nov 2026: "Set for every one meetings and memo also. Be like every staff than think what meeting needed." Fauzan confirmed the list the same day: group management, department toolbox and company office meetings every two weeks; the COO joins each company operations meeting every two months; company board once a year; a monthly general meeting with all company managers, department heads and Finance team leaders; the agenda is set automatically from what is important and lateness is still flagged. The set-by days are proposed. The COO monthly section meetings stay under OPS-MEETING.',
@@ -3212,7 +3844,12 @@ export const RULES = {
       /** Standards kept in one register, each with its own edition. PIKM Parts 1 and 2 received from Fauzan, 8 Nov 2026 (2022 drafts); each row keeps its own part and edition. */
       standards: [
         { code: 'ISO9001', edition: '2015', name: 'ISO 9001:2015 Quality management systems', text: 'headings' },
-        { code: 'PIKM', edition: '1:2022 draft', name: 'PIKM-KDN/SIRIM Code of practice for private security agencies, Part 1: management and Part 2: security screening', text: 'headings' },
+        {
+          code: 'PIKM',
+          edition: '1:2022 draft',
+          name: 'PIKM-KDN/SIRIM Code of practice for private security agencies, Part 1: management and Part 2: security screening',
+          text: 'headings',
+        },
         /** Added by Fauzan, 2 Dec 2026 (decision card "Also add ISO 18788/27001/45001"). Rows are our own summaries; ISO 18788 rows wait until ACT checks them against the bought standard. */
         { code: 'ISO18788', edition: '2015', name: 'ISO 18788:2015 Management system for private security operations', text: 'headings' },
         { code: 'ISO27001', edition: '2022', name: 'ISO/IEC 27001:2022 Information security management systems', text: 'headings' },
@@ -3336,13 +3973,13 @@ export const RULES = {
       supplierRateEveryDays: 365,
     },
     'Policy',
-    "Fauzan, 5 Nov 2026 (\"Build any not build\"): the day-to-day quality pieces on existing records. Service faults are recorded once by the company or Operations, with what was done at once and whether the client was told; serious faults and repeats at the same site go to ACT for the root cause as an ACT finding. Procurement or the company manager rates suppliers on quality, time and paperwork; Stop blocks the supplier and only Finance unblocks. ACT or the Chief of Staff keeps the quality objectives and controlled documents; a document version is approved by a second person, never its writer. Management review: Prima builds the inputs from its own figures and the CEO agrees the record. Guards and officers see none of it. Fauzan, 5 Nov 2026 said yes to the 90-day repeat window, the 12-month supplier re-rating and the 24-month default document review.",
+    'Fauzan, 5 Nov 2026 ("Build any not build"): the day-to-day quality pieces on existing records. Service faults are recorded once by the company or Operations, with what was done at once and whether the client was told; serious faults and repeats at the same site go to ACT for the root cause as an ACT finding. Procurement or the company manager rates suppliers on quality, time and paperwork; Stop blocks the supplier and only Finance unblocks. ACT or the Chief of Staff keeps the quality objectives and controlled documents; a document version is approved by a second person, never its writer. Management review: Prima builds the inputs from its own figures and the CEO agrees the record. Guards and officers see none of it. Fauzan, 5 Nov 2026 said yes to the 90-day repeat window, the 12-month supplier re-rating and the 24-month default document review.',
   ),
   fwmRecruitSteps: rule(
     'FWM-RECRUIT-STEPS',
     ['AGENCY_LICENCE', 'EMBASSY', 'INTERVIEW', 'AGE', 'CONTRACT'],
     'Policy',
-    'Fauzan, 6 Nov 2026 (IWAY answer 7, "done in FWM"): FWM records each foreign worker\'s recruitment steps: the agency\'s licence, the embassy\'s confirmation, the interview, the age check from the passport, and the contract signed in English and Malay before travel. A worker is cleared to travel only when all five are on record; zero recruitment fees is confirmed after arrival by the arrival fee check (FWM-ZERO-FEE).',
+    "Fauzan, 6 Nov 2026 (IWAY answer 7, \"done in FWM\"): FWM records each foreign worker's recruitment steps: the agency's licence, the embassy's confirmation, the interview, the age check from the passport, and the contract signed in English and Malay before travel. A worker is cleared to travel only when all five are on record; zero recruitment fees is confirmed after arrival by the arrival fee check (FWM-ZERO-FEE).",
   ),
   fwmRecruitAge: rule(
     'FWM-RECRUIT-AGE',
@@ -3354,7 +3991,7 @@ export const RULES = {
     'FWM-CONTRACT-LANG',
     ['en', 'ms'],
     'Policy',
-    'Fauzan, 6 Nov 2026: English and Malay are a must; the worker\'s mother tongue may be added. The contract is signed before the worker travels.',
+    "Fauzan, 6 Nov 2026: English and Malay are a must; the worker's mother tongue may be added. The contract is signed before the worker travels.",
   ),
   fwmMove: rule(
     'FWM-MOVE',
@@ -3370,7 +4007,18 @@ export const RULES = {
   ),
   shortStays: rule(
     'AM-SHORT-STAY',
-    { staffRate: 300, staffRateBasis: 'PER_PERSON_NIGHT', depositPct: 50, freeCancelDays: 7, lateCancelKeepPct: 50, fullPayDaysBefore: 3, airbnbAnswerHours: 20, payoutWorkingDays: 5, claimDeadlineDays: 14, goodwillCapRm: 300 },
+    {
+      staffRate: 300,
+      staffRateBasis: 'PER_PERSON_NIGHT',
+      depositPct: 50,
+      freeCancelDays: 7,
+      lateCancelKeepPct: 50,
+      fullPayDaysBefore: 3,
+      airbnbAnswerHours: 20,
+      payoutWorkingDays: 5,
+      claimDeadlineDays: 14,
+      goodwillCapRm: 300,
+    },
     'Policy',
     'Fauzan, 14 Nov 2026 03:12Z answers 30-35 and 37-51, 03:26Z SOP-1..4 (Fitri package Part P19-P39; papers PRWM-UPA 2026/015, 017, 018): staff houses are the homestay houses, one calendar per house for direct, Airbnb and staff stays; staff stays RM300 a person a night billed to the department; staff damage recovered automatically once the staff member acknowledges it with written consent; direct guests pay a 50% deposit and full payment 3 days before check-in, Finance alone confirms money and issues receipts; Airbnb guests pay only through Airbnb, Finance matches payouts; complaints, cleaning and inventory follow the three draft SOPs. Every number is an Asset Director setting in the app.',
   ),
@@ -3400,7 +4048,7 @@ export const RULES = {
     },
     'Policy',
     'Fauzan, 28 Nov 2026 (recheck doc "Prima recheck: missed workflows and ways to cheat", decision card "All three batches"; 11:21Z: the company manager confirms client slips, extra site hours stay with the OD or OGM on their own lines and ACT only gets a flag list; 12:52Z "Yes": the sample sizes, limits, 10% discount line and the 1 December 2026 start dates confirmed).',
-  )
+  ),
 } as const;
 
 export const CREDENTIAL_LABEL: Record<CredentialType, string> = {

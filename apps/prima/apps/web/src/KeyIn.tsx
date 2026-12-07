@@ -53,8 +53,13 @@ export function KeyIn({
 
   useEffect(() => {
     let live = true;
-    api.keyInStatus().then((s) => live && setStatus(s)).catch(() => live && setStatus({ allowed: false, online: false }));
-    return () => { live = false; };
+    api
+      .keyInStatus()
+      .then((s) => live && setStatus(s))
+      .catch(() => live && setStatus({ allowed: false, online: false }));
+    return () => {
+      live = false;
+    };
   }, []);
 
   const put = (all: KeyInField[]) => {
@@ -107,16 +112,30 @@ export function KeyIn({
       {words == null && (
         <>
           <p className="muted small">{L.pick}</p>
-          <input type="file" accept={KEY_IN_FILE_ACCEPT} disabled={busy} aria-label={L.title} onChange={(e) => void pickFile(e.target.files?.[0])} />
+          <input
+            type="file"
+            accept={KEY_IN_FILE_ACCEPT}
+            disabled={busy}
+            aria-label={L.title}
+            onChange={(e) => void pickFile(e.target.files?.[0])}
+          />
         </>
       )}
-      {busy && <p className="small" role="status">{L.reading}</p>}
+      {busy && (
+        <p className="small" role="status">
+          {L.reading}
+        </p>
+      )}
       {problem && (
         <p className="small" role="status">
           {problem === 'too-big' ? L.tooBig : problem === 'old-office' ? L.oldOffice : problem === 'locked' ? L.locked : L.unknownFile}
         </p>
       )}
-      {unreadable && <p className="small" role="status">{L.blank}</p>}
+      {unreadable && (
+        <p className="small" role="status">
+          {L.blank}
+        </p>
+      )}
       {fields && (
         <div>
           <p className="small">{L.note}</p>
@@ -130,7 +149,15 @@ export function KeyIn({
                     <th style={{ textAlign: 'left' }}>{spec ? (lang === 'en' ? spec.label.en : spec.label.bm) : f.name}</th>
                     <td>
                       <input
-                        type={type === 'date' ? 'date' : type === 'month' ? 'month' : type === 'money' || type === 'number' || type === 'year' ? 'number' : 'text'}
+                        type={
+                          type === 'date'
+                            ? 'date'
+                            : type === 'month'
+                              ? 'month'
+                              : type === 'money' || type === 'number' || type === 'year'
+                                ? 'number'
+                                : 'text'
+                        }
                         step={type === 'money' ? '0.01' : undefined}
                         value={f.value ?? ''}
                         placeholder={f.value == null ? L.blank : undefined}
@@ -151,7 +178,9 @@ export function KeyIn({
             </tbody>
           </table>
           {!keyInReadyToSave(fields) && (
-            <button className="btn btn-sm" onClick={() => put(keyInConfirmAll(fields))}>{L.confirmAll}</button>
+            <button className="btn btn-sm" onClick={() => put(keyInConfirmAll(fields))}>
+              {L.confirmAll}
+            </button>
           )}
         </div>
       )}

@@ -1,4 +1,4 @@
-import {teamsEvidenceModule} from './connections-teams/controller';
+import { teamsEvidenceModule } from './connections-teams/controller';
 import { ItExtractionController } from './arisha-it-extraction.controller';
 import { ItImportReviewController } from './arisha-it-import.controller';
 import { DraftHelpController } from './draft-help.controller';
@@ -7,7 +7,18 @@ import { QuoteSheetController } from './quote-sheet.controller';
 import { StaffDirectoryController } from './staff-directory.controller';
 import { jobEmailRuntimeModule } from './connections-mail/controllers';
 import { Module } from '@nestjs/common';
-import { AnalyticsFeedController, AppController, InhouseFeedController, AuthController, DoorFeedController, HealthController, JaFeedController, OfficeController, PlannerFeedController, ShareController } from './controllers';
+import {
+  AnalyticsFeedController,
+  AppController,
+  InhouseFeedController,
+  AuthController,
+  DoorFeedController,
+  HealthController,
+  JaFeedController,
+  OfficeController,
+  PlannerFeedController,
+  ShareController,
+} from './controllers';
 import { ViewAsController } from './view-as.controller';
 import { Db } from './db';
 import { GuardPhoneController, GuardPhoneOpenController } from './guard-phone.controller';
@@ -34,13 +45,66 @@ import { PRIMAHOME_CONTROLLERS } from './primahome-link.controller';
 import { PrimaHomeSender } from './primahome-sender';
 
 const jobEmail = jobEmailRuntimeModule();
-const teamsEvidence=teamsEvidenceModule();
+const teamsEvidence = teamsEvidenceModule();
 const alerts = alertsModule();
 const usage = usageModule();
 const m365 = m365ConnectionsModule();
 
 @Module({
-  controllers: [HealthController, AttendanceReportsController, AuthController, CheckinController, OfficeController, AppController, JaFeedController, DoorFeedController, PlannerFeedController, AnalyticsFeedController, InhouseFeedController, ConnectionsController, ItExtractionController, ItImportReviewController, ...jobEmail.controllers, ...teamsEvidence.controllers, OfflineController, ...SPECIAL_OPS_CONTROLLERS, ...WHATSAPP_CONTROLLERS, OrgHealthController, OrgController, ...m365.controllers, ShareController, StaffDirectoryController, CleaningController, RosterController, ...alerts.controllers, DraftHelpController, KeyInController, QuoteSheetController, GuardPhoneOpenController, GuardPhoneController, SiteDeviceOpenController, SiteDeviceController, ViewAsController, ...PRIMAHOME_CONTROLLERS, ...usage.controllers],
-  providers: [Db, { provide: SharePointConnections, useFactory: () => new SharePointConnections() }, { provide: AttendanceUploads, useFactory: () => new AttendanceUploads() }, ...jobEmail.providers, ...teamsEvidence.providers, WhatsAppRunner, TenderWatcherRunner, TeamsApprovalsRunner, AutoReportsRunner, PlannerSyncRunner, PrimaHomeSender, ...m365.providers, ...alerts.providers, ...usage.providers],
+  controllers: [
+    HealthController,
+    AttendanceReportsController,
+    AuthController,
+    CheckinController,
+    OfficeController,
+    AppController,
+    JaFeedController,
+    DoorFeedController,
+    PlannerFeedController,
+    AnalyticsFeedController,
+    InhouseFeedController,
+    ConnectionsController,
+    ItExtractionController,
+    ItImportReviewController,
+    ...jobEmail.controllers,
+    ...teamsEvidence.controllers,
+    OfflineController,
+    ...SPECIAL_OPS_CONTROLLERS,
+    ...WHATSAPP_CONTROLLERS,
+    OrgHealthController,
+    OrgController,
+    ...m365.controllers,
+    ShareController,
+    StaffDirectoryController,
+    CleaningController,
+    RosterController,
+    ...alerts.controllers,
+    DraftHelpController,
+    KeyInController,
+    QuoteSheetController,
+    GuardPhoneOpenController,
+    GuardPhoneController,
+    SiteDeviceOpenController,
+    SiteDeviceController,
+    ViewAsController,
+    ...PRIMAHOME_CONTROLLERS,
+    ...usage.controllers,
+  ],
+  providers: [
+    Db,
+    { provide: SharePointConnections, useFactory: () => new SharePointConnections() },
+    { provide: AttendanceUploads, useFactory: () => new AttendanceUploads() },
+    ...jobEmail.providers,
+    ...teamsEvidence.providers,
+    WhatsAppRunner,
+    TenderWatcherRunner,
+    TeamsApprovalsRunner,
+    AutoReportsRunner,
+    PlannerSyncRunner,
+    PrimaHomeSender,
+    ...m365.providers,
+    ...alerts.providers,
+    ...usage.providers,
+  ],
 })
 export class AppModule {}

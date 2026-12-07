@@ -28,6 +28,7 @@ import { DocList, ProofPicker } from './Proof';
 import { InstructionsSection } from './ClientQuality';
 import '../styles/biz.css';
 import { FromLibraryPanel } from './office/library/FromLibraryPanel';
+import { rm } from '../money';
 
 /**
  * Contracts and site mobilisation (V3, V6 amendment). A signed contract or letter of award opens mobilisation against
@@ -54,7 +55,6 @@ const FILTERS = [
   ['all', 'All'],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (done: number, total: number) => (total ? Math.round((done / total) * 100) : 0);
 const todayMyt = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 const WS = Object.keys(MOB_WORKSTREAM_LABEL) as MobWorkstream[];
@@ -152,7 +152,13 @@ export function ContractsView() {
           icon={<RocketLaunchIcon size={16} />}
           onClick={() => setFilter('mobilising')}
         />
-        <Stat label="Reviews due" value={reviewsDue} tone={reviewsDue ? 'warn' : 'ok'} icon={<CalendarCheckIcon size={16} />} onClick={() => setFilter('attention')} />
+        <Stat
+          label="Reviews due"
+          value={reviewsDue}
+          tone={reviewsDue ? 'warn' : 'ok'}
+          icon={<CalendarCheckIcon size={16} />}
+          onClick={() => setFilter('attention')}
+        />
         <Stat
           label="Last month's invoice off or missing"
           value={mismatch.length}
@@ -160,7 +166,13 @@ export function ContractsView() {
           note="Against the contract's billing"
           icon={<ReceiptIcon size={16} />}
         />
-        <Stat label="Not tied to a client" value={loose.length} tone={loose.length ? 'warn' : 'ok'} note="Tie it to the client in Clients" icon={<LinkBreakIcon size={16} />} />
+        <Stat
+          label="Not tied to a client"
+          value={loose.length}
+          tone={loose.length ? 'warn' : 'ok'}
+          note="Tie it to the client in Clients"
+          icon={<LinkBreakIcon size={16} />}
+        />
       </Stats>
       {data.noContract.length > 0 && (
         <Card
@@ -218,8 +230,8 @@ export function ContractsView() {
               : data.canAdd.length === 0 && filter === 'all'
                 ? 'The company manager records each signed contract here; the company office and Operations then work through its mobilisation items.'
                 : filter !== 'all'
-                ? 'Nothing in this view. Choose All to see every contract, or record a signed contract to start its mobilisation.'
-                : 'Record a signed contract or letter of award to start its site mobilisation.'}
+                  ? 'Nothing in this view. Choose All to see every contract, or record a signed contract to start its mobilisation.'
+                  : 'Record a signed contract or letter of award to start its site mobilisation.'}
           </Empty>
         ) : (
           <>
@@ -273,7 +285,8 @@ function ContractLine({ r, multi, onOpen }: { r: Row; multi: boolean; onOpen: ()
               <span style={{ width: `${pct(openRound.progress.done, openRound.progress.total)}%` }} />
             </span>
             <span className="bz-sub">
-              Expansion {openRound.round - 1}: {openRound.progress.done} of {openRound.progress.total} done, starts {dateLabel(openRound.startOn)}
+              Expansion {openRound.round - 1}: {openRound.progress.done} of {openRound.progress.total} done, starts{' '}
+              {dateLabel(openRound.startOn)}
             </span>
           </span>
         )}
@@ -330,10 +343,16 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
         {c.paper && <Chip tone="neutral">{c.paper.kind === 'loa' ? 'Letter of award' : 'Signed contract'}</Chip>}
         {c.rtoCert && <Chip tone="ok">Ready-to-Operate signed {dateLabel(c.rtoCert.at.slice(0, 10))}</Chip>}
         {['awarded', 'mobilising'].includes(c.state) && (
-          <Chip tone={r.daysToStart < 0 ? 'crit' : 'warn'}>{r.daysToStart < 0 ? `Start ${-r.daysToStart} days late` : `Starts in ${r.daysToStart} days`}</Chip>
+          <Chip tone={r.daysToStart < 0 ? 'crit' : 'warn'}>
+            {r.daysToStart < 0 ? `Start ${-r.daysToStart} days late` : `Starts in ${r.daysToStart} days`}
+          </Chip>
         )}
         {!r.client && <Chip tone="warn">Not tied to a client</Chip>}
-        {c.source && <Chip tone="neutral">From {c.source.kind === 'tender' ? 'tender' : 'quotation'} {c.source.ref}</Chip>}
+        {c.source && (
+          <Chip tone="neutral">
+            From {c.source.kind === 'tender' ? 'tender' : 'quotation'} {c.source.ref}
+          </Chip>
+        )}
         {r.priceWaiting && <Chip tone="crit">Below the approved price: waits for the COO</Chip>}
         {c.source?.coo && <Chip tone="ok">Price confirmed by the COO</Chip>}
       </div>
@@ -354,7 +373,8 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
         <section className="bz-sec">
           <h3>Price against the approved {c.source.kind}</h3>
           <div className="small">
-            {c.source.ref} approved {rm(c.source.quoted ?? 0)} a month; the contract bills {rm(c.source.contracted)}. Company manager: {c.source.reason}
+            {c.source.ref} approved {rm(c.source.quoted ?? 0)} a month; the contract bills {rm(c.source.contracted)}. Company manager:{' '}
+            {c.source.reason}
             {c.source.coo ? ` COO (${c.source.coo.by}): ${c.source.coo.note}` : ''}
           </div>
           {r.canConfirmPrice && <ConfirmPrice id={c.id} />}
@@ -365,14 +385,22 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           <div className="panel-head">
             <h3>Site posts from the deployment proposal</h3>
           </div>
-          <p className="small muted">{c.source?.ref} carries the posts and shifts the OM planned. Make them the site&apos;s posts so the roster, attendance and billing use them (keyed once).</p>
+          <p className="small muted">
+            {c.source?.ref} carries the posts and shifts the OM planned. Make them the site&apos;s posts so the roster, attendance and
+            billing use them (keyed once).
+          </p>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {(r.planSites ?? []).map((sid) => (
               <button
                 key={sid}
                 className="btn btn-sm"
                 disabled={act.busy}
-                onClick={() => act.run(() => api.sitePostsFromContract(c.id, sid), (x) => (x.made.length ? `Posts made: ${x.made.join(', ')}.` : 'The posts were already there.'))}
+                onClick={() =>
+                  act.run(
+                    () => api.sitePostsFromContract(c.id, sid),
+                    (x) => (x.made.length ? `Posts made: ${x.made.join(', ')}.` : 'The posts were already there.'),
+                  )
+                }
               >
                 Make the posts at {r.siteNames.find((x) => x.id === sid)?.name ?? 'the site'}
               </button>
@@ -386,7 +414,13 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           <div className="bz-act">
             <label className="field">
               <span className="label">Note</span>
-              <input className="input" aria-label="Note" placeholder="Note (needed to suspend or end)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder="Note (needed to suspend or end)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </label>
             <div className="bz-actions">
               {c.state === 'awarded' && (
@@ -395,12 +429,20 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
                 </button>
               )}
               {c.state === 'mobilising' && (
-                <button className="btn btn-primary btn-sm" disabled={act.busy || !r.canCertify} onClick={() => step('certify', 'Site Ready-to-Operate Certificate signed.')}>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy || !r.canCertify}
+                  onClick={() => step('certify', 'Site Ready-to-Operate Certificate signed.')}
+                >
                   Sign Ready-to-Operate
                 </button>
               )}
               {c.state === 'ready' && (
-                <button className="btn btn-primary btn-sm" disabled={act.busy || today < c.startOn} onClick={() => step('activate', 'Contract is live.')}>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy || today < c.startOn}
+                  onClick={() => step('activate', 'Contract is live.')}
+                >
                   Go live
                 </button>
               )}
@@ -414,7 +456,7 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
                   Resume
                 </button>
               )}
-              <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('terminate', 'Contract ended.')}>
+              <button data-step="final" className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('terminate', 'Contract ended.')}>
                 End contract
               </button>
               <button className="btn btn-sm" aria-expanded={panel === 'variation'} onClick={() => toggle('variation')}>
@@ -430,7 +472,9 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
               )}
             </div>
             {c.state === 'mobilising' && !r.canCertify && (
-              <p className="bz-note">Sign only when every critical item is done and every other item due by the start is done or its risk accepted.</p>
+              <p className="bz-note">
+                Sign only when every critical item is done and every other item due by the start is done or its risk accepted.
+              </p>
             )}
           </div>
           {panel === 'variation' && <VariationForm row={r} option={opt} onDone={() => setPanel(null)} />}
@@ -459,7 +503,9 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
               </li>
               <li>
                 <span>Bond</span>
-                <span>{c.terms.bond ? `${rm(c.terms.bond.amount)} (${c.terms.bond.ref}) until ${dateLabel(c.terms.bond.expiresOn)}` : 'No bond'}</span>
+                <span>
+                  {c.terms.bond ? `${rm(c.terms.bond.amount)} (${c.terms.bond.ref}) until ${dateLabel(c.terms.bond.expiresOn)}` : 'No bond'}
+                </span>
               </li>
             </>
           ) : (
@@ -512,8 +558,8 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           )}
         </ul>
         <p className="bz-note">
-          SLA: replace an absent guard within {r.current.sla.replaceAbsentMinutes} minutes, incident report within {r.current.sla.incidentReportHours} hours, monthly
-          report by the {r.current.sla.monthlyReportByDay}th. {r.current.penalties}
+          SLA: replace an absent guard within {r.current.sla.replaceAbsentMinutes} minutes, incident report within{' '}
+          {r.current.sla.incidentReportHours} hours, monthly report by the {r.current.sla.monthlyReportByDay}th. {r.current.penalties}
         </p>
         {c.versions.length > 1 && (
           <ul className="bz-ct-tl">
@@ -582,7 +628,9 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           <div className="bz-act">
             <p className="bz-note">
               {roundInfo.reason} ({roundInfo.signedRef}) · starts {dateLabel(roundInfo.startOn)}
-              {roundInfo.certified ? ` · certified ready by ${roundInfo.certified.by}, ${dateLabel(roundInfo.certified.at.slice(0, 10))}` : ''}
+              {roundInfo.certified
+                ? ` · certified ready by ${roundInfo.certified.by}, ${dateLabel(roundInfo.certified.at.slice(0, 10))}`
+                : ''}
             </p>
             {manager && !roundInfo.certified && (
               <div className="bz-actions">
@@ -622,7 +670,9 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           </>
         )}
       </section>
-      {c.mobilisation.some((i) => i.check === 'cms_activation') && <CmsServicePanel row={r} manager={manager && c.state !== 'terminated'} />}
+      {c.mobilisation.some((i) => i.check === 'cms_activation') && (
+        <CmsServicePanel row={r} manager={manager && c.state !== 'terminated'} />
+      )}
       {['active', 'suspended'].includes(c.state) && (
         <section className="bz-sec">
           <h3>Reviews after go-live</h3>
@@ -635,7 +685,12 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           />
           <ul className="bz-ct-items">
             {c.reviews.map((rv) => (
-              <ReviewLine key={rv.day} contractId={c.id} review={rv} canDo={works && c.state === 'active' && !rv.doneAt && rv.dueOn <= today} />
+              <ReviewLine
+                key={rv.day}
+                contractId={c.id}
+                review={rv}
+                canDo={works && c.state === 'active' && !rv.doneAt && rv.dueOn <= today}
+              />
             ))}
           </ul>
         </section>
@@ -648,8 +703,11 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
         {c.rosterCleared && (
           <p className="bz-note">
             When it ended, {c.rosterCleared.count} published shift{c.rosterCleared.count === 1 ? '' : 's'} after {c.rosterCleared.after}
-            {c.rosterCleared.dates ? ` (${c.rosterCleared.dates.from} to ${c.rosterCleared.dates.to})` : ''} came off the roster (back to draft). Operations moves those guards to other posts.
-            {c.rosterCleared.kept ? ` ${c.rosterCleared.kept} shift${c.rosterCleared.kept === 1 ? '' : 's'} on dates another contract covers stayed published.` : ''}
+            {c.rosterCleared.dates ? ` (${c.rosterCleared.dates.from} to ${c.rosterCleared.dates.to})` : ''} came off the roster (back to
+            draft). Operations moves those guards to other posts.
+            {c.rosterCleared.kept
+              ? ` ${c.rosterCleared.kept} shift${c.rosterCleared.kept === 1 ? '' : 's'} on dates another contract covers stayed published.`
+              : ''}
           </p>
         )}
         <ul className="bz-ct-tl">
@@ -678,8 +736,20 @@ function ConfirmPrice({ id }: { id: string }) {
   const [note, setNote] = useState('');
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-      <Named label="COO comment"><input className="input" aria-label="COO comment" placeholder="Why this price is accepted" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
-      <button className="btn btn-primary btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.confirmContractPrice(id, note), 'Price confirmed.')}>
+      <Named label="COO comment">
+        <input
+          className="input"
+          aria-label="COO comment"
+          placeholder="Why this price is accepted"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </Named>
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || !note.trim()}
+        onClick={() => act.run(() => api.confirmContractPrice(id, note), 'Price confirmed.')}
+      >
         Confirm price
       </button>
       <ErrorNotice error={act.error} />
@@ -755,15 +825,18 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
           <span className="bz-row-meta">
             {MOB_OWNER_LABEL[owner]} · due {dateLabel(i.dueOn)}
             {i.auto ? ' · checked by the system' : ''}
-            {i.status === 'done' && i.by ? ` · done by ${i.by}${i.at ? `, ${dateLabel(i.at.slice(0, 10))}` : ''}${i.proofIds?.length ? `, ${i.proofIds.length} proof` : ''}` : ''}
+            {i.status === 'done' && i.by
+              ? ` · done by ${i.by}${i.at ? `, ${dateLabel(i.at.slice(0, 10))}` : ''}${i.proofIds?.length ? `, ${i.proofIds.length} proof` : ''}`
+              : ''}
             {i.status === 'done' && i.note ? `: ${i.note}` : ''}
             {i.status === 'risk_accepted' ? ` · risk accepted until ${dateLabel(i.acceptedUntil)} by ${i.by}: ${i.note}` : ''}
           </span>
           {i.check === 'cms_activation' && i.status === 'open' && (
             <span className="bz-row-meta">
-              Prima checks this before it can be marked done: each site has a CCTV or alarm panel linked and tested, CMS has heard from it in the last 24 hours (a test alarm
-              counts), and CMS has a site supervisor, the company manager and a Regional OM to call. It is a technical check only: it does not confirm a signed CMS service
-              scope, the client's or operator's acceptance, or that the phone numbers were verified.
+              Prima checks this before it can be marked done: each site has a CCTV or alarm panel linked and tested, CMS has heard from it
+              in the last 24 hours (a test alarm counts), and CMS has a site supervisor, the company manager and a Regional OM to call. It
+              is a technical check only: it does not confirm a signed CMS service scope, the client's or operator's acceptance, or that the
+              phone numbers were verified.
             </span>
           )}
           {check && i.status !== 'done' && <span className="bz-row-meta">{check.detail}</span>}
@@ -776,7 +849,11 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
         <div className="bz-actions">
           {i.status !== 'done' ? (
             i.auto ? (
-              <button className="btn btn-sm" disabled={act.busy || !check?.ok} onClick={() => act.run(() => api.setMobItem(r.contract.id, i.id, 'done', '', null), 'Checked and done.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || !check?.ok}
+                onClick={() => act.run(() => api.setMobItem(r.contract.id, i.id, 'done', '', null), 'Checked and done.')}
+              >
                 Mark done (checked)
               </button>
             ) : (
@@ -848,7 +925,13 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
           <div className="bz-form">
             <label className="field">
               <span className="label">Why</span>
-              <input className="input" aria-label="Why" placeholder="Why the risk is accepted" value={why} onChange={(e) => setWhy(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Why"
+                placeholder="Why the risk is accepted"
+                value={why}
+                onChange={(e) => setWhy(e.target.value)}
+              />
             </label>
             <label className="field">
               <span className="label">Until</span>
@@ -925,7 +1008,10 @@ function AddItemForm({ contractId, round, onDone }: { contractId: string; round:
           className="btn btn-primary btn-sm"
           disabled={act.busy || label.trim().length < 5 || !due}
           onClick={async () => {
-            const ok = await act.run(() => api.addMobItem(contractId, { workstream: ws, owner, label, dueOn: due, critical, round }), 'Item added.');
+            const ok = await act.run(
+              () => api.addMobItem(contractId, { workstream: ws, owner, label, dueOn: due, critical, round }),
+              'Item added.',
+            );
             if (ok) onDone();
           }}
         >
@@ -945,7 +1031,9 @@ function ReviewLine({ contractId, review: rv, canDo }: { contractId: string; rev
     <li className="bz-ct-item" data-state={rv.doneAt ? 'done' : undefined}>
       <div className="bz-ct-item-top">
         <span className="bz-ct-item-label">Day {rv.day}</span>
-        <Chip tone={rv.doneAt ? 'ok' : canDo ? 'warn' : 'neutral'}>{rv.doneAt ? `Done ${dateLabel(rv.doneAt.slice(0, 10))}` : `Due ${dateLabel(rv.dueOn)}`}</Chip>
+        <Chip tone={rv.doneAt ? 'ok' : canDo ? 'warn' : 'neutral'}>
+          {rv.doneAt ? `Done ${dateLabel(rv.doneAt.slice(0, 10))}` : `Due ${dateLabel(rv.dueOn)}`}
+        </Chip>
       </div>
       {rv.doneAt && (
         <span className="bz-row-meta">
@@ -956,7 +1044,13 @@ function ReviewLine({ contractId, review: rv, canDo }: { contractId: string; rev
         <div className="bz-act">
           <label className="field">
             <span className="label">What the review found</span>
-            <input className="input" aria-label={`Day ${rv.day} review`} placeholder="What the review found" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              aria-label={`Day ${rv.day} review`}
+              placeholder="What the review found"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           {rv.day === 30 && (
             <label className="bz-ct-check">
@@ -982,11 +1076,25 @@ function ReviewLine({ contractId, review: rv, canDo }: { contractId: string; rev
 
 // ---------- Posts and rates, shared by the new contract and the variation ----------
 
-type PostLine = { postId: string | null; label: string; guards: string; hoursPerDay: string; rate: string; armed: boolean; contractedHours: string; week?: string; only?: string };
+type PostLine = {
+  postId: string | null;
+  label: string;
+  guards: string;
+  hoursPerDay: string;
+  rate: string;
+  armed: boolean;
+  contractedHours: string;
+  week?: string;
+  only?: string;
+};
 const WEEK_HELP = 'Sun Mon Tue Wed Thu Fri Sat';
 /** Seven hours, Sunday first, from "0 12 12 12 12 12 5"; empty or not seven numbers = the same hours every day. */
 const weekOf = (t?: string) => {
-  const n = (t ?? '').trim().split(/[\s,]+/).filter(Boolean).map(Number);
+  const n = (t ?? '')
+    .trim()
+    .split(/[\s,]+/)
+    .filter(Boolean)
+    .map(Number);
   return n.length === 7 && n.every((h) => Number.isFinite(h)) ? n : null;
 };
 const datesOf = (t?: string) => (t ?? '').split(/[\s,]+/).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d));
@@ -1005,22 +1113,46 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
           <div className="bz-form">
             <label className="field">
               <span className="label">Guards</span>
-              <input className="input" inputMode="numeric" aria-label="Guards" value={l.guards} onChange={(e) => set(k, { guards: e.target.value })} />
+              <input
+                className="input"
+                inputMode="numeric"
+                aria-label="Guards"
+                value={l.guards}
+                onChange={(e) => set(k, { guards: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Hours a day</span>
-              <input className="input" inputMode="numeric" aria-label="Hours a day" value={l.hoursPerDay} onChange={(e) => set(k, { hoursPerDay: e.target.value })} />
+              <input
+                className="input"
+                inputMode="numeric"
+                aria-label="Hours a day"
+                value={l.hoursPerDay}
+                onChange={(e) => set(k, { hoursPerDay: e.target.value })}
+              />
             </label>
             {method !== 'FIXED' && (
               <label className="field">
                 <span className="label">RM a guard-hour</span>
-                <input className="input" inputMode="decimal" aria-label="Rate" value={l.rate} onChange={(e) => set(k, { rate: e.target.value })} />
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  aria-label="Rate"
+                  value={l.rate}
+                  onChange={(e) => set(k, { rate: e.target.value })}
+                />
               </label>
             )}
             {method === 'M2' && (
               <label className="field">
                 <span className="label">Hours a month</span>
-                <input className="input" inputMode="numeric" aria-label="Contracted hours" value={l.contractedHours} onChange={(e) => set(k, { contractedHours: e.target.value })} />
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  aria-label="Contracted hours"
+                  value={l.contractedHours}
+                  onChange={(e) => set(k, { contractedHours: e.target.value })}
+                />
               </label>
             )}
           </div>
@@ -1028,11 +1160,22 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
             <div className="bz-form" data-billing-week>
               <label className="field">
                 <span className="label">Hours by weekday ({WEEK_HELP}), if they differ</span>
-                <input className="input" aria-label="Hours by weekday" placeholder="0 12 12 12 12 12 5" value={l.week ?? ''} onChange={(e) => set(k, { week: e.target.value })} />
+                <input
+                  className="input"
+                  aria-label="Hours by weekday"
+                  placeholder="0 12 12 12 12 12 5"
+                  value={l.week ?? ''}
+                  onChange={(e) => set(k, { week: e.target.value })}
+                />
               </label>
               <label className="field">
                 <span className="label">Only these days (YYYY-MM-DD, comma between)</span>
-                <input className="input" aria-label="Only these days" value={l.only ?? ''} onChange={(e) => set(k, { only: e.target.value })} />
+                <input
+                  className="input"
+                  aria-label="Only these days"
+                  value={l.only ?? ''}
+                  onChange={(e) => set(k, { only: e.target.value })}
+                />
               </label>
             </div>
           )}
@@ -1050,7 +1193,12 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
       <div className="bz-actions">
         <button
           className="btn btn-ghost btn-sm"
-          onClick={() => onChange([...lines, { postId: null, label: '', guards: '1', hoursPerDay: '12', rate: lines[0]?.rate ?? '', armed: false, contractedHours: '312' }])}
+          onClick={() =>
+            onChange([
+              ...lines,
+              { postId: null, label: '', guards: '1', hoursPerDay: '12', rate: lines[0]?.rate ?? '', armed: false, contractedHours: '312' },
+            ])
+          }
         >
           Add a post
         </button>
@@ -1104,7 +1252,12 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
       <div className="bz-form">
         <label className="field">
           <span className="label">Billing method</span>
-          <Select className="select" aria-label="Billing method" value={method} onChange={(e) => setMethod(e.target.value as BillingMethod)}>
+          <Select
+            className="select"
+            aria-label="Billing method"
+            value={method}
+            onChange={(e) => setMethod(e.target.value as BillingMethod)}
+          >
             {Object.entries(BILLING_METHOD_LABEL).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
@@ -1115,7 +1268,14 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
         {method === 'FIXED' && (
           <label className="field">
             <span className="label">Fixed monthly fee, RM</span>
-            <input className="input" inputMode="decimal" aria-label="Fixed fee" placeholder="Fixed monthly fee, RM" value={fee} onChange={(e) => setFee(e.target.value)} />
+            <input
+              className="input"
+              inputMode="decimal"
+              aria-label="Fixed fee"
+              placeholder="Fixed monthly fee, RM"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+            />
           </label>
         )}
         <PostsEditor method={method} lines={lines} onChange={setLines} />
@@ -1124,7 +1284,11 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
             <legend className="label">Sites the variation adds</legend>
             {others.map((x) => (
               <label key={x.id} className="bz-ct-check">
-                <input type="checkbox" checked={addSites.includes(x.id)} onChange={(e) => setAddSites(e.target.checked ? [...addSites, x.id] : addSites.filter((id) => id !== x.id))} />
+                <input
+                  type="checkbox"
+                  checked={addSites.includes(x.id)}
+                  onChange={(e) => setAddSites(e.target.checked ? [...addSites, x.id] : addSites.filter((id) => id !== x.id))}
+                />
                 {x.name}
               </label>
             ))}
@@ -1132,7 +1296,12 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
         )}
         {live && (
           <label className="bz-ct-check bz-span">
-            <input type="checkbox" checked={expansion || addSites.length > 0} disabled={addSites.length > 0} onChange={(e) => setExpansion(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={expansion || addSites.length > 0}
+              disabled={addSites.length > 0}
+              onChange={(e) => setExpansion(e.target.checked)}
+            />
             More guards or armed posts: mobilise the change before it starts
           </label>
         )}
@@ -1142,11 +1311,23 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
         </label>
         <label className="field">
           <span className="label">Signed variation reference</span>
-          <input className="input" aria-label="Signed variation reference" placeholder="Signed variation reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Signed variation reference"
+            placeholder="Signed variation reference"
+            value={ref}
+            onChange={(e) => setRef(e.target.value)}
+          />
         </label>
         <label className="field bz-span">
           <span className="label">What changes</span>
-          <input className="input" aria-label="What changes" placeholder="What the variation changes" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input
+            className="input"
+            aria-label="What changes"
+            placeholder="What the variation changes"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         <div className="bz-span">
           <ProofPicker site={null} refText={`${r.contract.ref} variation`} items={proof} onChange={setProof} documentsOnly required />
@@ -1191,7 +1372,10 @@ function RenewForm({ row: r, onDone }: { row: Row; onDone: () => void }) {
   return (
     <div className="bz-act">
       <span className="label">Renewal</span>
-      <p className="bz-note">A renewal signed through Clients moves the end date by itself. Use this for one signed another way. A new price needs its own variation.</p>
+      <p className="bz-note">
+        A renewal signed through Clients moves the end date by itself. Use this for one signed another way. A new price needs its own
+        variation.
+      </p>
       <div className="bz-form">
         <label className="field">
           <span className="label">New end date (now {dateLabel(r.contract.endOn)})</span>
@@ -1377,7 +1561,10 @@ function PaperHelp({
         </div>
       </div>
       {!hasPdf && paste == null && (
-        <p className="bz-note">Attach the PDF copy above, then read it: the dates, posts, rates, terms and clauses to check are picked out with the words they came from.</p>
+        <p className="bz-note">
+          Attach the PDF copy above, then read it: the dates, posts, rates, terms and clauses to check are picked out with the words they
+          came from.
+        </p>
       )}
       {noWords && (
         <div className="notice small" data-tone="warn">
@@ -1388,7 +1575,14 @@ function PaperHelp({
         <>
           <label className="field">
             <span className="label">Text of the paper</span>
-            <textarea className="textarea" aria-label="Text of the paper" rows={4} placeholder="Paste the text of the contract or letter of award" value={paste} onChange={(e) => setPaste(e.target.value)} />
+            <textarea
+              className="textarea"
+              aria-label="Text of the paper"
+              rows={4}
+              placeholder="Paste the text of the contract or letter of award"
+              value={paste}
+              onChange={(e) => setPaste(e.target.value)}
+            />
           </label>
           <div className="bz-actions">
             <button className="btn btn-ghost btn-sm" disabled={busy || paste.trim().length < 40} onClick={() => readPaste(paste)}>
@@ -1401,7 +1595,8 @@ function PaperHelp({
       {reading && !noWords && (
         <>
           <p className="bz-note">
-            Suggestions only. Check each one against the paper, then press Use. Nothing is saved until you press Save contract. The paper's words are not kept.
+            Suggestions only. Check each one against the paper, then press Use. Nothing is saved until you press Save contract. The paper's
+            words are not kept.
             {reading.quotation ? ` Compared with quotation ${reading.quotation.ref}.` : ''}
           </p>
           {reading.flags.length > 0 && (
@@ -1441,7 +1636,13 @@ function PaperHelp({
                     <div className="bz-ct-item-top">
                       <span>
                         <strong>{PAPER_FIELD_LABEL[v.field]}</strong>:{' '}
-                        {v.field === 'paperKind' ? (v.value === 'loa' ? 'Letter of award' : 'Signed contract') : v.field === 'startOn' || v.field === 'endOn' ? dateLabel(v.value) : v.value}
+                        {v.field === 'paperKind'
+                          ? v.value === 'loa'
+                            ? 'Letter of award'
+                            : 'Signed contract'
+                          : v.field === 'startOn' || v.field === 'endOn'
+                            ? dateLabel(v.value)
+                            : v.value}
                         {v.by === 'online' && <span className="bz-sub"> (second reading)</span>}
                       </span>
                       {!(v.field in current) ? (
@@ -1475,7 +1676,15 @@ function PaperHelp({
  * Record a signed contract or letter of award with its copy; mobilisation opens against its start date (company
  * manager only). Clients opens it with the client already chosen.
  */
-export function NewContractForm({ options, onDone, clientId: initialClient }: { options: AddOption[]; onDone: () => void; clientId?: string }) {
+export function NewContractForm({
+  options,
+  onDone,
+  clientId: initialClient,
+}: {
+  options: AddOption[];
+  onDone: () => void;
+  clientId?: string;
+}) {
   const act = useAction();
   const app = useApp();
   // Start on the client's company when Clients opened the form; otherwise on the company chosen at the top of the app.
@@ -1514,7 +1723,15 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
   const fromSites: PostLine[] = (co?.sites ?? [])
     .filter((s) => chosen.includes(s.id))
     .flatMap((s) =>
-      s.posts.map((p) => ({ postId: p.id, label: `${s.name}: ${p.name}`, guards: String(p.guardsPerShift), hoursPerDay: '24', rate, armed: s.armed, contractedHours: '312' })),
+      s.posts.map((p) => ({
+        postId: p.id,
+        label: `${s.name}: ${p.name}`,
+        guards: String(p.guardsPerShift),
+        hoursPerDay: '24',
+        rate,
+        armed: s.armed,
+        contractedHours: '312',
+      })),
     );
   const posts = lines ?? fromSites;
   const hasBond = bond.amount.trim() !== '' || bond.ref.trim() !== '';
@@ -1539,7 +1756,11 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
   const use = (field: PaperField, v: string) => {
     // "Use all" puts several values in one go: the rate just used must reach the posts made after it.
     const r = rateRef.current;
-    const base = (posts.length ? posts : [{ postId: null, label: 'Main post', guards: '1', hoursPerDay: '24', rate: r, armed: false, contractedHours: '312' }]).map((l) => (lines ? l : { ...l, rate: r }));
+    const base = (
+      posts.length
+        ? posts
+        : [{ postId: null, label: 'Main post', guards: '1', hoursPerDay: '24', rate: r, armed: false, contractedHours: '312' }]
+    ).map((l) => (lines ? l : { ...l, rate: r }));
     const setPosts = (patch: Partial<PostLine>) => setLines((prev) => (prev ?? base).map((l) => ({ ...l, ...patch })));
     if (field === 'paperKind') setPaperKind(v === 'loa' ? 'loa' : 'contract');
     else if (field === 'ref') setRef(v);
@@ -1565,7 +1786,11 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
   };
   if (!co) return null;
   return (
-    <Drawer title="New contract" sub="Record the signed contract or letter of award. Mobilisation opens with all 12 workstreams due against the start date." onClose={onDone}>
+    <Drawer
+      title="New contract"
+      sub="Record the signed contract or letter of award. Mobilisation opens with all 12 workstreams due against the start date."
+      onClose={onDone}
+    >
       <div className="bz-form">
         {options.length > 1 && (
           <label className="field bz-span">
@@ -1591,7 +1816,12 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
         )}
         <label className="field bz-span">
           <span className="label">Paper</span>
-          <select className="select" aria-label="Paper" value={paperKind} onChange={(e) => setPaperKind(e.target.value as 'contract' | 'loa')}>
+          <select
+            className="select"
+            aria-label="Paper"
+            value={paperKind}
+            onChange={(e) => setPaperKind(e.target.value as 'contract' | 'loa')}
+          >
             <option value="contract">Signed contract</option>
             <option value="loa">Letter of award (contract to follow)</option>
           </select>
@@ -1624,8 +1854,16 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
         {!clientId && (
           <label className="field bz-span">
             <span className="label">Client name</span>
-            <input className="input" aria-label="Client name" placeholder="Client name" value={clientName} onChange={(e) => setClientName(e.target.value)} />
-            <span className="bz-note">Better: open the client in Clients first (a won lead opens as a client there), then choose it here.</span>
+            <input
+              className="input"
+              aria-label="Client name"
+              placeholder="Client name"
+              value={clientName}
+              onChange={(e) => setClientName(e.target.value)}
+            />
+            <span className="bz-note">
+              Better: open the client in Clients first (a won lead opens as a client there), then choose it here.
+            </span>
           </label>
         )}
         <fieldset className="bz-span bz-ct-sites">
@@ -1661,7 +1899,12 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
         </label>
         <label className="field">
           <span className="label">Billing method</span>
-          <Select className="select" aria-label="Billing method" value={method} onChange={(e) => setMethod(e.target.value as BillingMethod)}>
+          <Select
+            className="select"
+            aria-label="Billing method"
+            value={method}
+            onChange={(e) => setMethod(e.target.value as BillingMethod)}
+          >
             {Object.entries(BILLING_METHOD_LABEL).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
@@ -1672,13 +1915,27 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
         {method === 'FIXED' ? (
           <label className="field">
             <span className="label">Fixed monthly fee, RM</span>
-            <input className="input" inputMode="decimal" aria-label="Fixed fee" placeholder="Fixed monthly fee, RM" value={fee} onChange={(e) => setFee(e.target.value)} />
+            <input
+              className="input"
+              inputMode="decimal"
+              aria-label="Fixed fee"
+              placeholder="Fixed monthly fee, RM"
+              value={fee}
+              onChange={(e) => setFee(e.target.value)}
+            />
           </label>
         ) : (
           lines == null && (
             <label className="field">
               <span className="label">Rate per guard-hour for every post, RM</span>
-              <input className="input" inputMode="decimal" aria-label="Rate" placeholder="Rate per guard-hour, RM" value={rate} onChange={(e) => setRate(e.target.value)} />
+              <input
+                className="input"
+                inputMode="decimal"
+                aria-label="Rate"
+                placeholder="Rate per guard-hour, RM"
+                value={rate}
+                onChange={(e) => setRate(e.target.value)}
+              />
             </label>
           )
         )}
@@ -1686,7 +1943,12 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
           <PostsEditor method={method} lines={posts} onChange={setLines} />
         ) : (
           <div className="bz-span bz-actions">
-            <button className="btn btn-ghost btn-sm" onClick={() => setLines([{ postId: null, label: 'Main post', guards: '1', hoursPerDay: '24', rate, armed: false, contractedHours: '312' }])}>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() =>
+                setLines([{ postId: null, label: 'Main post', guards: '1', hoursPerDay: '24', rate, armed: false, contractedHours: '312' }])
+              }
+            >
               Add the posts
             </button>
           </div>
@@ -1694,15 +1956,33 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
         <span className="label bz-span">Service levels and penalties in the contract</span>
         <label className="field">
           <span className="label">Replace absent guard, minutes</span>
-          <input className="input" inputMode="numeric" aria-label="Replace absent guard within minutes" value={sla.replaceAbsentMinutes} onChange={(e) => setSla({ ...sla, replaceAbsentMinutes: e.target.value })} />
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="Replace absent guard within minutes"
+            value={sla.replaceAbsentMinutes}
+            onChange={(e) => setSla({ ...sla, replaceAbsentMinutes: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Incident report, hours</span>
-          <input className="input" inputMode="numeric" aria-label="Incident report within hours" value={sla.incidentReportHours} onChange={(e) => setSla({ ...sla, incidentReportHours: e.target.value })} />
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="Incident report within hours"
+            value={sla.incidentReportHours}
+            onChange={(e) => setSla({ ...sla, incidentReportHours: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Monthly report by day</span>
-          <input className="input" inputMode="numeric" aria-label="Monthly report by day" value={sla.monthlyReportByDay} onChange={(e) => setSla({ ...sla, monthlyReportByDay: e.target.value })} />
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="Monthly report by day"
+            value={sla.monthlyReportByDay}
+            onChange={(e) => setSla({ ...sla, monthlyReportByDay: e.target.value })}
+          />
         </label>
         <label className="field bz-span">
           <span className="label">Penalties (as written in the contract)</span>
@@ -1710,24 +1990,53 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
         </label>
         <label className="field">
           <span className="label">Payment within, days</span>
-          <input className="input" inputMode="numeric" aria-label="Payment within days" value={paymentDays} onChange={(e) => setPaymentDays(e.target.value)} />
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="Payment within days"
+            value={paymentDays}
+            onChange={(e) => setPaymentDays(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">Notice, days</span>
-          <input className="input" inputMode="numeric" aria-label="Notice days" value={noticeDays} onChange={(e) => setNoticeDays(e.target.value)} />
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="Notice days"
+            value={noticeDays}
+            onChange={(e) => setNoticeDays(e.target.value)}
+          />
         </label>
         <span className="label bz-span">Performance bond or bank guarantee, if the contract asks</span>
         <label className="field">
           <span className="label">Bond amount, RM</span>
-          <input className="input" inputMode="decimal" aria-label="Bond amount" value={bond.amount} onChange={(e) => setBond({ ...bond, amount: e.target.value })} />
+          <input
+            className="input"
+            inputMode="decimal"
+            aria-label="Bond amount"
+            value={bond.amount}
+            onChange={(e) => setBond({ ...bond, amount: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Bond reference</span>
-          <input className="input" aria-label="Bond reference" value={bond.ref} onChange={(e) => setBond({ ...bond, ref: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Bond reference"
+            value={bond.ref}
+            onChange={(e) => setBond({ ...bond, ref: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Bond expires</span>
-          <input className="input" type="date" aria-label="Bond expires" value={bond.expiresOn} onChange={(e) => setBond({ ...bond, expiresOn: e.target.value })} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Bond expires"
+            value={bond.expiresOn}
+            onChange={(e) => setBond({ ...bond, expiresOn: e.target.value })}
+          />
         </label>
         {(co?.wins.length ?? 0) > 0 && (
           <>
@@ -1745,7 +2054,8 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
             </label>
             {winRow && winRow.planPosts > 0 && !posts.length && method !== 'FIXED' ? (
               <p className="muted bz-span" data-anchor="contract-plan-posts">
-                {winRow.planPosts} post{winRow.planPosts === 1 ? '' : 's'} come from the deployment proposal on {winRow.ref}, one line per post and shift. Leave the rate empty to use the proposal's rate.
+                {winRow.planPosts} post{winRow.planPosts === 1 ? '' : 's'} come from the deployment proposal on {winRow.ref}, one line per
+                post and shift. Leave the rate empty to use the proposal's rate.
               </p>
             ) : null}
             {winRow?.monthly ? (
@@ -1800,7 +2110,11 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
                   paperKind,
                   poRef: po || null,
                   posts: posts.length ? toPosts(posts) : null,
-                  sla: { replaceAbsentMinutes: Number(sla.replaceAbsentMinutes), incidentReportHours: Number(sla.incidentReportHours), monthlyReportByDay: Number(sla.monthlyReportByDay) },
+                  sla: {
+                    replaceAbsentMinutes: Number(sla.replaceAbsentMinutes),
+                    incidentReportHours: Number(sla.incidentReportHours),
+                    monthlyReportByDay: Number(sla.monthlyReportByDay),
+                  },
                   penalties,
                   paymentDays: Number(paymentDays),
                   noticeDays: Number(noticeDays),
@@ -1824,7 +2138,11 @@ export function NewContractForm({ options, onDone, clientId: initialClient }: { 
   );
 }
 
-const CONTACT_ROLE: Record<string, string> = { site_supervisor: 'Site supervisor', company_manager: 'Company manager', regional_om: 'Regional OM' };
+const CONTACT_ROLE: Record<string, string> = {
+  site_supervisor: 'Site supervisor',
+  company_manager: 'Company manager',
+  regional_om: 'Regional OM',
+};
 
 /**
  * Masterplan §191: the signed CMS service for this contract. The company manager records the signed scope and, after
@@ -1881,8 +2199,8 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
       {svc ? (
         <>
           <p>
-            Scope v{svc.version}: {svc.services.map((x) => CMS_SERVICE_KINDS[x]).join(', ')}. Signed {dateLabel(svc.signedOn)} by {svc.clientSignatory}, ref {svc.signedRef}.
-            Recorded by {svc.recordedBy}.
+            Scope v{svc.version}: {svc.services.map((x) => CMS_SERVICE_KINDS[x]).join(', ')}. Signed {dateLabel(svc.signedOn)} by{' '}
+            {svc.clientSignatory}, ref {svc.signedRef}. Recorded by {svc.recordedBy}.
           </p>
           <ul className="bz-ct-lines">
             {svc.sites.map((x) => (
@@ -1916,7 +2234,12 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
                       : ''
                   }`,
                 ],
-                ['CMS acceptance', svc.operatorAcceptance ? `${svc.operatorAcceptance.by}, ${dateTimeLabel(svc.operatorAcceptance.at)}: ${svc.operatorAcceptance.note}` : 'not yet'],
+                [
+                  'CMS acceptance',
+                  svc.operatorAcceptance
+                    ? `${svc.operatorAcceptance.by}, ${dateTimeLabel(svc.operatorAcceptance.at)}: ${svc.operatorAcceptance.note}`
+                    : 'not yet',
+                ],
                 [
                   'Client acceptance',
                   svc.clientAcceptance
@@ -1931,7 +2254,13 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
               <div className="bz-form">
                 <label className="field">
                   <span className="label">Client's name</span>
-                  <input className="input" aria-label="Client name" placeholder="Client's name" value={clientName} onChange={(e) => setClientName(e.target.value)} />
+                  <input
+                    className="input"
+                    aria-label="Client name"
+                    placeholder="Client's name"
+                    value={clientName}
+                    onChange={(e) => setClientName(e.target.value)}
+                  />
                 </label>
                 <label className="field">
                   <span className="label">Acceptance reference</span>
@@ -1948,7 +2277,12 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
                 <button
                   className="btn btn-sm"
                   disabled={act.busy}
-                  onClick={() => act.run(() => api.acceptCmsService(c.id, 'client', svc.version, { clientName, ref: clientRef }), 'Client acceptance recorded.')}
+                  onClick={() =>
+                    act.run(
+                      () => api.acceptCmsService(c.id, 'client', svc.version, { clientName, ref: clientRef }),
+                      'Client acceptance recorded.',
+                    )
+                  }
                 >
                   Record client acceptance
                 </button>
@@ -1972,7 +2306,12 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
           {sites.map((x, i) => (
             <div key={x.siteId} className="bz-ct-hours">
               <label className="bz-ct-check">
-                <input type="checkbox" checked={x.on} onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, on: e.target.checked } : y)))} /> {name(x.siteId)}
+                <input
+                  type="checkbox"
+                  checked={x.on}
+                  onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, on: e.target.checked } : y)))}
+                />{' '}
+                {name(x.siteId)}
               </label>
               <input
                 className="input bz-ct-time"
@@ -1993,7 +2332,11 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
           <div className="bz-actions">
             {(Object.keys(CMS_SERVICE_KINDS) as CmsServiceKind[]).map((k) => (
               <label key={k} className="bz-ct-check">
-                <input type="checkbox" checked={services.includes(k)} onChange={(e) => setServices(e.target.checked ? [...services, k] : services.filter((x) => x !== k))} />{' '}
+                <input
+                  type="checkbox"
+                  checked={services.includes(k)}
+                  onChange={(e) => setServices(e.target.checked ? [...services, k] : services.filter((x) => x !== k))}
+                />{' '}
                 {CMS_SERVICE_KINDS[k]}
               </label>
             ))}
@@ -2011,7 +2354,13 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
             </label>
             <label className="field">
               <span className="label">Client signatory's name</span>
-              <input className="input" aria-label="Client signatory" placeholder="Client signatory's name" value={signatory} onChange={(e) => setSignatory(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Client signatory"
+                placeholder="Client signatory's name"
+                value={signatory}
+                onChange={(e) => setSignatory(e.target.value)}
+              />
             </label>
             <label className="field">
               <span className="label">Signed on</span>

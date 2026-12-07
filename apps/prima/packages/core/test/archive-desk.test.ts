@@ -87,7 +87,13 @@ describe('document desk: Prima files each paper itself', () => {
     const { svc, as, ds } = setup();
     const lic = ds.licences.find((l) => l.id === 'lic-co-sasa-kdn_licence')!;
     const cm = await as('u-cm-sasa');
-    const f = await add(svc, cm, 'lesen kdn.pdf', `LESEN AGENSI PERSENDIRIAN\nNo. Lesen: ${lic.reference}\nTarikh tamat: 26/01/2028`, 'licences');
+    const f = await add(
+      svc,
+      cm,
+      'lesen kdn.pdf',
+      `LESEN AGENSI PERSENDIRIAN\nNo. Lesen: ${lic.reference}\nTarikh tamat: 26/01/2028`,
+      'licences',
+    );
     expect(f.about?.find((a) => a.kind === 'licence')).toMatchObject({ id: lic.id, confirmed: true });
     const props = await svc.archive.proposals(cm, f.id);
     expect(props[0]).toMatchObject({ kind: 'licence', id: lic.id, values: { expiresOn: '2028-01-26' } });
@@ -97,9 +103,17 @@ describe('document desk: Prima files each paper itself', () => {
 
   it('matches vehicles and policies on their numbers', () => {
     const about = archiveMatchAbout('roadtax.pdf', 'CUKAI JALAN WXY1234 tamat 01/03/2027', {
-      people: [], companies: [{ id: 'c1', name: 'Syarikat Contoh Sdn Bhd' }], sites: [], vehicles: [{ id: 'v1', companyId: 'c1', plate: 'WXY 1234' }], policies: [], licences: [],
+      people: [],
+      companies: [{ id: 'c1', name: 'Syarikat Contoh Sdn Bhd' }],
+      sites: [],
+      vehicles: [{ id: 'v1', companyId: 'c1', plate: 'WXY 1234' }],
+      policies: [],
+      licences: [],
     });
-    expect(about.map((a) => [a.kind, a.confirmed])).toEqual([['vehicle', true], ['company', true]]);
+    expect(about.map((a) => [a.kind, a.confirmed])).toEqual([
+      ['vehicle', true],
+      ['company', true],
+    ]);
     const props = archiveProposals({ folder: 'assets', title: 'roadtax', words: 'CUKAI JALAN WXY1234 tarikh tamat 01/03/2027', about });
     expect(props[0]).toMatchObject({ kind: 'vehicle', id: 'v1', values: { roadTax: '2027-03-01' } });
   });

@@ -1,6 +1,10 @@
 // Form engine fill rules (apps/web/src/views/form-fill.tsx), evaluated from the exact TSX with stubbed imports.
 // Synthetic keys and labels only; no browser, server or stored data.
-const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict'), path = require('node:path'), ts = require('typescript');
+const fs = require('node:fs'),
+  vm = require('node:vm'),
+  assert = require('node:assert/strict'),
+  path = require('node:path'),
+  ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../src/views/form-fill.tsx'), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React } }).outputText;
 const store = new Map();
@@ -44,7 +48,14 @@ assert.equal(paperKindOf('repairQuotes', 'Sebut harga'), 'quote');
 assert.equal(paperKindOf('receiptAttach', 'Lampir resit'), 'receipt');
 assert.equal(paperKindOf('licStep', 'Langkah lesen'), 'licence');
 assert.equal(paperKindOf('visit', 'Lawatan'), 'other');
-const fields = [{ k: 'on', t: 'date' }, { k: 'amount', t: 'number' }, { k: 'ref' }, { k: 'expiresOn', t: 'date' }, { k: 'note' }, { k: 'docs', t: 'proof' }];
+const fields = [
+  { k: 'on', t: 'date' },
+  { k: 'amount', t: 'number' },
+  { k: 'ref' },
+  { k: 'expiresOn', t: 'date' },
+  { k: 'note' },
+  { k: 'docs', t: 'proof' },
+];
 assert.deepEqual({ ...paperMapFor('receipt', fields) }, { on: 'paperDate', amount: 'amount', ref: 'ref' });
 assert.deepEqual({ ...paperMapFor('permit', fields) }, { expiresOn: 'expiresOn' });
 assert.deepEqual({ ...paperMapFor('quote', [{ k: 'validUntil', t: 'date' }]) }, { validUntil: 'validUntil' });
@@ -59,7 +70,17 @@ writeLast('u1', 'invSubmit', 'method', '');
 assert.equal(readLast('u1', 'invSubmit', 'method'), 'TRANSFER');
 
 // 5. The company list is only what the server already gave this person, by name.
-assert.equal(companyOptions({ companies: [{ id: 'b', name: 'Beta' }, { id: 'a', name: 'Alpha' }] }).map((o) => o.v).join(), 'a,b');
+assert.equal(
+  companyOptions({
+    companies: [
+      { id: 'b', name: 'Beta' },
+      { id: 'a', name: 'Alpha' },
+    ],
+  })
+    .map((o) => o.v)
+    .join(),
+  'a,b',
+);
 assert.equal(companyOptions(undefined).length, 0);
 
 // 6. Once a box shows names, its label drops the id wording.

@@ -29,7 +29,15 @@ export function sqlPostingKey(companyId: Id, book: string | null, docType: strin
 /** A stable fingerprint of a payload: keys sorted, so the same content always gives the same hash. */
 export function sqlPayloadHash(payload: unknown): string {
   const norm = (v: unknown): unknown =>
-    Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, norm((v as Record<string, unknown>)[k])])) : v;
+    Array.isArray(v)
+      ? v.map(norm)
+      : v && typeof v === 'object'
+        ? Object.fromEntries(
+            Object.keys(v as object)
+              .sort()
+              .map((k) => [k, norm((v as Record<string, unknown>)[k])]),
+          )
+        : v;
   return sha256Hex(JSON.stringify(norm(payload)));
 }
 
@@ -55,13 +63,17 @@ export function sqlSwitchOrderProblem(
   const d = f.sqlDiscovery;
   const copy = d?.copyBook?.trim() || null;
   const real = d?.companyFile.trim() || null;
-  const okOn = (book: string | null, t: SqlDocType) => !!book && ownJobs.some((j) => j.docType === t && j.book === book && j.status === 'checked_ok');
+  const okOn = (book: string | null, t: SqlDocType) =>
+    !!book && ownJobs.some((j) => j.docType === t && j.book === book && j.status === 'checked_ok');
   // 1. Payment vouchers first, on the copy book.
-  if (want.stage === 'copy' && !copy) return 'Record a copy of this company\'s SQL Account book in the set-up first: Prima posts to the copy before the real book.';
-  if (want.stage === 'live' && !okOn(copy, 'GL_PV')) return 'Move to the real book only after a payment voucher posted to the copy book is read back and checked.';
+  if (want.stage === 'copy' && !copy)
+    return "Record a copy of this company's SQL Account book in the set-up first: Prima posts to the copy before the real book.";
+  if (want.stage === 'live' && !okOn(copy, 'GL_PV'))
+    return 'Move to the real book only after a payment voucher posted to the copy book is read back and checked.';
   for (const t of Object.keys(want.docTypes) as SqlDocType[]) {
     if (!want.docTypes[t] || t === 'GL_PV') continue;
-    if (want.stage !== 'live' || !okOn(real, 'GL_PV')) return `${SQL_DOC_LABEL[t]}: payment vouchers go first. Switch this on only after a payment voucher posted to the real book is read back and checked.`;
+    if (want.stage !== 'live' || !okOn(real, 'GL_PV'))
+      return `${SQL_DOC_LABEL[t]}: payment vouchers go first. Switch this on only after a payment voucher posted to the real book is read back and checked.`;
   }
   // 2. One company first: no second company until the first has a checked payment voucher in its real book.
   const already = others.filter((o) => o.companyId !== f.companyId && o.on);
@@ -107,7 +119,15 @@ export const SQL_STATUS_LABEL: Record<SqlPostingStatus, string> = {
   check_failed: 'Differs in SQL Account',
 };
 /** A job that is not yet in SQL Account (for the "not posted after 1 working day" list). */
-export const SQL_OPEN: SqlPostingStatus[] = ['not_ready', 'ready', 'sending', 'rejected', 'retryable_error', 'outcome_unknown', 'manual_review'];
+export const SQL_OPEN: SqlPostingStatus[] = [
+  'not_ready',
+  'ready',
+  'sending',
+  'rejected',
+  'retryable_error',
+  'outcome_unknown',
+  'manual_review',
+];
 /** A job whose document is (or may be) in SQL Account: never sent again. */
 export const SQL_IN_BOOK: SqlPostingStatus[] = ['posted', 'checked_ok', 'check_failed'];
 
@@ -335,8 +355,8 @@ export interface SqlReadyCtx {
 /** Every reason a job must wait (empty when it can be sent). Codes typed but not yet checked never release it. */
 export function sqlJobReasons(f: FinStatus, job: Pick<SqlPostingJob, 'docType' | 'book' | 'payload'>, ctx: SqlReadyCtx): string[] {
   const out: string[] = [];
-  if (!ctx.enabled) out.push('SQL Account posting is switched off in Prima (it needs the CEO\'s go-ahead).');
-  else if (!ctx.posterInstalled) out.push('No SQL Account posting adapter is installed yet (waits for SQL support\'s answers).');
+  if (!ctx.enabled) out.push("SQL Account posting is switched off in Prima (it needs the CEO's go-ahead).");
+  else if (!ctx.posterInstalled) out.push("No SQL Account posting adapter is installed yet (waits for SQL support's answers).");
   const sw = f.sqlPosting;
   if (!sw?.on) out.push('SQL Account posting is switched off for this company.');
   else if (!sw.docTypes[job.docType]) out.push(`Posting of ${SQL_DOC_LABEL[job.docType].toLowerCase()} is switched off for this company.`);
@@ -347,13 +367,16 @@ export function sqlJobReasons(f: FinStatus, job: Pick<SqlPostingJob, 'docType' |
     if (d.modules.restApi !== 'yes') out.push('SQL Account API access is not confirmed for this company.');
   }
   const book = sqlConfirmedBook(f);
-  if (book && job.book && book !== job.book) out.push(`The company's SQL Account book changed from ${job.book} to ${book} after this job was made: Finance to look.`);
+  if (book && job.book && book !== job.book)
+    out.push(`The company's SQL Account book changed from ${job.book} to ${book} after this job was made: Finance to look.`);
   if (!job.book && !book) out.push('No confirmed SQL Account book for this company.');
   const p = job.payload;
   if (!finCoaFor(f, p.date.slice(0, 7))) out.push(`No approved chart of accounts mapping for ${p.date.slice(0, 7)}.`);
   else if (!p.bankCode) out.push('The bank account has no ledger code in the approved chart of accounts mapping.');
-  if (p.docType === 'GL_PV' && !p.payeeCode) out.push(`${p.payee} has no checked SQL Account code (Finance enters it, a second person checks it).`);
-  if (p.docType === 'AR_PM' && !p.customerCode) out.push(`${p.customer} has no checked SQL Account customer code (Finance enters it, a second person checks it).`);
+  if (p.docType === 'GL_PV' && !p.payeeCode)
+    out.push(`${p.payee} has no checked SQL Account code (Finance enters it, a second person checks it).`);
+  if (p.docType === 'AR_PM' && !p.customerCode)
+    out.push(`${p.customer} has no checked SQL Account customer code (Finance enters it, a second person checks it).`);
   return out;
 }
 
@@ -433,7 +456,10 @@ export function sqlParseListing(csv: string): { docNo: string; date: IsoDate; am
 export function sqlLookalikes(jobs: SqlPostingJob[], rows: ReturnType<typeof sqlParseListing>) {
   const ours = new Set(jobs.map((j) => j.sqlDocNo).filter(Boolean));
   return rows.filter(
-    (r) => !ours.has(r.docNo) && !r.ref.startsWith('PRIMA-') && jobs.some((j) => SQL_IN_BOOK.includes(j.status) && j.payload.date === r.date && Math.abs(j.payload.amount - r.amount) < 0.005),
+    (r) =>
+      !ours.has(r.docNo) &&
+      !r.ref.startsWith('PRIMA-') &&
+      jobs.some((j) => SQL_IN_BOOK.includes(j.status) && j.payload.date === r.date && Math.abs(j.payload.amount - r.amount) < 0.005),
   );
 }
 
@@ -443,7 +469,8 @@ export function sqlSourceChange(f: FinStatus, job: SqlPostingJob): string | null
     const p = (f.payments ?? []).find((x) => x.id === job.sourceId);
     if (!p) return 'The payment is no longer in Prima.';
     if (p.status !== 'released') return `The payment is now ${p.status}.`;
-    if (Math.abs(p.amount - job.payload.amount) >= 0.005 || p.releasedOn !== job.payload.date) return 'The payment amount or release date changed.';
+    if (Math.abs(p.amount - job.payload.amount) >= 0.005 || p.releasedOn !== job.payload.date)
+      return 'The payment amount or release date changed.';
     return null;
   }
   const [caseId, receiptId] = job.sourceId.split('.');
@@ -460,12 +487,23 @@ export function sqlMissingJobs(f: FinStatus, jobs: SqlPostingJob[], since: IsoDa
   const have = new Set(jobs.map((j) => `${j.sourceKind}:${j.sourceId}`));
   const out: { source: string; text: string }[] = [];
   for (const p of f.payments ?? [])
-    if (p.status === 'released' && p.releasedOn && dateOf([...p.steps].reverse().find((x) => x.step === 'released')?.at ?? `${p.releasedOn}T00:00:00+08:00`) >= since && !have.has(`payment:${p.id}`))
-      out.push({ source: `payment:${p.id}`, text: `Payment ${p.id} to ${p.payee} RM${p.amount.toFixed(2)} released ${p.releasedOn} has no SQL Account posting job` });
+    if (
+      p.status === 'released' &&
+      p.releasedOn &&
+      dateOf([...p.steps].reverse().find((x) => x.step === 'released')?.at ?? `${p.releasedOn}T00:00:00+08:00`) >= since &&
+      !have.has(`payment:${p.id}`)
+    )
+      out.push({
+        source: `payment:${p.id}`,
+        text: `Payment ${p.id} to ${p.payee} RM${p.amount.toFixed(2)} released ${p.releasedOn} has no SQL Account posting job`,
+      });
   for (const c of f.arCases ?? [])
     for (const r of c.receipts ?? [])
       if (r.matched && r.matched.date >= since && !have.has(`receipt:${c.id}.${r.id}`))
-        out.push({ source: `receipt:${c.id}.${r.id}`, text: `Receipt RM${r.amount.toFixed(2)} for invoice ${c.invoiceNo} matched ${r.matched.date} has no SQL Account posting job` });
+        out.push({
+          source: `receipt:${c.id}.${r.id}`,
+          text: `Receipt RM${r.amount.toFixed(2)} for invoice ${c.invoiceNo} matched ${r.matched.date} has no SQL Account posting job`,
+        });
   return out;
 }
 
@@ -496,10 +534,19 @@ export async function sqlPostingInstalled(tx: Store): Promise<boolean> {
  * the same job; changed content for the same record gives the next revision (a new key). Nothing is queued when the
  * module is not installed. Never sends: the sender does that later, only when everything is switched on.
  */
-export async function sqlEnqueue(tx: Store, f: FinStatus, sourceKind: SqlPostingJob['sourceKind'], sourceId: string, payload: SqlPayload | null, at: IsoDateTime): Promise<SqlPostingJob | null> {
+export async function sqlEnqueue(
+  tx: Store,
+  f: FinStatus,
+  sourceKind: SqlPostingJob['sourceKind'],
+  sourceId: string,
+  payload: SqlPayload | null,
+  at: IsoDateTime,
+): Promise<SqlPostingJob | null> {
   if (!payload || !(await sqlPostingInstalled(tx))) return null;
   const hash = sqlPayloadHash({ ...payload, payeeCode: null, customerCode: null, bankCode: null, ourRef: null });
-  const mine = (await tx.list('sqlPostings', { companyId: [f.companyId] })).filter((j) => j.companyId === f.companyId && j.sourceKind === sourceKind && j.sourceId === sourceId);
+  const mine = (await tx.list('sqlPostings', { companyId: [f.companyId] })).filter(
+    (j) => j.companyId === f.companyId && j.sourceKind === sourceKind && j.sourceId === sourceId,
+  );
   const same = mine.find((j) => j.payloadHash === hash);
   if (same) return same;
   const revision = mine.reduce((n, j) => Math.max(n, j.revision), 0) + 1;
@@ -536,8 +583,12 @@ export async function sqlEnqueue(tx: Store, f: FinStatus, sourceKind: SqlPosting
 /** Month-end close (rule FIN-SQLPOST): every SQL Account exception must be checked before the close goes forward. */
 export async function sqlCloseBlockers(tx: Store, companyId: Id): Promise<string[]> {
   if (!(await sqlPostingInstalled(tx))) return [];
-  const open = (await tx.list('sqlPostingExceptions', { companyId: [companyId] })).filter((e) => e.companyId === companyId && e.status !== 'checked');
-  return open.length ? [`${open.length} SQL Account link exception(s) not explained and checked (Finance > Checks > SQL Account link).`] : [];
+  const open = (await tx.list('sqlPostingExceptions', { companyId: [companyId] })).filter(
+    (e) => e.companyId === companyId && e.status !== 'checked',
+  );
+  return open.length
+    ? [`${open.length} SQL Account link exception(s) not explained and checked (Finance > Checks > SQL Account link).`]
+    : [];
 }
 
 // ---------- Upload file (Fauzan, 1 Dec 2026: "Sql we use upload document first in test") ----------
@@ -573,8 +624,29 @@ export function sqlUploadCsv(docType: 'GL_PV' | 'AR_PM', payloads: SqlPayload[])
     if (p.docType !== docType) continue;
     const row =
       p.docType === 'GL_PV'
-        ? [cell(p.date), cell(p.payeeCode), cell(p.payee), cell(p.description), cell(p.bankCode), cell(p.amount.toFixed(2), false), cell(p.bankRef), cell(p.ourRef), cell(p.paysSqlDoc), cell(p.book)]
-        : [cell(p.date), cell(p.customerCode), cell(p.customer), cell(p.bankCode), cell(p.amount.toFixed(2), false), cell(p.invoiceNo), cell(p.ref), cell(p.ourRef), cell(p.book)];
+        ? [
+            cell(p.date),
+            cell(p.payeeCode),
+            cell(p.payee),
+            cell(p.description),
+            cell(p.bankCode),
+            cell(p.amount.toFixed(2), false),
+            cell(p.bankRef),
+            cell(p.ourRef),
+            cell(p.paysSqlDoc),
+            cell(p.book),
+          ]
+        : [
+            cell(p.date),
+            cell(p.customerCode),
+            cell(p.customer),
+            cell(p.bankCode),
+            cell(p.amount.toFixed(2), false),
+            cell(p.invoiceNo),
+            cell(p.ref),
+            cell(p.ourRef),
+            cell(p.book),
+          ];
     lines.push(row.join(','));
   }
   return `${lines.join('\r\n')}\r\n`;

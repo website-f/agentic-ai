@@ -37,7 +37,10 @@ describe('Finance settings set by the Finance Director', () => {
     expect((await svc.finance.settingsView(fd)).values).toMatchObject({ pettyFloatMax: 800, pettyVoucherMax: 200 });
     const f = ds.finStatus.find((x) => x.companyId === C)!;
     const base = f.payees!.find((x) => x.id === 'payee-pwvsb-001')!;
-    f.payees = [...f.payees!, { ...base, id: 'payee-staff-hr', name: 'PWVSB HR', kind: 'payroll', entered: { ...base.entered, byId: 'u-fin-t1-lead' } }];
+    f.payees = [
+      ...f.payees!,
+      { ...base, id: 'payee-staff-hr', name: 'PWVSB HR', kind: 'payroll', entered: { ...base.entered, byId: 'u-fin-t1-lead' } },
+    ];
     await expect(
       svc.financeControls.pettyAction(de1, C, 'add', {
         office: 'HQ (mock)',
@@ -55,9 +58,17 @@ describe('Credit limits are set by the Finance Director or the CEO only', () => 
     const { svc } = setup();
     const [lead, ceo] = await who(svc, 'u-fin-t4-lead', 'u-fauzan');
     await expect(
-      svc.financeControls.creditAction(lead, 'co-sasa', 'limit', { clientAccountId: 'cl-st-sasa-002', limit: 5000, comment: 'Two months of billing' }),
+      svc.financeControls.creditAction(lead, 'co-sasa', 'limit', {
+        clientAccountId: 'cl-st-sasa-002',
+        limit: 5000,
+        comment: 'Two months of billing',
+      }),
     ).rejects.toThrow(/Finance Director or the CEO/);
-    await svc.financeControls.creditAction(ceo, 'co-sasa', 'limit', { clientAccountId: 'cl-st-sasa-002', limit: 5000, comment: 'Two months of billing' });
+    await svc.financeControls.creditAction(ceo, 'co-sasa', 'limit', {
+      clientAccountId: 'cl-st-sasa-002',
+      limit: 5000,
+      comment: 'Two months of billing',
+    });
   });
 });
 
@@ -77,8 +88,14 @@ describe('Prima or Teams chosen for each payment', () => {
     const [de1] = await who(svc, 'u-fin-t1-de1');
     await expect(svc.finance.createPayment(de1, C, { ...input(ds), approvalMethod: 'teams' })).rejects.toThrow(/not switched on/);
     svc.teamsApprovals = true;
-    expect((await svc.finance.createPayment(de1, C, { ...input(ds, { sqlRef: 'PI-ANS-2', amount: 310 }), approvalMethod: 'teams' })).approvalMethod).toBe('teams');
-    expect((await svc.finance.createPayment(de1, C, { ...input(ds, { sqlRef: 'PI-ANS-3', amount: 320 }), approvalMethod: 'prima' })).approvalMethod).toBe('prima');
+    expect(
+      (await svc.finance.createPayment(de1, C, { ...input(ds, { sqlRef: 'PI-ANS-2', amount: 310 }), approvalMethod: 'teams' }))
+        .approvalMethod,
+    ).toBe('teams');
+    expect(
+      (await svc.finance.createPayment(de1, C, { ...input(ds, { sqlRef: 'PI-ANS-3', amount: 320 }), approvalMethod: 'prima' }))
+        .approvalMethod,
+    ).toBe('prima');
   });
 });
 

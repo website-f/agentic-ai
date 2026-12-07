@@ -6,8 +6,18 @@
 import { registerInboundHandler, type InboundHandler, type PrimaHomeInboxRow } from './primahome-link';
 import type { Id, IsoDate, IsoDateTime } from './types';
 
-export type HomeParcelEventKind = 'received' | 'collected' | 'exception' | 'correction' | 'shift_count' | 'returned' | 'refused_rule' | 'locked';
-export const HOME_PARCEL_EVENTS: HomeParcelEventKind[] = ['received', 'collected', 'exception', 'correction', 'shift_count', 'returned', 'refused_rule', 'locked'];
+export type HomeParcelEventKind =
+  'received' | 'collected' | 'exception' | 'correction' | 'shift_count' | 'returned' | 'refused_rule' | 'locked';
+export const HOME_PARCEL_EVENTS: HomeParcelEventKind[] = [
+  'received',
+  'collected',
+  'exception',
+  'correction',
+  'shift_count',
+  'returned',
+  'refused_rule',
+  'locked',
+];
 export type ParcelCollectorRole = 'resident' | 'family' | 'helper' | 'other';
 export const PARCEL_COLLECTOR_ROLES: ParcelCollectorRole[] = ['resident', 'family', 'helper', 'other'];
 export const PARCEL_UNIT_NOT_KNOWN = 'unit_not_known';
@@ -75,14 +85,17 @@ export function parcelCodeProblem(p: Record<string, unknown>): string | null {
   if (p.attemptsLeft != null && !(Number.isInteger(p.attemptsLeft) && Number(p.attemptsLeft) >= 0)) return 'attemptsLeft';
   return null;
 }
-const keepCode: InboundHandler = async ({ env }) => (parcelCodeProblem(env.payload ?? {}) ? { status: 'held', reason: 'bad_payload' } : { status: 'saved' });
+const keepCode: InboundHandler = async ({ env }) =>
+  parcelCodeProblem(env.payload ?? {}) ? { status: 'held', reason: 'bad_payload' } : { status: 'saved' };
 registerInboundHandler('parcel.code', keepCode);
 
 /** The site's parcels from its events and the codes Prima Home sent, in the order things happened. */
 export function parcelShelf(events: HomeParcelEvent[], inbox: PrimaHomeInboxRow[]): ParcelOnRecord[] {
   const parcels = new Map<string, ParcelOnRecord>();
   const alias = new Map<string, string>();
-  const codes = inbox.filter((r) => r.kind === 'parcel.code' && r.status === 'saved').sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.revision - b.revision);
+  const codes = inbox
+    .filter((r) => r.kind === 'parcel.code' && r.status === 'saved')
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.revision - b.revision);
   for (const c of codes) {
     const p = c.payload as Record<string, unknown>;
     if (typeof p.intakeId === 'string') alias.set(String(p.parcelId), p.intakeId);
@@ -91,9 +104,24 @@ export function parcelShelf(events: HomeParcelEvent[], inbox: PrimaHomeInboxRow[
   // Same server second (a fast hand-over and its reopen): the device's own time, then intake first and a correction
   // after the hand-over it corrects.
   const rank = (e: HomeParcelEvent) => (e.event === 'received' ? 0 : e.event === 'correction' ? 2 : 1);
-  for (const e of [...events].sort((a, b) => a.serverAt.localeCompare(b.serverAt) || a.deviceAt.localeCompare(b.deviceAt) || rank(a) - rank(b) || a.id.localeCompare(b.id))) {
+  for (const e of [...events].sort(
+    (a, b) => a.serverAt.localeCompare(b.serverAt) || a.deviceAt.localeCompare(b.deviceAt) || rank(a) - rank(b) || a.id.localeCompare(b.id),
+  )) {
     if (e.event === 'received' && e.parcelId) {
-      parcels.set(e.parcelId, { intakeId: e.parcelId, homeId: null, unitLabel: e.unitLabel ?? PARCEL_UNIT_NOT_KNOWN, shelf: e.shelf, large: e.large, cold: e.cold, receivedAt: e.deviceAt, status: 'on_shelf', missing: false, exceptions: 0, lastCollected: null, code: null });
+      parcels.set(e.parcelId, {
+        intakeId: e.parcelId,
+        homeId: null,
+        unitLabel: e.unitLabel ?? PARCEL_UNIT_NOT_KNOWN,
+        shelf: e.shelf,
+        large: e.large,
+        cold: e.cold,
+        receivedAt: e.deviceAt,
+        status: 'on_shelf',
+        missing: false,
+        exceptions: 0,
+        lastCollected: null,
+        code: null,
+      });
       continue;
     }
     if (e.event === 'shift_count') {
@@ -101,7 +129,8 @@ export function parcelShelf(events: HomeParcelEvent[], inbox: PrimaHomeInboxRow[
         const x = parcels.get(keyOf(m) ?? '');
         if (x) x.missing = true;
       }
-      for (const x of parcels.values()) if (x.status === 'on_shelf' && !(e.shiftCount?.missing ?? []).some((m) => keyOf(m) === x.intakeId)) x.missing = false;
+      for (const x of parcels.values())
+        if (x.status === 'on_shelf' && !(e.shiftCount?.missing ?? []).some((m) => keyOf(m) === x.intakeId)) x.missing = false;
       continue;
     }
     const x = parcels.get(keyOf(e.parcelId) ?? '');

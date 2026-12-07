@@ -72,7 +72,8 @@ const DOCX = `<?xml version="1.0"?><w:document xmlns:w="x"><w:body>
 <w:p><w:r><w:t>Sah sehingga 12 Disember 2026</w:t></w:r></w:p></w:body></w:document>`;
 
 describe('key-in files: what kind of file it is', () => {
-  const kind = (name: string, type: string, head: number[] | string) => keyInFileKind(name, type, typeof head === 'string' ? enc(head) : new Uint8Array(head));
+  const kind = (name: string, type: string, head: number[] | string) =>
+    keyInFileKind(name, type, typeof head === 'string' ? enc(head) : new Uint8Array(head));
   it('goes by the first bytes before the name', () => {
     expect(kind('scan.docx', '', '%PDF-1.7')).toBe('pdf');
     expect(kind('paper', '', [0xff, 0xd8, 0xff, 0xe0])).toBe('image');
@@ -125,7 +126,12 @@ describe('key-in files: Excel', () => {
 <row r="5"><c r="A5" t="inlineStr"><is><t>Qty</t></is></c><c r="B5"><v>12</v></c><c r="C5"/></row></sheetData></worksheet>`;
   it('turns day numbers into dates and money into printed figures', async () => {
     expect(keyInExcelDate(46338)).toBe('2026-11-12');
-    const file = zip({ 'xl/workbook.xml': '<workbook/>', 'xl/sharedStrings.xml': shared, 'xl/styles.xml': styles, 'xl/worksheets/sheet1.xml': sheet });
+    const file = zip({
+      'xl/workbook.xml': '<workbook/>',
+      'xl/sharedStrings.xml': shared,
+      'xl/styles.xml': styles,
+      'xl/worksheets/sheet1.xml': sheet,
+    });
     const got = await keyInFileWords(file, 'invoice.xlsx', '', inflate);
     expect(got.words).toBe('Invoice No\tINV-88012\nDate\t2026-11-12\nDue date\t2026-12-12\nGrand Total\t4820.50\nQty\t12');
     const found = Object.fromEntries(keyInRulesRead('invoice', got.words!).map((f) => [f.name, f.value]));
@@ -135,19 +141,34 @@ describe('key-in files: Excel', () => {
 
 describe('key-in files: PowerPoint, OpenDocument, web page, RTF, text', () => {
   it('reads slides and OpenDocument text', async () => {
-    const pptx = zip({ 'ppt/presentation.xml': '<p/>', 'ppt/slides/slide2.xml': '<a:p><a:r><a:t>Second</a:t></a:r></a:p>', 'ppt/slides/slide1.xml': '<a:p><a:r><a:t>Licence no: </a:t></a:r><a:r><a:t>KDN/123</a:t></a:r></a:p>' });
+    const pptx = zip({
+      'ppt/presentation.xml': '<p/>',
+      'ppt/slides/slide2.xml': '<a:p><a:r><a:t>Second</a:t></a:r></a:p>',
+      'ppt/slides/slide1.xml': '<a:p><a:r><a:t>Licence no: </a:t></a:r><a:r><a:t>KDN/123</a:t></a:r></a:p>',
+    });
     expect((await keyInFileWords(pptx, 'a.pptx', '', inflate)).words).toBe('Licence no: KDN/123\n\nSecond');
-    const odt = zip({ 'content.xml': '<office:text><text:p>Tarikh tamat: 30/11/2027</text:p><table:table-row><table:table-cell><text:p>Jumlah</text:p></table:table-cell><table:table-cell><text:p>RM 50.00</text:p></table:table-cell></table:table-row></office:text>' });
+    const odt = zip({
+      'content.xml':
+        '<office:text><text:p>Tarikh tamat: 30/11/2027</text:p><table:table-row><table:table-cell><text:p>Jumlah</text:p></table:table-cell><table:table-cell><text:p>RM 50.00</text:p></table:table-cell></table:table-row></office:text>',
+    });
     const got = await keyInFileWords(odt, 'a.odt', '', inflate);
     expect(got.words).toContain('Tarikh tamat: 30/11/2027');
     expect(got.words).toContain('Jumlah\tRM 50.00');
   });
   it('reads a web page without its scripts, and an RTF without its settings', () => {
-    expect(keyInHtmlWords('<html><head><title>x</title></head><body><script>steal()</script><table><tr><td>Total</td><td>RM&nbsp;12.00</td></tr></table><p>Date: 1/2/2026</p></body></html>')).toBe('Total\tRM 12.00\n\nDate: 1/2/2026');
-    expect(keyInRtfWords('{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\f0\\fs24 Tarikh: 3/4/2026\\par Jumlah\\tab RM 9.90\\par}')).toBe('Tarikh: 3/4/2026\nJumlah\tRM 9.90');
+    expect(
+      keyInHtmlWords(
+        '<html><head><title>x</title></head><body><script>steal()</script><table><tr><td>Total</td><td>RM&nbsp;12.00</td></tr></table><p>Date: 1/2/2026</p></body></html>',
+      ),
+    ).toBe('Total\tRM 12.00\n\nDate: 1/2/2026');
+    expect(keyInRtfWords('{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\f0\\fs24 Tarikh: 3/4/2026\\par Jumlah\\tab RM 9.90\\par}')).toBe(
+      'Tarikh: 3/4/2026\nJumlah\tRM 9.90',
+    );
   });
   it('reads text in UTF-8 and UTF-16', async () => {
-    expect((await keyInFileWords(enc('Date,05/06/2026\r\nTotal,RM 7.00\r\n'), 'a.csv', 'text/csv', inflate)).words).toBe('Date,05/06/2026\nTotal,RM 7.00');
+    expect((await keyInFileWords(enc('Date,05/06/2026\r\nTotal,RM 7.00\r\n'), 'a.csv', 'text/csv', inflate)).words).toBe(
+      'Date,05/06/2026\nTotal,RM 7.00',
+    );
     const utf16 = new Uint8Array([0xff, 0xfe, ...[...'Ref: A12'].flatMap((c) => [c.charCodeAt(0), 0])]);
     expect((await keyInFileWords(utf16, 'a.txt', '', inflate)).words).toBe('Ref: A12');
   });
@@ -172,7 +193,10 @@ describe('key-in files: PDF lines', () => {
 
 describe('key-in files: what is refused, and said plainly', () => {
   it('photos and PDFs are handed to the device readers', async () => {
-    expect(await keyInFileWords(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), 'a.jpg', 'image/jpeg', inflate)).toMatchObject({ next: 'photo', problem: null });
+    expect(await keyInFileWords(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), 'a.jpg', 'image/jpeg', inflate)).toMatchObject({
+      next: 'photo',
+      problem: null,
+    });
     expect(await keyInFileWords(enc('%PDF-1.4'), 'a.pdf', '', inflate)).toMatchObject({ next: 'pdf', problem: null });
   });
   it('old Office files, unknown files, locked files, empty files and files that are too big', async () => {

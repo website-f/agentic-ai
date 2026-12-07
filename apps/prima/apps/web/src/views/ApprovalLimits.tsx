@@ -4,11 +4,13 @@ import { useState } from 'react';
 import { api } from '../api';
 import { Chip, ErrorNotice, Loading, useAction, useLoad } from '../ui';
 import '../styles/gov.css';
+import { rmOr } from '../money';
+
+const rm = rmOr('No limit');
 
 // Approval value limits (Fauzan, 3 Nov 2026: "will set later in the app. create setting button in the app for ceo to
 // decide"). Empty means no limit: the COO approves every staff claim, and the COO and the CEO approve every purchase.
 
-const rm = (n: number | null) => (n == null ? 'No limit' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const parse = (s: string): number | null => (s.trim() === '' ? null : Number(s));
 
 export function ApprovalLimitsPanel() {
@@ -29,14 +31,16 @@ export function ApprovalLimitsPanel() {
     setOpen(true);
   };
   const save = () =>
-    act.run(
-      () => api.setApprovalLimits({ claimsMax: parse(claims), purchasesMax: parse(purchases), onlineBuyMax: parse(online), comment }),
-      'Approval limits saved.',
-    ).then((r) => {
-      if (r === undefined) return;
-      setOpen(false);
-      reload();
-    });
+    act
+      .run(
+        () => api.setApprovalLimits({ claimsMax: parse(claims), purchasesMax: parse(purchases), onlineBuyMax: parse(online), comment }),
+        'Approval limits saved.',
+      )
+      .then((r) => {
+        if (r === undefined) return;
+        setOpen(false);
+        reload();
+      });
   return (
     <section className="k-card" aria-labelledby="limits-title">
       <div className="k-card-head">
@@ -44,7 +48,9 @@ export function ApprovalLimitsPanel() {
           <h2 id="limits-title">Approval limits</h2>
         </div>
         <div className="k-card-actions">
-          <Chip tone={data.claimsMax == null && data.purchasesMax == null ? 'info' : 'ok'}>{data.set ? `Set by ${data.set.by}` : 'Not set'}</Chip>
+          <Chip tone={data.claimsMax == null && data.purchasesMax == null ? 'info' : 'ok'}>
+            {data.set ? `Set by ${data.set.by}` : 'Not set'}
+          </Chip>
           {data.canSet && !open && (
             <button className="btn btn-sm" onClick={start}>
               Change limits
@@ -54,8 +60,8 @@ export function ApprovalLimitsPanel() {
       </div>
       <div className="k-card-body gv-stack-sm">
         <Help className="gv-intro">
-          Small amounts you choose skip a leader's step. Empty means no limit: the COO approves every staff claim, and the COO and the CEO approve
-          every purchase. HR's check, the company head's verification and Procurement's three quotes always stay.
+          Small amounts you choose skip a leader's step. Empty means no limit: the COO approves every staff claim, and the COO and the CEO
+          approve every purchase. HR's check, the company head's verification and Procurement's three quotes always stay.
         </Help>
         <div className="gv-limits">
           <div className="gv-limit">
@@ -71,7 +77,9 @@ export function ApprovalLimitsPanel() {
           <div className="gv-limit">
             <span className="gv-limit-label">Buying from an online platform (Shopee, Lazada), up to</span>
             <span className="gv-limit-value">{data.onlineBuyMax == null ? 'Off' : rm(data.onlineBuyMax)}</span>
-            <span className="muted small">Finance approves the payment first; the listing screenshot and the platform receipt are kept</span>
+            <span className="muted small">
+              Finance approves the payment first; the listing screenshot and the platform receipt are kept
+            </span>
           </div>
         </div>
         {data.set && (
@@ -84,19 +92,43 @@ export function ApprovalLimitsPanel() {
             <div className="gv-form">
               <label className="field">
                 <span className="label">Staff claims without the COO, up to RM (empty = no limit)</span>
-                <input className="input" inputMode="decimal" aria-label="Staff claims limit" value={claims} onChange={(e) => setClaims(e.target.value)} />
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  aria-label="Staff claims limit"
+                  value={claims}
+                  onChange={(e) => setClaims(e.target.value)}
+                />
               </label>
               <label className="field">
                 <span className="label">Purchases without the CEO, up to RM (empty = no limit)</span>
-                <input className="input" inputMode="decimal" aria-label="Purchases limit" value={purchases} onChange={(e) => setPurchases(e.target.value)} />
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  aria-label="Purchases limit"
+                  value={purchases}
+                  onChange={(e) => setPurchases(e.target.value)}
+                />
               </label>
               <label className="field">
                 <span className="label">Buying from an online platform, up to RM (empty = off)</span>
-                <input className="input" inputMode="decimal" aria-label="Online buying limit" value={online} onChange={(e) => setOnline(e.target.value)} />
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  aria-label="Online buying limit"
+                  value={online}
+                  onChange={(e) => setOnline(e.target.value)}
+                />
               </label>
               <label className="field gv-span">
                 <span className="label">Why</span>
-                <input className="input" aria-label="Why" placeholder="Why (needed)" value={comment} onChange={(e) => setComment(e.target.value)} />
+                <input
+                  className="input"
+                  aria-label="Why"
+                  placeholder="Why (needed)"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
               </label>
             </div>
             <ErrorNotice error={act.error} />
@@ -124,11 +156,13 @@ export function StaffLeaveVcPanel() {
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="leave consent setting" />;
   const save = (on: boolean, scope?: 'all' | 'unpaid') =>
-    act.run(() => api.setStaffLeaveVc({ on, scope, reason }), 'Leave setting saved.').then((r) => {
-      if (r === undefined) return;
-      setReason('');
-      reload();
-    });
+    act
+      .run(() => api.setStaffLeaveVc({ on, scope, reason }), 'Leave setting saved.')
+      .then((r) => {
+        if (r === undefined) return;
+        setReason('');
+        reload();
+      });
   const last = data.history[0];
   return (
     <section className="panel" aria-labelledby="leave-vc-title">
@@ -139,7 +173,7 @@ export function StaffLeaveVcPanel() {
             ? "HR's approval is final. Leave already waiting for the Vice Chairman still waits."
             : data.scope === 'unpaid'
               ? "Leave paid from the person's balance ends at HR. Only unpaid leave goes to the Vice Chairman, whose answer the CoS or HR records."
-              : "HR approves office staff leave, then the Vice Chairman consents (the CoS or HR records his answer)."}
+              : 'HR approves office staff leave, then the Vice Chairman consents (the CoS or HR records his answer).'}
         </Help>
         <Chip tone={data.on ? 'ok' : 'info'}>{data.on ? 'On' : 'Off'}</Chip>
       </div>
@@ -150,12 +184,24 @@ export function StaffLeaveVcPanel() {
       )}
       {data.canSet && (
         <div className="row" style={{ marginTop: 8, gap: 6 }}>
-          <Named label="Why"><input className="input" aria-label="Why" placeholder="Why (needed)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <Named label="Why">
+            <input
+              className="input"
+              aria-label="Why"
+              placeholder="Why (needed)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Named>
           <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => save(!data.on, data.scope)}>
             {data.on ? 'Switch off' : 'Switch on'}
           </button>
           {data.on && (
-            <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => save(true, data.scope === 'unpaid' ? 'all' : 'unpaid')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || reason.trim().length < 5}
+              onClick={() => save(true, data.scope === 'unpaid' ? 'all' : 'unpaid')}
+            >
               {data.scope === 'unpaid' ? 'Send all leave to the Vice Chairman' : 'Only unpaid leave to the Vice Chairman'}
             </button>
           )}

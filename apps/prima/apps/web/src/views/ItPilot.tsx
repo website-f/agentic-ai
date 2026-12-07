@@ -7,6 +7,7 @@ import { ProofPicker } from './Proof';
 import { openProofItem } from '../save';
 import { Chip, Drawer, notify, ErrorNotice, dateLabel, dateTimeLabel, useAction } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { rm } from '../money';
 
 /**
  * The pilot additions to the IT screen (Fauzan, 28 Oct 2026): buying with three quotes, one online comparison and COO then CEO
@@ -23,7 +24,6 @@ type TenderRow = NonNullable<ItBoard['tenders']>[number];
 type ClockRow = TenderRow['clock']['rows'][number];
 type StepState = 'done' | 'now' | 'todo' | 'stopped';
 
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const minutes = (m: number | null | undefined) => {
   if (m == null) return 'dated';
   if (m < 60) return `${m} min`;
@@ -37,7 +37,19 @@ const viaText = (a: { via?: string; teamsRef?: string; recordedBy?: string } | n
   a?.via === 'teams' ? `in Teams (${a.teamsRef}), recorded by ${a.recordedBy}` : 'in Prima';
 
 /** A titled card (the kit's Card markup). */
-function Box({ title, sub, actions, flush, children }: { title: ReactNode; sub?: ReactNode; actions?: ReactNode; flush?: boolean; children: ReactNode }) {
+function Box({
+  title,
+  sub,
+  actions,
+  flush,
+  children,
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  actions?: ReactNode;
+  flush?: boolean;
+  children: ReactNode;
+}) {
   return (
     <section className="k-card">
       <div className="k-card-head">
@@ -73,7 +85,7 @@ function Route({ label, steps }: { label: string; steps: { label: string; state:
 
 /** The pilot buying steps on one purchase (rule IT-BUY). */
 export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
-  const {go}=useApp();
+  const { go } = useApp();
   const act = useAction();
   const p = row.purchase;
   const [who, setWho] = useState('');
@@ -87,25 +99,38 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
   const [teamsRef, setTeamsRef] = useState('');
   const [paidOn, setPaidOn] = useState('');
   const r = data.buyRule ?? { quotesNeeded: 3, onlineChecksNeeded: 1, onlineTolerancePct: 5 };
-  if (!['quoting', 'coo', 'ceo', 'finance', 'paid', 'partially_received', 'received', 'rejected'].includes(p.status) || !p.quotes) return null;
+  if (!['quoting', 'coo', 'ceo', 'finance', 'paid', 'partially_received', 'received', 'rejected'].includes(p.status) || !p.quotes)
+    return null;
   const step = (s: string, body: Record<string, unknown>, ok: string) =>
-    act.run(() => api.itAct('buy', { id: p.id, step: s, ...body }), ok).then((x) => {
-      if (x) {
-        setWho('');
-        setAmount('');
-        setRef('');
-        setProof([]);
-        setNote('');
-        setTeamsRef('');
-      }
-    });
+    act
+      .run(() => api.itAct('buy', { id: p.id, step: s, ...body }), ok)
+      .then((x) => {
+        if (x) {
+          setWho('');
+          setAmount('');
+          setRef('');
+          setProof([]);
+          setNote('');
+          setTeamsRef('');
+        }
+      });
   const quotes = p.quotes ?? [];
   const online = p.online ?? [];
   // The approval route as steps: where the purchase is now, or where it was stopped.
   const at = p.status === 'quoting' ? 0 : p.status === 'coo' ? 1 : p.status === 'ceo' ? 2 : 3;
   const stoppedAt = p.ceoStep?.decision === 'reject' ? 2 : p.cooStep?.decision === 'reject' ? 1 : p.ceoStep ? 3 : p.cooStep ? 2 : 1;
   const state = (i: number): StepState =>
-    p.status === 'rejected' ? (i < stoppedAt ? 'done' : i === stoppedAt ? 'stopped' : 'todo') : p.status === 'received' || i < at ? 'done' : i === at ? 'now' : 'todo';
+    p.status === 'rejected'
+      ? i < stoppedAt
+        ? 'done'
+        : i === stoppedAt
+          ? 'stopped'
+          : 'todo'
+      : p.status === 'received' || i < at
+        ? 'done'
+        : i === at
+          ? 'now'
+          : 'todo';
   return (
     <div className="iw-buy">
       <Route
@@ -118,7 +143,8 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
         ]}
       />
       <div className="iw-buy-title">
-        Quotes ({quotes.length} of {r.quotesNeeded}) and distinct online comparisons ({Math.max(0, r.onlineChecksNeeded - row.buy.onlineMissing)} of {r.onlineChecksNeeded} required)
+        Quotes ({quotes.length} of {r.quotesNeeded}) and distinct online comparisons (
+        {Math.max(0, r.onlineChecksNeeded - row.buy.onlineMissing)} of {r.onlineChecksNeeded} required)
       </div>
       {(quotes.length > 0 || online.length > 0) && (
         <ul className="iw-quotes">
@@ -149,9 +175,13 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
         </p>
       )}
       <p className="iw-buy-note">
-        {p.cooStep ? `COO ${p.cooStep.decision === 'reject' ? 'rejected' : 'approved'}: ${p.cooStep.by}, ${dateTimeLabel(p.cooStep.at)} ${viaText(p.cooStep)}` : 'COO: not yet'}
+        {p.cooStep
+          ? `COO ${p.cooStep.decision === 'reject' ? 'rejected' : 'approved'}: ${p.cooStep.by}, ${dateTimeLabel(p.cooStep.at)} ${viaText(p.cooStep)}`
+          : 'COO: not yet'}
         {' · '}
-        {p.ceoStep ? `CEO ${p.ceoStep.decision === 'reject' ? 'rejected' : 'approved'}: ${p.ceoStep.by}, ${dateTimeLabel(p.ceoStep.at)} ${viaText(p.ceoStep)}` : 'CEO: not yet'}
+        {p.ceoStep
+          ? `CEO ${p.ceoStep.decision === 'reject' ? 'rejected' : 'approved'}: ${p.ceoStep.by}, ${dateTimeLabel(p.ceoStep.at)} ${viaText(p.ceoStep)}`
+          : 'CEO: not yet'}
         {p.finance ? ` · to Finance ${dateTimeLabel(p.finance.sentAt)} (${p.finance.ref})` : ''}
         {p.finance?.paidRef ? ` · paid ${p.finance.paidRef} on ${dateLabel(p.finance.paidOn!)}` : ''}
         {p.delivery ? ` · received on ${p.delivery.ref}` : ''}
@@ -169,15 +199,34 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
           </label>
           <label className="field">
             <span className="label">{kind === 'quote' ? 'Supplier' : 'Website'}</span>
-            <input className="input" aria-label={kind === 'quote' ? 'Supplier' : 'Website'} placeholder={kind === 'quote' ? 'Supplier' : 'Website or marketplace'} value={who} onChange={(e) => setWho(e.target.value)} />
+            <input
+              className="input"
+              aria-label={kind === 'quote' ? 'Supplier' : 'Website'}
+              placeholder={kind === 'quote' ? 'Supplier' : 'Website or marketplace'}
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+            />
           </label>
           <label className="field">
             <span className="label">Total RM</span>
-            <input className="input" inputMode="decimal" aria-label="Total RM" placeholder="Total, RM" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <input
+              className="input"
+              inputMode="decimal"
+              aria-label="Total RM"
+              placeholder="Total, RM"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </label>
           <label className="field">
             <span className="label">Reference</span>
-            <input className="input" aria-label="Reference" placeholder={kind === 'quote' ? 'Quotation number' : 'Link to the listing'} value={ref} onChange={(e) => setRef(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Reference"
+              placeholder={kind === 'quote' ? 'Quotation number' : 'Link to the listing'}
+              value={ref}
+              onChange={(e) => setRef(e.target.value)}
+            />
           </label>
           <div className="iw-span">
             <ProofPicker site={null} refText={p.ref} items={proof} onChange={setProof} documentsOnly required />
@@ -186,7 +235,15 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
             <button
               className="btn btn-sm"
               disabled={act.busy || !who.trim() || !amount || !proof.length || (kind === 'online' && !ref.trim())}
-              onClick={() => void step(kind, kind === 'quote' ? { supplier: who, amount: Number(amount), ref, proof } : { source: who, amount: Number(amount), ref, proof }, 'Added.')}
+              onClick={() =>
+                void step(
+                  kind,
+                  kind === 'quote'
+                    ? { supplier: who, amount: Number(amount), ref, proof }
+                    : { source: who, amount: Number(amount), ref, proof },
+                  'Added.',
+                )
+              }
             >
               Add {kind === 'quote' ? 'quote' : 'online price'}
             </button>
@@ -205,10 +262,20 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
               </label>
               <label className="field">
                 <span className="label">Why this one</span>
-                <input className="input" aria-label="Why this one" placeholder="Why, if not the lowest" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <input
+                  className="input"
+                  aria-label="Why this one"
+                  placeholder="Why, if not the lowest"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
               </label>
               <div className="iw-span iw-actions">
-                <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => void step('submit', { index: Number(pick), reason }, 'Sent for COO approval.')}>
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={act.busy}
+                  onClick={() => void step('submit', { index: Number(pick), reason }, 'Sent for COO approval.')}
+                >
                   Send for COO then CEO approval
                 </button>
               </div>
@@ -219,25 +286,50 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
 
       {(p.status === 'coo' || p.status === 'ceo') && (row.canDecide || row.canBuy) && (
         <div className="iw-decide">
-          <input className="input" aria-label="Note" placeholder={row.canDecide ? 'Comment (needed to approve or reject)' : 'Note (needed to reject)'} value={note} onChange={(e) => setNote(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Note"
+            placeholder={row.canDecide ? 'Comment (needed to approve or reject)' : 'Note (needed to reject)'}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
           {row.canDecide ? (
             <div className="iw-actions">
-              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => void step('decide', { decision: 'approve', note }, 'Approved.')}>
+              <button
+                className="btn btn-sm btn-primary btn-decide-yes"
+                disabled={act.busy || !note.trim()}
+                onClick={() => void step('decide', { decision: 'approve', note }, 'Approved.')}
+              >
                 Approve
               </button>
-              <button className="btn btn-sm btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => void step('decide', { decision: 'reject', note }, 'Rejected.')}>
+              <button
+                className="btn btn-sm btn-decide-no"
+                disabled={act.busy || !note.trim()}
+                onClick={() => void step('decide', { decision: 'reject', note }, 'Rejected.')}
+              >
                 Reject
               </button>
             </div>
           ) : (
             <>
               <p className="iw-buy-note">
-                Manual external approval evidence: this form records a title and screenshot under existing authority. It does not verify a Teams approval or establish a trusted Teams connection.
+                Manual external approval evidence: this form records a title and screenshot under existing authority. It does not verify a
+                Teams approval or establish a trusted Teams connection.
               </p>
-              <input className="input" aria-label="Teams approval" placeholder="Teams approval title or link" value={teamsRef} onChange={(e) => setTeamsRef(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Teams approval"
+                placeholder="Teams approval title or link"
+                value={teamsRef}
+                onChange={(e) => setTeamsRef(e.target.value)}
+              />
               <ProofPicker site={null} refText={p.ref} items={proof} onChange={setProof} documentsOnly required />
               <div className="iw-actions">
-                <button className="btn btn-sm" disabled={act.busy || !teamsRef.trim() || !proof.length} onClick={() => void step('teams', { decision: 'approve', note, teamsRef, proof }, 'Teams approval recorded.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy || !teamsRef.trim() || !proof.length}
+                  onClick={() => void step('teams', { decision: 'approve', note, teamsRef, proof }, 'Teams approval recorded.')}
+                >
                   Record approval
                 </button>
                 <button
@@ -253,7 +345,18 @@ export function BuyFlow({ row, data }: { row: PurchaseRow; data: ItBoard }) {
         </div>
       )}
 
-      {['finance','paid','partially_received','received'].includes(p.status)&&<div className="notice iw-buy-next" data-tone="info"><p>Use IT purchase fulfilment for the approved PO, actual goods receipts, invoice matching and payment references. Normal payment follows receipt and match; advances require a separate COO then CEO exception. Historical payment or receipt records remain read-only and are not automatically treated as verified.</p><button className="btn btn-sm" onClick={()=>go({view:'it-procurement'})}>Open IT purchase fulfilment</button></div>}
+      {['finance', 'paid', 'partially_received', 'received'].includes(p.status) && (
+        <div className="notice iw-buy-next" data-tone="info">
+          <p>
+            Use IT purchase fulfilment for the approved PO, actual goods receipts, invoice matching and payment references. Normal payment
+            follows receipt and match; advances require a separate COO then CEO exception. Historical payment or receipt records remain
+            read-only and are not automatically treated as verified.
+          </p>
+          <button className="btn btn-sm" onClick={() => go({ view: 'it-procurement' })}>
+            Open IT purchase fulfilment
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -270,7 +373,13 @@ export function LogTicket({ onDone }: { onDone: () => void }) {
     <div className="iw-form iw-panel-form">
       <label className="field">
         <span className="label">Who asked</span>
-        <input className="input" aria-label="Who asked" placeholder="Who asked (name and company)" value={raisedFor} onChange={(e) => setFor(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Who asked"
+          placeholder="Who asked (name and company)"
+          value={raisedFor}
+          onChange={(e) => setFor(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">How they asked</span>
@@ -302,14 +411,24 @@ export function LogTicket({ onDone }: { onDone: () => void }) {
       </label>
       <label className="field iw-span">
         <span className="label">What is wrong</span>
-        <input className="input" aria-label="What is wrong" placeholder="What is wrong" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="input"
+          aria-label="What is wrong"
+          placeholder="What is wrong"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <div className="iw-span iw-form-foot">
         <ErrorNotice error={act.error} />
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy || raisedFor.trim().length < 2 || !title.trim()}
-          onClick={() => void act.run(() => api.itAct('logTicket', { raisedFor, channel, category, priority, title, detail: '' }), 'Logged.').then((x) => x && onDone())}
+          onClick={() =>
+            void act
+              .run(() => api.itAct('logTicket', { raisedFor, channel, category, priority, title, detail: '' }), 'Logged.')
+              .then((x) => x && onDone())
+          }
         >
           Log it
         </button>
@@ -327,17 +446,37 @@ export function RecordConfirm({ id }: { id: string }) {
     <div className="iw-form iw-confirm">
       <label className="field">
         <span className="label">How they answered</span>
-        <input className="input" aria-label="How they answered" placeholder="How they answered (e.g. Teams chat, 10:40)" value={via} onChange={(e) => setVia(e.target.value)} />
+        <input
+          className="input"
+          aria-label="How they answered"
+          placeholder="How they answered (e.g. Teams chat, 10:40)"
+          value={via}
+          onChange={(e) => setVia(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">What is still wrong</span>
-        <input className="input" aria-label="What is still wrong" placeholder="If not fixed: what is still wrong" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input
+          className="input"
+          aria-label="What is still wrong"
+          placeholder="If not fixed: what is still wrong"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </label>
       <div className="iw-span iw-actions">
-        <button className="btn btn-sm" disabled={act.busy || via.trim().length < 3} onClick={() => void act.run(() => api.itAct('recordConfirm', { id, fixed: true, via }), 'Recorded as fixed.')}>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || via.trim().length < 3}
+          onClick={() => void act.run(() => api.itAct('recordConfirm', { id, fixed: true, via }), 'Recorded as fixed.')}
+        >
           They say it is fixed
         </button>
-        <button className="btn btn-sm" disabled={act.busy || via.trim().length < 3 || !note.trim()} onClick={() => void act.run(() => api.itAct('recordConfirm', { id, fixed: false, via, note }), 'Reopened.')}>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || via.trim().length < 3 || !note.trim()}
+          onClick={() => void act.run(() => api.itAct('recordConfirm', { id, fixed: false, via, note }), 'Reopened.')}
+        >
           Not fixed: reopen
         </button>
       </div>
@@ -356,7 +495,8 @@ export function AwayPanel({ data }: { data: ItBoard }) {
   return (
     <Box title="When the IT Manager is away" actions={data.away && <Chip tone="warn">Away now: the COO accepts</Chip>}>
       <p className="iw-muted">
-        While the IT Manager is away the COO accepts finished work, so nothing waits. The COO may also accept or return any job at any time; whoever was in charge of checking it is told.
+        While the IT Manager is away the COO accepts finished work, so nothing waits. The COO may also accept or return any job at any time;
+        whoever was in charge of checking it is told.
         {s?.managerAwayFrom ? ` Set: ${dateLabel(s.managerAwayFrom)} to ${dateLabel(s.managerAwayUntil!)} by ${s.setBy}.` : ''}
       </p>
       <div className="iw-away">
@@ -369,11 +509,21 @@ export function AwayPanel({ data }: { data: ItBoard }) {
           <input className="input" type="date" aria-label="Last day away" value={until} onChange={(e) => setUntil(e.target.value)} />
         </label>
         <div className="iw-actions">
-          <button className="btn btn-sm" disabled={act.busy || !from || !until} onClick={() => void act.run(() => api.itAct('setAway', { from, until }), 'Saved.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || !from || !until}
+            onClick={() => void act.run(() => api.itAct('setAway', { from, until }), 'Saved.')}
+          >
             Save
           </button>
           {s?.managerAwayFrom && (
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.itAct('setAway', { from: '', until: '' }), 'Cleared.').then(() => (setFrom(''), setUntil('')))}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() =>
+                void act.run(() => api.itAct('setAway', { from: '', until: '' }), 'Cleared.').then(() => (setFrom(''), setUntil('')))
+              }
+            >
               The IT Manager is back
             </button>
           )}
@@ -427,12 +577,31 @@ const tenderStage = (t: TenderRow) => STAGE[t.task.stage ?? 'preparing'] ?? STAG
 /** P107: the IT tenders as an index table (DataTable); a row opens its card (timeline, parts and papers) in a drawer. */
 const TENDER_COLUMNS: DtColumn<TenderRow>[] = [
   { id: 'title', label: 'Tender', value: (t) => t.task.title, render: (t) => <strong>{t.task.title}</strong>, phone: 'title' },
-  { id: 'kind', label: 'Kind', value: (t) => (t.task.kind === 'quotation' ? 'Quotation' : 'Open tender'), translate: true, hideBelow: 1200 },
+  {
+    id: 'kind',
+    label: 'Kind',
+    value: (t) => (t.task.kind === 'quotation' ? 'Quotation' : 'Open tender'),
+    translate: true,
+    hideBelow: 1200,
+  },
   { id: 'buyer', label: 'Buyer', value: (t) => t.task.buyer, phone: 'sub' },
   { id: 'company', label: 'Company', value: (t) => t.companyName, hideBelow: 1100 },
   { id: 'codes', label: 'Codes', value: (t) => (t.task.codes ?? []).join(', '), hideBelow: 1300, phone: 'hidden' },
-  { id: 'closes', label: 'Closes', value: (t) => t.task.closesOn, sort: 'date', render: (t) => `${dateLabel(t.task.closesOn)} (${t.daysLeft} days)` },
-  { id: 'steps', label: 'Steps done', value: (t) => (t.clock.rows.length ? t.clock.rows.filter((r) => r.step.doneAt).length / t.clock.rows.length : null), sort: 'number', render: (t) => `${t.clock.rows.filter((r) => r.step.doneAt).length} of ${t.clock.rows.length}`, hideBelow: 1100 },
+  {
+    id: 'closes',
+    label: 'Closes',
+    value: (t) => t.task.closesOn,
+    sort: 'date',
+    render: (t) => `${dateLabel(t.task.closesOn)} (${t.daysLeft} days)`,
+  },
+  {
+    id: 'steps',
+    label: 'Steps done',
+    value: (t) => (t.clock.rows.length ? t.clock.rows.filter((r) => r.step.doneAt).length / t.clock.rows.length : null),
+    sort: 'number',
+    render: (t) => `${t.clock.rows.filter((r) => r.step.doneAt).length} of ${t.clock.rows.length}`,
+    hideBelow: 1100,
+  },
   {
     id: 'stage',
     label: 'Stage',
@@ -459,7 +628,15 @@ const TENDER_FILTERS: DtFilter<TenderRow>[] = [
   { id: 'stage', label: 'Stage', value: (t) => tenderStage(t)[1] },
   { id: 'kind', label: 'Kind', value: (t) => (t.task.kind === 'quotation' ? 'Quotation' : 'Open tender') },
   { id: 'company', label: 'Company', value: (t) => t.companyName },
-  { id: 'late', label: 'Late', value: (t) => (t.clock.late > 0 ? 'late' : 'on time'), options: [{ value: 'late', label: 'Late steps' }, { value: 'on time', label: 'On time' }] },
+  {
+    id: 'late',
+    label: 'Late',
+    value: (t) => (t.clock.late > 0 ? 'late' : 'on time'),
+    options: [
+      { value: 'late', label: 'Late steps' },
+      { value: 'on time', label: 'On time' },
+    ],
+  },
 ];
 
 export function ItTenders({ data }: { data: ItBoard }) {
@@ -478,8 +655,15 @@ export function ItTenders({ data }: { data: ItBoard }) {
         title="IT tenders (eP and government)"
         sub={`${running} running`}
         actions={
-          (manager || data.lead || data.canAddTender) && !data.tenderDeskOn && (
-            <button className="btn btn-sm btn-primary" aria-expanded={form} onClick={() => setForm(!form)} disabled={!data.tenderExec} title={data.tenderExec ? undefined : 'The IT Manager names the tender executive first'}>
+          (manager || data.lead || data.canAddTender) &&
+          !data.tenderDeskOn && (
+            <button
+              className="btn btn-sm btn-primary"
+              aria-expanded={form}
+              onClick={() => setForm(!form)}
+              disabled={!data.tenderExec}
+              title={data.tenderExec ? undefined : 'The IT Manager names the tender executive first'}
+            >
               Add a tender found
             </button>
           )
@@ -487,12 +671,13 @@ export function ItTenders({ data }: { data: ItBoard }) {
       >
         {data.tenderDeskOn && (
           <p className="notice" data-tone="info">
-            Marketing lodges every tender now. When IT spots a tender, pass it to Marketing; the IT part comes back here when Marketing presses "Send the IT part to IT".
+            Marketing lodges every tender now. When IT spots a tender, pass it to Marketing; the IT part comes back here when Marketing
+            presses "Send the IT part to IT".
           </p>
         )}
         <p className="iw-muted">
-          Every stage has a target in minutes and its clock starts when the stage before it is done: the earlier the bid is in eP, the better its chances. The
-          closing date is only the last line; the bid goes in at least a day before.
+          Every stage has a target in minutes and its clock starts when the stage before it is done: the earlier the bid is in eP, the
+          better its chances. The closing date is only the last line; the bid goes in at least a day before.
         </p>
         <div className="iw-exec">
           <span>
@@ -504,7 +689,9 @@ export function ItTenders({ data }: { data: ItBoard }) {
               aria-label="Tender executive"
               value={data.tenderExec?.id ?? ''}
               disabled={act.busy}
-              onChange={(e) => e.target.value && void act.run(() => api.itAct('setTenderExec', { toId: e.target.value }), 'Tender executive named.')}
+              onChange={(e) =>
+                e.target.value && void act.run(() => api.itAct('setTenderExec', { toId: e.target.value }), 'Tender executive named.')
+              }
             >
               <option value="">Choose…</option>
               {execs.map((t) => (
@@ -550,14 +737,45 @@ export function ItTenders({ data }: { data: ItBoard }) {
 
 type CodeHolderRow = NonNullable<ItBoard['codeHolders']>[number];
 const mofState = (h: CodeHolderRow): ['crit' | 'ok' | 'unknown', string] =>
-  h.holder.codes.length ? [h.expired ? 'crit' : 'ok', h.holder.expiresOn ? `MOF ${h.expired ? 'ended' : 'to'} ${dateLabel(h.holder.expiresOn)}` : 'MOF date unknown'] : ['unknown', 'No IT code'];
+  h.holder.codes.length
+    ? [
+        h.expired ? 'crit' : 'ok',
+        h.holder.expiresOn ? `MOF ${h.expired ? 'ended' : 'to'} ${dateLabel(h.holder.expiresOn)}` : 'MOF date unknown',
+      ]
+    : ['unknown', 'No IT code'];
 /** P107: the IT code holders as a data table; the certificate buttons stay on each row. */
 const CODE_COLUMNS: DtColumn<CodeHolderRow>[] = [
-  { id: 'company', label: 'Company', value: (h) => h.companyName, render: (h) => <span className="iw-row-title">{h.companyName}</span>, phone: 'title' },
-  { id: 'codes', label: 'Codes', value: (h) => (h.holder.codes.length ? h.holder.codes.map((c) => `${c.code} ${c.label}`).join(' · ') : `no IT code${h.holder.note ? ` (${h.holder.note})` : ''}`), phone: 'sub' },
+  {
+    id: 'company',
+    label: 'Company',
+    value: (h) => h.companyName,
+    render: (h) => <span className="iw-row-title">{h.companyName}</span>,
+    phone: 'title',
+  },
+  {
+    id: 'codes',
+    label: 'Codes',
+    value: (h) =>
+      h.holder.codes.length
+        ? h.holder.codes.map((c) => `${c.code} ${c.label}`).join(' · ')
+        : `no IT code${h.holder.note ? ` (${h.holder.note})` : ''}`,
+    phone: 'sub',
+  },
   { id: 'cert', label: 'Certificate', value: (h) => h.holder.certNo ?? '', hideBelow: 1100 },
-  { id: 'checked', label: 'Checked by', value: (h) => (h.holder.checkedBy ? `${h.holder.checkedBy}${h.holder.checkedAt ? `, ${dateLabel(h.holder.checkedAt.slice(0, 10))}` : ''}` : ''), hideBelow: 1200 },
-  { id: 'mof', label: 'MOF', value: (h) => h.holder.expiresOn ?? '', sort: 'date', render: (h) => <Chip tone={mofState(h)[0]}>{mofState(h)[1]}</Chip> },
+  {
+    id: 'checked',
+    label: 'Checked by',
+    value: (h) =>
+      h.holder.checkedBy ? `${h.holder.checkedBy}${h.holder.checkedAt ? `, ${dateLabel(h.holder.checkedAt.slice(0, 10))}` : ''}` : '',
+    hideBelow: 1200,
+  },
+  {
+    id: 'mof',
+    label: 'MOF',
+    value: (h) => h.holder.expiresOn ?? '',
+    sort: 'date',
+    render: (h) => <Chip tone={mofState(h)[0]}>{mofState(h)[1]}</Chip>,
+  },
 ];
 const CODE_FILTERS: DtFilter<CodeHolderRow>[] = [
   {
@@ -601,8 +819,9 @@ function CodeHolders({ data }: { data: ItBoard }) {
       }
     >
       <p className="iw-rule iw-rule-top">
-        Checked by the IT Manager during the pilot, from each company&apos;s MOF certificate. An IT tender is bid only in the name of a company holding the codes asked, with
-        the certificate in force. PWVSB is the group company and holds no codes.{check ? ` ${check.checked} of ${check.companies.length} companies checked.` : ''}
+        Checked by the IT Manager during the pilot, from each company&apos;s MOF certificate. An IT tender is bid only in the name of a
+        company holding the codes asked, with the certificate in force. PWVSB is the group company and holds no codes.
+        {check ? ` ${check.checked} of ${check.companies.length} companies checked.` : ''}
       </p>
       {form && check && (
         <div className="iw-inset">
@@ -676,15 +895,33 @@ function CodeHolderForm({ companies, onDone }: { companies: { id: string; name: 
       </label>
       <label className="field">
         <span className="label">Certificate number</span>
-        <input className="input" aria-label="Certificate number" placeholder="MOF certificate number" value={certNo} onChange={(e) => setCertNo(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Certificate number"
+          placeholder="MOF certificate number"
+          value={certNo}
+          onChange={(e) => setCertNo(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Certificate expiry</span>
-        <input className="input" type="date" aria-label="Certificate expiry" value={expiresOn} onChange={(e) => setExpires(e.target.value)} />
+        <input
+          className="input"
+          type="date"
+          aria-label="Certificate expiry"
+          value={expiresOn}
+          onChange={(e) => setExpires(e.target.value)}
+        />
       </label>
       <label className="field iw-span">
         <span className="label">Note</span>
-        <input className="input" aria-label="Note" placeholder="Note (needed when it holds no IT code)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Note"
+          placeholder="Note (needed when it holds no IT code)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </label>
       <div className="iw-span">
         <ProofPicker site={null} refText="MOF certificate" items={proof} onChange={setProof} documentsOnly required />
@@ -694,7 +931,11 @@ function CodeHolderForm({ companies, onDone }: { companies: { id: string; name: 
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy || !proof.length}
-          onClick={() => void act.run(() => api.itAct('codeHolder', { companyId, codes: list, expiresOn, certNo, note, proof }), 'Recorded.').then((x) => x && onDone())}
+          onClick={() =>
+            void act
+              .run(() => api.itAct('codeHolder', { companyId, codes: list, expiresOn, certNo, note, proof }), 'Recorded.')
+              .then((x) => x && onDone())
+          }
         >
           {list.length ? 'Save the codes' : 'Checked: holds no IT code'}
         </button>
@@ -733,11 +974,22 @@ function AddTender({ data, onDone }: { data: ItBoard; onDone: () => void }) {
       </label>
       <label className="field">
         <span className="label">Buyer</span>
-        <input className="input" aria-label="Buyer" placeholder="Ministry, agency or council" value={buyer} onChange={(e) => setBuyer(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Buyer"
+          placeholder="Ministry, agency or council"
+          value={buyer}
+          onChange={(e) => setBuyer(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Bid in the name of</span>
-        <Select className="select" aria-label="Bid in the name of" value={companyId} onChange={(e) => (setCompany(e.target.value), setCodes([]))}>
+        <Select
+          className="select"
+          aria-label="Bid in the name of"
+          value={companyId}
+          onChange={(e) => (setCompany(e.target.value), setCodes([]))}
+        >
           {holders.map((h) => (
             <option key={h.holder.id} value={h.holder.companyId}>
               {h.companyName}
@@ -750,7 +1002,11 @@ function AddTender({ data, onDone }: { data: ItBoard; onDone: () => void }) {
           <legend className="label">IT codes asked</legend>
           {holder?.holder.codes.map((c) => (
             <label key={c.code} className="row small iw-check">
-              <input type="checkbox" checked={codes.includes(c.code)} onChange={(e) => setCodes(e.target.checked ? [...codes, c.code] : codes.filter((x) => x !== c.code))} />
+              <input
+                type="checkbox"
+                checked={codes.includes(c.code)}
+                onChange={(e) => setCodes(e.target.checked ? [...codes, c.code] : codes.filter((x) => x !== c.code))}
+              />
               {c.code} {c.label}
             </label>
           ))}
@@ -769,7 +1025,22 @@ function AddTender({ data, onDone }: { data: ItBoard; onDone: () => void }) {
           disabled={act.busy || !title.trim() || !closesOn || !codes.length}
           onClick={() =>
             void act
-              .run(() => api.itAct('addTender', { kind, title, buyer, source: 'eP (ePerolehan)', closesOn, companyId, codes, items: [], docs: [], briefingOn }), 'Tender added; the clock has started.')
+              .run(
+                () =>
+                  api.itAct('addTender', {
+                    kind,
+                    title,
+                    buyer,
+                    source: 'eP (ePerolehan)',
+                    closesOn,
+                    companyId,
+                    codes,
+                    items: [],
+                    docs: [],
+                    briefingOn,
+                  }),
+                'Tender added; the clock has started.',
+              )
               .then((x) => x && onDone())
           }
         >
@@ -806,8 +1077,8 @@ function TenderCard({ t, data }: { t: TenderRow; data: ItBoard }) {
         <div className="k-card-title iw-tender-title">
           <h2>{task.title}</h2>
           <p>
-            {task.kind === 'quotation' ? 'Quotation' : 'Open tender'} · {task.buyer} · {task.source} · in the name of {t.companyName} · codes {(task.codes ?? []).join(', ')} · closes{' '}
-            {dateLabel(task.closesOn)} ({t.daysLeft} days)
+            {task.kind === 'quotation' ? 'Quotation' : 'Open tender'} · {task.buyer} · {task.source} · in the name of {t.companyName} ·
+            codes {(task.codes ?? []).join(', ')} · closes {dateLabel(task.closesOn)} ({t.daysLeft} days)
           </p>
         </div>
         <div className="k-card-actions">
@@ -829,7 +1100,9 @@ function TenderCard({ t, data }: { t: TenderRow; data: ItBoard }) {
           <span className="iw-bar-track" aria-hidden="true">
             <span className="iw-bar-fill" style={{ width: `${c.rows.length ? Math.round((done / c.rows.length) * 100) : 0}%` }} />
           </span>
-          {running.length > 0 && <span className="iw-muted">now: {running.map((r) => r.step.label.split(/[;:(]/)[0].trim()).join('; ')}</span>}
+          {running.length > 0 && (
+            <span className="iw-muted">now: {running.map((r) => r.step.label.split(/[;:(]/)[0].trim()).join('; ')}</span>
+          )}
         </div>
         <ErrorNotice error={act.error} />
         {open && (
@@ -891,7 +1164,9 @@ function StepLine({ r, tenderId, mine }: { r: ClockRow; tenderId: string; mine: 
   const [proof, setProof] = useState<ProofInput[]>([]);
   const s = r.step;
   const run = (extra: Record<string, unknown>, ok: string) =>
-    act.run(() => api.itAct('tender', { id: tenderId, step: 'step', key: s.key, note, ...extra }), ok).then((x) => x && (setNote(''), setProof([])));
+    act
+      .run(() => api.itAct('tender', { id: tenderId, step: 'step', key: s.key, note, ...extra }), ok)
+      .then((x) => x && (setNote(''), setProof([])));
   const state = s.doneAt
     ? `done ${dateTimeLabel(s.doneAt)} by ${s.by}${r.tookMin != null ? ` in ${minutes(r.tookMin)}` : ''}${s.note ? ` · ${s.note}` : ''}`
     : r.ready
@@ -911,7 +1186,15 @@ function StepLine({ r, tenderId, mine }: { r: ClockRow; tenderId: string; mine: 
             </span>
           </div>
           <Chip tone={s.doneAt ? (r.late ? 'warn' : 'ok') : r.late ? 'crit' : r.ready ? 'info' : 'unknown'}>
-            {s.doneAt ? (r.late ? 'Done late' : 'Done') : r.late ? `Late ${r.lateMin ? minutes(r.lateMin) : ''}`.trim() : r.ready ? 'Running' : 'Waiting'}
+            {s.doneAt
+              ? r.late
+                ? 'Done late'
+                : 'Done'
+              : r.late
+                ? `Late ${r.lateMin ? minutes(r.lateMin) : ''}`.trim()
+                : r.ready
+                  ? 'Running'
+                  : 'Waiting'}
           </Chip>
         </div>
         {mine && (
@@ -919,7 +1202,15 @@ function StepLine({ r, tenderId, mine }: { r: ClockRow; tenderId: string; mine: 
             <input
               className="input"
               aria-label="Note"
-              placeholder={s.key === 'handover' ? 'Who in the company received the bid pack' : s.key === 'briefing' ? 'Who attended, or why not needed' : s.key === 'go' ? 'Note (needed for no-go)' : 'Note'}
+              placeholder={
+                s.key === 'handover'
+                  ? 'Who in the company received the bid pack'
+                  : s.key === 'briefing'
+                    ? 'Who attended, or why not needed'
+                    : s.key === 'go'
+                      ? 'Note (needed for no-go)'
+                      : 'Note'
+              }
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
@@ -927,7 +1218,11 @@ function StepLine({ r, tenderId, mine }: { r: ClockRow; tenderId: string; mine: 
             <div className="iw-actions">
               {s.key === 'result' ? (
                 <>
-                  <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => void run({ outcome: 'won' }, 'Recorded: won.')}>
+                  <button
+                    className="btn btn-sm btn-primary"
+                    disabled={act.busy}
+                    onClick={() => void run({ outcome: 'won' }, 'Recorded: won.')}
+                  >
                     Won
                   </button>
                   <button className="btn btn-sm" disabled={act.busy} onClick={() => void run({ outcome: 'lost' }, 'Recorded: lost.')}>
@@ -944,7 +1239,11 @@ function StepLine({ r, tenderId, mine }: { r: ClockRow; tenderId: string; mine: 
                 </button>
               )}
               {s.key === 'go' && (
-                <button className="btn btn-sm" disabled={act.busy || note.trim().length < 5} onClick={() => void run({ go: false }, 'Recorded: not bidding.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy || note.trim().length < 5}
+                  onClick={() => void run({ go: false }, 'Recorded: not bidding.')}
+                >
                   No-go
                 </button>
               )}
@@ -1037,7 +1336,10 @@ function PartLine(p: {
               className="btn btn-sm btn-primary"
               disabled={act.busy || name.trim().length < 3}
               onClick={async () => {
-                const r = await act.run(() => api.itAct('tender', { id: p.tenderId, step: 'fileName', index: p.k, fileName: name, part }), 'File name saved.');
+                const r = await act.run(
+                  () => api.itAct('tender', { id: p.tenderId, step: 'fileName', index: p.k, fileName: name, part }),
+                  'File name saved.',
+                );
                 if (r) setNaming(false);
               }}
             >
@@ -1063,7 +1365,9 @@ function PartLine(p: {
           {p.fileName && (
             <p className="small">
               Name the file <strong data-no-translate>{p.fileName}</strong>, as the tender asks, never by the company name.
-              {technical ? ' This is the technical part: no company name anywhere, including letterhead, logo, stamp, header, footer and the file properties.' : ''}
+              {technical
+                ? ' This is the technical part: no company name anywhere, including letterhead, logo, stamp, header, footer and the file properties.'
+                : ''}
             </p>
           )}
           <ProofPicker site={null} refText={p.label} items={proof} onChange={(x) => setProof(x.slice(-1))} documentsOnly required noLinks />
@@ -1076,7 +1380,9 @@ function PartLine(p: {
             <button
               className="btn btn-sm"
               disabled={act.busy || !proof.length || !p.fileName || (technical && !ok)}
-              onClick={() => void act.run(() => api.itAct('tender', { id: p.tenderId, step: 'done', index: p.k, proof, checked: ok }), 'Part done.')}
+              onClick={() =>
+                void act.run(() => api.itAct('tender', { id: p.tenderId, step: 'done', index: p.k, proof, checked: ok }), 'Part done.')
+              }
             >
               Done, with the document
             </button>
@@ -1085,9 +1391,19 @@ function PartLine(p: {
       )}
       {p.canReopen && (
         <div className="iw-naming">
-          <input className="input" aria-label="What to fix" placeholder="What to fix" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input
+            className="input"
+            aria-label="What to fix"
+            placeholder="What to fix"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
           <div className="iw-actions">
-            <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 5} onClick={() => void act.run(() => api.itAct('tender', { id: p.tenderId, step: 'reopen', index: p.k, note }), 'Sent back.')}>
+            <button
+              className="btn btn-sm btn-decide-no"
+              disabled={act.busy || note.trim().length < 5}
+              onClick={() => void act.run(() => api.itAct('tender', { id: p.tenderId, step: 'reopen', index: p.k, note }), 'Sent back.')}
+            >
               Send back
             </button>
           </div>
@@ -1098,7 +1414,17 @@ function PartLine(p: {
   );
 }
 
-function DocLine({ tenderId, k, d, canRun }: { tenderId: string; k: number; d: NonNullable<TenderRow['task']['companyDocs']>[number]; canRun: boolean }) {
+function DocLine({
+  tenderId,
+  k,
+  d,
+  canRun,
+}: {
+  tenderId: string;
+  k: number;
+  d: NonNullable<TenderRow['task']['companyDocs']>[number];
+  canRun: boolean;
+}) {
   const act = useAction();
   const [proof, setProof] = useState<ProofInput[]>([]);
   return (
@@ -1112,20 +1438,30 @@ function DocLine({ tenderId, k, d, canRun }: { tenderId: string; k: number; d: N
             {d.receivedAt ? `received ${dateTimeLabel(d.receivedAt)}` : ''}
           </span>
         </span>
-        <Chip tone={d.receivedAt ? 'ok' : d.askedAt ? 'warn' : 'unknown'}>{d.receivedAt ? 'Received' : d.askedAt ? 'Asked' : 'Not asked'}</Chip>
+        <Chip tone={d.receivedAt ? 'ok' : d.askedAt ? 'warn' : 'unknown'}>
+          {d.receivedAt ? 'Received' : d.askedAt ? 'Asked' : 'Not asked'}
+        </Chip>
       </div>
       {canRun && !d.receivedAt && (
         <div className="iw-tl-act">
           {!d.askedAt && (
             <div className="iw-actions">
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.itAct('tender', { id: tenderId, step: 'askDoc', index: k }), 'Asked.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => void act.run(() => api.itAct('tender', { id: tenderId, step: 'askDoc', index: k }), 'Asked.')}
+              >
                 Asked the company
               </button>
             </div>
           )}
           <ProofPicker site={null} refText={d.label} items={proof} onChange={setProof} documentsOnly required />
           <div className="iw-actions">
-            <button className="btn btn-sm" disabled={act.busy || !proof.length} onClick={() => void act.run(() => api.itAct('tender', { id: tenderId, step: 'gotDoc', index: k, proof }), 'Received.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || !proof.length}
+              onClick={() => void act.run(() => api.itAct('tender', { id: tenderId, step: 'gotDoc', index: k, proof }), 'Received.')}
+            >
               Received, with the paper
             </button>
           </div>
@@ -1152,7 +1488,8 @@ function Tile({ label, value, note, tone }: { label: string; value: number; note
 type AuditBoard = NonNullable<ItBoard['audit']>;
 type AuditException = AuditBoard['exceptions'][number] & { k: number };
 type AuditEntry = AuditBoard['trail'][number] & { k: number };
-const exceptionTone = (e: AuditException): ['crit' | 'warn' | 'info', string] => (e.tone === 'crit' ? ['crit', 'Act now'] : e.tone === 'warn' ? ['warn', 'Check'] : ['info', 'Note']);
+const exceptionTone = (e: AuditException): ['crit' | 'warn' | 'info', string] =>
+  e.tone === 'crit' ? ['crit', 'Act now'] : e.tone === 'warn' ? ['warn', 'Check'] : ['info', 'Note'];
 /** P107: exceptions and the IT action trail as data tables (search, filters, pages instead of the 200-row cap). */
 const EXCEPTION_COLUMNS: DtColumn<AuditException>[] = [
   { id: 'area', label: 'Area', value: (e) => e.area, phone: 'sub' },
@@ -1160,14 +1497,28 @@ const EXCEPTION_COLUMNS: DtColumn<AuditException>[] = [
   { id: 'what', label: 'What', value: (e) => e.what, phone: 'title' },
   { id: 'who', label: 'Who', value: (e) => e.who ?? '', hideBelow: 1100 },
   { id: 'at', label: 'When', value: (e) => e.at ?? '', sort: 'date', render: (e) => (e.at ? dateTimeLabel(e.at) : '–'), hideBelow: 1200 },
-  { id: 'tone', label: 'Level', value: (e) => exceptionTone(e)[1], translate: true, render: (e) => <Chip tone={exceptionTone(e)[0]}>{exceptionTone(e)[1]}</Chip> },
+  {
+    id: 'tone',
+    label: 'Level',
+    value: (e) => exceptionTone(e)[1],
+    translate: true,
+    render: (e) => <Chip tone={exceptionTone(e)[0]}>{exceptionTone(e)[1]}</Chip>,
+  },
 ];
 const EXCEPTION_FILTERS: DtFilter<AuditException>[] = [
   { id: 'area', label: 'Area', value: (e) => e.area, allLabel: 'All areas' },
   { id: 'tone', label: 'Level', value: (e) => exceptionTone(e)[1] },
 ];
 const TRAIL_COLUMNS: DtColumn<AuditEntry>[] = [
-  { id: 'at', label: 'When', value: (e) => e.at, sort: 'date', render: (e) => <span className="iw-trail-when">{dateTimeLabel(e.at)}</span>, width: '11rem', phone: 'sub' },
+  {
+    id: 'at',
+    label: 'When',
+    value: (e) => e.at,
+    sort: 'date',
+    render: (e) => <span className="iw-trail-when">{dateTimeLabel(e.at)}</span>,
+    width: '11rem',
+    phone: 'sub',
+  },
   { id: 'actor', label: 'Who', value: (e) => e.actor, render: (e) => <strong>{e.actor}</strong>, width: '14rem' },
   { id: 'summary', label: 'What', value: (e) => e.summary, phone: 'title' },
 ];
@@ -1187,9 +1538,19 @@ export function ItAudit({ data }: { data: ItBoard }) {
   return (
     <>
       <div className="k-stats">
-        <Tile label="Controls held" value={a.controls.length - broken} note={`${a.controls.length} controls`} tone={broken ? undefined : 'ok'} />
+        <Tile
+          label="Controls held"
+          value={a.controls.length - broken}
+          note={`${a.controls.length} controls`}
+          tone={broken ? undefined : 'ok'}
+        />
         <Tile label="Controls broken" value={broken} tone={broken ? 'crit' : undefined} />
-        <Tile label="Exceptions to check" value={a.exceptions.length} note={actNow ? `${actNow} act now` : undefined} tone={actNow ? 'crit' : a.exceptions.length ? 'warn' : undefined} />
+        <Tile
+          label="Exceptions to check"
+          value={a.exceptions.length}
+          note={actNow ? `${actNow} act now` : undefined}
+          tone={actNow ? 'crit' : a.exceptions.length ? 'warn' : undefined}
+        />
         <Tile label="IT actions recorded" value={a.trail.length} />
       </div>
       <Box title="Controls" sub="Rules that must always hold. Each counts how many times it was broken, so 0 means it held." flush>

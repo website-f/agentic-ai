@@ -56,32 +56,66 @@ describe('Site gate record for police: sealed full ID for the in-house server', 
   it('stores only the sealed copy; the in-house server collects it through the company wall and confirms', async () => {
     const key = await makeTestInhouseKey('pg-inhouse-1');
     const dev = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-dev-sasa-001'")).rows[0].data as User;
-    const site = (await owner.query('SELECT data FROM prima.sites WHERE id = $1', [dev.siteIds[0]])).rows[0].data as { id: string; companyId: string; lat: number; lng: number };
+    const site = (await owner.query('SELECT data FROM prima.sites WHERE id = $1', [dev.siteIds[0]])).rows[0].data as {
+      id: string;
+      companyId: string;
+      lat: number;
+      lng: number;
+    };
     const guard = (
-      await owner.query("SELECT data FROM prima.people WHERE data->>'companyId' = $1 AND data->>'status' = 'active' AND data->>'staffNo' IS NOT NULL AND data->>'pinHash' IS NOT NULL LIMIT 1", [site.companyId])
+      await owner.query(
+        "SELECT data FROM prima.people WHERE data->>'companyId' = $1 AND data->>'status' = 'active' AND data->>'staffNo' IS NOT NULL AND data->>'pinHash' IS NOT NULL LIMIT 1",
+        [site.companyId],
+      )
     ).rows[0].data as { staffNo: string };
-    const sealed = await sealForInhouse({ keyId: key.keyId, jwk: key.jwk }, { id_number: '880202-10-4321', id_photo: 'data:image/jpeg;base64,c3ludGhldGlj' });
+    const sealed = await sealForInhouse(
+      { keyId: key.keyId, jwk: key.jwk },
+      { id_number: '880202-10-4321', id_photo: 'data:image/jpeg;base64,c3ludGhldGlj' },
+    );
     const r = await db.asUser('u-dev-sasa-001', (svc, u) =>
       svc.gateIn(u, {
         staffNo: guard.staffNo,
         pin: demoPin(guard.staffNo),
         kind: 'visitor',
         clientRef: 'pg-gate-0001',
-        visitor: { name: 'Synthetic Visitor', idKind: 'mykad', idLast4: '4321', idRead: 'photo', host: 'Office', purpose: 'Meeting', face: { score: 0.95, live: true } },
+        visitor: {
+          name: 'Synthetic Visitor',
+          idKind: 'mykad',
+          idLast4: '4321',
+          idRead: 'photo',
+          host: 'Office',
+          purpose: 'Meeting',
+          face: { score: 0.95, live: true },
+        },
         sealed,
-        photo: { image: `data:image/jpeg;base64,${Buffer.from('pg synthetic visitor').toString('base64')}`, lat: site.lat, lng: site.lng, accuracyM: 8 },
+        photo: {
+          image: `data:image/jpeg;base64,${Buffer.from('pg synthetic visitor').toString('base64')}`,
+          lat: site.lat,
+          lng: site.lng,
+          accuracyM: 8,
+        },
       }),
     );
     assert.deepEqual(r.entry.flags, []);
-    const raw = await owner.query("SELECT data::text AS t FROM prima.gate_entries WHERE id = $1", [r.entry.id]);
+    const raw = await owner.query('SELECT data::text AS t FROM prima.gate_entries WHERE id = $1', [r.entry.id]);
     // Look for the whole number, not a 6-digit fragment: random hex (audit hash chain, ciphertext) can contain any
     // 6 digits by chance, which made this check fail once in CI with nothing leaked.
     for (const full of ['880202-10-4321', '880202104321']) assert.ok(!raw.rows[0].t.includes(full));
-    const audit = await owner.query("SELECT count(*)::int AS n FROM prima.audit WHERE data::text LIKE '%880202-10-4321%' OR data::text LIKE '%880202104321%'");
+    const audit = await owner.query(
+      "SELECT count(*)::int AS n FROM prima.audit WHERE data::text LIKE '%880202-10-4321%' OR data::text LIKE '%880202104321%'",
+    );
     assert.equal(audit.rows[0].n, 0);
     // A resend after a lost signal is the same entry.
     const again = await db.asUser('u-dev-sasa-001', (svc, u) =>
-      svc.gateIn(u, { staffNo: guard.staffNo, pin: demoPin(guard.staffNo), kind: 'visitor', clientRef: 'pg-gate-0001', visitor: null, sealed, photo: null }),
+      svc.gateIn(u, {
+        staffNo: guard.staffNo,
+        pin: demoPin(guard.staffNo),
+        kind: 'visitor',
+        clientRef: 'pg-gate-0001',
+        visitor: null,
+        sealed,
+        photo: null,
+      }),
     );
     assert.equal(again.resent, true);
     // Staff screens cannot collect the sealed copies.
@@ -92,6 +126,9 @@ describe('Site gate record for police: sealed full ID for the in-house server', 
     assert.equal((await openSealed(key.privateJwk, mine.sealed)).id_number, '880202-10-4321');
     assert.deepEqual(await db.asUser('u-inhouse-server', (svc, u) => svc.inhouseConfirm(u, [r.entry.id])), { confirmed: 1 });
     const after_ = await db.asUser('u-inhouse-server', (svc, u) => svc.inhouseQueue(u, 50));
-    assert.equal(after_.some((x) => x.id === r.entry.id), false);
+    assert.equal(
+      after_.some((x) => x.id === r.entry.id),
+      false,
+    );
   });
 });

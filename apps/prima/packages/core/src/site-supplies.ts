@@ -20,7 +20,17 @@ import { workingDaysUntil } from './fw-moves';
 import { holidayDates } from './hr-leave';
 import { simplePdf } from './simple-pdf';
 import { expandKit, isKit, wearKey, wornItemIds } from './item-kits';
-import { FORM_PURPOSE_LABEL, FORM_PURPOSES, STORE_FORMS, formCellKey, formsPdf, matchFormCell, pdfBase64, type FormPurpose, type PdfPage } from './store-forms';
+import {
+  FORM_PURPOSE_LABEL,
+  FORM_PURPOSES,
+  STORE_FORMS,
+  formCellKey,
+  formsPdf,
+  matchFormCell,
+  pdfBase64,
+  type FormPurpose,
+  type PdfPage,
+} from './store-forms';
 import type { AuthorityGrant, Id, IsoDate, IsoDateTime, PurCategory, Site, StockIssue, StockItem, StockRequest, User } from './types';
 
 export type SupplyContract = 'KBK' | 'PKK_NEPAL' | 'PKK';
@@ -61,7 +71,14 @@ export interface SupplyLine {
   storeCan: number | null;
   decision: 'issue' | 'buy' | null;
   purRequestId: Id | null;
-  issued: { at: IsoDateTime; by: string; qty: number; via: 'delivery' | 'issue' | 'bulk'; refId: Id; condition: 'new' | 'good_used' } | null;
+  issued: {
+    at: IsoDateTime;
+    by: string;
+    qty: number;
+    via: 'delivery' | 'issue' | 'bulk';
+    refId: Id;
+    condition: 'new' | 'good_used';
+  } | null;
   /** Part U15: the OGM released this line's reservation with a reason (the stock is free for others again). */
   released?: { by: string; byId: Id; at: IsoDateTime; reason: string } | null;
   /** The set this line came from, when a whole set was asked for (23 Nov 2026); each part is its own line. */
@@ -91,7 +108,11 @@ export interface SupplyOther {
 }
 /** Part U6: the store's finer steps while a request is "Dalam Tindakan". */
 export const STORE_STAGES = ['prepared', 'pic', 'ready'] as const;
-export const STORE_STAGE_LABEL: Record<(typeof STORE_STAGES)[number], string> = { prepared: 'Stok disediakan', pic: 'Disemak oleh PIC', ready: 'Sedia untuk dihantar' };
+export const STORE_STAGE_LABEL: Record<(typeof STORE_STAGES)[number], string> = {
+  prepared: 'Stok disediakan',
+  pic: 'Disemak oleh PIC',
+  ready: 'Sedia untuk dihantar',
+};
 export const DELIVERY_METHODS = ['own_vehicle', 'courier', 'supplier', 'collected'] as const;
 export interface SupplyRequestData {
   ref: string;
@@ -136,7 +157,17 @@ export interface SupplySettings {
   /** Boxes of the paper forms linked to a store item by the store, `${contract}|${row}|${size}|${tick}` -> item. */
   formLinks?: Record<string, Id>;
 }
-type BulkLine = { n: number; stockItemId: Id; itemName: string; qty: number; personId: Id | null; personName: string | null; arrived: number | null; damaged: number | null; handedOut: Id | null };
+type BulkLine = {
+  n: number;
+  stockItemId: Id;
+  itemName: string;
+  qty: number;
+  personId: Id | null;
+  personName: string | null;
+  arrived: number | null;
+  damaged: number | null;
+  handedOut: Id | null;
+};
 export interface SupplyBulk {
   requestId: Id;
   ref: string;
@@ -147,7 +178,13 @@ export interface SupplyBulk {
   lines: BulkLine[];
   sentAt: IsoDateTime;
   sentBy: string;
-  counted: { at: IsoDateTime; by: string; note: string; proofIds: Id[]; /** Part U16: the site copy of the DO signed (photo in proofIds). */ doSigned?: boolean } | null;
+  counted: {
+    at: IsoDateTime;
+    by: string;
+    note: string;
+    proofIds: Id[];
+    /** Part U16: the site copy of the DO signed (photo in proofIds). */ doSigned?: boolean;
+  } | null;
 }
 
 /** A row update never carries its id or company (the store refuses to change them). */
@@ -157,13 +194,22 @@ function patchOf<T extends { id: unknown; companyId: unknown }>(r: T): Omit<T, '
   void _co;
   return rest;
 }
-const s = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max);
+const s = (v: unknown, max = 300) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 const int = (v: unknown, what: string, min: number, max: number) => {
   const n = Number(v);
   if (!Number.isInteger(n) || n < min || n > max) throw new BadRequest(`${what}: a whole number from ${min} to ${max}.`);
   return n;
 };
-const CATEGORY: Record<StockItem['kind'], PurCategory> = { UNIFORM: 'UNIFORM', EQUIPMENT: 'GUARD_EQUIPMENT', DEVICE: 'DEVICE', PATROL_DEVICE: 'PATROL_DEVICE', CLEANING: 'CLEANING' };
+const CATEGORY: Record<StockItem['kind'], PurCategory> = {
+  UNIFORM: 'UNIFORM',
+  EQUIPMENT: 'GUARD_EQUIPMENT',
+  DEVICE: 'DEVICE',
+  PATROL_DEVICE: 'PATROL_DEVICE',
+  CLEANING: 'CLEANING',
+};
 export const SS_OPEN_STEPS: SupplyRequestStatus[] = ['baharu', 'semakan_awal', 'kelulusan', 'diluluskan', 'tindakan'];
 const REQUEST_STEPS: SupplyRequestStatus[] = ['baharu', 'semakan_awal', 'kelulusan', 'diluluskan', 'tindakan'];
 
@@ -233,13 +279,25 @@ export class SiteSuppliesService {
   private async isOfficeRequester(user: User, site: Site, grants?: AuthorityGrant[]): Promise<boolean> {
     if (user.integration) return false;
     const storeId = this.storeOf(site);
-    if (user.department === 'procurement' && (user.procRole === 'manager' || user.procRole === 'executive') && this.storeRole(user, storeId) === 'proc') return true;
+    if (
+      user.department === 'procurement' &&
+      (user.procRole === 'manager' || user.procRole === 'executive') &&
+      this.storeRole(user, storeId) === 'proc'
+    )
+      return true;
     if (storeId === GOV_OPS_COMPANY_ID) return isOgm(user);
     return isOpsDirector(user) && can(user, grants ?? (await this.store.list('grants')), this.today(), 'view', site.companyId);
   }
   /** The OMs and Regional OMs covering the site: the people who can receive and count the goods there. */
   private async receiversOf(site: Site): Promise<User[]> {
-    const users = ((await this.store.list('users')) as User[]).filter((u) => !u.integration && u.role === 'pwvsb_officer' && u.department === 'operations' && (u.opsTier === 'om' || u.opsTier === 'regional') && !u.accessClosed);
+    const users = ((await this.store.list('users')) as User[]).filter(
+      (u) =>
+        !u.integration &&
+        u.role === 'pwvsb_officer' &&
+        u.department === 'operations' &&
+        (u.opsTier === 'om' || u.opsTier === 'regional') &&
+        !u.accessClosed,
+    );
     const out: User[] = [];
     for (const u of users) if (await this.isRequester(u, site)) out.push(u);
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -260,9 +318,16 @@ export class SiteSuppliesService {
     if (d.status !== 'kelulusan' || !requester || !this.isConfirmer(requester, storeId, set)) return [];
     for (const l of d.lines) if (l.confirmedQty === null) l.confirmedQty = l.qty;
     d.status = 'diluluskan';
-    return [{ step: 'confirm', by: requester.name, byId: requester.id, at, note: 'started by the confirmer, approved as asked (Fauzan, 23 Nov 2026)' }];
+    return [
+      {
+        step: 'confirm',
+        by: requester.name,
+        byId: requester.id,
+        at,
+        note: 'started by the confirmer, approved as asked (Fauzan, 23 Nov 2026)',
+      },
+    ];
   }
-
 
   // ---------- settings ----------
   async settings(storeId: Id): Promise<SupplySettings> {
@@ -285,7 +350,11 @@ export class SiteSuppliesService {
   private async setSettings(user: User, i: Record<string, unknown>) {
     await this.need();
     const storeId = s(i.storeId, 40) || GOV_OPS_COMPANY_ID;
-    if (!(storeId === GOV_OPS_COMPANY_ID ? isOgm(user) : isOpsDirector(user) && can(user, await this.store.list('grants'), this.today(), 'view', storeId)))
+    if (
+      !(storeId === GOV_OPS_COMPANY_ID
+        ? isOgm(user)
+        : isOpsDirector(user) && can(user, await this.store.list('grants'), this.today(), 'view', storeId))
+    )
       throw new AccessDenied('view', '(the OGM or the Operations Director changes the supplies settings)');
     const reason = s(i.reason);
     if (!reason) throw new BadRequest('Say why the setting changes.');
@@ -295,7 +364,8 @@ export class SiteSuppliesService {
     if (c) {
       const p = (i.patch ?? {}) as Record<string, unknown>;
       next.contracts[c] = { ...cur.contracts[c] };
-      for (const k of ['firstCheck', 'bulkCount', 'responsible'] as const) if (typeof p[k] === 'boolean') next.contracts[c][k] = p[k] as boolean;
+      for (const k of ['firstCheck', 'bulkCount', 'responsible'] as const)
+        if (typeof p[k] === 'boolean') next.contracts[c][k] = p[k] as boolean;
     }
     if (i.handOutDays != null) next.handOutDays = int(i.handOutDays, 'Hand-out days', 1, 365);
     if (i.primaOnlyFrom !== undefined) {
@@ -318,13 +388,34 @@ export class SiteSuppliesService {
       await tx.lock?.('stockRequests', id);
       const row = await tx.get('stockRequests', id);
       if (row) await tx.update('stockRequests', id, { ss: next as unknown as Record<string, unknown> });
-      else await tx.insert('stockRequests', this.shell(id, storeId, 'ss_settings', next as unknown as Record<string, unknown>, user, at, 'Supplies settings'));
-      await tx.audit({ at, actor: user.name, companyId: storeId, action: 'supplies.settings', entity: 'stock_request', entityId: id, summary: `Supplies settings changed by ${user.name}: ${reason}` });
+      else
+        await tx.insert(
+          'stockRequests',
+          this.shell(id, storeId, 'ss_settings', next as unknown as Record<string, unknown>, user, at, 'Supplies settings'),
+        );
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: storeId,
+        action: 'supplies.settings',
+        entity: 'stock_request',
+        entityId: id,
+        summary: `Supplies settings changed by ${user.name}: ${reason}`,
+      });
       return next;
     });
   }
   /** The common shape for a non-uniform row in prima.stock_requests (the Part I fields are filled, unused). */
-  private shell(id: Id, storeId: Id, kind: NonNullable<StockRequest['kind']>, ss: Record<string, unknown>, user: User, at: IsoDateTime, title: string, extra: Partial<StockRequest> = {}): StockRequest {
+  private shell(
+    id: Id,
+    storeId: Id,
+    kind: NonNullable<StockRequest['kind']>,
+    ss: Record<string, unknown>,
+    user: User,
+    at: IsoDateTime,
+    title: string,
+    extra: Partial<StockRequest> = {},
+  ): StockRequest {
     return {
       id,
       companyId: storeId,
@@ -376,7 +467,15 @@ export class SiteSuppliesService {
       const ss = { siteId: site.id, contract, by: user.name, at, reason };
       if (row) await tx.update('stockRequests', id, { ss });
       else await tx.insert('stockRequests', this.shell(id, storeId, 'ss_site', ss, user, at, `Contract type ${site.name}`));
-      await tx.audit({ at, actor: user.name, companyId: storeId, action: 'supplies.site_type', entity: 'stock_request', entityId: id, summary: `${site.name}: contract type ${contract} (${reason})` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: storeId,
+        action: 'supplies.site_type',
+        entity: 'stock_request',
+        entityId: id,
+        summary: `${site.name}: contract type ${contract} (${reason})`,
+      });
       return ss;
     });
   }
@@ -386,7 +485,8 @@ export class SiteSuppliesService {
     const out: { id: Id; name: string; companyId: Id; sector: string | null }[] = [];
     const grants = isOpsDirector(user) ? await this.store.list('grants') : [];
     for (const site of (await this.store.list('sites')) as Site[]) {
-      if ((await this.isRequester(user, site)) || (await this.isOfficeRequester(user, site, grants))) out.push({ id: site.id, name: site.name, companyId: site.companyId, sector: site.sector ?? null });
+      if ((await this.isRequester(user, site)) || (await this.isOfficeRequester(user, site, grants)))
+        out.push({ id: site.id, name: site.name, companyId: site.companyId, sector: site.sector ?? null });
       if (out.length >= 2000) break;
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
@@ -398,7 +498,8 @@ export class SiteSuppliesService {
     const site = await this.site(i.siteId);
     const om = await this.isRequester(user, site);
     const office = !om && (await this.isOfficeRequester(user, site));
-    if (!om && !office && !this.isWatcher(user)) throw new AccessDenied('view', '(the OM covering the site, the Inventory Manager, the OGM or the Operations Director)');
+    if (!om && !office && !this.isWatcher(user))
+      throw new AccessDenied('view', '(the OM covering the site, the Inventory Manager, the OGM or the Operations Director)');
     const storeId = this.storeOf(site);
     const [items, { contract, set }, settings, setup, entries, open] = await Promise.all([
       this.store.list('stockItems', { companyId: [storeId] }),
@@ -435,13 +536,32 @@ export class SiteSuppliesService {
           min: it.reorderAt,
           max: it.maxAt ?? null,
           // A set lists its parts; a part names the set(s) it belongs to, so a single part can be asked for alone.
-          kit: isKit(it) ? (it.kitParts ?? []).map((p) => { const x = items.find((y) => y.id === p.stockItemId); return { name: x ? `${x.name}${x.size ? ` (${x.size})` : ''}` : '(missing)', qty: p.qty }; }) : null,
+          kit: isKit(it)
+            ? (it.kitParts ?? []).map((p) => {
+                const x = items.find((y) => y.id === p.stockItemId);
+                return { name: x ? `${x.name}${x.size ? ` (${x.size})` : ''}` : '(missing)', qty: p.qty };
+              })
+            : null,
           partOf: items.filter((k) => k.kitParts?.some((p) => p.stockItemId === it.id)).map((k) => k.name),
         }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       form: this.formGrid(contract, items, settings.formLinks ?? {}),
-      supplies: (st?.supplies ?? []).map((x) => ({ id: x.supply.id, name: x.supply.name, unit: x.supply.unit, onHand: x.onHand, daysLeft: x.daysLeft, min: x.supply.minOnHand ?? null, max: x.supply.maxOnHand ?? null, flags: x.flags })),
-      equipment: (st?.equipment ?? []).map((x) => ({ id: x.equipment.id, name: x.equipment.name, required: x.equipment.required, working: x.working })),
+      supplies: (st?.supplies ?? []).map((x) => ({
+        id: x.supply.id,
+        name: x.supply.name,
+        unit: x.supply.unit,
+        onHand: x.onHand,
+        daysLeft: x.daysLeft,
+        min: x.supply.minOnHand ?? null,
+        max: x.supply.maxOnHand ?? null,
+        flags: x.flags,
+      })),
+      equipment: (st?.equipment ?? []).map((x) => ({
+        id: x.equipment.id,
+        name: x.equipment.name,
+        required: x.equipment.required,
+        working: x.working,
+      })),
     };
   }
 
@@ -464,7 +584,14 @@ export class SiteSuppliesService {
         cells: (row.sizes?.length ? row.sizes : [null]).flatMap((size) =>
           (row.variants?.length ? row.variants : [null]).map((variant) => {
             const it = matchFormCell(row, size, variant, items, links, contract);
-            return { key: formCellKey(row.key, size, variant), size, variant, item: it ? { id: it.id, name: `${it.name}${it.size ? ` (${it.size})` : ''}`, onHand: it.onHand, brand: it.brand ?? null } : null };
+            return {
+              key: formCellKey(row.key, size, variant),
+              size,
+              variant,
+              item: it
+                ? { id: it.id, name: `${it.name}${it.size ? ` (${it.size})` : ''}`, onHand: it.onHand, brand: it.brand ?? null }
+                : null,
+            };
           }),
         ),
       })),
@@ -475,7 +602,12 @@ export class SiteSuppliesService {
     const no = s(staffNo, 40).toUpperCase();
     if (!no) return null;
     const p = (await this.store.list('people', { staffNo: no })).find((x) => x.status === 'active');
-    if (!p || isCentralEmployer(p.companyId) || !['guard', 'patrol_officer', 'supervisor'].includes(p.role) || !can(user, await this.store.list('grants'), this.today(), 'view', p.companyId))
+    if (
+      !p ||
+      isCentralEmployer(p.companyId) ||
+      !['guard', 'patrol_officer', 'supervisor'].includes(p.role) ||
+      !can(user, await this.store.list('grants'), this.today(), 'view', p.companyId)
+    )
       throw new BadRequest(`No active guard, officer or supervisor with staff number ${no} that you cover.`);
     return p;
   }
@@ -485,7 +617,11 @@ export class SiteSuppliesService {
     const site = await this.site(i.siteId);
     const asOm = await this.isRequester(user, site);
     const asOffice = !asOm && (await this.isOfficeRequester(user, site));
-    if (!asOm && !asOffice) throw new AccessDenied('view', '(the OM or Regional OM covering the site, the Inventory Manager, the OGM or the Operations Director asks for supplies)');
+    if (!asOm && !asOffice)
+      throw new AccessDenied(
+        'view',
+        '(the OM or Regional OM covering the site, the Inventory Manager, the OGM or the Operations Director asks for supplies)',
+      );
     const storeId = this.storeOf(site);
     const R = RULES.siteSupplies.value;
     const settings = await this.settings(storeId);
@@ -496,19 +632,31 @@ export class SiteSuppliesService {
     if (asOffice) {
       const rid = s(i.receiverUserId, 160);
       const found = rid ? (await this.receiversOf(site)).find((u) => u.id === rid) : undefined;
-      if (!found) throw new BadRequest('Choose the OM or Regional OM covering the site, who receives and counts the goods there. A new site needs its OM set first.');
+      if (!found)
+        throw new BadRequest(
+          'Choose the OM or Regional OM covering the site, who receives and counts the goods there. A new site needs its OM set first.',
+        );
       receiver = found;
     }
-    const startedRole = asOffice ? ('office' as const) : ((['supervisor', 'patrol_officer', 'om'] as const).find((x) => x === i.startedByRole) ?? (cs.startedBy as 'supervisor' | 'patrol_officer' | 'om'));
+    const startedRole = asOffice
+      ? ('office' as const)
+      : ((['supervisor', 'patrol_officer', 'om'] as const).find((x) => x === i.startedByRole) ??
+        (cs.startedBy as 'supervisor' | 'patrol_officer' | 'om'));
     const startedName = startedRole === 'om' || startedRole === 'office' ? user.name : s(i.startedByName, 120);
-    if (!startedName) throw new BadRequest(startedRole === 'supervisor' ? 'Name the cleaning supervisor who asked.' : 'Name the patrolling officer who asked.');
+    if (!startedName)
+      throw new BadRequest(
+        startedRole === 'supervisor' ? 'Name the cleaning supervisor who asked.' : 'Name the patrolling officer who asked.',
+      );
     const forNewSite = i.forNewSite === true;
     // TUJUAN PERMOHONAN (2 Dec 2026): one tick from the paper's list; Lain-lain needs the words.
     let purposeKind: FormPurpose | null = null;
     let purposeOther: string | null = null;
     if (i.purposeKind != null && i.purposeKind !== '') {
       purposeKind = FORM_PURPOSES.find((x) => x === i.purposeKind) ?? null;
-      if (!purposeKind || !STORE_FORMS[contract].purposes.includes(purposeKind)) throw new BadRequest(`Tick the purpose from the form: ${STORE_FORMS[contract].purposes.map((k) => FORM_PURPOSE_LABEL[k]).join(', ')}.`);
+      if (!purposeKind || !STORE_FORMS[contract].purposes.includes(purposeKind))
+        throw new BadRequest(
+          `Tick the purpose from the form: ${STORE_FORMS[contract].purposes.map((k) => FORM_PURPOSE_LABEL[k]).join(', ')}.`,
+        );
       if (purposeKind === 'other') {
         purposeOther = s(i.purposeOther, 200);
         if (!purposeOther) throw new BadRequest('Lain-lain: write the purpose.');
@@ -533,7 +681,8 @@ export class SiteSuppliesService {
         continue;
       }
       const sets = int(l.qty, `Line ${k + 1} sets`, 1, 1_000);
-      for (const p of expandKit(kit, sets, items)) raw.push({ ...l, stockItemId: p.item.id, qty: p.qty, size: '', kitOf: { id: kit.id, name: kit.name, sets } });
+      for (const p of expandKit(kit, sets, items))
+        raw.push({ ...l, stockItemId: p.item.id, qty: p.qty, size: '', kitOf: { id: kit.id, name: kit.name, sets } });
     }
     if (raw.length > R.maxLines) throw new BadRequest(`At most ${R.maxLines} lines in one request (a set counts one line per part).`);
     const st = setup ? stockStatus(setup, entries) : null;
@@ -559,18 +708,28 @@ export class SiteSuppliesService {
         supplyId = setup?.supplies.find((x) => x.id === l.supplyId)?.id ?? null;
         equipmentId = setup?.equipment.find((x) => x.id === l.equipmentId)?.id ?? null;
         // A new site has nothing to refill yet: its first supplies go as a bulk delivery, counted at the site.
-        if (!supplyId && !equipmentId && !forNewSite) throw new BadRequest(`${at}: pick the site supply or equipment it refills, give a staff number for a personal item, or mark the request as items for a new site.`);
+        if (!supplyId && !equipmentId && !forNewSite)
+          throw new BadRequest(
+            `${at}: pick the site supply or equipment it refills, give a staff number for a personal item, or mark the request as items for a new site.`,
+          );
       }
-      if (contract === 'PKK_NEPAL' && worn.has(item.id) && !p) throw new BadRequest(`${at}: a uniform for a Nepal site is asked one line per guard (give the staff number).`);
+      if (contract === 'PKK_NEPAL' && worn.has(item.id) && !p)
+        throw new BadRequest(`${at}: a uniform for a Nepal site is asked one line per guard (give the staff number).`);
       // Only one open request per site per item (and per guard for a personal piece): the duplicate is shown, not added.
-      const dup = open.find((r) => (p || this.dataOf(r).siteId === site.id) && this.dataOf(r).lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (p?.id ?? '') && !x.issued));
+      const dup = open.find(
+        (r) =>
+          (p || this.dataOf(r).siteId === site.id) &&
+          this.dataOf(r).lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (p?.id ?? '') && !x.issued),
+      );
       if (dup) throw new BadRequest(`${at}: ${item.name}${p ? ` for ${p.name}` : ''} is already on open request ${this.dataOf(dup).ref}.`);
-      if (lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (p?.id ?? ''))) throw new BadRequest(`${at}: ${item.name} is already on this request${l.kitOf ? ' (asked separately and inside a set)' : ''}.`);
+      if (lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (p?.id ?? '')))
+        throw new BadRequest(`${at}: ${item.name} is already on this request${l.kitOf ? ' (asked separately and inside a set)' : ''}.`);
       let maxReason: string | null = null;
       const sup = supplyId ? st?.supplies.find((x) => x.supply.id === supplyId) : undefined;
       if (sup && sup.supply.maxOnHand != null && (sup.onHand ?? 0) + qty > sup.supply.maxOnHand) {
         maxReason = s(l.maxReason);
-        if (!maxReason) throw new BadRequest(`${at}: this would take ${sup.supply.name} above the site Max of ${sup.supply.maxOnHand}. Give a reason.`);
+        if (!maxReason)
+          throw new BadRequest(`${at}: this would take ${sup.supply.name} above the site Max of ${sup.supply.maxOnHand}. Give a reason.`);
       }
       // The uniform allowance (Part I, Fauzan 6 Nov 2026; round 2 13 Nov 2026) on every guard line: 3 free in 12
       // months, every piece after the 3rd paid by the person with a receipt, no upper limit while the setting is empty.
@@ -578,23 +737,41 @@ export class SiteSuppliesService {
       if (p && worn.has(item.id)) {
         const key = keyOf.get(item.id)!;
         const h = await this.svc.ssUniformHistory(p.id, storeId, key);
-        const U = { ...UNIFORM_REQUEST_RULE, freePerYear: h.free, paidMaxPerYear: UNIFORM_REQUEST_RULE.paidMaxPerYear === null ? null : UNIFORM_REQUEST_RULE.paidMaxPerYear * h.perSuit };
+        const U = {
+          ...UNIFORM_REQUEST_RULE,
+          freePerYear: h.free,
+          paidMaxPerYear: UNIFORM_REQUEST_RULE.paidMaxPerYear === null ? null : UNIFORM_REQUEST_RULE.paidMaxPerYear * h.perSuit,
+        };
         const wk = `${p.id}|${key}`;
         const waiting =
           (waitingPieces.get(wk) ?? 0) +
           all
-            .filter((r) => r.status === 'open' && ((r.kind ?? 'uniform') === 'uniform' ? r.personId === p.id && keyOf.get(r.stockItemId ?? '') === key : false))
+            .filter(
+              (r) =>
+                r.status === 'open' &&
+                ((r.kind ?? 'uniform') === 'uniform' ? r.personId === p.id && keyOf.get(r.stockItemId ?? '') === key : false),
+            )
             .reduce((n, r) => n + r.qty, 0) +
-          open.reduce((n, r) => n + this.dataOf(r).lines.filter((x) => x.personId === p.id && !x.issued && keyOf.get(x.stockItemId) === key).reduce((m, x) => m + (x.confirmedQty ?? x.qty), 0), 0);
+          open.reduce(
+            (n, r) =>
+              n +
+              this.dataOf(r)
+                .lines.filter((x) => x.personId === p.id && !x.issued && keyOf.get(x.stockItemId) === key)
+                .reduce((m, x) => m + (x.confirmedQty ?? x.qty), 0),
+            0,
+          );
         const after = h.pieces + waiting + qty;
-        if (U.paidMaxPerYear !== null && after > U.paidMaxPerYear) throw new BadRequest(`${at}: ${p.name} would have ${after} x ${item.name} in 12 months. No more than ${U.paidMaxPerYear}.`);
+        if (U.paidMaxPerYear !== null && after > U.paidMaxPerYear)
+          throw new BadRequest(`${at}: ${p.name} would have ${after} x ${item.name} in 12 months. No more than ${U.paidMaxPerYear}.`);
         let paid: { receiptNo: string; amount: number } | null = null;
         if (after > U.freePerYear) {
           const g = (l.paid ?? {}) as Record<string, unknown>;
           const receiptNo = s(g.receiptNo, 60);
           const amount = Math.round(Number(g.amount) * 100) / 100;
           if (!receiptNo || !(amount > 0))
-            throw new BadRequest(`${at}: ${p.name} would have ${after} x ${item.name} in 12 months; ${U.freePerYear} are free. Every piece after that is paid by the person: give the receipt number and amount. It is never taken from pay.`);
+            throw new BadRequest(
+              `${at}: ${p.name} would have ${after} x ${item.name} in 12 months; ${U.freePerYear} are free. Every piece after that is paid by the person: give the receipt number and amount. It is never taken from pay.`,
+            );
           paid = { receiptNo, amount };
         }
         const early = !!h.last && addMonthsIso(h.last, U.everyMonths) > today;
@@ -638,12 +815,25 @@ export class SiteSuppliesService {
       if (!text) throw new BadRequest(`${at}: write the item.`);
       const qty = int(o.qty, `${at} quantity`, 1, 10_000);
       const p = await this.person(user, o.staffNo);
-      others.push({ n: k + 1, text, formKey: s(o.formKey, 120) || null, size: s(o.size, 20) || null, variant: s(o.variant, 30) || null, qty, personId: p?.id ?? null, personName: p?.name ?? null, staffNo: p?.staffNo ?? null, linked: null, dropped: null });
+      others.push({
+        n: k + 1,
+        text,
+        formKey: s(o.formKey, 120) || null,
+        size: s(o.size, 20) || null,
+        variant: s(o.variant, 30) || null,
+        qty,
+        personId: p?.id ?? null,
+        personName: p?.name ?? null,
+        staffNo: p?.staffNo ?? null,
+        linked: null,
+        dropped: null,
+      });
     }
     if (lines.length + others.length > R.maxLines) throw new BadRequest(`At most ${R.maxLines} lines in one request.`);
     // "Also sent by" (T-X2): during the changeover the paper form, email or SharePoint upload runs as well.
     const ch = (['paper', 'email', 'sharepoint'] as const).find((x) => x === i.alsoSentBy) ?? null;
-    if (settings.primaOnlyFrom && today >= settings.primaOnlyFrom && ch) throw new BadRequest(`From ${settings.primaOnlyFrom} supplies are asked in Prima only; no paper, email or SharePoint copy.`);
+    if (settings.primaOnlyFrom && today >= settings.primaOnlyFrom && ch)
+      throw new BadRequest(`From ${settings.primaOnlyFrom} supplies are asked in Prima only; no paper, email or SharePoint copy.`);
     const chRef = s(i.alsoSentRef, 80);
     const proof = Array.isArray(i.paperPhoto) ? (i.paperPhoto as ProofInput[]) : [];
     const rec = proof.length ? this.svc.ssProof(user, storeId, null, proof, true) : { photos: [], docs: [] };
@@ -680,12 +870,26 @@ export class SiteSuppliesService {
     const row = this.shell(id, storeId, 'site_supplies', d as unknown as Record<string, unknown>, user, at, `${ref} ${site.name}`, {
       billTo: site.companyId,
       qty: total,
-      reason: (purposeText || lines.map((l) => l.purpose).filter(Boolean).join('; ')).slice(0, 300),
+      reason: (
+        purposeText ||
+        lines
+          .map((l) => l.purpose)
+          .filter(Boolean)
+          .join('; ')
+      ).slice(0, 300),
     });
     return this.store.transaction(async (tx) => {
       if (rec.docs.length) await this.svc.ssSaveProof(tx, rec);
       await tx.insert('stockRequests', row);
-      await tx.audit({ at, actor: user.name, companyId: storeId, action: 'supplies.request', entity: 'stock_request', entityId: id, summary: `${ref} for ${site.name} (${contract}): ${lines.length} lines, ${total} pieces${others.length ? `, ${others.length} Lain-lain to link` : ''}, started by ${startedName}${asOffice ? `, to ${receiver.name}` : ''}${forNewSite ? ', new site' : ''}${ch ? `; also sent by ${ch}${chRef ? ` ${chRef}` : ''}` : ''}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: storeId,
+        action: 'supplies.request',
+        entity: 'stock_request',
+        entityId: id,
+        summary: `${ref} for ${site.name} (${contract}): ${lines.length} lines, ${total} pieces${others.length ? `, ${others.length} Lain-lain to link` : ''}, started by ${startedName}${asOffice ? `, to ${receiver.name}` : ''}${forNewSite ? ', new site' : ''}${ch ? `; also sent by ${ch}${chRef ? ` ${chRef}` : ''}` : ''}`,
+      });
       return this.view0(row);
     });
   }
@@ -704,7 +908,17 @@ export class SiteSuppliesService {
   }
   private view0(r: StockRequest, holidays: Set<IsoDate> = new Set()) {
     const d = this.dataOf(r);
-    return { id: r.id, storeId: r.companyId, requestedBy: r.requestedBy, requestedById: r.requestedById, requestedAt: r.requestedAt, ...d, statusLabel: SUPPLY_STATUS_LABEL[d.status], summary: this.summary(d), times: this.stageTimes(d, holidays) };
+    return {
+      id: r.id,
+      storeId: r.companyId,
+      requestedBy: r.requestedBy,
+      requestedById: r.requestedById,
+      requestedAt: r.requestedAt,
+      ...d,
+      statusLabel: SUPPLY_STATUS_LABEL[d.status],
+      summary: this.summary(d),
+      times: this.stageTimes(d, holidays),
+    };
   }
   /**
    * Part U7: hours per stage from the steps already kept: Order (request to approval), Receiving (approval to stock
@@ -731,13 +945,16 @@ export class SiteSuppliesService {
       delivery: h(ready, done),
       readyTargetDays: inStock ? set.inStockReadyDays : null,
       readyWorkingDays: used,
-      readyLate: inStock && used !== null && used > set.inStockReadyDays && (!buying || d.lines.some((l) => l.decision === 'issue' && !l.issued)),
+      readyLate:
+        inStock && used !== null && used > set.inStockReadyDays && (!buying || d.lines.some((l) => l.decision === 'issue' && !l.issued)),
       buyingNotice: buying ? 'dalam pembelian, akan lewat' : null,
     };
   }
   /** Part U15: quantity of an item reserved by approved "issue from stock" lines not yet issued, released or closed. */
   async reservedQty(storeId: Id, itemId: Id, exceptRequestId: Id | null, via: Store = this.store) {
-    const rows = ((await via.list('stockRequests', { companyId: [storeId] }).catch(() => [])) as StockRequest[]).filter((r) => r.kind === 'site_supplies' && r.id !== exceptRequestId);
+    const rows = ((await via.list('stockRequests', { companyId: [storeId] }).catch(() => [])) as StockRequest[]).filter(
+      (r) => r.kind === 'site_supplies' && r.id !== exceptRequestId,
+    );
     let n = 0;
     for (const r of rows) {
       const d = this.dataOf(r);
@@ -757,15 +974,35 @@ export class SiteSuppliesService {
     if (!r || r.kind !== 'site_supplies') throw new NotFound('Supplies request');
     return { r, d: structuredClone(this.dataOf(r)) };
   }
-  private async save(user: User, r: StockRequest, d: SupplyRequestData, step: string, note: string, extra: (tx: Store) => Promise<void> = async () => {}, after: Step[] = []) {
+  private async save(
+    user: User,
+    r: StockRequest,
+    d: SupplyRequestData,
+    step: string,
+    note: string,
+    extra: (tx: Store) => Promise<void> = async () => {},
+    after: Step[] = [],
+  ) {
     const at = this.now();
     d.steps = [...d.steps, { step, by: user.name, byId: user.id, at, note }, ...after];
     const closed = d.status === 'siap' || d.status === 'ditolak';
     const status: StockRequest['status'] = d.status === 'ditolak' ? 'refused' : d.status === 'siap' ? 'issued' : 'open';
     return this.store.transaction(async (tx) => {
       await extra(tx);
-      await tx.update('stockRequests', r.id, { ss: d as unknown as Record<string, unknown>, status, ...(closed ? { decided: { at, by: user.name, byId: user.id, note } } : {}) });
-      await tx.audit({ at, actor: user.name, companyId: r.companyId, action: `supplies.${step}`, entity: 'stock_request', entityId: r.id, summary: `${d.ref} ${d.siteName}: ${step} by ${user.name}, now ${SUPPLY_STATUS_LABEL[d.status]}${note ? ` (${note.slice(0, 200)})` : ''}` });
+      await tx.update('stockRequests', r.id, {
+        ss: d as unknown as Record<string, unknown>,
+        status,
+        ...(closed ? { decided: { at, by: user.name, byId: user.id, note } } : {}),
+      });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: r.companyId,
+        action: `supplies.${step}`,
+        entity: 'stock_request',
+        entityId: r.id,
+        summary: `${d.ref} ${d.siteName}: ${step} by ${user.name}, now ${SUPPLY_STATUS_LABEL[d.status]}${note ? ` (${note.slice(0, 200)})` : ''}`,
+      });
       return this.view0({ ...r, ss: d as unknown as Record<string, unknown>, status });
     });
   }
@@ -783,7 +1020,8 @@ export class SiteSuppliesService {
   private async cancel(user: User, i: Record<string, unknown>) {
     const { r, d } = await this.load(i.id);
     if (r.requestedById !== user.id) throw new AccessDenied('view', '(only the person who asked cancels a request)');
-    if (!['baharu', 'semakan_awal', 'kelulusan'].includes(d.status)) throw new BadRequest('Only a request not yet confirmed can be cancelled.');
+    if (!['baharu', 'semakan_awal', 'kelulusan'].includes(d.status))
+      throw new BadRequest('Only a request not yet confirmed can be cancelled.');
     const note = s(i.note);
     if (!note) throw new BadRequest('Say why it is cancelled.');
     d.status = 'ditolak';
@@ -808,7 +1046,10 @@ export class SiteSuppliesService {
     if (i.ok === true) {
       const set = await this.settings(r.companyId);
       const gaps = await this.rosterGaps(d, set.rosterDays);
-      if (gaps.length && !note) throw new BadRequest(`${gaps.length} guard(s) on the lines were not on this site's roster in the last ${set.rosterDays} days. Say why it is still complete, or return it.`);
+      if (gaps.length && !note)
+        throw new BadRequest(
+          `${gaps.length} guard(s) on the lines were not on this site's roster in the last ${set.rosterDays} days. Say why it is still complete, or return it.`,
+        );
       d.status = 'kelulusan';
       const after = this.selfConfirm(d, await this.store.get('users', r.requestedById), r.companyId, set, this.now());
       return this.save(user, r, d, 'first_check', note || 'complete and matches the site roster', undefined, after);
@@ -855,7 +1096,10 @@ export class SiteSuppliesService {
     if (this.storeRole(user, r.companyId) !== 'store') throw new AccessDenied('view', '(a storekeeper checks the stock)');
     if (d.status !== 'diluluskan') throw new BadRequest(`${d.ref} is ${SUPPLY_STATUS_LABEL[d.status]}, not waiting for the stock check.`);
     const unlinked = (d.others ?? []).filter((o) => !o.linked && !o.dropped);
-    if (unlinked.length) throw new BadRequest(`Link each Lain-lain line to a store item, or say the store does not keep it, before the stock check: ${unlinked.map((o) => o.text).join(', ')}.`);
+    if (unlinked.length)
+      throw new BadRequest(
+        `Link each Lain-lain line to a store item, or say the store does not keep it, before the stock check: ${unlinked.map((o) => o.text).join(', ')}.`,
+      );
     const items = new Map((await this.store.list('stockItems', { companyId: [r.companyId] })).map((x) => [x.id, x]));
     const given = new Map((Array.isArray(i.lines) ? (i.lines as Record<string, unknown>[]) : []).map((x) => [Number(x.n), x]));
     for (const l of d.lines) {
@@ -872,15 +1116,20 @@ export class SiteSuppliesService {
     const { r, d } = await this.load(i.id);
     if (this.storeRole(user, r.companyId) !== 'proc') throw new AccessDenied('view', '(the Procurement executive decides issue or buy)');
     if (d.status !== 'diluluskan') throw new BadRequest(`${d.ref} is ${SUPPLY_STATUS_LABEL[d.status]}.`);
-    if (d.lines.some((l) => (l.confirmedQty ?? 0) > 0 && l.storeCan === null)) throw new BadRequest('A storekeeper checks the stock first.');
+    if (d.lines.some((l) => (l.confirmedQty ?? 0) > 0 && l.storeCan === null))
+      throw new BadRequest('A storekeeper checks the stock first.');
     if (r.requestedById === user.id) throw new BadRequest('Nobody decides their own request.');
     const given = new Map((Array.isArray(i.lines) ? (i.lines as Record<string, unknown>[]) : []).map((x) => [Number(x.n), x]));
     const buy: { l: SupplyLine; unitPrice: number }[] = [];
     for (const l of d.lines) {
       if ((l.confirmedQty ?? 0) === 0) continue;
       const g = given.get(l.n);
-      const decision = g?.decision === 'buy' ? 'buy' : g?.decision === 'issue' ? 'issue' : (l.storeCan ?? 0) >= (l.confirmedQty ?? 0) ? 'issue' : null;
-      if (!decision) throw new BadRequest(`Line ${l.n} (${l.itemName}): the store has ${l.storeCan} of ${l.confirmedQty}. Choose issue (send what there is) or buy.`);
+      const decision =
+        g?.decision === 'buy' ? 'buy' : g?.decision === 'issue' ? 'issue' : (l.storeCan ?? 0) >= (l.confirmedQty ?? 0) ? 'issue' : null;
+      if (!decision)
+        throw new BadRequest(
+          `Line ${l.n} (${l.itemName}): the store has ${l.storeCan} of ${l.confirmedQty}. Choose issue (send what there is) or buy.`,
+        );
       if (decision === 'issue' && (l.storeCan ?? 0) < 1) throw new BadRequest(`Line ${l.n}: nothing in the store to issue; choose buy.`);
       if (decision === 'issue' && (l.storeCan ?? 0) < (l.confirmedQty ?? 0)) l.confirmedQty = l.storeCan;
       l.decision = decision;
@@ -898,7 +1147,12 @@ export class SiteSuppliesService {
       const pr = (await this.svc.raisePurRequest(user, r.companyId, {
         title: `${d.ref} ${d.siteName}`.slice(0, 120),
         category,
-        lines: ls.map(({ l, unitPrice }) => ({ item: `${l.itemName}${l.size ? ` (${l.size})` : ''}`.slice(0, 80), stockItemId: l.stockItemId, qty: l.confirmedQty ?? l.qty, unitPrice })),
+        lines: ls.map(({ l, unitPrice }) => ({
+          item: `${l.itemName}${l.size ? ` (${l.size})` : ''}`.slice(0, 80),
+          stockItemId: l.stockItemId,
+          qty: l.confirmedQty ?? l.qty,
+          unitPrice,
+        })),
       })) as { id: Id };
       await this.store.update('purRequests', pr.id, { siteRequestIds: [r.id] });
       for (const { l } of ls) l.purRequestId = pr.id;
@@ -913,7 +1167,10 @@ export class SiteSuppliesService {
         await tx.lock?.('stockItems', itemId);
         const it = await tx.get('stockItems', itemId);
         const avail = (it?.onHand ?? 0) - (await this.reservedQty(r.companyId, itemId, r.id, tx));
-        if (q > avail) throw new BadRequest(`${it?.name ?? itemId}: only ${Math.max(0, avail)} available (${it?.onHand ?? 0} on hand, the rest reserved for approved requests). Choose buy, or the OGM releases a reservation.`);
+        if (q > avail)
+          throw new BadRequest(
+            `${it?.name ?? itemId}: only ${Math.max(0, avail)} available (${it?.onHand ?? 0} on hand, the rest reserved for approved requests). Choose buy, or the OGM releases a reservation.`,
+          );
       }
     });
   }
@@ -941,7 +1198,8 @@ export class SiteSuppliesService {
     if (!ready.length) throw new BadRequest('Nothing to issue yet: every chosen line is issued, or its purchase is not received.');
     // Part U6: with the PIC check on for this store, a line leaves only after "Sedia untuk dihantar".
     const picOn = RULES.inventoryControl.value.picStores.includes(r.companyId);
-    if (picOn && !(d.storeStages ?? []).some((x) => x.stage === 'ready')) throw new BadRequest('Mark the goods prepared, checked by the PIC (a second store person) and ready for delivery first.');
+    if (picOn && !(d.storeStages ?? []).some((x) => x.stage === 'ready'))
+      throw new BadRequest('Mark the goods prepared, checked by the PIC (a second store person) and ready for delivery first.');
     // Part U2: nothing leaves during a major count (unless the OGM lets one urgent move through).
     for (const l of ready) await this.svc.inventory.assertMovable(r.companyId, l.stockItemId, l.confirmedQty ?? l.qty, 'issue');
     const method = DELIVERY_METHODS.find((x) => x === i.method) ?? null;
@@ -975,8 +1233,19 @@ export class SiteSuppliesService {
           siteId: d.siteId,
           kind: 'delivery',
           date: this.today(),
-          supplies: kbk.filter((l) => l.supplyId).map((l) => ({ supplyId: l.supplyId!, sent: l.confirmedQty ?? l.qty, counted: null, stockItemId: l.stockItemId, area: l.area, condition })),
-          equipment: kbk.filter((l) => l.equipmentId && !l.supplyId).map((l) => ({ equipmentId: l.equipmentId!, sent: l.confirmedQty ?? l.qty, working: null, broken: null })),
+          supplies: kbk
+            .filter((l) => l.supplyId)
+            .map((l) => ({
+              supplyId: l.supplyId!,
+              sent: l.confirmedQty ?? l.qty,
+              counted: null,
+              stockItemId: l.stockItemId,
+              area: l.area,
+              condition,
+            })),
+          equipment: kbk
+            .filter((l) => l.equipmentId && !l.supplyId)
+            .map((l) => ({ equipmentId: l.equipmentId!, sent: l.confirmedQty ?? l.qty, working: null, broken: null })),
           note: `${d.ref}`,
           by: user.name,
           byId: user.id,
@@ -995,7 +1264,17 @@ export class SiteSuppliesService {
           siteName: d.siteName,
           omUserId: omId,
           omName: om?.name ?? d.receiverName ?? r.requestedBy,
-          lines: bulk.map((l) => ({ n: l.n, stockItemId: l.stockItemId, itemName: l.itemName, qty: l.confirmedQty ?? l.qty, personId: l.personId, personName: l.personName, arrived: null, damaged: null, handedOut: null })),
+          lines: bulk.map((l) => ({
+            n: l.n,
+            stockItemId: l.stockItemId,
+            itemName: l.itemName,
+            qty: l.confirmedQty ?? l.qty,
+            personId: l.personId,
+            personName: l.personName,
+            arrived: null,
+            damaged: null,
+            handedOut: null,
+          })),
           sentAt: at,
           sentBy: user.name,
           counted: null,
@@ -1011,12 +1290,28 @@ export class SiteSuppliesService {
         const q = l.confirmedQty ?? l.qty;
         if (!it || it.onHand < q) throw new BadRequest(`${l.itemName}: only ${it?.onHand ?? 0} in the store, ${q} needed.`);
         const held = await this.reservedQty(r.companyId, it.id, r.id, tx);
-        if (q > it.onHand - held) throw new BadRequest(`${l.itemName}: only ${Math.max(0, it.onHand - held)} available, ${q} needed (the rest is reserved for other approved requests).`);
+        if (q > it.onHand - held)
+          throw new BadRequest(
+            `${l.itemName}: only ${Math.max(0, it.onHand - held)} available, ${q} needed (the rest is reserved for other approved requests).`,
+          );
         if (it.opening && !it.opening.confirmed) throw new BadRequest(`${it.name}: the opening stock is not confirmed yet.`);
         await tx.update('stockItems', it.id, { onHand: it.onHand - q });
       }
       if (delivery) await tx.insert('cleaningStock', delivery);
-      if (bulkRow && bulkId) await tx.insert('stockRequests', this.shell(bulkId, r.companyId, 'ss_bulk', bulkRow as unknown as Record<string, unknown>, user, at, `${d.ref} bulk to ${d.siteName}`, { requestedById: omId, requestedBy: om?.name ?? r.requestedBy }));
+      if (bulkRow && bulkId)
+        await tx.insert(
+          'stockRequests',
+          this.shell(
+            bulkId,
+            r.companyId,
+            'ss_bulk',
+            bulkRow as unknown as Record<string, unknown>,
+            user,
+            at,
+            `${d.ref} bulk to ${d.siteName}`,
+            { requestedById: omId, requestedBy: om?.name ?? r.requestedBy },
+          ),
+        );
     });
   }
 
@@ -1052,7 +1347,15 @@ export class SiteSuppliesService {
       const ids = await this.svc.ssSaveProof(tx, rec);
       b.counted = { at, by: user.name, note, proofIds: ids, doSigned: true };
       await tx.update('stockRequests', row.id, { ss: b as unknown as Record<string, unknown> });
-      await tx.audit({ at, actor: user.name, companyId: row.companyId, action: 'supplies.bulk_count', entity: 'stock_request', entityId: row.id, summary: `${b.ref} at ${b.siteName}: counted${short.length ? `, ${short.length} line(s) short or damaged` : ', all as sent'}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: row.companyId,
+        action: 'supplies.bulk_count',
+        entity: 'stock_request',
+        entityId: row.id,
+        summary: `${b.ref} at ${b.siteName}: counted${short.length ? `, ${short.length} line(s) short or damaged` : ', all as sent'}`,
+      });
       return b;
     });
   }
@@ -1072,7 +1375,8 @@ export class SiteSuppliesService {
     if (person.role !== 'patrol_officer') {
       const po = typeof i.patrolPersonId === 'string' ? await this.store.get('people', i.patrolPersonId) : undefined;
       if (po) {
-        if (po.status !== 'active' || po.role !== 'patrol_officer' || po.companyId !== person.companyId) throw new BadRequest(`Choose the patrolling officer of ${person.name}'s company.`);
+        if (po.status !== 'active' || po.role !== 'patrol_officer' || po.companyId !== person.companyId)
+          throw new BadRequest(`Choose the patrolling officer of ${person.name}'s company.`);
         patrol = { personId: po.id, name: po.name, step: null };
       }
     }
@@ -1100,7 +1404,15 @@ export class SiteSuppliesService {
     return this.store.transaction(async (tx) => {
       await tx.insert('stockIssues', iss);
       await tx.update('stockRequests', row.id, { ss: b as unknown as Record<string, unknown> });
-      await tx.audit({ at, actor: user.name, companyId: row.companyId, action: 'supplies.hand_out', entity: 'stock_issue', entityId: iss.id, summary: `${b.ref}: ${good} x ${l.itemName} handed to ${person.name}${patrol ? ` through ${patrol.name}` : ''}; the guard signs on the OM's phone` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: row.companyId,
+        action: 'supplies.hand_out',
+        entity: 'stock_issue',
+        entityId: iss.id,
+        summary: `${b.ref}: ${good} x ${l.itemName} handed to ${person.name}${patrol ? ` through ${patrol.name}` : ''}; the guard signs on the OM's phone`,
+      });
       return iss;
     });
   }
@@ -1132,10 +1444,12 @@ export class SiteSuppliesService {
     const prepared = st.find((x) => x.stage === 'prepared');
     if (stage !== 'prepared' && !prepared) throw new BadRequest('Mark the stock prepared first.');
     if (stage === 'pic') {
-      if (prepared!.byId === user.id) throw new BadRequest('The PIC check is by a second store person, not the one who prepared the goods.');
+      if (prepared!.byId === user.id)
+        throw new BadRequest('The PIC check is by a second store person, not the one who prepared the goods.');
       if (r.requestedById === user.id) throw new BadRequest('The person who asked does not check their own goods.');
     }
-    if (stage === 'ready' && picOn && !st.some((x) => x.stage === 'pic')) throw new BadRequest('A second store person checks the packed goods against the request first (PIC).');
+    if (stage === 'ready' && picOn && !st.some((x) => x.stage === 'pic'))
+      throw new BadRequest('A second store person checks the packed goods against the request first (PIC).');
     d.storeStages = [...st, { stage, by: user.name, byId: user.id, at: this.now(), note: s(i.note) }];
     return this.save(user, r, d, `stage_${stage}`, STORE_STAGE_LABEL[stage]);
   }
@@ -1156,7 +1470,8 @@ export class SiteSuppliesService {
     const r = (await this.store.get('stockRequests', s(i.id, 200))) as StockRequest | undefined;
     if (!r || r.kind !== 'site_supplies') throw new NotFound('Supplies request');
     const role = this.storeRole(user, r.companyId);
-    if (role !== 'store' && role !== 'proc' && r.requestedById !== user.id && this.receiverOf(r) !== user.id && !this.isWatcher(user)) throw new AccessDenied('view', '(the store and the OM who asked)');
+    if (role !== 'store' && role !== 'proc' && r.requestedById !== user.id && this.receiverOf(r) !== user.id && !this.isWatcher(user))
+      throw new AccessDenied('view', '(the store and the OM who asked)');
     const d = this.dataOf(r);
     const sent = d.lines.filter((l) => l.issued && l.issued.via !== 'issue');
     if (!sent.length) throw new BadRequest('Nothing has left the store for this request yet.');
@@ -1166,21 +1481,28 @@ export class SiteSuppliesService {
       `Dikeluarkan ${sent[0].issued!.at.slice(0, 16).replace('T', ' ')} oleh ${sent[0].issued!.by}`,
       '',
       'No | Barang | Kuantiti | Penerima | Diterima | Rosak/Kurang',
-      ...sent.map((l) => `${l.n} | ${l.itemName}${l.size ? ` (${l.size})` : ''} | ${l.issued!.qty} | ${l.personName ?? l.area ?? '-'} | ____ | ____`),
+      ...sent.map(
+        (l) => `${l.n} | ${l.itemName}${l.size ? ` (${l.size})` : ''} | ${l.issued!.qty} | ${l.personName ?? l.area ?? '-'} | ____ | ____`,
+      ),
       '',
       'Penerima: semak, tandatangan dan laporkan kekurangan atau kerosakan sebelum rekod lengkap.',
       'Nama penerima: ____________________   Tandatangan: ____________   Tarikh: ________',
       '',
     ];
-    return { name: `DO_${d.ref}.pdf`, base64: btoa(String.fromCharCode(...simplePdf([...page('SALINAN STOR'), ...page('SALINAN TAPAK')]))) };
+    return {
+      name: `DO_${d.ref}.pdf`,
+      base64: btoa(String.fromCharCode(...simplePdf([...page('SALINAN STOR'), ...page('SALINAN TAPAK')]))),
+    };
   }
 
   // ---------- Lain-lain: the store links a typed line to a store item (2 Dec 2026) ----------
   private async linkOther(user: User, i: Record<string, unknown>) {
     const { r, d } = await this.load(i.id);
     const role = this.storeRole(user, r.companyId);
-    if (role !== 'store' && role !== 'proc') throw new AccessDenied('view', '(the store or the Procurement executive links a Lain-lain line)');
-    if (!['baharu', 'semakan_awal', 'kelulusan', 'diluluskan'].includes(d.status)) throw new BadRequest(`${d.ref} is ${SUPPLY_STATUS_LABEL[d.status]}; Lain-lain lines are linked before the stock check.`);
+    if (role !== 'store' && role !== 'proc')
+      throw new AccessDenied('view', '(the store or the Procurement executive links a Lain-lain line)');
+    if (!['baharu', 'semakan_awal', 'kelulusan', 'diluluskan'].includes(d.status))
+      throw new BadRequest(`${d.ref} is ${SUPPLY_STATUS_LABEL[d.status]}; Lain-lain lines are linked before the stock check.`);
     const o = (d.others ?? []).find((x) => x.n === Number(i.n));
     if (!o) throw new BadRequest('Choose the Lain-lain line.');
     if (o.linked || o.dropped) throw new BadRequest('This line is already settled.');
@@ -1194,11 +1516,15 @@ export class SiteSuppliesService {
     const items = await this.store.list('stockItems', { companyId: [r.companyId] });
     const item = items.find((x) => x.id === s(i.stockItemId, 160));
     if (!item || isKit(item)) throw new BadRequest('Choose a single store item (not a set).');
-    if (d.lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (o.personId ?? '') && !x.issued)) throw new BadRequest(`${item.name} is already on this request; change that line's quantity instead.`);
+    if (d.lines.some((x) => x.stockItemId === item.id && (x.personId ?? '') === (o.personId ?? '') && !x.issued))
+      throw new BadRequest(`${item.name} is already on this request; change that line's quantity instead.`);
     // A guard's worn piece keeps the allowance: beyond the free pieces it is asked again with the receipt.
     if (o.personId && wornItemIds(items).has(item.id)) {
       const h = await this.svc.ssUniformHistory(o.personId, r.companyId, wearKey(item));
-      if (h.pieces + o.qty > h.free) throw new BadRequest(`${o.personName} would pass the ${h.free} free pieces of ${item.name}. Ask again on a new request with the receipt.`);
+      if (h.pieces + o.qty > h.free)
+        throw new BadRequest(
+          `${o.personName} would pass the ${h.free} free pieces of ${item.name}. Ask again on a new request with the receipt.`,
+        );
     }
     const n = Math.max(0, ...d.lines.map((x) => x.n)) + 1;
     d.lines.push({
@@ -1230,16 +1556,35 @@ export class SiteSuppliesService {
     });
     o.linked = { stockItemId: item.id, itemName: item.name, lineN: n, by: user.name, at };
     const remember = i.remember === true && !!o.formKey;
-    return this.save(user, r, d, 'other_link', `Lain-lain ${o.n} ${o.text} -> ${item.name}${remember ? ' (remembered for the form)' : ''}`, async (tx) => {
-      if (!remember) return;
-      const id = `ss-settings-${r.companyId}`;
-      await tx.lock?.('stockRequests', id);
-      const row = (await tx.get('stockRequests', id)) as StockRequest | undefined;
-      const cur = (row?.ss ?? {}) as Partial<SupplySettings>;
-      const formLinks = { ...(cur.formLinks ?? {}), [`${d.contract}|${o.formKey}`]: item.id };
-      if (row) await tx.update('stockRequests', id, { ss: { ...cur, formLinks } as unknown as Record<string, unknown> });
-      else await tx.insert('stockRequests', this.shell(id, r.companyId, 'ss_settings', { ...(await this.settings(r.companyId)), formLinks } as unknown as Record<string, unknown>, user, at, 'Supplies settings'));
-    });
+    return this.save(
+      user,
+      r,
+      d,
+      'other_link',
+      `Lain-lain ${o.n} ${o.text} -> ${item.name}${remember ? ' (remembered for the form)' : ''}`,
+      async (tx) => {
+        if (!remember) return;
+        const id = `ss-settings-${r.companyId}`;
+        await tx.lock?.('stockRequests', id);
+        const row = (await tx.get('stockRequests', id)) as StockRequest | undefined;
+        const cur = (row?.ss ?? {}) as Partial<SupplySettings>;
+        const formLinks = { ...(cur.formLinks ?? {}), [`${d.contract}|${o.formKey}`]: item.id };
+        if (row) await tx.update('stockRequests', id, { ss: { ...cur, formLinks } as unknown as Record<string, unknown> });
+        else
+          await tx.insert(
+            'stockRequests',
+            this.shell(
+              id,
+              r.companyId,
+              'ss_settings',
+              { ...(await this.settings(r.companyId)), formLinks } as unknown as Record<string, unknown>,
+              user,
+              at,
+              'Supplies settings',
+            ),
+          );
+      },
+    );
   }
 
   /**
@@ -1251,7 +1596,15 @@ export class SiteSuppliesService {
     const r = (await this.store.get('stockRequests', s(i.id, 200))) as StockRequest | undefined;
     if (!r || r.kind !== 'site_supplies') throw new NotFound('Supplies request');
     const role = this.storeRole(user, r.companyId);
-    if (role !== 'store' && role !== 'proc' && r.requestedById !== user.id && this.receiverOf(r) !== user.id && !this.isWatcher(user) && !this.isFirstChecker(user, r.companyId) && !this.isConfirmer(user, r.companyId, await this.settings(r.companyId)))
+    if (
+      role !== 'store' &&
+      role !== 'proc' &&
+      r.requestedById !== user.id &&
+      this.receiverOf(r) !== user.id &&
+      !this.isWatcher(user) &&
+      !this.isFirstChecker(user, r.companyId) &&
+      !this.isConfirmer(user, r.companyId, await this.settings(r.companyId))
+    )
       throw new AccessDenied('view', '(the store, the OM who asked and the people who check it)');
     const d = this.dataOf(r);
     const form = STORE_FORMS[d.contract];
@@ -1260,15 +1613,35 @@ export class SiteSuppliesService {
       this.store.list('purRequests', { companyId: [r.companyId] }),
       this.store.list('people', { companyId: d.siteCompanyId }),
     ]);
-    const pos = [...new Set(d.lines.map((l) => prs.find((p) => p.id === l.purRequestId)).filter((p) => !!p).map((p) => p!.po?.ref ?? p!.ref))];
+    const pos = [
+      ...new Set(
+        d.lines
+          .map((l) => prs.find((p) => p.id === l.purRequestId))
+          .filter((p) => !!p)
+          .map((p) => p!.po?.ref ?? p!.ref),
+      ),
+    ];
     const date = (iso: string | null | undefined) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
     const step = (k: string) => d.steps.find((x) => x.step === k) ?? null;
     const submitted = step('submit') ?? d.steps[0];
     const ready = (d.storeStages ?? []).find((x) => x.stage === 'ready') ?? null;
-    const issuedAt = d.lines.map((l) => l.issued?.at).filter((x): x is string => !!x).sort()[0] ?? null;
-    const bulks = (await this.rows([r.companyId])).filter((x) => x.kind === 'ss_bulk' && (x.ss as unknown as SupplyBulk).requestId === r.id).map((x) => x.ss as unknown as SupplyBulk);
+    const issuedAt =
+      d.lines
+        .map((l) => l.issued?.at)
+        .filter((x): x is string => !!x)
+        .sort()[0] ?? null;
+    const bulks = (await this.rows([r.companyId]))
+      .filter((x) => x.kind === 'ss_bulk' && (x.ss as unknown as SupplyBulk).requestId === r.id)
+      .map((x) => x.ss as unknown as SupplyBulk);
     const counted = bulks.map((b) => b.counted).find((c) => !!c) ?? null;
-    const ticks = { kind: 'ticks' as const, title: 'TUJUAN PERMOHONAN', options: form.purposes.map((k) => ({ label: k === 'other' && d.purposeKind === 'other' ? `Lain-lain: ${d.purposeOther ?? ''}` : FORM_PURPOSE_LABEL[k], on: d.purposeKind === k })) };
+    const ticks = {
+      kind: 'ticks' as const,
+      title: 'TUJUAN PERMOHONAN',
+      options: form.purposes.map((k) => ({
+        label: k === 'other' && d.purposeKind === 'other' ? `Lain-lain: ${d.purposeOther ?? ''}` : FORM_PURPOSE_LABEL[k],
+        on: d.purposeKind === k,
+      })),
+    };
     const label = (l: { itemName: string; variant?: string | null }) => `${l.itemName}${l.variant ? ` (${l.variant})` : ''}`;
     const others = (d.others ?? []).filter((o) => !o.linked);
     const pages: PdfPage[] = [];
@@ -1290,9 +1663,35 @@ export class SiteSuppliesService {
         corner: `R.0  ${d.ref}`,
         header,
         sections: [
-          { kind: 'table', cols: [{ h: 'BIL', w: 5 }, { h: 'PERKARA', w: 45 }, { h: 'SIZE', w: 12 }, { h: 'KUANTITI', w: 12, right: true }, { h: 'JENAMA', w: 16 }], rows: mine.map((l, k) => [String(k + 1), label(l), l.size ?? '', String(l.confirmedQty ?? l.qty), l.brand ?? '']) },
+          {
+            kind: 'table',
+            cols: [
+              { h: 'BIL', w: 5 },
+              { h: 'PERKARA', w: 45 },
+              { h: 'SIZE', w: 12 },
+              { h: 'KUANTITI', w: 12, right: true },
+              { h: 'JENAMA', w: 16 },
+            ],
+            rows: mine.map((l, k) => [String(k + 1), label(l), l.size ?? '', String(l.confirmedQty ?? l.qty), l.brand ?? '']),
+          },
           ticks,
-          { kind: 'table', title: 'TANDATANGAN', cols: [{ h: '', w: 25 }, { h: 'Nama', w: 45 }, { h: 'Tarikh', w: 30 }], rows: [[`Dimohon oleh: ${form.askedByLabel}`, d.startedBy.name, date(submitted?.at)], [d.contract === 'KBK' ? 'Diterima oleh: Pekerja' : 'Diterima oleh: Pengawal', pl.personName ?? '', date(mine.map((l) => l.issued?.at).find(Boolean))]] },
+          {
+            kind: 'table',
+            title: 'TANDATANGAN',
+            cols: [
+              { h: '', w: 25 },
+              { h: 'Nama', w: 45 },
+              { h: 'Tarikh', w: 30 },
+            ],
+            rows: [
+              [`Dimohon oleh: ${form.askedByLabel}`, d.startedBy.name, date(submitted?.at)],
+              [
+                d.contract === 'KBK' ? 'Diterima oleh: Pekerja' : 'Diterima oleh: Pengawal',
+                pl.personName ?? '',
+                date(mine.map((l) => l.issued?.at).find(Boolean)),
+              ],
+            ],
+          },
         ],
         footer: `Prima ${d.ref}`,
       });
@@ -1328,29 +1727,78 @@ export class SiteSuppliesService {
       sections: [
         {
           kind: 'table',
-          cols: [{ h: 'BIL', w: 5 }, { h: 'PERKARA', w: 40 }, { h: 'SIZE', w: 10 }, { h: 'KUANTITI', w: 10, right: true }, { h: 'JENAMA', w: 15 }, { h: 'CHECK BOX', w: 10 }, { h: 'ORANG', w: 10, right: true }],
+          cols: [
+            { h: 'BIL', w: 5 },
+            { h: 'PERKARA', w: 40 },
+            { h: 'SIZE', w: 10 },
+            { h: 'KUANTITI', w: 10, right: true },
+            { h: 'JENAMA', w: 15 },
+            { h: 'CHECK BOX', w: 10 },
+            { h: 'ORANG', w: 10, right: true },
+          ],
           rows: [
             ...sum.map((x, k) => {
               const ls = d.lines.filter((l) => l.itemName === x.item && (l.size ?? null) === (x.size ?? null));
               const done = ls.length > 0 && ls.every((l) => !!l.issued);
-              return [String(k + 1), `${x.item}${ls[0]?.variant ? ` (${ls[0].variant})` : ''}`, x.size ?? '', String(x.qty), ls[0]?.brand ?? '', done ? '[X]' : '[ ]', x.guards ? String(x.guards) : ''];
+              return [
+                String(k + 1),
+                `${x.item}${ls[0]?.variant ? ` (${ls[0].variant})` : ''}`,
+                x.size ?? '',
+                String(x.qty),
+                ls[0]?.brand ?? '',
+                done ? '[X]' : '[ ]',
+                x.guards ? String(x.guards) : '',
+              ];
             }),
-            ...others.map((o, k) => [String(sum.length + k + 1), `Lain-lain: ${o.text}${o.variant ? ` (${o.variant})` : ''}${o.dropped ? ` - tiada di stor: ${o.dropped.reason}` : ''}`, o.size ?? '', String(o.qty), '', '[ ]', '']),
+            ...others.map((o, k) => [
+              String(sum.length + k + 1),
+              `Lain-lain: ${o.text}${o.variant ? ` (${o.variant})` : ''}${o.dropped ? ` - tiada di stor: ${o.dropped.reason}` : ''}`,
+              o.size ?? '',
+              String(o.qty),
+              '',
+              '[ ]',
+              '',
+            ]),
           ],
         },
         ticks,
-        { kind: 'table', title: 'TANDATANGAN (dari langkah yang direkod dalam Prima)', cols: [{ h: '', w: 40 }, { h: 'Nama', w: 35 }, { h: 'Tarikh', w: 25 }], rows: signs },
+        {
+          kind: 'table',
+          title: 'TANDATANGAN (dari langkah yang direkod dalam Prima)',
+          cols: [
+            { h: '', w: 40 },
+            { h: 'Nama', w: 35 },
+            { h: 'Tarikh', w: 25 },
+          ],
+          rows: signs,
+        },
         {
           kind: 'table',
           title: '**Untuk Pengisian Unit Pengurusan Sahaja**',
-          cols: [{ h: '', w: 40 }, { h: '', w: 60 }],
+          cols: [
+            { h: '', w: 40 },
+            { h: '', w: 60 },
+          ],
           rows: [
-            ['Penghantaran Melalui', ({ own_vehicle: 'Kenderaan sendiri', courier: 'Kurier', supplier: 'Pembekal hantar', collected: 'Diambil' } as Record<string, string>)[d.deliveryMethod ?? ''] ?? ''],
+            [
+              'Penghantaran Melalui',
+              (
+                { own_vehicle: 'Kenderaan sendiri', courier: 'Kurier', supplier: 'Pembekal hantar', collected: 'Diambil' } as Record<
+                  string,
+                  string
+                >
+              )[d.deliveryMethod ?? ''] ?? '',
+            ],
             ['Tarikh Penghantaran', date(issuedAt)],
             ['Status Prima', SUPPLY_STATUS_LABEL[d.status]],
           ],
         },
-        { kind: 'text', lines: ['Dicetak dari Prima. Tandatangan di atas ialah langkah yang direkod dalam Prima (nama dan tarikh); tiada tandatangan tangan diperlukan.'] },
+        {
+          kind: 'text',
+          lines: [
+            'Dicetak dari Prima. Tandatangan di atas ialah langkah yang direkod dalam Prima (nama dan tarikh); tiada tandatangan tangan diperlukan.',
+          ],
+        },
       ],
       footer: `Prima ${d.ref}`,
     });
@@ -1360,7 +1808,8 @@ export class SiteSuppliesService {
   private async close(user: User, i: Record<string, unknown>) {
     const { r, d } = await this.load(i.id);
     const role = this.storeRole(user, r.companyId);
-    if (r.requestedById !== user.id && this.receiverOf(r) !== user.id && role !== 'store' && role !== 'proc') throw new AccessDenied('view', '(the OM who asked or the store closes a request)');
+    if (r.requestedById !== user.id && this.receiverOf(r) !== user.id && role !== 'store' && role !== 'proc')
+      throw new AccessDenied('view', '(the OM who asked or the store closes a request)');
     if (d.status !== 'tindakan') throw new BadRequest(`${d.ref} is ${SUPPLY_STATUS_LABEL[d.status]}.`);
     const bulks = await this.bulksFor([r.companyId]);
     const done = (await Promise.all(d.lines.map((l) => this.lineDone(l, bulks)))).every(Boolean);
@@ -1381,7 +1830,8 @@ export class SiteSuppliesService {
     await this.store.lock?.('stockItems', id);
     const it = await this.store.get('stockItems', id);
     if (!it) throw new NotFound('Store item');
-    if (this.storeRole(user, it.companyId) !== 'proc') throw new AccessDenied('view', '(the Procurement executive sets the store Min and Max)');
+    if (this.storeRole(user, it.companyId) !== 'proc')
+      throw new AccessDenied('view', '(the Procurement executive sets the store Min and Max)');
     const min = int(i.min, 'Min', 0, 1_000_000);
     const max = i.max === null || i.max === '' || i.max === undefined ? null : int(i.max, 'Max', 0, 1_000_000);
     if (max !== null && max < min) throw new BadRequest('Max cannot be below Min.');
@@ -1391,7 +1841,15 @@ export class SiteSuppliesService {
     const history = [...(it.minMaxHistory ?? []), { at, by: user.name, byId: user.id, min, max, reason }].slice(-50);
     return this.store.transaction(async (tx) => {
       await tx.update('stockItems', it.id, { reorderAt: min, maxAt: max, minMaxHistory: history });
-      await tx.audit({ at, actor: user.name, companyId: it.companyId, action: 'store.min_max', entity: 'stock_item', entityId: it.id, summary: `${it.name}: Min ${min}, Max ${max ?? 'not set'} (${reason})` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: it.companyId,
+        action: 'store.min_max',
+        entity: 'stock_item',
+        entityId: it.id,
+        summary: `${it.name}: Min ${min}, Max ${max ?? 'not set'} (${reason})`,
+      });
       return (await tx.get('stockItems', it.id))!;
     });
   }
@@ -1411,12 +1869,31 @@ export class SiteSuppliesService {
     const storeId = this.storeOf(site);
     const at = this.now();
     const all = await this.rows([storeId]);
-    if (all.some((x) => x.kind === 'ss_minmax' && x.status === 'open' && x.ss?.siteId === site.id && x.ss?.supplyId === sup.id)) throw new BadRequest(`A Min/Max for ${sup.name} is already waiting for the OGM.`);
+    if (all.some((x) => x.kind === 'ss_minmax' && x.status === 'open' && x.ss?.siteId === site.id && x.ss?.supplyId === sup.id))
+      throw new BadRequest(`A Min/Max for ${sup.name} is already waiting for the OGM.`);
     const id = `ssmm-${site.id}-${sup.id}-${toStamp(at)}`.slice(0, 160);
-    const ss = { siteId: site.id, siteName: site.name, siteCompanyId: site.companyId, supplyId: sup.id, supplyName: sup.name, min, max, was: { min: sup.minOnHand ?? null, max: sup.maxOnHand ?? null }, reason };
+    const ss = {
+      siteId: site.id,
+      siteName: site.name,
+      siteCompanyId: site.companyId,
+      supplyId: sup.id,
+      supplyName: sup.name,
+      min,
+      max,
+      was: { min: sup.minOnHand ?? null, max: sup.maxOnHand ?? null },
+      reason,
+    };
     return this.store.transaction(async (tx) => {
       await tx.insert('stockRequests', this.shell(id, storeId, 'ss_minmax', ss, user, at, `Min/Max ${sup.name} ${site.name}`, { reason }));
-      await tx.audit({ at, actor: user.name, companyId: storeId, action: 'supplies.site_min_max', entity: 'stock_request', entityId: id, summary: `${site.name} ${sup.name}: Min ${min ?? 'not set'}, Max ${max ?? 'not set'} proposed (${reason})` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: storeId,
+        action: 'supplies.site_min_max',
+        entity: 'stock_request',
+        entityId: id,
+        summary: `${site.name} ${sup.name}: Min ${min ?? 'not set'}, Max ${max ?? 'not set'} proposed (${reason})`,
+      });
       return ss;
     });
   }
@@ -1425,7 +1902,8 @@ export class SiteSuppliesService {
     await this.store.lock?.('stockRequests', id);
     const row = (await this.store.get('stockRequests', id)) as StockRequest | undefined;
     if (!row || row.kind !== 'ss_minmax') throw new NotFound('Min/Max proposal');
-    if (!(row.companyId === GOV_OPS_COMPANY_ID ? isOgm(user) : actsAsOpsDirector(user))) throw new AccessDenied('view', '(the OGM approves a site Min and Max; the Operations Director for a private store)');
+    if (!(row.companyId === GOV_OPS_COMPANY_ID ? isOgm(user) : actsAsOpsDirector(user)))
+      throw new AccessDenied('view', '(the OGM approves a site Min and Max; the Operations Director for a private store)');
     if (row.requestedById === user.id) throw new BadRequest('Nobody approves their own proposal.');
     if (row.status !== 'open') throw new BadRequest('Already decided.');
     const note = s(i.note);
@@ -1442,7 +1920,15 @@ export class SiteSuppliesService {
         await tx.update('cleaningSites', setup.id, { supplies });
       }
       await tx.update('stockRequests', id, { status: ok ? 'issued' : 'refused', decided: { at, by: user.name, byId: user.id, note } });
-      await tx.audit({ at, actor: user.name, companyId: row.companyId, action: ok ? 'supplies.min_max.approve' : 'supplies.min_max.refuse', entity: 'stock_request', entityId: id, summary: `${ss.siteName} ${ss.supplyName}: Min ${ss.min ?? 'not set'}, Max ${ss.max ?? 'not set'} ${ok ? 'approved' : 'not approved'}${note ? ` (${note})` : ''}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: row.companyId,
+        action: ok ? 'supplies.min_max.approve' : 'supplies.min_max.refuse',
+        entity: 'stock_request',
+        entityId: id,
+        summary: `${ss.siteName} ${ss.supplyName}: Min ${ss.min ?? 'not set'}, Max ${ss.max ?? 'not set'} ${ok ? 'approved' : 'not approved'}${note ? ` (${note})` : ''}`,
+      });
       return { ok };
     });
   }
@@ -1451,18 +1937,29 @@ export class SiteSuppliesService {
   /** One page per guard built from the store's issues: item, size, quantity, date, condition, handover, returned or lost. */
   private async uniformRecord(user: User, i: Record<string, unknown>) {
     const pid = s(i.personId, 160);
-    const person = pid ? await this.store.get('people', pid) : (await this.store.list('people', { staffNo: s(i.staffNo, 40).toUpperCase() }))[0];
+    const person = pid
+      ? await this.store.get('people', pid)
+      : (await this.store.list('people', { staffNo: s(i.staffNo, 40).toUpperCase() }))[0];
     if (!person) throw new NotFound('Person');
     const own = user.personId === person.id;
     const today = this.today();
     const g = await this.store.list('grants');
     const sees =
       own ||
-      ((isGovOm(user, today) || isPrivateOm(user, today) || isOgm(user) || isOpsDirector(user) || user.department === 'procurement' || user.department === 'hr' || isGroupLeader(user)) &&
+      ((isGovOm(user, today) ||
+        isPrivateOm(user, today) ||
+        isOgm(user) ||
+        isOpsDirector(user) ||
+        user.department === 'procurement' ||
+        user.department === 'hr' ||
+        isGroupLeader(user)) &&
         can(user, g, today, 'view', person.companyId));
     if (!sees) throw new AccessDenied('view', '(the guard, the OM, the OGM, the store and HR see the uniform record)');
     const stores = [...new Set([GOV_OPS_COMPANY_ID, person.companyId])];
-    const [issues, items] = await Promise.all([this.store.list('stockIssues', { companyId: stores }), this.store.list('stockItems', { companyId: stores })]);
+    const [issues, items] = await Promise.all([
+      this.store.list('stockIssues', { companyId: stores }),
+      this.store.list('stockItems', { companyId: stores }),
+    ]);
     const byId = new Map(items.map((x) => [x.id, x]));
     const rows = issues
       .filter((x) => x.personId === person.id && ['UNIFORM', 'EQUIPMENT'].includes(byId.get(x.itemId)?.kind ?? ''))
@@ -1483,14 +1980,26 @@ export class SiteSuppliesService {
           disposed: x.disposed ? dateOf(x.disposed.at) : null,
         };
       });
-    return { person: { id: person.id, name: person.name, staffNo: person.staffNo, companyId: person.companyId }, rows, stillHeld: rows.filter((r) => !r.returned).length, note: 'Never a pay deduction for uniforms or lost items.' };
+    return {
+      person: { id: person.id, name: person.name, staffNo: person.staffNo, companyId: person.companyId },
+      rows,
+      stillHeld: rows.filter((r) => !r.returned).length,
+      note: 'Never a pay deduction for uniforms or lost items.',
+    };
   }
 
   // ---------- T11 returns at guard change, exit and contract end ----------
   /** What a guard (or every guard of a site) still holds against the original issue. The OM records each return. */
   private async returnsList(user: User, i: Record<string, unknown>) {
     const today = this.today();
-    if (!(isGovOm(user, today) || isPrivateOm(user, today) || isOgm(user) || isOpsDirector(user) || user.department === 'procurement' || isGroupLeader(user)))
+    if (!(
+      isGovOm(user, today) ||
+      isPrivateOm(user, today) ||
+      isOgm(user) ||
+      isOpsDirector(user) ||
+      user.department === 'procurement' ||
+      isGroupLeader(user)
+    ))
       throw new AccessDenied('view', '(the OM, the OGM and the store)');
     const g = await this.store.list('grants');
     let people: Id[] = [];
@@ -1499,7 +2008,13 @@ export class SiteSuppliesService {
       const site = await this.site(i.siteId);
       siteName = site.name;
       const from = addDays(today, -60);
-      people = [...new Set((await this.store.list('shifts', { companyId: [site.companyId] })).filter((x) => x.siteId === site.id && x.date >= from && x.personId).map((x) => x.personId as Id))];
+      people = [
+        ...new Set(
+          (await this.store.list('shifts', { companyId: [site.companyId] }))
+            .filter((x) => x.siteId === site.id && x.date >= from && x.personId)
+            .map((x) => x.personId as Id),
+        ),
+      ];
     } else if (i.personId) people = [s(i.personId, 160)];
     else throw new BadRequest('Choose a guard or a site.');
     const out = [];
@@ -1509,9 +2024,20 @@ export class SiteSuppliesService {
       const stores = [...new Set([GOV_OPS_COMPANY_ID, p.companyId])];
       const issues = (await this.store.list('stockIssues', { companyId: stores })).filter((x) => x.personId === pid);
       const held = issues.filter((x) => !x.returned);
-      out.push({ personId: p.id, name: p.name, staffNo: p.staffNo, status: p.status, held: held.map((x) => ({ issueId: x.id, itemId: x.itemId, qty: x.qty, issuedOn: dateOf(x.issuedAt) })), returned: issues.filter((x) => x.returned).length });
+      out.push({
+        personId: p.id,
+        name: p.name,
+        staffNo: p.staffNo,
+        status: p.status,
+        held: held.map((x) => ({ issueId: x.id, itemId: x.itemId, qty: x.qty, issuedOn: dateOf(x.issuedAt) })),
+        returned: issues.filter((x) => x.returned).length,
+      });
     }
-    return { siteName, rows: out.filter((r) => r.held.length || i.personId), note: 'Lost or damaged stays a case for the company manager. Never a pay deduction.' };
+    return {
+      siteName,
+      rows: out.filter((r) => r.held.length || i.personId),
+      note: 'Lost or damaged stays a case for the company manager. Never a pay deduction.',
+    };
   }
 
   // ---------- T12 disposal with marks removed ----------
@@ -1522,9 +2048,12 @@ export class SiteSuppliesService {
     if (!x) throw new NotFound('Issue');
     const role = this.storeRole(user, x.companyId);
     if (role !== 'store' && role !== 'proc') throw new AccessDenied('view', '(the store decides a disposal)');
-    if (!x.returned || !['damaged', 'worn'].includes(x.returned.condition)) throw new BadRequest('Only a returned damaged or worn piece is disposed of.');
-    if (x.returned.condition === 'damaged' && x.returned.confirmed === null) throw new BadRequest('The company manager confirms the damage first.');
-    if (x.returned.by === user.name) throw new BadRequest('The disposal is decided by someone other than the person who recorded the return.');
+    if (!x.returned || !['damaged', 'worn'].includes(x.returned.condition))
+      throw new BadRequest('Only a returned damaged or worn piece is disposed of.');
+    if (x.returned.condition === 'damaged' && x.returned.confirmed === null)
+      throw new BadRequest('The company manager confirms the damage first.');
+    if (x.returned.by === user.name)
+      throw new BadRequest('The disposal is decided by someone other than the person who recorded the return.');
     if (x.disposed) throw new BadRequest('Already disposed of.');
     const reason = s(i.reason);
     if (!reason) throw new BadRequest('Give the disposal reason.');
@@ -1537,7 +2066,15 @@ export class SiteSuppliesService {
       const ids = rec.docs.length ? await this.svc.ssSaveProof(tx, rec) : [];
       const disposed = { at, by: user.name, byId: user.id, reason, marked, marksRemoved: marked ? true : false, photoIds: ids };
       await tx.update('stockIssues', id, { disposed });
-      await tx.audit({ at, actor: user.name, companyId: x.companyId, action: 'store.dispose', entity: 'stock_issue', entityId: id, summary: `${x.qty} x ${x.itemId} from ${x.personName} disposed of: ${reason}${marked ? '; marks removed, photo kept' : ''}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: x.companyId,
+        action: 'store.dispose',
+        entity: 'stock_issue',
+        entityId: id,
+        summary: `${x.qty} x ${x.itemId} from ${x.personName} disposed of: ${reason}${marked ? '; marks removed, photo kept' : ''}`,
+      });
       return disposed;
     });
   }
@@ -1568,8 +2105,17 @@ export class SiteSuppliesService {
     // Part U7: average and slowest hours per stage this month, so the bottleneck shows.
     const month = today.slice(0, 7);
     const stageStats = (['order', 'receiving', 'preparation', 'delivery'] as const).map((k) => {
-      const v = rows.filter((r) => r.requestedAt.slice(0, 7) === month).map((r) => r.times[k]).filter((x): x is number => x !== null);
-      return { stage: k, n: v.length, avgHours: v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null, slowestHours: v.length ? Math.max(...v) : null, target: RULES.inventoryControl.value.stageTargets[k] };
+      const v = rows
+        .filter((r) => r.requestedAt.slice(0, 7) === month)
+        .map((r) => r.times[k])
+        .filter((x): x is number => x !== null);
+      return {
+        stage: k,
+        n: v.length,
+        avgHours: v.length ? Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10 : null,
+        slowestHours: v.length ? Math.max(...v) : null,
+        target: RULES.inventoryControl.value.stageTargets[k],
+      };
     });
     const waitDays = (r: (typeof rows)[number]) => daysBetween(dateOf(r.steps.at(-1)!.at), today);
     const myTurn = (r: (typeof rows)[number]) =>
@@ -1577,17 +2123,33 @@ export class SiteSuppliesService {
       (r.status === 'kelulusan' && this.confirmsThis(user, r, set)) ||
       (r.status === 'diluluskan' && r.lines.some((l) => (l.confirmedQty ?? 0) > 0 && l.storeCan === null) && role(r.storeId) === 'store') ||
       (r.status === 'diluluskan' && !r.lines.some((l) => (l.confirmedQty ?? 0) > 0 && l.storeCan === null) && role(r.storeId) === 'proc') ||
-      (r.status === 'tindakan' && (role(r.storeId) === 'store' || role(r.storeId) === 'proc') && r.lines.some((l) => !l.issued && (l.confirmedQty ?? 0) > 0)) ||
+      (r.status === 'tindakan' &&
+        (role(r.storeId) === 'store' || role(r.storeId) === 'proc') &&
+        r.lines.some((l) => !l.issued && (l.confirmedQty ?? 0) > 0)) ||
       (r.status === 'baharu' && r.requestedById === user.id);
     const bulks = all
       .filter((x) => x.kind === 'ss_bulk')
       .map((x) => ({ id: x.id, ...(x.ss as unknown as SupplyBulk) }))
       .filter((b) => b.omUserId === user.id || watcher || role(GOV_OPS_COMPANY_ID) === 'store');
-    const overdue = bulks.filter((b) => b.lines.some((l) => l.personId && !l.handedOut) && daysBetween(dateOf(b.sentAt), today) > set.handOutDays);
-    const minmax = all.filter((x) => x.kind === 'ss_minmax' && x.status === 'open').map((x) => ({ id: x.id, by: x.requestedBy, byId: x.requestedById, at: x.requestedAt, ...(x.ss as Record<string, unknown>) }));
-    const storeItems = (await this.store.list('stockItems', { companyId: stores.filter((co) => role(co) === 'store' || role(co) === 'proc' || watcher) }))
+    const overdue = bulks.filter(
+      (b) => b.lines.some((l) => l.personId && !l.handedOut) && daysBetween(dateOf(b.sentAt), today) > set.handOutDays,
+    );
+    const minmax = all
+      .filter((x) => x.kind === 'ss_minmax' && x.status === 'open')
+      .map((x) => ({ id: x.id, by: x.requestedBy, byId: x.requestedById, at: x.requestedAt, ...(x.ss as Record<string, unknown>) }));
+    const storeItems = (
+      await this.store.list('stockItems', { companyId: stores.filter((co) => role(co) === 'store' || role(co) === 'proc' || watcher) })
+    )
       .filter((it) => it.onHand < it.reorderAt || (it.maxAt != null && it.onHand > it.maxAt))
-      .map((it) => ({ id: it.id, name: it.name, companyId: it.companyId, onHand: it.onHand, min: it.reorderAt, max: it.maxAt ?? null, flag: it.onHand < it.reorderAt ? 'below_min' : 'above_max' }));
+      .map((it) => ({
+        id: it.id,
+        name: it.name,
+        companyId: it.companyId,
+        onHand: it.onHand,
+        min: it.reorderAt,
+        max: it.maxAt ?? null,
+        flag: it.onHand < it.reorderAt ? 'below_min' : 'above_max',
+      }));
     const byStep: Record<string, number> = {};
     for (const r of rows) if (REQUEST_STEPS.includes(r.status)) byStep[r.status] = (byStep[r.status] ?? 0) + 1;
     return {
@@ -1595,7 +2157,11 @@ export class SiteSuppliesService {
       labels: SUPPLY_STATUS_LABEL,
       canSet: isOgm(user),
       // The office side may start a request too (23 Nov 2026); the site is checked when they choose it.
-      canStart: !user.integration && ((user.department === 'procurement' && (user.procRole === 'manager' || user.procRole === 'executive')) || isOgm(user) || isOpsDirector(user)),
+      canStart:
+        !user.integration &&
+        ((user.department === 'procurement' && (user.procRole === 'manager' || user.procRole === 'executive')) ||
+          isOgm(user) ||
+          isOpsDirector(user)),
       canConfirm: this.isConfirmer(user, GOV_OPS_COMPANY_ID, set),
       watcher,
       rows: rows
@@ -1630,16 +2196,73 @@ export class SiteSuppliesService {
     const go = storeSide ? { view: 'purchasing' as const, companyId: GOV_OPS_COMPANY_ID } : { view: 'mine' as const };
     const items: HomeItem[] = [];
     const turn = b.rows.filter((r) => r.myTurn);
-    if (turn.length) items.push({ tone: 'warn', tag: 'Bekalan', title: `${turn.length} permohonan bekalan menunggu anda`, detail: turn.slice(0, 4).map((r) => `${r.ref} ${r.statusLabel}`).join(', '), go });
+    if (turn.length)
+      items.push({
+        tone: 'warn',
+        tag: 'Bekalan',
+        title: `${turn.length} permohonan bekalan menunggu anda`,
+        detail: turn
+          .slice(0, 4)
+          .map((r) => `${r.ref} ${r.statusLabel}`)
+          .join(', '),
+        go,
+      });
     const mineMoved = b.rows.filter((r) => r.requestedById === user.id && REQUEST_STEPS.includes(r.status) && !r.myTurn);
-    if (mineMoved.length) items.push({ tone: 'info', tag: 'Bekalan', title: `${mineMoved.length} permohonan anda dalam proses`, detail: mineMoved.slice(0, 4).map((r) => `${r.ref}: ${r.statusLabel}`).join(', '), go });
+    if (mineMoved.length)
+      items.push({
+        tone: 'info',
+        tag: 'Bekalan',
+        title: `${mineMoved.length} permohonan anda dalam proses`,
+        detail: mineMoved
+          .slice(0, 4)
+          .map((r) => `${r.ref}: ${r.statusLabel}`)
+          .join(', '),
+        go,
+      });
     const count = b.bulks.filter((x) => x.omUserId === user.id && !x.counted);
-    if (count.length) items.push({ tone: 'warn', tag: 'Bekalan', title: `${count.length} penghantaran pukal belum dikira di tapak`, detail: count.slice(0, 4).map((x) => `${x.ref} ${x.siteName}`).join(', '), go });
+    if (count.length)
+      items.push({
+        tone: 'warn',
+        tag: 'Bekalan',
+        title: `${count.length} penghantaran pukal belum dikira di tapak`,
+        detail: count
+          .slice(0, 4)
+          .map((x) => `${x.ref} ${x.siteName}`)
+          .join(', '),
+        go,
+      });
     const buying = b.rows.filter((r) => r.requestedById === user.id && r.status === 'tindakan' && r.times.buyingNotice);
-    if (buying.length) items.push({ tone: 'info', tag: 'Bekalan', title: `${buying.length} permohonan dalam pembelian, akan lewat`, detail: buying.slice(0, 4).map((r) => r.ref).join(', '), go });
+    if (buying.length)
+      items.push({
+        tone: 'info',
+        tag: 'Bekalan',
+        title: `${buying.length} permohonan dalam pembelian, akan lewat`,
+        detail: buying
+          .slice(0, 4)
+          .map((r) => r.ref)
+          .join(', '),
+        go,
+      });
     const late = b.rows.filter((r) => r.times.readyLate && (r.myTurn || r.requestedById === user.id));
-    if (late.length) items.push({ tone: 'warn', tag: 'Bekalan', title: `${late.length} permohonan melebihi ${RULES.inventoryControl.value.inStockReadyDays} hari bekerja untuk siap dihantar`, detail: late.slice(0, 4).map((r) => r.ref).join(', '), go });
-    if (b.overdue.length) items.push({ tone: 'warn', tag: 'Bekalan', title: `${b.overdue.length} penghantaran pukal belum diserahkan dalam ${b.settings.handOutDays} hari`, detail: '', go });
+    if (late.length)
+      items.push({
+        tone: 'warn',
+        tag: 'Bekalan',
+        title: `${late.length} permohonan melebihi ${RULES.inventoryControl.value.inStockReadyDays} hari bekerja untuk siap dihantar`,
+        detail: late
+          .slice(0, 4)
+          .map((r) => r.ref)
+          .join(', '),
+        go,
+      });
+    if (b.overdue.length)
+      items.push({
+        tone: 'warn',
+        tag: 'Bekalan',
+        title: `${b.overdue.length} penghantaran pukal belum diserahkan dalam ${b.settings.handOutDays} hari`,
+        detail: '',
+        go,
+      });
     return items;
   }
 

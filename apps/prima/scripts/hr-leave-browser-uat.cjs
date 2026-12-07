@@ -8,7 +8,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE ? require('node:path'
 const { openPersonaChooser } = require('./browser-persona.cjs');
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4179';
 const assert = require('node:assert/strict');
-const S = process.argv[2];
+const S = require('./browser-shots.cjs').shotDir('hr-leave');
 const results = [];
 const step = (name, ok, detail = '') => { results.push({ name, ok, detail }); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ' — ' + detail : ''}`); };
 (async () => {

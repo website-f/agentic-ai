@@ -24,7 +24,11 @@ async function admin(sql: string, params: unknown[] = []) {
   }
 }
 const mod = (f: string) => readFileSync(resolve(__dirname, `../../../../db/modules/${f}`), 'utf8');
-const letter = { kind: 'document' as const, name: 'consent.pdf', data: `data:application/pdf;base64,${Buffer.from('synthetic signed letter').toString('base64')}` };
+const letter = {
+  kind: 'document' as const,
+  name: 'consent.pdf',
+  data: `data:application/pdf;base64,${Buffer.from('synthetic signed letter').toString('base64')}`,
+};
 
 describe('Prima Home gate opening (PostgreSQL)', () => {
   let db: Db;
@@ -41,8 +45,23 @@ describe('Prima Home gate opening (PostgreSQL)', () => {
   it('is off before the module and by default after it; a confirmed letter opens only its sites; the log is write-once and walled', async () => {
     const siteId = await as('u-dev-sasa-001', async (_svc, u) => u.siteIds[0]);
     const companyId = await as('u-cm-sasa', async (_svc, u) => u.companyIds[0]);
-    await admin('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', ['gr-ph-goc', companyId, { id: 'gr-ph-goc', userId: 'u-primahome-link', companyId, scope: 'monitor', basis: 'Synthetic link test only', validFrom: '2026-01-01', validTo: '2027-12-31' }]);
-    const ask = (clientRef: string) => as('u-primahome-link', (svc, u) => svc.primaHomeGateOpen(u, { siteId, gate: 'Main barrier', visitRef: 'visit-0001', askedBy: 'resident', clientRef }));
+    await admin('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', [
+      'gr-ph-goc',
+      companyId,
+      {
+        id: 'gr-ph-goc',
+        userId: 'u-primahome-link',
+        companyId,
+        scope: 'monitor',
+        basis: 'Synthetic link test only',
+        validFrom: '2026-01-01',
+        validTo: '2027-12-31',
+      },
+    ]);
+    const ask = (clientRef: string) =>
+      as('u-primahome-link', (svc, u) =>
+        svc.primaHomeGateOpen(u, { siteId, gate: 'Main barrier', visitRef: 'visit-0001', askedBy: 'resident', clientRef }),
+      );
 
     const before = await as('u-cm-sasa', (svc, u) => svc.gateOpening(u, companyId));
     assert.equal(before.installed, false);
@@ -52,9 +71,24 @@ describe('Prima Home gate opening (PostgreSQL)', () => {
     await admin(mod('gate-open-consent-v1.sql'));
     assert.equal((await ask('ph-req-pg-0002')).allowed, false);
 
-    await as('u-ae-sasa', (svc, u) => svc.gateOpeningAct(u, companyId, { op: 'record', siteIds: [siteId], signedBy: 'Synthetic Director', signedRole: 'Director', signedOn: '2026-12-01', proof: [letter] }));
+    await as('u-ae-sasa', (svc, u) =>
+      svc.gateOpeningAct(u, companyId, {
+        op: 'record',
+        siteIds: [siteId],
+        signedBy: 'Synthetic Director',
+        signedRole: 'Director',
+        signedOn: '2026-12-01',
+        proof: [letter],
+      }),
+    );
     const v = await as('u-cm-sasa', (svc, u) => svc.gateOpening(u, companyId));
-    await as('u-cm-sasa', (svc, u) => svc.gateOpeningAct(u, companyId, { op: 'confirm', comment: 'Checked against the letter (synthetic)', recordedAt: v.consent!.pending!.recordedAt }));
+    await as('u-cm-sasa', (svc, u) =>
+      svc.gateOpeningAct(u, companyId, {
+        op: 'confirm',
+        comment: 'Checked against the letter (synthetic)',
+        recordedAt: v.consent!.pending!.recordedAt,
+      }),
+    );
     const ok = await ask('ph-req-pg-0003');
     assert.equal(ok.allowed, true);
     assert.equal((await ask('ph-req-pg-0003')).resent, true);
@@ -62,7 +96,11 @@ describe('Prima Home gate opening (PostgreSQL)', () => {
     // CMS sees the log; another company's manager reads nothing of it.
     const cms = await as('u-cms-head', (svc, u) => svc.cmsGateOpenings(u));
     assert.ok(cms.rows.some((r) => r.id === ok.ref));
-    const other = await db.asUser('u-cm-arsh', async (_svc, _u, store) => store.list('gateOpenRequests', { companyId }), () => NOW);
+    const other = await db.asUser(
+      'u-cm-arsh',
+      async (_svc, _u, store) => store.list('gateOpenRequests', { companyId }),
+      () => NOW,
+    );
     assert.equal(other.length, 0);
 
     // The database refuses a letter confirmed by the person who recorded it, and any change or delete of the log.
@@ -71,7 +109,11 @@ describe('Prima Home gate opening (PostgreSQL)', () => {
         `INSERT INTO prima.gate_open_consents (id, company_id, data) VALUES ('goc-co-x', 'co-x', '{"id":"goc-co-x","companyId":"co-x","active":{"version":1,"siteIds":["s"],"docIds":["d"],"comment":"self ok","recordedBy":{"userId":"u-a"},"confirmedBy":{"userId":"u-a"}}}')`,
       ),
     );
-    const priv = (await admin(`SELECT has_table_privilege('prima_app', 'prima.gate_open_requests', 'UPDATE') AS u, has_table_privilege('prima_app', 'prima.gate_open_requests', 'DELETE') AS d, has_table_privilege('prima_app', 'prima.gate_open_consents', 'DELETE') AS cd`)).rows[0];
+    const priv = (
+      await admin(
+        `SELECT has_table_privilege('prima_app', 'prima.gate_open_requests', 'UPDATE') AS u, has_table_privilege('prima_app', 'prima.gate_open_requests', 'DELETE') AS d, has_table_privilege('prima_app', 'prima.gate_open_consents', 'DELETE') AS cd`,
+      )
+    ).rows[0];
     assert.deepEqual(priv, { u: false, d: false, cd: false });
   });
 });

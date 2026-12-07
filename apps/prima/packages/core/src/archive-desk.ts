@@ -56,7 +56,11 @@ export interface DeskLookups {
   licences: { id: Id; companyId: Id; reference: string; title?: string }[];
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 const compact = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 /** Who or what a paper is about, from its own words and file name, matched against Prima's records. */
@@ -75,18 +79,32 @@ export function archiveMatchAbout(fileName: string, words: string, lk: DeskLooku
   const ics = [...raw.matchAll(/(?<!\d)(\d{6})-?(\d{2})-?(\d{4})(?!\d)/g)].map((m) => `${m[1]}${m[2]}${m[3]}`);
   for (const c of lk.companies) {
     const ssm = c.ssmNo ? compact(c.ssmNo) : '';
-    if (ssm.length >= 6 && tight.includes(ssm)) add({ kind: 'company', id: c.id, label: c.name, companyId: c.id, why: `SSM ${c.ssmNo}` }, true);
-    else if (norm(c.name).split(' ').length >= ARCHIVE_DESK_RULE.nameWords && text.includes(` ${norm(c.name)} `)) add({ kind: 'company', id: c.id, label: c.name, companyId: c.id, why: 'company name' });
+    if (ssm.length >= 6 && tight.includes(ssm))
+      add({ kind: 'company', id: c.id, label: c.name, companyId: c.id, why: `SSM ${c.ssmNo}` }, true);
+    else if (norm(c.name).split(' ').length >= ARCHIVE_DESK_RULE.nameWords && text.includes(` ${norm(c.name)} `))
+      add({ kind: 'company', id: c.id, label: c.name, companyId: c.id, why: 'company name' });
   }
   for (const p of lk.people) {
     const n = norm(p.name);
-    const byNo = p.staffNo && compact(p.staffNo).length >= 4 && new RegExp(`(^|[^A-Z0-9])${compact(p.staffNo)}([^A-Z0-9]|$)`).test(raw.toUpperCase().replace(/[^A-Z0-9]+/g, ' '));
+    const byNo =
+      p.staffNo &&
+      compact(p.staffNo).length >= 4 &&
+      new RegExp(`(^|[^A-Z0-9])${compact(p.staffNo)}([^A-Z0-9]|$)`).test(raw.toUpperCase().replace(/[^A-Z0-9]+/g, ' '));
     const byName = n.split(' ').length >= ARCHIVE_DESK_RULE.nameWords && text.includes(` ${n} `);
     if (!byNo && !byName) continue;
     const tail = /(\d+)$/.exec((p.idMasked ?? '').trim())?.[1] ?? '';
     const head = /^(\d{6})/.exec((p.idMasked ?? '').trim())?.[1] ?? '';
     const icOk = tail.length >= 1 && ics.some((n) => n.endsWith(tail) && (!head || n.startsWith(head)));
-    add({ kind: 'person', id: p.id, label: p.name, companyId: p.companyId, why: [byNo ? `staff number ${p.staffNo}` : 'full name', icOk ? 'IC number matches' : ''].filter(Boolean).join(', ') }, !!byNo && (icOk || byName));
+    add(
+      {
+        kind: 'person',
+        id: p.id,
+        label: p.name,
+        companyId: p.companyId,
+        why: [byNo ? `staff number ${p.staffNo}` : 'full name', icOk ? 'IC number matches' : ''].filter(Boolean).join(', '),
+      },
+      !!byNo && (icOk || byName),
+    );
   }
   // A name that is the same as, or part of, the name of the person the paper's staff number and IC already named is
   // that person, not someone else.
@@ -100,25 +118,56 @@ export function archiveMatchAbout(fileName: string, words: string, lk: DeskLooku
   }
   for (const v of lk.vehicles) {
     const plate = compact(v.plate);
-    if (plate.length >= 4 && tight.includes(plate)) add({ kind: 'vehicle', id: v.id, label: v.plate, companyId: v.companyId, why: `plate ${v.plate}` }, true);
+    if (plate.length >= 4 && tight.includes(plate))
+      add({ kind: 'vehicle', id: v.id, label: v.plate, companyId: v.companyId, why: `plate ${v.plate}` }, true);
   }
   for (const p of lk.policies) {
     const no = compact(p.policyNo);
-    if (no.length >= 5 && tight.includes(no)) add({ kind: 'policy', id: p.id, label: `${p.insurer ? `${p.insurer} ` : ''}${p.policyNo}`, companyId: p.companyId, why: `policy ${p.policyNo}` }, true);
+    if (no.length >= 5 && tight.includes(no))
+      add(
+        {
+          kind: 'policy',
+          id: p.id,
+          label: `${p.insurer ? `${p.insurer} ` : ''}${p.policyNo}`,
+          companyId: p.companyId,
+          why: `policy ${p.policyNo}`,
+        },
+        true,
+      );
   }
   for (const l of lk.licences) {
     const no = compact(l.reference ?? '');
-    if (no.length >= 5 && tight.includes(no)) add({ kind: 'licence', id: l.id, label: `${l.title ? `${l.title} ` : ''}${l.reference}`, companyId: l.companyId, why: `licence ${l.reference}` }, true);
+    if (no.length >= 5 && tight.includes(no))
+      add(
+        {
+          kind: 'licence',
+          id: l.id,
+          label: `${l.title ? `${l.title} ` : ''}${l.reference}`,
+          companyId: l.companyId,
+          why: `licence ${l.reference}`,
+        },
+        true,
+      );
   }
   for (const s of lk.sites) {
     const n = norm(s.name);
-    if (n.split(' ').length >= ARCHIVE_DESK_RULE.nameWords && text.includes(` ${n} `)) add({ kind: 'site', id: s.id, label: s.name, companyId: s.companyId, why: 'site name' });
+    if (n.split(' ').length >= ARCHIVE_DESK_RULE.nameWords && text.includes(` ${n} `))
+      add({ kind: 'site', id: s.id, label: s.name, companyId: s.companyId, why: 'site name' });
   }
   // A person's paper also belongs in their company's file; a company is added when every other tag shares it.
-  const firm = new Set(out.filter((a) => a.kind !== 'company').map((a) => a.companyId).filter(Boolean) as string[]);
+  const firm = new Set(
+    out
+      .filter((a) => a.kind !== 'company')
+      .map((a) => a.companyId)
+      .filter(Boolean) as string[],
+  );
   if (firm.size === 1 && !out.some((a) => a.kind === 'company')) {
     const c = lk.companies.find((x) => x.id === [...firm][0]);
-    if (c) add({ kind: 'company', id: c.id, label: c.name, companyId: c.id, why: 'company of the matched record' }, out.every((a) => a.confirmed));
+    if (c)
+      add(
+        { kind: 'company', id: c.id, label: c.name, companyId: c.id, why: 'company of the matched record' },
+        out.every((a) => a.confirmed),
+      );
   }
   return out.slice(0, ARCHIVE_DESK_RULE.maxSuggested);
 }
@@ -148,7 +197,8 @@ export function archiveProposals(file: { folder: string; title: string; words: s
   const low = `${file.title}\n${words}`.toLowerCase();
   const about = (file.about ?? []).filter((a) => a.confirmed || a.by === 'prima');
   const out: ArchiveProposal[] = [];
-  const read = (paper: Parameters<typeof keyInRulesRead>[0]) => Object.fromEntries(keyInRulesRead(paper, words).map((f) => [f.name, f.value])) as Record<string, string | number>;
+  const read = (paper: Parameters<typeof keyInRulesRead>[0]) =>
+    Object.fromEntries(keyInRulesRead(paper, words).map((f) => [f.name, f.value])) as Record<string, string | number>;
 
   const isLicence = file.folder === 'licences' || has(low, ['lesen', 'licence', 'license', 'permit']);
   if (isLicence) {
@@ -159,12 +209,25 @@ export function archiveProposals(file: { folder: string; title: string; words: s
     const known = about.find((a) => a.kind === 'licence');
     const firm = about.find((a) => a.kind === 'company');
     if (known && Object.keys(values).length)
-      out.push({ kind: 'licence', id: known.id, companyId: known.companyId, values, what: { bm: `Kemas kini lesen ${known.label}`, en: `Update licence ${known.label}` } });
+      out.push({
+        kind: 'licence',
+        id: known.id,
+        companyId: known.companyId,
+        values,
+        what: { bm: `Kemas kini lesen ${known.label}`, en: `Update licence ${known.label}` },
+      });
     else if (!known && firm && Object.keys(values).length)
-      out.push({ kind: 'licence', id: null, companyId: firm.companyId, values: { title: file.title.slice(0, 80), ...values }, what: { bm: `Lesen baru untuk ${firm.label}`, en: `New licence for ${firm.label}` } });
+      out.push({
+        kind: 'licence',
+        id: null,
+        companyId: firm.companyId,
+        values: { title: file.title.slice(0, 80), ...values },
+        what: { bm: `Lesen baru untuk ${firm.label}`, en: `New licence for ${firm.label}` },
+      });
   }
 
-  const isInsurance = file.folder === 'insurance' || has(low, ['insurance', 'insurans', 'takaful', 'policy no', 'no. polisi', 'cover note']);
+  const isInsurance =
+    file.folder === 'insurance' || has(low, ['insurance', 'insurans', 'takaful', 'policy no', 'no. polisi', 'cover note']);
   const policy = about.find((a) => a.kind === 'policy');
   if (isInsurance && policy) {
     const r = read('insurance');
@@ -172,7 +235,14 @@ export function archiveProposals(file: { folder: string; title: string; words: s
     if (typeof r.expiresOn === 'string') values.expiresOn = r.expiresOn;
     if (typeof r.startsOn === 'string') values.startsOn = r.startsOn;
     if (typeof r.amount === 'number') values.premium = r.amount;
-    if (Object.keys(values).length) out.push({ kind: 'insurancePolicy', id: policy.id, companyId: policy.companyId, values, what: { bm: `Kemas kini polisi ${policy.label}`, en: `Update policy ${policy.label}` } });
+    if (Object.keys(values).length)
+      out.push({
+        kind: 'insurancePolicy',
+        id: policy.id,
+        companyId: policy.companyId,
+        values,
+        what: { bm: `Kemas kini polisi ${policy.label}`, en: `Update policy ${policy.label}` },
+      });
   }
 
   const vehicle = about.find((a) => a.kind === 'vehicle');
@@ -184,7 +254,14 @@ export function archiveProposals(file: { folder: string; title: string; words: s
     else if (until && has(low, ['puspakom', 'pemeriksaan'])) values.puspakom = until;
     else if (until && has(low, ['insurance', 'insurans', 'takaful', 'cover note'])) values.insurance = until;
     else if (until && has(low, ['permit', 'apad', 'lpkp'])) values.permit = until;
-    if (Object.keys(values).length) out.push({ kind: 'vehicle', id: vehicle.id, companyId: vehicle.companyId, values, what: { bm: `Kemas kini kenderaan ${vehicle.label}`, en: `Update vehicle ${vehicle.label}` } });
+    if (Object.keys(values).length)
+      out.push({
+        kind: 'vehicle',
+        id: vehicle.id,
+        companyId: vehicle.companyId,
+        values,
+        what: { bm: `Kemas kini kenderaan ${vehicle.label}`, en: `Update vehicle ${vehicle.label}` },
+      });
   }
   return out;
 }

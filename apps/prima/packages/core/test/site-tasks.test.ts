@@ -32,10 +32,16 @@ describe('Client needs list and site tasks', () => {
 
   it('the covering OM records the client discussion; the company manager and an OM elsewhere cannot', async () => {
     const { svc, ds, site, om } = await setup();
-    const input = { clientContact: 'Principal (sample)', answers: { 'access.visitors': { answer: 'Parents must show IC at pick-up', concern: 'high' as const } }, agreed: 'Check IC against the pick-up list.' };
+    const input = {
+      clientContact: 'Principal (sample)',
+      answers: { 'access.visitors': { answer: 'Parents must show IC at pick-up', concern: 'high' as const } },
+      agreed: 'Check IC against the pick-up list.',
+    };
     const r = await svc.saveNeedsReview(om, site.id, input);
     expect(r.answers['access.visitors'].concern).toBe('high');
-    await expect(svc.saveNeedsReview(om, site.id, { ...input, answers: { 'made.up': { answer: 'x', concern: 'low' } } })).rejects.toThrow(/Unknown topic/);
+    await expect(svc.saveNeedsReview(om, site.id, { ...input, answers: { 'made.up': { answer: 'x', concern: 'low' } } })).rejects.toThrow(
+      /Unknown topic/,
+    );
     await expect(svc.saveNeedsReview(om, site.id, { ...input, answers: {} })).rejects.toThrow(/at least one/);
     await expect(svc.saveNeedsReview(await svc.user('u-cm-sasa'), site.id, input)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.saveNeedsReview(await svc.user('u-om-johor'), site.id, input)).rejects.toBeInstanceOf(AccessDenied);
@@ -48,12 +54,28 @@ describe('Client needs list and site tasks', () => {
 
   it('sets tasks that show on the shared device on their days, and only the right rank may sign them off', async () => {
     const { svc, ds, dev, site, om, signOf, photo } = await setup();
-    const t = await svc.setSiteTask(om, site.id, { title: 'Lock the back gate and photograph it', forRole: 'guard', days: [1, 2, 3, 4, 5], byTime: '19:00', proof: 'photo', needTopic: 'access.entrances' });
+    const t = await svc.setSiteTask(om, site.id, {
+      title: 'Lock the back gate and photograph it',
+      forRole: 'guard',
+      days: [1, 2, 3, 4, 5],
+      byTime: '19:00',
+      proof: 'photo',
+      needTopic: 'access.entrances',
+    });
     const sat = await svc.setSiteTask(om, site.id, { title: 'Saturday fence check', forRole: 'guard', days: [6], proof: 'none' });
-    const po = await svc.setSiteTask(om, site.id, { title: 'Weekly visit by the patrolling officer', forRole: 'patrol_officer', days: [1], proof: 'none' });
+    const po = await svc.setSiteTask(om, site.id, {
+      title: 'Weekly visit by the patrolling officer',
+      forRole: 'patrol_officer',
+      days: [1],
+      proof: 'none',
+    });
     await expect(svc.setSiteTask(om, site.id, { title: 'No days', forRole: 'guard', proof: 'none' })).rejects.toThrow(/days/);
-    await expect(svc.setSiteTask(om, site.id, { title: 'Bad time', forRole: 'guard', days: [1], byTime: '25:00', proof: 'none' })).rejects.toThrow(/Time/);
-    await expect(svc.setSiteTask(await svc.user('u-cm-sasa'), site.id, { title: 'Not mine', forRole: 'guard', days: [1], proof: 'none' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.setSiteTask(om, site.id, { title: 'Bad time', forRole: 'guard', days: [1], byTime: '25:00', proof: 'none' }),
+    ).rejects.toThrow(/Time/);
+    await expect(
+      svc.setSiteTask(await svc.user('u-cm-sasa'), site.id, { title: 'Not mine', forRole: 'guard', days: [1], proof: 'none' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     const today = (await svc.dutyDevice(dev)).tasks;
     expect(today.map((x) => x.id)).toContain(t.id);
     expect(today.map((x) => x.id)).not.toContain(sat.id);
@@ -66,9 +88,15 @@ describe('Client needs list and site tasks', () => {
     expect(log.photoIds).toHaveLength(1);
     expect(ds.evidencePhotos.find((p) => p.id === log.photoIds[0])!.siteTaskLogId).toBe(log.id);
     await expect(svc.doSiteTask(dev, t.id, { ...guard, result: 'done', photo: photo(2) })).rejects.toThrow(/already/);
-    const done = await svc.doSiteTask(dev, po.id, { ...signOf('patrol_officer'), result: 'not_done', note: 'Road flooded, coming tomorrow' });
+    const done = await svc.doSiteTask(dev, po.id, {
+      ...signOf('patrol_officer'),
+      result: 'not_done',
+      note: 'Road flooded, coming tomorrow',
+    });
     expect(done.result).toBe('not_done');
-    await expect(svc.doSiteTask(dev, po.id, { ...signOf('patrol_officer'), result: 'not_done', note: '' })).rejects.toBeInstanceOf(BadRequest);
+    await expect(svc.doSiteTask(dev, po.id, { ...signOf('patrol_officer'), result: 'not_done', note: '' })).rejects.toBeInstanceOf(
+      BadRequest,
+    );
     const after = (await svc.dutyDevice(dev)).tasks;
     expect(after.find((x) => x.id === t.id)!.state).toBe('done');
     // Only the device signs off tasks.
@@ -77,7 +105,13 @@ describe('Client needs list and site tasks', () => {
 
   it('shows late, missed and stopped tasks to the OM; an offline sign-off is saved once', async () => {
     const { svc, dev, site, om, signOf, photo } = await setup(myt(TODAY, '21:00'));
-    const t = await svc.setSiteTask(om, site.id, { title: 'Lock-up round with photo', forRole: 'officer', days: [0, 1, 2, 3, 4, 5, 6], byTime: '20:00', proof: 'photo' });
+    const t = await svc.setSiteTask(om, site.id, {
+      title: 'Lock-up round with photo',
+      forRole: 'officer',
+      days: [0, 1, 2, 3, 4, 5, 6],
+      byTime: '20:00',
+      proof: 'photo',
+    });
     let board = await svc.siteTaskBoard(om, site.id);
     const row = board.tasks.find((x) => x.id === t.id)!;
     expect(row.week[row.week.length - 1].state).toBe('late');
@@ -94,8 +128,12 @@ describe('Client needs list and site tasks', () => {
     // A late sign-off is shown apart on the OM board, and someone else cannot quietly ride on it.
     const lateRow = (await svc.siteTaskBoard(om, site.id)).tasks.find((x) => x.id === t.id)!;
     expect(lateRow.week[lateRow.week.length - 1].state).toBe('done_late');
-    await expect(svc.doSiteTask(dev, t.id, { ...signOf('patrol_officer'), result: 'done', photo: photo(10), recordedAt: rec })).rejects.toThrow(/already recorded/);
-    await expect(svc.setSiteTask(om, site.id, { title: 'Bad end date', forRole: 'guard', days: [1], proof: 'none', until: 'soon' as never })).rejects.toThrow(/end date/);
+    await expect(
+      svc.doSiteTask(dev, t.id, { ...signOf('patrol_officer'), result: 'done', photo: photo(10), recordedAt: rec }),
+    ).rejects.toThrow(/already recorded/);
+    await expect(
+      svc.setSiteTask(om, site.id, { title: 'Bad end date', forRole: 'guard', days: [1], proof: 'none', until: 'soon' as never }),
+    ).rejects.toThrow(/end date/);
     await expect(svc.stopSiteTask(om, t.id, '')).rejects.toThrow(/why/);
     await svc.stopSiteTask(om, t.id, 'Client now locks up themselves');
     board = await svc.siteTaskBoard(om, site.id);
@@ -106,15 +144,39 @@ describe('Client needs list and site tasks', () => {
   it('the OM turns gate check-in on the shared device off and on; anyone inside can still be signed out', async () => {
     const { svc, ds, dev, site, om, signOf, photo } = await setup();
     const g = signOf('guard');
-    const inside = await svc.gateIn(dev, { ...g, kind: 'vehicle', clientRef: 'dev-gate-off-01', vehicle: { plate: 'WXY1234', plateRead: 'photo' }, photo: photo(40) });
+    const inside = await svc.gateIn(dev, {
+      ...g,
+      kind: 'vehicle',
+      clientRef: 'dev-gate-off-01',
+      vehicle: { plate: 'WXY1234', plateRead: 'photo' },
+      photo: photo(40),
+    });
     await expect(svc.setGateLog(await svc.user('u-cm-sasa'), site.id, false, 'Desktop system')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setGateLog(om, site.id, false, '')).rejects.toThrow(/Say how/);
     await svc.setGateLog(om, site.id, false, 'Client desktop visitor system at the lobby');
     expect((await svc.dutyDevice(dev)).gateOn).toBe(false);
     expect((await svc.siteTaskBoard(om, site.id)).gateLog.on).toBe(false);
-    await expect(svc.gateIn(dev, { ...g, kind: 'vehicle', clientRef: 'dev-gate-off-02', vehicle: { plate: 'WXY1234', plateRead: 'photo' }, photo: photo(41) })).rejects.toThrow(/off for this site/);
+    await expect(
+      svc.gateIn(dev, {
+        ...g,
+        kind: 'vehicle',
+        clientRef: 'dev-gate-off-02',
+        vehicle: { plate: 'WXY1234', plateRead: 'photo' },
+        photo: photo(41),
+      }),
+    ).rejects.toThrow(/off for this site/);
     // A resend of an entry saved before it was turned off still answers.
-    expect((await svc.gateIn(dev, { ...g, kind: 'vehicle', clientRef: 'dev-gate-off-01', vehicle: { plate: 'WXY1234', plateRead: 'photo' }, photo: photo(40) })).resent).toBe(true);
+    expect(
+      (
+        await svc.gateIn(dev, {
+          ...g,
+          kind: 'vehicle',
+          clientRef: 'dev-gate-off-01',
+          vehicle: { plate: 'WXY1234', plateRead: 'photo' },
+          photo: photo(40),
+        })
+      ).resent,
+    ).toBe(true);
     expect((await svc.gateOut(dev, inside.entry.id, g)).outAt).toBeTruthy();
     await expect(svc.setGateLog(om, site.id, false, 'again')).rejects.toThrow(/already off/);
     await svc.setGateLog(om, site.id, true, 'Desktop system broken, use the device');

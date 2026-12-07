@@ -29,13 +29,28 @@ const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url')
 const sec = () => Math.floor(Date.now() / 1000);
 function idToken(authAgoSeconds: number) {
   const head = b64({ alg: 'RS256', typ: 'JWT', kid: 'k1' });
-  const body = b64({ ver: '2.0', iss: `https://login.microsoftonline.com/${TENANT}/v2.0`, aud: SPA, tid: TENANT, oid: OID, auth_time: sec() - authAgoSeconds, exp: sec() + 3600 });
+  const body = b64({
+    ver: '2.0',
+    iss: `https://login.microsoftonline.com/${TENANT}/v2.0`,
+    aud: SPA,
+    tid: TENANT,
+    oid: OID,
+    auth_time: sec() - authAgoSeconds,
+    exp: sec() + 3600,
+  });
   return `${head}.${body}.${createSign('RSA-SHA256').update(`${head}.${body}`).sign(key.privateKey).toString('base64url')}`;
 }
 let n = 0;
 const tab = () => `stab${String(++n).padStart(22, '0')}`;
 const req = (id: string, token?: string) =>
-  ({ headers: { 'x-prima-session': id, 'x-prima-idle': '0', 'x-prima-device': 'Windows · Edge', ...(token ? { 'x-prima-id-token': token } : {}) } }) as unknown as AuthedRequest;
+  ({
+    headers: {
+      'x-prima-session': id,
+      'x-prima-idle': '0',
+      'x-prima-device': 'Windows · Edge',
+      ...(token ? { 'x-prima-id-token': token } : {}),
+    },
+  }) as unknown as AuthedRequest;
 const HOUR = 3600;
 const DAY = 86_400;
 
@@ -92,7 +107,10 @@ describe('Sign-in check (PostgreSQL)', () => {
 
   it('before the module: HR cannot set it, and a new tab is not asked for a sign-in time', async () => {
     assert.equal((await as('u-pwvsb-hr', (svc, u) => svc.signInChecksBoard(u))).installed, false);
-    await assert.rejects(as('u-pwvsb-hr', (svc, u) => svc.setSignInCheck(u, { userId: exec.id, fresh: 'daily', reason: 'Synthetic reason text' })), /not (set up|switched on)/);
+    await assert.rejects(
+      as('u-pwvsb-hr', (svc, u) => svc.setSignInCheck(u, { userId: exec.id, fresh: 'daily', reason: 'Synthetic reason text' })),
+      /not (set up|switched on)/,
+    );
     await webSessionGate(db, req(tab()), exec.id, undefined, OID);
     await sql(module('sign-in-checks-v1'));
     await sql(module('sign-in-checks-v1'));
@@ -102,18 +120,32 @@ describe('Sign-in check (PostgreSQL)', () => {
   });
 
   it('a new tab needs a Microsoft sign-in inside the period: weekly by default, daily once HR sets it', async () => {
-    await assert.rejects(webSessionGate(db, req(tab()), exec.id, undefined, OID), (e: { response?: { code?: string } }) => e.response?.code === 'signin_check');
-    await assert.rejects(webSessionGate(db, req(tab(), idToken(8 * DAY)), exec.id, undefined, OID), (e: { response?: { code?: string } }) => e.response?.code === 'signin_check');
+    await assert.rejects(
+      webSessionGate(db, req(tab()), exec.id, undefined, OID),
+      (e: { response?: { code?: string } }) => e.response?.code === 'signin_check',
+    );
+    await assert.rejects(
+      webSessionGate(db, req(tab(), idToken(8 * DAY)), exec.id, undefined, OID),
+      (e: { response?: { code?: string } }) => e.response?.code === 'signin_check',
+    );
     const ok = tab();
     await webSessionGate(db, req(ok, idToken(2 * DAY)), exec.id, undefined, OID);
     const row = (await sql(`SELECT data FROM prima.web_sessions WHERE id = $1`, [ok])).rows[0].data;
     assert.ok(row.signedInAt);
     // Signed in for a different account: refused.
-    await assert.rejects(webSessionGate(db, req(tab(), idToken(HOUR)), exec.id, undefined, '00000000-0000-0000-0000-000000000000'), /sign-in check/);
+    await assert.rejects(
+      webSessionGate(db, req(tab(), idToken(HOUR)), exec.id, undefined, '00000000-0000-0000-0000-000000000000'),
+      /sign-in check/,
+    );
 
-    await as('u-pwvsb-hr', (svc, u) => svc.setSignInCheck(u, { userId: exec.id, lockMinutes: 30, fresh: 'daily', reason: 'Handles the counter cash box' }));
+    await as('u-pwvsb-hr', (svc, u) =>
+      svc.setSignInCheck(u, { userId: exec.id, lockMinutes: 30, fresh: 'daily', reason: 'Handles the counter cash box' }),
+    );
     // The open tab's Microsoft sign-in is two days old: locked at its next request for a fresh sign-in.
-    await assert.rejects(webSessionGate(db, req(ok), exec.id, undefined, OID), (e: { response?: { code?: string } }) => e.response?.code === 'signin_check');
+    await assert.rejects(
+      webSessionGate(db, req(ok), exec.id, undefined, OID),
+      (e: { response?: { code?: string } }) => e.response?.code === 'signin_check',
+    );
     assert.equal((await sql(`SELECT data->>'endReason' AS r FROM prima.web_sessions WHERE id = $1`, [ok])).rows[0].r, 'fresh_sign_in');
     await assert.rejects(webSessionGate(db, req(tab(), idToken(2 * DAY)), exec.id, undefined, OID), /sign-in check/);
     await webSessionGate(db, req(tab(), idToken(2 * HOUR)), exec.id, undefined, OID);
@@ -121,14 +153,31 @@ describe('Sign-in check (PostgreSQL)', () => {
     assert.equal(me?.lockMinutes, 30);
   });
 
-  it('the walls: only HR writes, never their own line, never the CEO\'s or the ACT Director\'s; others read only their own', async () => {
-    const line = (id: string, byId: string) => ({ id, userId: id, companyId: 'pwvsb', lockMinutes: 60, fresh: 'weekly', reason: 'Synthetic reason text', by: 'x', byId, at: NOW, history: [] });
-    const insert = (who: string, id: string) => asApp(who, `INSERT INTO prima.sign_in_checks (id, company_id, data) VALUES ($1, 'pwvsb', $2)`, [id, line(id, who)]);
+  it("the walls: only HR writes, never their own line, never the CEO's or the ACT Director's; others read only their own", async () => {
+    const line = (id: string, byId: string) => ({
+      id,
+      userId: id,
+      companyId: 'pwvsb',
+      lockMinutes: 60,
+      fresh: 'weekly',
+      reason: 'Synthetic reason text',
+      by: 'x',
+      byId,
+      at: NOW,
+      history: [],
+    });
+    const insert = (who: string, id: string) =>
+      asApp(who, `INSERT INTO prima.sign_in_checks (id, company_id, data) VALUES ($1, 'pwvsb', $2)`, [id, line(id, who)]);
     await assert.rejects(insert(exec.id, 'u-cos'), /row-level security/);
     await assert.rejects(insert('u-pwvsb-hr', 'u-pwvsb-hr'), /row-level security/);
     await assert.rejects(insert('u-pwvsb-hr', 'u-fauzan'), /row-level security/);
     await assert.rejects(insert('u-pwvsb-hr', 'u-audit'), /row-level security/);
-    await assert.rejects(asApp('u-pwvsb-hr', `INSERT INTO prima.sign_in_checks (id, company_id, data) VALUES ('u-it-mgr', 'pwvsb', $1)`, [line('u-it-mgr', 'u-cos')]), /row-level security/);
+    await assert.rejects(
+      asApp('u-pwvsb-hr', `INSERT INTO prima.sign_in_checks (id, company_id, data) VALUES ('u-it-mgr', 'pwvsb', $1)`, [
+        line('u-it-mgr', 'u-cos'),
+      ]),
+      /row-level security/,
+    );
     await insert('u-pwvsb-hr', 'u-it-mgr');
     // The person changes nothing on their own line.
     const upd = await asApp(exec.id, `UPDATE prima.sign_in_checks SET data = data || '{"fresh":"weekly"}' WHERE id = $1`, [exec.id]);
@@ -140,6 +189,9 @@ describe('Sign-in check (PostgreSQL)', () => {
     const board = await as('u-cos', (svc, u) => svc.signInChecksBoard(u));
     assert.equal(board.rows.find((r) => r.userId === exec.id)?.fresh, 'daily');
     assert.equal(board.rows.find((r) => r.userId === 'u-fauzan')?.fresh, 'monthly');
-    await assert.rejects(as(exec.id, (svc, u) => svc.signInChecksBoard(u)), /HR sets/);
+    await assert.rejects(
+      as(exec.id, (svc, u) => svc.signInChecksBoard(u)),
+      /HR sets/,
+    );
   });
 });

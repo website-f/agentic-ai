@@ -41,7 +41,11 @@ export function Payouts({ companyId }: { companyId: string }) {
       </p>
       <ErrorNotice error={act.error} />
       <div className="list">
-        {data.waiting.length === 0 && <p className="muted small" style={{ padding: 12 }}>Nothing approved and waiting to be paid.</p>}
+        {data.waiting.length === 0 && (
+          <p className="muted small" style={{ padding: 12 }}>
+            Nothing approved and waiting to be paid.
+          </p>
+        )}
         {data.waiting.map((w) => {
           const k = key(w);
           const isPay = w.source === 'staff_pay' || w.source === 'guard_pay';
@@ -63,19 +67,33 @@ export function Payouts({ companyId }: { companyId: string }) {
               )}
               {!w.prepared && w.mayPrepare && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  <Named label="Paid from"><select className="input" style={{ flex: '1 1 220px' }} value={bank[k] ?? ''} onChange={(e) => setBank((x) => ({ ...x, [k]: e.target.value }))} aria-label="Paid from">
-                    <option value="">Paid from which account</option>
-                    {data.banks.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.label}
-                      </option>
-                    ))}
-                  </select></Named>
+                  <Named label="Paid from">
+                    <select
+                      className="input"
+                      style={{ flex: '1 1 220px' }}
+                      value={bank[k] ?? ''}
+                      onChange={(e) => setBank((x) => ({ ...x, [k]: e.target.value }))}
+                      aria-label="Paid from"
+                    >
+                      <option value="">Paid from which account</option>
+                      {data.banks.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.label}
+                        </option>
+                      ))}
+                    </select>
+                  </Named>
                   <button
                     className="btn"
                     disabled={act.busy || !bank[k]}
                     onClick={async () => {
-                      if (await act.run(() => api.finPayoutPrepare({ source: w.source, sourceId: w.sourceId, bankId: bank[k] }), 'Prepared. Another Finance person records it paid.')) done();
+                      if (
+                        await act.run(
+                          () => api.finPayoutPrepare({ source: w.source, sourceId: w.sourceId, bankId: bank[k] }),
+                          'Prepared. Another Finance person records it paid.',
+                        )
+                      )
+                        done();
                     }}
                   >
                     Prepare for payment
@@ -84,19 +102,43 @@ export function Payouts({ companyId }: { companyId: string }) {
               )}
               {w.mayRecord && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                  <input className="input" style={{ flex: '1 1 180px' }} placeholder="Bank reference" value={ref[k] ?? ''} onChange={(e) => setRef((x) => ({ ...x, [k]: e.target.value }))} />
-                  <Named label="Paid on"><input className="input" type="date" style={{ width: 170 }} value={on[k] ?? ''} onChange={(e) => setOn((x) => ({ ...x, [k]: e.target.value }))} aria-label="Paid on" /></Named>
+                  <input
+                    className="input"
+                    style={{ flex: '1 1 180px' }}
+                    placeholder="Bank reference"
+                    value={ref[k] ?? ''}
+                    onChange={(e) => setRef((x) => ({ ...x, [k]: e.target.value }))}
+                  />
+                  <Named label="Paid on">
+                    <input
+                      className="input"
+                      type="date"
+                      style={{ width: 170 }}
+                      value={on[k] ?? ''}
+                      onChange={(e) => setOn((x) => ({ ...x, [k]: e.target.value }))}
+                      aria-label="Paid on"
+                    />
+                  </Named>
                   {isPay && (
                     <label className="small">
-                      <input type="checkbox" checked={!!pcb[k]} onChange={(e) => setPcb((x) => ({ ...x, [k]: e.target.checked }))} /> PCB checked
+                      <input type="checkbox" checked={!!pcb[k]} onChange={(e) => setPcb((x) => ({ ...x, [k]: e.target.checked }))} /> PCB
+                      checked
                     </label>
                   )}
                   <button
+                    data-step="money"
                     className="btn btn-primary"
                     disabled={act.busy || !(ref[k] ?? '').trim()}
                     onClick={async () => {
-                      const body = { source: w.source, sourceId: w.sourceId, bankRef: ref[k], paidOn: on[k] || undefined, pcbChecked: !!pcb[k] };
-                      if (await act.run(() => api.finPayoutRecord(body), 'Recorded paid. Prima looks for it on the bank statement.')) done();
+                      const body = {
+                        source: w.source,
+                        sourceId: w.sourceId,
+                        bankRef: ref[k],
+                        paidOn: on[k] || undefined,
+                        pcbChecked: !!pcb[k],
+                      };
+                      if (await act.run(() => api.finPayoutRecord(body), 'Recorded paid. Prima looks for it on the bank statement.'))
+                        done();
                     }}
                   >
                     Record paid
@@ -124,17 +166,31 @@ export function Payouts({ companyId }: { companyId: string }) {
                 <span className="muted small">
                   Paid {p.paid ? dateLabel(p.paid.on) : ''} by {p.paid?.by}, ref {p.paid?.ref}.{' '}
                   {p.seen ? `Seen on the statement ${dateLabel(p.seen.date)}.` : ''}
-                  {p.journal ? ` Journal ${p.journal.no}${p.journal.checked ? `, checked by ${p.journal.checked.by}` : ', not checked yet'}.` : ''}
+                  {p.journal
+                    ? ` Journal ${p.journal.no}${p.journal.checked ? `, checked by ${p.journal.checked.by}` : ', not checked yet'}.`
+                    : ''}
                 </span>
                 {p.notSeen && <Chip tone="crit">Not on the bank statement</Chip>}
                 {p.mayEnterJournal && !p.journal && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <input className="input" style={{ flex: '1 1 160px' }} placeholder="SQL Account journal no." value={jno[p.id] ?? ''} onChange={(e) => setJno((x) => ({ ...x, [p.id]: e.target.value }))} />
+                    <input
+                      className="input"
+                      style={{ flex: '1 1 160px' }}
+                      placeholder="SQL Account journal no."
+                      value={jno[p.id] ?? ''}
+                      onChange={(e) => setJno((x) => ({ ...x, [p.id]: e.target.value }))}
+                    />
                     <button
                       className="btn"
                       disabled={act.busy || !(jno[p.id] ?? '').trim()}
                       onClick={async () => {
-                        if (await act.run(() => api.finPayoutJournal(companyId, { payoutId: p.id, action: 'enter', no: jno[p.id] }), 'Journal entered. Someone else checks it.')) done();
+                        if (
+                          await act.run(
+                            () => api.finPayoutJournal(companyId, { payoutId: p.id, action: 'enter', no: jno[p.id] }),
+                            'Journal entered. Someone else checks it.',
+                          )
+                        )
+                          done();
                       }}
                     >
                       Enter journal
@@ -143,12 +199,24 @@ export function Payouts({ companyId }: { companyId: string }) {
                 )}
                 {p.mayCheckJournal && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                    <input className="input" style={{ flex: '1 1 220px' }} placeholder="What you checked (needed)" value={why[p.id] ?? ''} onChange={(e) => setWhy((x) => ({ ...x, [p.id]: e.target.value }))} />
+                    <input
+                      className="input"
+                      style={{ flex: '1 1 220px' }}
+                      placeholder="What you checked (needed)"
+                      value={why[p.id] ?? ''}
+                      onChange={(e) => setWhy((x) => ({ ...x, [p.id]: e.target.value }))}
+                    />
                     <button
                       className="btn"
                       disabled={act.busy || !(why[p.id] ?? '').trim()}
                       onClick={async () => {
-                        if (await act.run(() => api.finPayoutJournal(companyId, { payoutId: p.id, action: 'check', comment: why[p.id] }), 'Journal checked.')) done();
+                        if (
+                          await act.run(
+                            () => api.finPayoutJournal(companyId, { payoutId: p.id, action: 'check', comment: why[p.id] }),
+                            'Journal checked.',
+                          )
+                        )
+                          done();
                       }}
                     >
                       Check journal

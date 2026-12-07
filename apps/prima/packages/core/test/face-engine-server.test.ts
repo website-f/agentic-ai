@@ -52,23 +52,43 @@ describe('Own face engine: challenge and judgement', () => {
   const steps: FaceStep[] = ['centre', 'left', 'centre', 'right'];
 
   it('passes the right person who followed every step', () => {
-    const v = judgeFaceFrames(steps, steps.map((s) => frame(s)), me);
+    const v = judgeFaceFrames(
+      steps,
+      steps.map((s) => frame(s)),
+      me,
+    );
     expect(v).toEqual({ score: 1, live: true, reasons: [] });
   });
 
   it('refuses a still photo, a wrong turn, a missing face, two faces and a swapped face', () => {
-    expect(judgeFaceFrames(steps, steps.map(() => frame('centre')), me).live).toBe(false);
+    expect(
+      judgeFaceFrames(
+        steps,
+        steps.map(() => frame('centre')),
+        me,
+      ).live,
+    ).toBe(false);
     const wrong = judgeFaceFrames(steps, [frame('centre'), frame('right'), frame('centre'), frame('right')], me);
     expect(wrong.reasons).toEqual(['picture 2 did not turn left']);
     expect(judgeFaceFrames(steps, [frame('centre'), null, frame('centre'), frame('right')], me).reasons).toEqual(['no face in picture 2']);
     expect(judgeFaceFrames(steps, [frame('centre'), { ...frame('left'), faces: 2 }, frame('centre'), frame('right')], me).live).toBe(false);
     const swapped = judgeFaceFrames(steps, [frame('centre'), frame('left', other), frame('centre'), frame('right')], me);
     expect(swapped.reasons).toContain('the pictures are not all the same person');
-    expect(judgeFaceFrames(steps, steps.slice(0, 3).map((s) => frame(s)), me).live).toBe(false);
+    expect(
+      judgeFaceFrames(
+        steps,
+        steps.slice(0, 3).map((s) => frame(s)),
+        me,
+      ).live,
+    ).toBe(false);
   });
 
   it('scores another person below the match line even when they follow the steps', () => {
-    const v = judgeFaceFrames(steps, steps.map((s) => frame(s, other)), me);
+    const v = judgeFaceFrames(
+      steps,
+      steps.map((s) => frame(s, other)),
+      me,
+    );
     expect(v.live).toBe(true);
     expect(v.score).toBeLessThan(0.8);
   });
@@ -95,7 +115,12 @@ describe('Own face engine: the clock-in face check', () => {
   const steps: FaceStep[] = ['centre', 'right', 'centre', 'left'];
   const frames = steps.map((_, i) => pic(`f${i}`));
   /** What the API passes: the clock the challenge was for, and what the engine found in each picture. */
-  const check = async (svc: PrimaService, u: Awaited<ReturnType<PrimaService['user']>>, map: Record<string, FaceFrame | null>, pics = frames) => {
+  const check = async (
+    svc: PrimaService,
+    u: Awaited<ReturnType<PrimaService['user']>>,
+    map: Record<string, FaceFrame | null>,
+    pics = frames,
+  ) => {
     const found = await Promise.all(pics.map(engine(map)));
     return svc.staffFaceCheckFrames(u, { clockId: await svc.faceCheckClock(u), steps, frames: pics, found, capturedAt: NOW }, engine(map));
   };
@@ -114,7 +139,13 @@ describe('Own face engine: the clock-in face check', () => {
   it('reads a face registered with the phone engine again from its approved photo, never from the phone numbers', async () => {
     // The phone sent made-up numbers at registration that match the impostor; the approved photo is the real person.
     const { svc, u } = await ready('phone', other);
-    const impostor = { reg: frame('centre', me), f0: frame('centre', other), f1: frame('right', other), f2: frame('centre', other), f3: frame('left', other) };
+    const impostor = {
+      reg: frame('centre', me),
+      f0: frame('centre', other),
+      f1: frame('right', other),
+      f2: frame('centre', other),
+      f3: frame('left', other),
+    };
     const done = await check(svc, u, impostor);
     expect(done.flags).toContain('FACE_NOT_MATCHED');
     expect(done.flags).not.toContain('FACE_PENDING');
@@ -132,7 +163,9 @@ describe('Own face engine: the clock-in face check', () => {
   it('refuses a challenge made for another clock in', async () => {
     const { svc, u } = await ready('server');
     const found = await Promise.all(frames.map(engine(good)));
-    await expect(svc.staffFaceCheckFrames(u, { clockId: 'sc-old', steps, frames, found, capturedAt: NOW }, engine(good))).rejects.toThrow(/another clock in/);
+    await expect(svc.staffFaceCheckFrames(u, { clockId: 'sc-old', steps, frames, found, capturedAt: NOW }, engine(good))).rejects.toThrow(
+      /another clock in/,
+    );
   });
 
   it('tells HR when the approved registration photo has no readable face', async () => {
@@ -151,6 +184,8 @@ describe('Own face engine: the clock-in face check', () => {
     const plain = await f.svc.user('u-cm-sasa');
     await f.svc.staffSessionStart(plain);
     await expect(f.svc.faceCheckClock(plain)).rejects.toThrow(/already done|not clocked in/);
-    await expect(f.svc.staffFaceCheckFrames(plain, { clockId: 'x', steps, frames, found: [], capturedAt: NOW }, engine(good))).rejects.toThrow();
+    await expect(
+      f.svc.staffFaceCheckFrames(plain, { clockId: 'x', steps, frames, found: [], capturedAt: NOW }, engine(good)),
+    ).rejects.toThrow();
   });
 });

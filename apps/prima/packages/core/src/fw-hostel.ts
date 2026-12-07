@@ -92,7 +92,11 @@ const PERMIT_PAPERS: FwPaper[] = ['PLKS_PERMIT', 'PASSPORT', 'FOMEMA', 'FW_INSUR
  * after: FWM must plan the renewal with HR (the worker cannot go to an errand while on MC). Medical details never
  * leave the SOCSO claim; only the MC end date is used.
  */
-export function longMcPermitTask(claims: Pick<SocsoClaim, 'id' | 'personId' | 'status' | 'mcs'>[], creds: Pick<Credential, 'type' | 'expiresOn'>[], today: IsoDate): { claimId: string; mcUntil: IsoDate; mcDays: number; papers: { paper: FwPaper; expiresOn: IsoDate; beforeMcEnds: boolean }[] } | null {
+export function longMcPermitTask(
+  claims: Pick<SocsoClaim, 'id' | 'personId' | 'status' | 'mcs'>[],
+  creds: Pick<Credential, 'type' | 'expiresOn'>[],
+  today: IsoDate,
+): { claimId: string; mcUntil: IsoDate; mcDays: number; papers: { paper: FwPaper; expiresOn: IsoDate; beforeMcEnds: boolean }[] } | null {
   for (const c of claims) {
     if (c.status === 'CLOSED' || c.status === 'REJECTED') continue;
     const current = c.mcs.filter((m) => m.from <= today && m.to >= today);
@@ -101,10 +105,11 @@ export function longMcPermitTask(claims: Pick<SocsoClaim, 'id' | 'personId' | 's
     const sorted = [...c.mcs].sort((a, b) => a.from.localeCompare(b.from));
     let from = current[0].from;
     let to = current[0].to;
-    for (const m of sorted) if (m.from <= addDays(to, 1) && m.to >= from) {
-      if (m.from < from) from = m.from;
-      if (m.to > to) to = m.to;
-    }
+    for (const m of sorted)
+      if (m.from <= addDays(to, 1) && m.to >= from) {
+        if (m.from < from) from = m.from;
+        if (m.to > to) to = m.to;
+      }
     const mcDays = daysBetween(from, to) + 1;
     if (mcDays < LONG_MC_DAYS) continue;
     const limit = addDays(to, LONG_MC_PERMIT_WINDOW_DAYS);

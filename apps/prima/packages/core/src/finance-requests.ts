@@ -1,33 +1,32 @@
 import { actsAsOpsDirector, isOgm } from './ops-access';
-import { FIN_SUBJECTS } from "./finance";
-import { finApproverFor } from "./finance";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { Store } from "./store";
-import { dateOf } from "./time";
-import { AccessDenied, actsAsCoo } from "./access";
-import { GROUP_EMPLOYER_ID } from "./access";
-import { isActHead } from "./access";
-import { centralEmployerName } from "./access";
-import { isOwnerAdmin } from "./access";
-import { tenantCompanyIds } from "./access";
-import type { HomeItem } from "./service";
-import type { FinRequest } from "./types";
-import type { FinRequestKind } from "./types";
-import type { FinRequestStep } from "./types";
-import type { FinStatus } from "./types";
-import type { FinSubject } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-
+import { FIN_SUBJECTS } from './finance';
+import { finApproverFor } from './finance';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { Store } from './store';
+import { dateOf } from './time';
+import { AccessDenied, actsAsCoo } from './access';
+import { GROUP_EMPLOYER_ID } from './access';
+import { isActHead } from './access';
+import { centralEmployerName } from './access';
+import { isOwnerAdmin } from './access';
+import { tenantCompanyIds } from './access';
+import type { HomeItem } from './service';
+import type { FinRequest } from './types';
+import type { FinRequestKind } from './types';
+import type { FinRequestStep } from './types';
+import type { FinStatus } from './types';
+import type { FinSubject } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
 
 export type FinRequestAction = 'head' | 'od' | 'verify' | 'approve' | 'return' | 'resubmit' | 'cancel';
 
@@ -76,7 +75,14 @@ export interface FinRequestKindDef {
  */
 export const FIN_REQUEST_KINDS: FinRequestKindDef[] = [
   // A literal list, not FIN_SUBJECTS: finance.ts and this file import each other, so the constant may not exist yet.
-  { id: 'general', label: 'Other payment', from: '', subjects: ['finance', 'operations', 'it', 'fwm', 'inventory', 'transport', 'goodwill'], fields: [], hint: 'Anything without its own type.' },
+  {
+    id: 'general',
+    label: 'Other payment',
+    from: '',
+    subjects: ['finance', 'operations', 'it', 'fwm', 'inventory', 'transport', 'goodwill'],
+    fields: [],
+    hint: 'Anything without its own type.',
+  },
   {
     id: 'guard_pay',
     label: 'Guard pay (emolumen pengawal)',
@@ -99,7 +105,7 @@ export const FIN_REQUEST_KINDS: FinRequestKindDef[] = [
       { key: 'headcount', label: 'Number of cleaners', type: 'count' },
       { key: 'sites', label: 'Sites or contract', type: 'text' },
     ],
-    hint: 'Attach the cleaners\' attendance and pay summary.',
+    hint: "Attach the cleaners' attendance and pay summary.",
   },
   {
     id: 'ops_fuel',
@@ -223,9 +229,17 @@ export function finRequestInMenu(user: User): boolean {
   // The ACT Director holds the request types switch (Fauzan, 28 Nov 2026).
   if (isActHead(user)) return true;
   if (user.role === 'company_manager') return true;
-  if ((['operations', 'inventory', 'it', 'fwm', 'transport'] as FinSubject[]).some((subject) => finRequestHeadFits(user, { subject, sector: 'government' }) || finRequestHeadFits(user, { subject, sector: 'private' })))
+  if (
+    (['operations', 'inventory', 'it', 'fwm', 'transport'] as FinSubject[]).some(
+      (subject) => finRequestHeadFits(user, { subject, sector: 'government' }) || finRequestHeadFits(user, { subject, sector: 'private' }),
+    )
+  )
     return true;
-  if (user.role === 'pwvsb_officer' && (user.leadership === 'finance_director' || (user.department === 'finance' && (user.financeRole === 'leader' || user.financeRole === 'deputy'))))
+  if (
+    user.role === 'pwvsb_officer' &&
+    (user.leadership === 'finance_director' ||
+      (user.department === 'finance' && (user.financeRole === 'leader' || user.financeRole === 'deputy')))
+  )
     return true;
   return (user.opsTier === 'ceo' || actsAsCoo(user)) && (user.role === 'director' || user.role === 'pwvsb_officer');
 }
@@ -233,14 +247,16 @@ export function finRequestHasHead(subject: FinSubject): boolean {
   return ['operations', 'inventory', 'goodwill', 'it', 'fwm', 'transport'].includes(subject);
 }
 const HEAD_NAME: Partial<Record<FinSubject, string>> = {
-  inventory: 'Operations General Manager', goodwill: 'Operations General Manager',
+  inventory: 'Operations General Manager',
+  goodwill: 'Operations General Manager',
   it: 'IT Manager',
   fwm: 'FWM Manager',
   transport: 'Head of Transport',
 };
 export function finRequestHeadName(r: Pick<FinRequest, 'subject' | 'sector'>): string | null {
   if (!finRequestHasHead(r.subject)) return null;
-  if (r.subject === 'operations') return r.sector === 'government' ? 'Operations General Manager (government)' : 'Operations Director (private)';
+  if (r.subject === 'operations')
+    return r.sector === 'government' ? 'Operations General Manager (government)' : 'Operations Director (private)';
   return HEAD_NAME[r.subject] ?? null;
 }
 
@@ -248,7 +264,11 @@ const isCeo = (u: User) => u.opsTier === 'ceo' && (u.role === 'director' || u.ro
 const isCoo = (u: User) => actsAsCoo(u) && u.role === 'pwvsb_officer';
 const isFd = (u: User) => u.role === 'pwvsb_officer' && u.leadership === 'finance_director';
 const finChecker = (u: User, f: FinStatus) =>
-  isFd(u) || (u.role === 'pwvsb_officer' && u.department === 'finance' && u.financeTeam === f.team && (u.financeRole === 'leader' || u.financeRole === 'deputy'));
+  isFd(u) ||
+  (u.role === 'pwvsb_officer' &&
+    u.department === 'finance' &&
+    u.financeTeam === f.team &&
+    (u.financeRole === 'leader' || u.financeRole === 'deputy'));
 /** The final approver: the COO or the CEO for the COO's departments; the Finance Director or the CEO for Finance. */
 export function finRequestFinalFits(u: User, subject: FinSubject, kind?: FinRequestKind): boolean {
   if (finRequestCeoOnly({ kind })) return isCeo(u);
@@ -288,7 +308,11 @@ export function finRequestMay(user: User, f: FinStatus, r: FinRequest): FinReque
   if (r.status === 'finance_verify' && fresh && finChecker(user, f)) may.push('verify', 'return');
   if (r.status === 'final_approval' && fresh && finRequestFinalFits(user, r.subject, r.kind)) may.push('approve', 'return');
   if (r.status === 'returned' && r.created.byId === user.id) may.push('resubmit');
-  if (['head_review', 'od_review', 'finance_verify', 'final_approval', 'returned', 'approved'].includes(r.status) && !r.paymentId && (r.created.byId === user.id || isFd(user) || isCeo(user)))
+  if (
+    ['head_review', 'od_review', 'finance_verify', 'final_approval', 'returned', 'approved'].includes(r.status) &&
+    !r.paymentId &&
+    (r.created.byId === user.id || isFd(user) || isCeo(user))
+  )
     may.push('cancel');
   return may;
 }
@@ -324,7 +348,15 @@ export class FinanceRequestService {
       const next: RequestTypeSwitch = { id: REQUEST_TYPE_SWITCH_ID, on, history: [...cur.history, entry] };
       if (cur.history.length) await tx.update('requestTypeSwitches', REQUEST_TYPE_SWITCH_ID, { on, history: next.history });
       else await tx.insert('requestTypeSwitches', next);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: GROUP_EMPLOYER_ID, action: on ? 'finance.request_types.on' : 'finance.request_types.off', entity: 'request_type_switch', entityId: REQUEST_TYPE_SWITCH_ID, summary: `Payment request types turned ${on ? 'on' : 'off'}: ${why}`.slice(0, 900) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: GROUP_EMPLOYER_ID,
+        action: on ? 'finance.request_types.on' : 'finance.request_types.off',
+        entity: 'request_type_switch',
+        entityId: REQUEST_TYPE_SWITCH_ID,
+        summary: `Payment request types turned ${on ? 'on' : 'off'}: ${why}`.slice(0, 900),
+      });
       return next;
     });
   }
@@ -400,10 +432,23 @@ export class FinanceRequestService {
       /** Names for the company picker (the owner may create for any company). */
       companyNames: Object.fromEntries(creates.map((id) => [id, nameOf(id)])) as Record<Id, string>,
       submitters,
-      subjects: FIN_SUBJECTS.map((s) => ({ id: s, label: LABEL[s], head: finRequestHeadName({ subject: s, sector: s === 'operations' ? 'government' : null }), final: finApproverFor(s) === 'coo' ? 'COO or CEO' : 'Finance Director or CEO' })),
+      subjects: FIN_SUBJECTS.map((s) => ({
+        id: s,
+        label: LABEL[s],
+        head: finRequestHeadName({ subject: s, sector: s === 'operations' ? 'government' : null }),
+        final: finApproverFor(s) === 'coo' ? 'COO or CEO' : 'Finance Director or CEO',
+      })),
       typesOn,
       typesSwitch: { installed: sw !== null, on: typesOn, canSet: isActHead(user), history: (sw?.history ?? []).slice(-5) },
-      kinds: FIN_REQUEST_KINDS.filter((k) => typesOn || k.id === 'general').map((k) => ({ id: k.id, label: k.label, from: k.from, subjects: k.subjects, fields: k.fields, hint: k.hint, ceoOnly: finRequestCeoOnly({ kind: k.id }) })),
+      kinds: FIN_REQUEST_KINDS.filter((k) => typesOn || k.id === 'general').map((k) => ({
+        id: k.id,
+        label: k.label,
+        from: k.from,
+        subjects: k.subjects,
+        fields: k.fields,
+        hint: k.hint,
+        ceoOnly: finRequestCeoOnly({ kind: k.id }),
+      })),
       kindsRule: RULES.financeRequestKinds,
     };
   }
@@ -416,10 +461,15 @@ export class FinanceRequestService {
     // A request already made with a type keeps it when corrected, even if the switch was turned off meanwhile.
     if (def.id !== 'general' && !typesOn && def.id !== keepKind)
       throw new BadRequest('Request types are switched off until the ACT Director checks them against the Teams forms. Use Other payment.');
-    if (!def.subjects.includes(subject)) throw new BadRequest(`${def.label} is filed under ${def.subjects.map((x) => LABEL[x]).join(' or ')}.`);
-    const raw = (input.details && typeof input.details === 'object' && !Array.isArray(input.details) ? input.details : {}) as Record<string, unknown>;
+    if (!def.subjects.includes(subject))
+      throw new BadRequest(`${def.label} is filed under ${def.subjects.map((x) => LABEL[x]).join(' or ')}.`);
+    const raw = (input.details && typeof input.details === 'object' && !Array.isArray(input.details) ? input.details : {}) as Record<
+      string,
+      unknown
+    >;
     const details = def.fields.map((fd) => {
-      const v = typeof raw[fd.key] === 'string' ? (raw[fd.key] as string).trim() : typeof raw[fd.key] === 'number' ? String(raw[fd.key]) : '';
+      const v =
+        typeof raw[fd.key] === 'string' ? (raw[fd.key] as string).trim() : typeof raw[fd.key] === 'number' ? String(raw[fd.key]) : '';
       if (fd.type === 'month' && !/^\d{4}-(0[1-9]|1[0-2])$/.test(v)) throw new BadRequest(`${fd.label}: give the month as YYYY-MM.`);
       if (fd.type === 'date') isoDate(v, fd.label);
       if (fd.type === 'count' && !(/^\d{1,6}$/.test(v) && Number(v) > 0)) throw new BadRequest(`${fd.label}: give a whole number above 0.`);
@@ -438,8 +488,10 @@ export class FinanceRequestService {
     const subject = input.subject as FinSubject;
     if (!FIN_SUBJECTS.includes(subject)) throw new BadRequest(`Say what it is for: one of ${FIN_SUBJECTS.join(', ')}.`);
     const kind = this.kindFields(input, subject, typesOn, keepKind);
-    const sector: FinRequest['sector'] = subject === 'operations' ? (input.sector === 'government' || input.sector === 'private' ? input.sector : null) : null;
-    if (subject === 'operations' && !sector) throw new BadRequest('Operations: is it for government or private sites? (It decides which operations head approves.)');
+    const sector: FinRequest['sector'] =
+      subject === 'operations' ? (input.sector === 'government' || input.sector === 'private' ? input.sector : null) : null;
+    if (subject === 'operations' && !sector)
+      throw new BadRequest('Operations: is it for government or private sites? (It decides which operations head approves.)');
     const title = noSecrets(text(input.title, 'What the payment is', 3, 160), 'Title');
     const purpose = noSecrets(text(input.purpose, 'Why it is needed', 10, 1000), 'Purpose');
     const amount = typeof input.amount === 'number' ? input.amount : Number.NaN;
@@ -468,7 +520,8 @@ export class FinanceRequestService {
    * follows the same chain, and nobody acts twice on one request.
    */
   async setSubmitter(user: User, companyId: Id, input: { userId?: unknown; on?: unknown; reason?: unknown }) {
-    if (user.integration || !headFits(user, companyId)) throw new AccessDenied('view', '(only the company head names who submits payment requests)');
+    if (user.integration || !headFits(user, companyId))
+      throw new AccessDenied('view', '(only the company head names who submits payment requests)');
     if (typeof input.userId !== 'string' || !input.userId || input.userId.length > 120) throw new BadRequest('Choose the person.');
     if (typeof input.on !== 'boolean') throw new BadRequest('Say add or remove.');
     const why = requireReason(input.reason, input.on ? 'name them (what they will submit)' : 'remove them');
@@ -491,7 +544,13 @@ export class FinanceRequestService {
       }
       await tx.update('finStatus', f.id, { requestSubmitters: next });
       const name = list.find((x) => x.userId === personId)?.name ?? next.find((x) => x.userId === personId)?.name ?? personId;
-      await this.audit(tx, user, f, input.on ? 'finance.request.submitter_named' : 'finance.request.submitter_removed', `${name} ${input.on ? 'named to submit' : 'no longer submits'} payment requests: ${why}`);
+      await this.audit(
+        tx,
+        user,
+        f,
+        input.on ? 'finance.request.submitter_named' : 'finance.request.submitter_removed',
+        `${name} ${input.on ? 'named to submit' : 'no longer submits'} payment requests: ${why}`,
+      );
       return { companyId, list: next };
     });
   }
@@ -506,7 +565,15 @@ export class FinanceRequestService {
   }
 
   private async audit(tx: Store, user: User, f: FinStatus, action: string, summary: string) {
-    await tx.audit({ at: this.now(), actor: user.name, companyId: f.companyId, action, entity: 'fin_status', entityId: f.id, summary: summary.slice(0, 900) });
+    await tx.audit({
+      at: this.now(),
+      actor: user.name,
+      companyId: f.companyId,
+      action,
+      entity: 'fin_status',
+      entityId: f.id,
+      summary: summary.slice(0, 900),
+    });
   }
 
   /** The company head asks for a payment and says what it is for. */
@@ -515,7 +582,8 @@ export class FinanceRequestService {
       if (user.integration || (user.role !== 'company_manager' && !(await this.mayLoad(tx, user, companyId))))
         throw new AccessDenied('view', '(the company head, or a person the company head named, creates payment requests)');
       const f = await this.load(tx, user, companyId);
-      if (!creatorFits(user, f)) throw new AccessDenied('view', '(the company head, or a person the company head named, creates payment requests)');
+      if (!creatorFits(user, f))
+        throw new AccessDenied('view', '(the company head, or a person the company head named, creates payment requests)');
       const fields = this.fields(input, (await this.typesOn(tx))?.on === true);
       const list = f.requests ?? [];
       const r: FinRequest = {
@@ -528,7 +596,13 @@ export class FinanceRequestService {
         paymentId: null,
       };
       await tx.update('finStatus', f.id, { requests: [...list, r] });
-      await this.audit(tx, user, f, 'finance.request.created', `Payment request ${r.id} (${finRequestKindOf(r).label}; ${LABEL[r.subject]}${r.sector ? `, ${r.sector}` : ''}) ${r.title} RM${r.amount.toFixed(2)} to ${r.payee}.`);
+      await this.audit(
+        tx,
+        user,
+        f,
+        'finance.request.created',
+        `Payment request ${r.id} (${finRequestKindOf(r).label}; ${LABEL[r.subject]}${r.sector ? `, ${r.sector}` : ''}) ${r.title} RM${r.amount.toFixed(2)} to ${r.payee}.`,
+      );
       return r;
     });
   }
@@ -548,11 +622,19 @@ export class FinanceRequestService {
       }
       let next: FinRequest;
       if (action === 'head') {
-        next = { ...r, status: finRequestNeedsOd(r) ? 'od_review' : 'finance_verify', steps: [...r.steps, this.mk(user, 'head_approved', requireComment(input.comment))] };
+        next = {
+          ...r,
+          status: finRequestNeedsOd(r) ? 'od_review' : 'finance_verify',
+          steps: [...r.steps, this.mk(user, 'head_approved', requireComment(input.comment))],
+        };
       } else if (action === 'od') {
         next = { ...r, status: 'finance_verify', steps: [...r.steps, this.mk(user, 'od_approved', requireComment(input.comment))] };
       } else if (action === 'verify') {
-        next = { ...r, status: 'final_approval', steps: [...r.steps, this.mk(user, 'verified', requireComment(input.comment, 'confirm the calculation'))] };
+        next = {
+          ...r,
+          status: 'final_approval',
+          steps: [...r.steps, this.mk(user, 'verified', requireComment(input.comment, 'confirm the calculation'))],
+        };
       } else if (action === 'approve') {
         next = { ...r, status: 'approved', steps: [...r.steps, this.mk(user, 'approved', requireComment(input.comment))] };
       } else if (action === 'return') {
@@ -560,7 +642,17 @@ export class FinanceRequestService {
       } else if (action === 'resubmit') {
         // A correction keeps every document already attached (Arisha main's review, 2 Nov 2026); new ones are added.
         const added = Array.isArray(input.evidence) ? input.evidence.filter((e) => !r.evidence.includes(e as string)) : [];
-        const fields = this.fields({ kind: r.kind, ...r, details: Object.fromEntries((r.details ?? []).map((d) => [d.key, d.value])), ...input, evidence: [...r.evidence, ...added] }, (await this.typesOn(tx))?.on === true, r.kind ?? null);
+        const fields = this.fields(
+          {
+            kind: r.kind,
+            ...r,
+            details: Object.fromEntries((r.details ?? []).map((d) => [d.key, d.value])),
+            ...input,
+            evidence: [...r.evidence, ...added],
+          },
+          (await this.typesOn(tx))?.on === true,
+          r.kind ?? null,
+        );
         const changes = [
           r.title !== fields.title ? `title "${r.title}" to "${fields.title}"` : '',
           Math.abs(r.amount - fields.amount) >= 0.005 ? `amount RM${r.amount.toFixed(2)} to RM${fields.amount.toFixed(2)}` : '',
@@ -568,18 +660,44 @@ export class FinanceRequestService {
           r.dueOn !== fields.dueOn ? `needed by ${r.dueOn} to ${fields.dueOn}` : '',
           r.purpose !== fields.purpose ? 'purpose' : '',
           r.calc !== fields.calc ? 'calculation' : '',
-          r.subject !== fields.subject || r.sector !== fields.sector ? `for ${fields.subject}${fields.sector ? ` (${fields.sector})` : ''}` : '',
+          r.subject !== fields.subject || r.sector !== fields.sector
+            ? `for ${fields.subject}${fields.sector ? ` (${fields.sector})` : ''}`
+            : '',
           (r.kind ?? 'general') !== fields.kind ? `type to ${finRequestKindOf(fields).label}` : '',
-          JSON.stringify((r.details ?? []).map((d) => d.value)) !== JSON.stringify(fields.details.map((d) => d.value)) ? `details: ${fields.details.map((d) => `${d.label} ${d.value}`).join(', ')}` : '',
+          JSON.stringify((r.details ?? []).map((d) => d.value)) !== JSON.stringify(fields.details.map((d) => d.value))
+            ? `details: ${fields.details.map((d) => `${d.label} ${d.value}`).join(', ')}`
+            : '',
           added.length ? `documents added: ${fields.evidence.filter((e) => !r.evidence.includes(e)).join(', ')}` : '',
         ].filter(Boolean);
-        if (r.paymentId && Math.abs(fields.amount - r.amount) >= 0.005) throw new BadRequest('A payment is already prepared for this request; the amount cannot change. Cancel the payment first.');
-        next = { ...r, ...fields, status: firstStatus(fields.subject), steps: [...r.steps, this.mk(user, 'resubmitted', [typeof input.comment === 'string' ? input.comment.trim() : '', changes.length ? `Changed: ${changes.join('; ')}` : ''].filter(Boolean).join('. ').slice(0, 500))] };
+        if (r.paymentId && Math.abs(fields.amount - r.amount) >= 0.005)
+          throw new BadRequest('A payment is already prepared for this request; the amount cannot change. Cancel the payment first.');
+        next = {
+          ...r,
+          ...fields,
+          status: firstStatus(fields.subject),
+          steps: [
+            ...r.steps,
+            this.mk(
+              user,
+              'resubmitted',
+              [typeof input.comment === 'string' ? input.comment.trim() : '', changes.length ? `Changed: ${changes.join('; ')}` : '']
+                .filter(Boolean)
+                .join('. ')
+                .slice(0, 500),
+            ),
+          ],
+        };
       } else {
         next = { ...r, status: 'cancelled', steps: [...r.steps, this.mk(user, 'cancelled', requireReason(input.comment, 'cancel it'))] };
       }
       await tx.update('finStatus', f.id, { requests: list.map((x) => (x.id === r.id ? next : x)) });
-      await this.audit(tx, user, f, `finance.request.${action}`, `Payment request ${r.id} ${r.title} RM${next.amount.toFixed(2)}: ${action}${next.steps.length ? ` (${next.steps[next.steps.length - 1].comment})` : ''}.`);
+      await this.audit(
+        tx,
+        user,
+        f,
+        `finance.request.${action}`,
+        `Payment request ${r.id} ${r.title} RM${next.amount.toFixed(2)}: ${action}${next.steps.length ? ` (${next.steps[next.steps.length - 1].comment})` : ''}.`,
+      );
       return next;
     });
   }
@@ -603,8 +721,22 @@ export class FinanceRequestService {
         if (may.includes('resubmit')) back += 1;
       }
     const items: HomeItem[] = [];
-    if (next) items.push({ tone: 'warn', tag: 'Payment requests', title: `${next} payment request(s) waiting for you`, detail: 'Approve or check with a comment, or return', go: { view: 'payreq' } });
-    if (back) items.push({ tone: 'warn', tag: 'Payment requests', title: `${back} payment request(s) returned to you`, detail: 'Fix and resubmit; the whole chain checks it again', go: { view: 'payreq' } });
+    if (next)
+      items.push({
+        tone: 'warn',
+        tag: 'Payment requests',
+        title: `${next} payment request(s) waiting for you`,
+        detail: 'Approve or check with a comment, or return',
+        go: { view: 'payreq' },
+      });
+    if (back)
+      items.push({
+        tone: 'warn',
+        tag: 'Payment requests',
+        title: `${back} payment request(s) returned to you`,
+        detail: 'Fix and resubmit; the whole chain checks it again',
+        go: { view: 'payreq' },
+      });
     return items;
   }
 }

@@ -42,8 +42,13 @@ describe('Part R arms policy records (PostgreSQL)', () => {
   it('arms and company walls, HR and stores views, append-only history and no delete', async () => {
     const as = <T>(uid: string, fn: (svc: any, u: any) => Promise<T>) => db.asUser(uid, fn as never, () => NOW) as Promise<T>;
     const pol = (uid: string, op: string, i: Record<string, unknown>) => as(uid, (svc, u) => svc.armsPolicyAct(u, op, i)) as Promise<any>;
-    const list = async (uid: string) => (await as(uid, (svc) => svc.store.list('armsPolicyRecs', {}))) as { kind: string; companyId: string | null }[];
-    const firearm = (await admin(`SELECT id FROM prima.firearms WHERE data->>'companyId'='co-sasa' AND data->>'status'='IN_VAULT' AND coalesce(data->>'ownership','OPERATIONAL')<>'TRADE' ORDER BY id LIMIT 1`)).rows[0].id as string;
+    const list = async (uid: string) =>
+      (await as(uid, (svc) => svc.store.list('armsPolicyRecs', {}))) as { kind: string; companyId: string | null }[];
+    const firearm = (
+      await admin(
+        `SELECT id FROM prima.firearms WHERE data->>'companyId'='co-sasa' AND data->>'status'='IN_VAULT' AND coalesce(data->>'ownership','OPERATIONAL')<>'TRADE' ORDER BY id LIMIT 1`,
+      )
+    ).rows[0].id as string;
     const dmg = await pol('u-cm-sasa', 'damageReport', { firearmId: firearm, what: 'Cracked grip (test)' });
     assert.equal(dmg.kind, 'damage');
     assert.equal((await admin(`SELECT data->>'status' AS s FROM prima.firearms WHERE id=$1`, [firearm])).rows[0].s, 'DAMAGED');
@@ -62,15 +67,45 @@ describe('Part R arms policy records (PostgreSQL)', () => {
     assert.ok(st.length >= 1 && st.every((r) => r.kind.startsWith('jacket')));
 
     // Nobody writes a record for a company outside their wall.
-    const fake = { id: 'arpol-fake', kind: 'damage', ref: 'X-1', status: 'open', at: NOW, byId: 'u-cm-sasa', by: 'x', version: 1, companyId: 'co-arsh', d: {}, history: [] };
-    await assert.rejects(as('u-cm-sasa', (svc) => svc.store.insert('armsPolicyRecs', fake)), /row-level security|permission denied/);
-    await assert.rejects(as('u-fd', (svc) => svc.store.insert('armsPolicyRecs', { ...fake, companyId: 'co-sasa' })), /row-level security|permission denied/);
+    const fake = {
+      id: 'arpol-fake',
+      kind: 'damage',
+      ref: 'X-1',
+      status: 'open',
+      at: NOW,
+      byId: 'u-cm-sasa',
+      by: 'x',
+      version: 1,
+      companyId: 'co-arsh',
+      d: {},
+      history: [],
+    };
+    await assert.rejects(
+      as('u-cm-sasa', (svc) => svc.store.insert('armsPolicyRecs', fake)),
+      /row-level security|permission denied/,
+    );
+    await assert.rejects(
+      as('u-fd', (svc) => svc.store.insert('armsPolicyRecs', { ...fake, companyId: 'co-sasa' })),
+      /row-level security|permission denied/,
+    );
 
     // History only grows, identity never changes, nothing is deleted (even by the owner role).
-    await assert.rejects(admin(`UPDATE prima.arms_policy_recs SET data = jsonb_set(data,'{history}','[]'::jsonb) WHERE id=$1`, [dmg.id]), /append-only/);
-    await assert.rejects(admin(`UPDATE prima.arms_policy_recs SET data = jsonb_set(data,'{companyId}','"co-arsh"'::jsonb) WHERE id=$1`, [dmg.id]), /immutable/);
+    await assert.rejects(
+      admin(`UPDATE prima.arms_policy_recs SET data = jsonb_set(data,'{history}','[]'::jsonb) WHERE id=$1`, [dmg.id]),
+      /append-only/,
+    );
+    await assert.rejects(
+      admin(`UPDATE prima.arms_policy_recs SET data = jsonb_set(data,'{companyId}','"co-arsh"'::jsonb) WHERE id=$1`, [dmg.id]),
+      /immutable/,
+    );
     await assert.rejects(admin(`DELETE FROM prima.arms_policy_recs WHERE id=$1`, [dmg.id]), /never deleted/);
-    const grants = (await admin(`SELECT privilege_type FROM information_schema.role_table_grants WHERE table_schema='prima' AND table_name='arms_policy_recs' AND grantee='prima_app'`)).rows.map((r) => r.privilege_type).sort();
+    const grants = (
+      await admin(
+        `SELECT privilege_type FROM information_schema.role_table_grants WHERE table_schema='prima' AND table_name='arms_policy_recs' AND grantee='prima_app'`,
+      )
+    ).rows
+      .map((r) => r.privilege_type)
+      .sort();
     assert.deepEqual(grants, ['INSERT', 'SELECT', 'UPDATE']);
   });
 });

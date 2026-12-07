@@ -1,59 +1,3 @@
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export * from './types';
 export * from './time';
 export * from './rules';
@@ -119,6 +63,7 @@ export * from './hr-leave';
 export * from './hr-joining';
 export * from './hr-osh';
 export * from './hr-payroll-checks';
+export * from './minimum-wage';
 export * from './hr-legal';
 export * from './hr-languages';
 export * from './hr-guide-cards';
@@ -145,7 +90,6 @@ export * from './it-cleanup-types';
 export * from './it-cleanup-guards';
 export * from './it-cleanup';
 export * from './it-cleanup-hash';
-
 
 export * from './it-workflow-metrics-types';
 export * from './it-workflow-metrics';

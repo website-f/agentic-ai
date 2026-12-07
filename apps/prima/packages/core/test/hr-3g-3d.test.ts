@@ -1,6 +1,20 @@
 // HR slices 3G (guard records from JA) and 3D (payroll checks), Fauzan 2 Nov 2026. Synthetic data only.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, BadRequest, MemoryStore, PrimaService, dataWalls, generateDataset, jaGuardParse, maskIdNumber, minimumWageFor, minimumWageShort, myt, overtimePay, RULES } from '../src';
+import {
+  AccessDenied,
+  BadRequest,
+  MemoryStore,
+  PrimaService,
+  dataWalls,
+  generateDataset,
+  jaGuardParse,
+  maskIdNumber,
+  minimumWageFor,
+  minimumWageShort,
+  myt,
+  overtimePay,
+  RULES,
+} from '../src';
 
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '09:00');
@@ -53,15 +67,18 @@ describe('Slice 3G: guards keyed once in JA', () => {
     const { svc, store } = fresh();
     const feed = await svc.user('u-ja-sync');
     const sasa = (await store.list('companies', {})).find((c) => c.id === 'co-sasa')!;
-    const r = await svc.jaIngest(feed, 'guard', [guard(sasa.code), guard(sasa.code, { externalId: 'G-T-2', staffNo: 'JA-T-2', nationality: 'US' })]);
+    const r = await svc.jaIngest(feed, 'guard', [
+      guard(sasa.code),
+      guard(sasa.code, { externalId: 'G-T-2', staffNo: 'JA-T-2', nationality: 'US' }),
+    ]);
     expect(r.accepted).toBe(1);
     expect(r.rejected[0].reason).toMatch(/Nationality/);
     const rec = await store.get('jaRecords', 'ja:guard:co-sasa:G-T-1');
     const pid = rec!.guard!.personId!;
     const p = await store.get('people', pid);
     expect(p).toMatchObject({ companyId: 'co-sasa', staffNo: 'JA-T-0001', role: 'guard', idMasked: '********1234', basicPay: 1800 });
-    expect((await store.get('staffIds', pid))).toMatchObject({ idFull: '900101-10-1234', guard: true });
-    expect((await store.get('staffAccounts', pid))).toMatchObject({ accountFull: '1122334455', guard: true });
+    expect(await store.get('staffIds', pid)).toMatchObject({ idFull: '900101-10-1234', guard: true });
+    expect(await store.get('staffAccounts', pid)).toMatchObject({ accountFull: '1122334455', guard: true });
     const papers = async () => (await store.list('credentials', { personId: pid })).map((c) => c.type).sort();
     expect(await papers()).toEqual(['CSG_TRAINING', 'KDN_GUARD_CARD', 'KDN_VETTING']);
     // A newer delivery updates the person; papers are not doubled.
@@ -100,7 +117,10 @@ describe('Slice 3G: guards keyed once in JA', () => {
     const acctBefore = JSON.stringify(await store.get('staffAccounts', office.id));
     const credsBefore = (await store.list('credentials', { personId: office.id })).length;
     const sasa = (await store.list('companies', {})).find((c) => c.id === 'co-sasa')!;
-    const r = await svc.jaIngest(feed, 'guard', [guard(sasa.code, { staffNo: office.staffNo, externalId: 'G-COLLIDE' }), guard(sasa.code, { externalId: 'G-OK', staffNo: 'JA-T-OK' })]);
+    const r = await svc.jaIngest(feed, 'guard', [
+      guard(sasa.code, { staffNo: office.staffNo, externalId: 'G-COLLIDE' }),
+      guard(sasa.code, { externalId: 'G-OK', staffNo: 'JA-T-OK' }),
+    ]);
     expect(r.accepted).toBe(1);
     expect(r.rejected).toEqual([{ externalId: 'G-COLLIDE', reason: expect.stringMatching(/office staff/) }]);
     expect(JSON.stringify(await store.get('people', office.id))).toBe(before);
@@ -109,7 +129,9 @@ describe('Slice 3G: guards keyed once in JA', () => {
     expect((await store.list('credentials', { personId: office.id })).length).toBe(credsBefore);
     expect(await store.get('jaRecords', 'ja:guard:co-sasa:G-COLLIDE')).toBeFalsy();
     // A newer copy of the same refused row is still refused.
-    const again = await svc.jaIngest(feed, 'guard', [guard(sasa.code, { staffNo: office.staffNo, externalId: 'G-COLLIDE', updatedAt: '2026-10-26T12:00:00+08:00' })]);
+    const again = await svc.jaIngest(feed, 'guard', [
+      guard(sasa.code, { staffNo: office.staffNo, externalId: 'G-COLLIDE', updatedAt: '2026-10-26T12:00:00+08:00' }),
+    ]);
     expect(again.accepted).toBe(0);
     expect((await store.get('people', office.id))!.role).toBe('office');
   });
@@ -186,7 +208,9 @@ describe('Slice 3D: minimum wage, overtime, statutory files', () => {
     const prev = await svc.overtimePreview(hr, { personId: staff.id, hours: 2, kind: 'normal' });
     expect(prev.eligible).toBe(true);
     expect(prev.rate).toBe(2);
-    await expect(svc.overtimePreview(await svc.user('u-fd'), { personId: staff.id, hours: 2, kind: 'normal' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.overtimePreview(await svc.user('u-fd'), { personId: staff.id, hours: 2, kind: 'normal' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
   });
 
   it('puts the full IC on HR’s EPF and SOCSO files and a masked one on Finance’s', async () => {
@@ -224,12 +248,22 @@ describe('HR legal points for the directors only (review, 2 Nov 2026)', () => {
     const { svc, store } = fresh();
     const cos = await svc.user('u-cos');
     await expect(svc.updateHrLegalCheck(cos, 'face-data', { status: 'in_review', directorId: null, note: ' ' })).rejects.toThrow(/comment/);
-    await expect(svc.updateHrLegalCheck(cos, 'face-data', { status: 'resolved', directorId: null, note: 'done' })).rejects.toThrow(/evidence/);
-    await expect(svc.updateHrLegalCheck(cos, 'face-data', { status: 'in_review', directorId: 'u-pwvsb-hr', note: 'x' })).rejects.toThrow(/HR Director or the CEO/);
+    await expect(svc.updateHrLegalCheck(cos, 'face-data', { status: 'resolved', directorId: null, note: 'done' })).rejects.toThrow(
+      /evidence/,
+    );
+    await expect(svc.updateHrLegalCheck(cos, 'face-data', { status: 'in_review', directorId: 'u-pwvsb-hr', note: 'x' })).rejects.toThrow(
+      /HR Director or the CEO/,
+    );
     await expect(svc.updateHrLegalCheck(cos, 'nope', { status: 'in_review', directorId: null, note: 'x' })).rejects.toThrow();
-    await expect(svc.updateHrLegalCheck(await svc.user('u-pwvsb-hr'), 'face-data', { status: 'in_review', directorId: null, note: 'x' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.updateHrLegalCheck(await svc.user('u-pwvsb-hr'), 'face-data', { status: 'in_review', directorId: null, note: 'x' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await svc.updateHrLegalCheck(cos, 'face-data', { status: 'in_review', directorId: 'u-cos', note: 'Checking with counsel' });
-    const row = await svc.updateHrLegalCheck(await svc.user('u-fauzan'), 'face-data', { status: 'resolved', directorId: null, note: 'Notice issued by memo, kept in the HR file' });
+    const row = await svc.updateHrLegalCheck(await svc.user('u-fauzan'), 'face-data', {
+      status: 'resolved',
+      directorId: null,
+      note: 'Notice issued by memo, kept in the HR file',
+    });
     expect(row.director?.id).toBe('u-cos');
     expect(row.history.map((h) => h.status)).toEqual(['resolved', 'in_review']);
     const audit = (await store.list('audit', {})).filter((a) => a.action === 'hr.legal_point');

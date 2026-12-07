@@ -11,7 +11,23 @@ import { Db } from './db';
 const ID = /^[A-Za-z0-9_.:-]{1,160}$/;
 const MONTH = /^\d{4}-\d{2}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const STATUSES = new Set(['WORK_D', 'WORK_N', 'OFF_REST', 'OFF_ADD', 'AL', 'MC', 'HOSP', 'PH', 'UPL', 'ABS', 'RELIEF_D', 'RELIEF_N', 'TRF', 'END', 'PENDING']);
+const STATUSES = new Set([
+  'WORK_D',
+  'WORK_N',
+  'OFF_REST',
+  'OFF_ADD',
+  'AL',
+  'MC',
+  'HOSP',
+  'PH',
+  'UPL',
+  'ABS',
+  'RELIEF_D',
+  'RELIEF_N',
+  'TRF',
+  'END',
+  'PENDING',
+]);
 
 function id(v: unknown, name: string): string {
   if (typeof v !== 'string' || !ID.test(v)) throw new BadRequestException(`${name} is not valid`);
@@ -31,7 +47,8 @@ function status(v: unknown): RosterStatus {
   return v as RosterStatus;
 }
 function time(v: unknown, name: string): string {
-  if (typeof v !== 'string' || v.length > 40 || Number.isNaN(Date.parse(v))) throw new BadRequestException(`${name} must be a date and time`);
+  if (typeof v !== 'string' || v.length > 40 || Number.isNaN(Date.parse(v)))
+    throw new BadRequestException(`${name} must be a date and time`);
   return v;
 }
 function optTime(v: unknown, name: string): string | null {
@@ -68,7 +85,12 @@ export class RosterController {
   }
 
   @Put('roster/sites/:siteId/months/:month')
-  draft(@UserId() uid: string, @Param('siteId') siteId: string, @Param('month') m: string, @Body() b: { days?: unknown; changeReason?: unknown }) {
+  draft(
+    @UserId() uid: string,
+    @Param('siteId') siteId: string,
+    @Param('month') m: string,
+    @Body() b: { days?: unknown; changeReason?: unknown },
+  ) {
     if (!Array.isArray(b.days) || b.days.length > 3000) throw new BadRequestException('days must be a list (at most 3000 lines)');
     const days = b.days.map((x, i) => {
       const d = obj(x, `days[${i}]`);
@@ -80,16 +102,24 @@ export class RosterController {
         planned: status(d.planned),
         plannedStart: optTime(d.plannedStart, `days[${i}].plannedStart`),
         plannedEnd: optTime(d.plannedEnd, `days[${i}].plannedEnd`),
-        shiftCode: d.shiftCode == null || d.shiftCode === '' ? null : typeof d.shiftCode === 'string' && /^[A-Z][A-Z0-9]{0,3}$/.test(d.shiftCode) ? d.shiftCode : bad(`days[${i}].shiftCode must be a shift code`),
+        shiftCode:
+          d.shiftCode == null || d.shiftCode === ''
+            ? null
+            : typeof d.shiftCode === 'string' && /^[A-Z][A-Z0-9]{0,3}$/.test(d.shiftCode)
+              ? d.shiftCode
+              : bad(`days[${i}].shiftCode must be a shift code`),
       };
     });
-    return this.db.asUser(uid, (svc, u) => svc.saveRosterDraft(u, id(siteId, 'siteId'), month(m), { days, changeReason: text(b.changeReason, 'changeReason') }));
+    return this.db.asUser(uid, (svc, u) =>
+      svc.saveRosterDraft(u, id(siteId, 'siteId'), month(m), { days, changeReason: text(b.changeReason, 'changeReason') }),
+    );
   }
 
   @Post('roster/versions/:id/step')
   step(@UserId() uid: string, @Param('id') vid: string, @Body() b: { action?: unknown; reason?: unknown }) {
     const action = b.action;
-    if (action !== 'submit' && action !== 'verify' && action !== 'publish' && action !== 'return') throw new BadRequestException('action must be submit, verify, publish or return');
+    if (action !== 'submit' && action !== 'verify' && action !== 'publish' && action !== 'return')
+      throw new BadRequestException('action must be submit, verify, publish or return');
     return this.db.asUser(uid, (svc, u) => svc.rosterStep(u, id(vid, 'id'), action, text(b.reason, 'reason')));
   }
 
@@ -100,7 +130,13 @@ export class RosterController {
 
   @Post('roster/days/:id/correction')
   correction(@UserId() uid: string, @Param('id') did: string, @Body() b: { to?: unknown; evidence?: unknown; reason?: unknown }) {
-    return this.db.asUser(uid, (svc, u) => svc.proposeRosterCorrection(u, id(did, 'id'), { to: status(b.to), evidence: text(b.evidence, 'evidence', 200), reason: text(b.reason, 'reason') }));
+    return this.db.asUser(uid, (svc, u) =>
+      svc.proposeRosterCorrection(u, id(did, 'id'), {
+        to: status(b.to),
+        evidence: text(b.evidence, 'evidence', 200),
+        reason: text(b.reason, 'reason'),
+      }),
+    );
   }
 
   @Post('roster/days/:id/correction/decide')
@@ -120,7 +156,14 @@ export class RosterController {
     const minutes = b.interruptedMinutes == null ? 0 : Number(b.interruptedMinutes);
     if (!Number.isInteger(minutes) || minutes < 0 || minutes > 720) throw new BadRequestException('interruptedMinutes is not valid');
     return this.db.asUser(uid, (svc, u) =>
-      svc.recordRosterBreak(u, id(did, 'id'), { slot: text(b.slot, 'slot', 10), start: time(b.start, 'start'), end: time(b.end, 'end'), relieved: b.relieved === true, interruptedMinutes: minutes, confirm: b.confirm === true }),
+      svc.recordRosterBreak(u, id(did, 'id'), {
+        slot: text(b.slot, 'slot', 10),
+        start: time(b.start, 'start'),
+        end: time(b.end, 'end'),
+        relieved: b.relieved === true,
+        interruptedMinutes: minutes,
+        confirm: b.confirm === true,
+      }),
     );
   }
 
@@ -131,9 +174,24 @@ export class RosterController {
 
   @Post('roster/sites/:siteId/evidence')
   evidence(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
-    const personIds = b.personIds == null ? [] : Array.isArray(b.personIds) && b.personIds.length <= 200 ? b.personIds.map((p, i) => id(p, `personIds[${i}]`)) : (() => { throw new BadRequestException('personIds is not valid'); })();
+    const personIds =
+      b.personIds == null
+        ? []
+        : Array.isArray(b.personIds) && b.personIds.length <= 200
+          ? b.personIds.map((p, i) => id(p, `personIds[${i}]`))
+          : (() => {
+              throw new BadRequestException('personIds is not valid');
+            })();
     return this.db.asUser(uid, (svc, u) =>
-      svc.recordRosterEvidence(u, id(siteId, 'siteId'), { rule: text(b.rule, 'rule', 40) as never, kind: text(b.kind, 'kind', 40) as never, documentRef: text(b.documentRef, 'documentRef', 200), personIds, from: text(b.from, 'from', 10), to: text(b.to, 'to', 10), conditions: text(b.conditions, 'conditions') }),
+      svc.recordRosterEvidence(u, id(siteId, 'siteId'), {
+        rule: text(b.rule, 'rule', 40) as never,
+        kind: text(b.kind, 'kind', 40) as never,
+        documentRef: text(b.documentRef, 'documentRef', 200),
+        personIds,
+        from: text(b.from, 'from', 10),
+        to: text(b.to, 'to', 10),
+        conditions: text(b.conditions, 'conditions'),
+      }),
     );
   }
 
@@ -145,15 +203,23 @@ export class RosterController {
   }
 
   @Post('roster/sites/:siteId/months/:month/proposal')
-  proposal(@UserId() uid: string, @Param('siteId') siteId: string, @Param('month') m: string, @Body() b: { pattern?: unknown; personIds?: unknown; teams?: unknown; teamOf?: unknown; restDayOf?: unknown }) {
+  proposal(
+    @UserId() uid: string,
+    @Param('siteId') siteId: string,
+    @Param('month') m: string,
+    @Body() b: { pattern?: unknown; personIds?: unknown; teams?: unknown; teamOf?: unknown; restDayOf?: unknown },
+  ) {
     const pattern = b.pattern;
-    if (pattern !== '5on2off' && pattern !== '6on1off' && pattern !== '4on2off') throw new BadRequestException('pattern must be 5on2off, 6on1off or 4on2off');
+    if (pattern !== '5on2off' && pattern !== '6on1off' && pattern !== '4on2off')
+      throw new BadRequestException('pattern must be 5on2off, 6on1off or 4on2off');
     if (!Array.isArray(b.personIds) || b.personIds.length > 200) throw new BadRequestException('personIds must be a list (at most 200)');
     const personIds = b.personIds.map((p, i) => id(p, `personIds[${i}]`));
-    if (b.teams != null && b.teams !== 'fixed' && b.teams !== 'swap_weekly') throw new BadRequestException('teams must be fixed or swap_weekly');
+    if (b.teams != null && b.teams !== 'fixed' && b.teams !== 'swap_weekly')
+      throw new BadRequestException('teams must be fixed or swap_weekly');
     const pairs = (v: unknown, name: string, ok: (x: unknown) => boolean) => {
       if (v == null) return {};
-      if (typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 200) throw new BadRequestException(`${name} must be a map of guards (at most 200)`);
+      if (typeof v !== 'object' || Array.isArray(v) || Object.keys(v).length > 200)
+        throw new BadRequestException(`${name} must be a map of guards (at most 200)`);
       const out: Record<string, unknown> = {};
       for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
         if (!ok(x)) throw new BadRequestException(`${name} has a value that is not allowed`);
@@ -162,9 +228,14 @@ export class RosterController {
       return out;
     };
     const teamOf = pairs(b.teamOf, 'teamOf', (x) => typeof x === 'string' && /^[A-Z][A-Z0-9]{0,3}$/.test(x)) as Record<string, string>;
-    const restDayOf = pairs(b.restDayOf, 'restDayOf', (x) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 6) as Record<string, number>;
+    const restDayOf = pairs(b.restDayOf, 'restDayOf', (x) => Number.isInteger(x) && (x as number) >= 0 && (x as number) <= 6) as Record<
+      string,
+      number
+    >;
     const teams = (b.teams ?? 'fixed') as 'fixed' | 'swap_weekly';
-    return this.db.asUser(uid, (svc, u) => svc.proposeRosterMonth(u, id(siteId, 'siteId'), month(m), { pattern, personIds, teams, teamOf, restDayOf }));
+    return this.db.asUser(uid, (svc, u) =>
+      svc.proposeRosterMonth(u, id(siteId, 'siteId'), month(m), { pattern, personIds, teams, teamOf, restDayOf }),
+    );
   }
 
   @Post('roster/sites/:siteId/allowances')
@@ -184,7 +255,13 @@ export class RosterController {
   proposeLumpSum(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
     const language = b.language === 'en' || b.language === 'ne' || b.language === 'other' ? b.language : 'ms';
     return this.db.asUser(uid, (svc, u) =>
-      svc.proposeLumpSum(u, id(siteId, 'siteId'), { personId: id(b.personId, 'personId'), target: Number(b.target), from: month(b.from), to: b.to == null || b.to === '' ? null : month(b.to), language }),
+      svc.proposeLumpSum(u, id(siteId, 'siteId'), {
+        personId: id(b.personId, 'personId'),
+        target: Number(b.target),
+        from: month(b.from),
+        to: b.to == null || b.to === '' ? null : month(b.to),
+        language,
+      }),
     );
   }
 
@@ -209,7 +286,8 @@ export class RosterController {
   @Post('me/lump-sums/:id')
   myLumpSum(@UserId() uid: string, @Param('id') lid: string, @Body() b: { decision?: unknown }) {
     const decision = b.decision;
-    if (decision !== 'sign' && decision !== 'refuse' && decision !== 'withdraw') throw new BadRequestException('decision must be sign, refuse or withdraw');
+    if (decision !== 'sign' && decision !== 'refuse' && decision !== 'withdraw')
+      throw new BadRequestException('decision must be sign, refuse or withdraw');
     return this.db.asUser(uid, (svc, u) => svc.decideMyLumpSum(u, id(lid, 'id'), decision));
   }
 }

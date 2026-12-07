@@ -3,8 +3,30 @@ import { MemoryStore, PrimaService, addDays, generateDataset, myt, type StaffClo
 
 // A10 (Fitri package, Fauzan 11 Nov 2026): time slip follow-ups. Synthetic mock data only.
 const TODAY = '2026-10-26'; // a Monday
-const shot = (day: string, t: string) => ({ image: '', sha256: '', capturedAt: myt(day, t), receivedAt: myt(day, t), lat: null, lng: null, accuracyM: null, distanceM: null, face: null, source: 'login' as const });
-const clock = (userId: string, day: string, from: string, to: string): StaffClock => ({ id: `sc-a10-${userId}-${day}-${from}`, userId, userName: userId, companyId: null, in: shot(day, from), out: shot(day, to), flags: [], lastPingAt: null, pings: 0, mode: 'login' });
+const shot = (day: string, t: string) => ({
+  image: '',
+  sha256: '',
+  capturedAt: myt(day, t),
+  receivedAt: myt(day, t),
+  lat: null,
+  lng: null,
+  accuracyM: null,
+  distanceM: null,
+  face: null,
+  source: 'login' as const,
+});
+const clock = (userId: string, day: string, from: string, to: string): StaffClock => ({
+  id: `sc-a10-${userId}-${day}-${from}`,
+  userId,
+  userName: userId,
+  companyId: null,
+  in: shot(day, from),
+  out: shot(day, to),
+  flags: [],
+  lastPingAt: null,
+  pings: 0,
+  mode: 'login',
+});
 
 describe('A10: time slip follow-ups', () => {
   it('does not show approved slip time as a long break on the staff clock board', async () => {

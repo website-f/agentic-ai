@@ -104,13 +104,17 @@ describe('Prepayments and accruals', () => {
       months: 12,
     })) as { id: string };
     let row = (await store.get('finStatus', `fin-${C}`))!;
-    expect(finCloseCheck(row, null, '2026-10', myt('2026-11-03', '10:00')).exceptions.some((e) => /Fire insurance/.test(e.text))).toBe(true);
+    expect(finCloseCheck(row, null, '2026-10', myt('2026-11-03', '10:00')).exceptions.some((e) => /Fire insurance/.test(e.text))).toBe(
+      true,
+    );
     expect((await svc.financeControls.home(de)).some((t) => /prepayment or accrual month\(s\) to post/.test(t.title))).toBe(true);
     await expect(svc.financeControls.scheduleAction(de, C, 'post', { scheduleId: s.id, period: '2027-12', jv: 'JV-1' })).rejects.toThrow();
     // A journal is not money: the person who posts it records it, no second check.
     await svc.financeControls.scheduleAction(de, C, 'post', { scheduleId: s.id, period: '2026-10', jv: 'JV-00123' });
     row = (await store.get('finStatus', `fin-${C}`))!;
-    expect(finCloseCheck(row, null, '2026-10', myt('2026-11-03', '10:00')).exceptions.some((e) => /Fire insurance/.test(e.text))).toBe(false);
+    expect(finCloseCheck(row, null, '2026-10', myt('2026-11-03', '10:00')).exceptions.some((e) => /Fire insurance/.test(e.text))).toBe(
+      false,
+    );
     await expect(svc.financeControls.scheduleAction(de, C, 'stop', { scheduleId: s.id, comment: 'Policy cancelled' })).rejects.toThrow();
     await svc.financeControls.scheduleAction(lead, C, 'stop', { scheduleId: s.id, comment: 'Policy cancelled from November' });
   });
@@ -162,7 +166,13 @@ describe('Fixed assets and capital allowances', () => {
       svc.financeControls.assetAction(de, C, 'add', { name: 'Car', sqlCode: 'MV-01', cls: 'motor_car', cost: 1, acquiredOn: '2026-02-01' }),
     ).rejects.toThrow(/already/);
     await expect(
-      svc.financeControls.assetAction(de, C, 'add', { name: 'Radio', sqlCode: 'SV-01', cls: 'small_value', cost: 2500, acquiredOn: '2026-02-01' }),
+      svc.financeControls.assetAction(de, C, 'add', {
+        name: 'Radio',
+        sqlCode: 'SV-01',
+        cls: 'small_value',
+        cost: 2500,
+        acquiredOn: '2026-02-01',
+      }),
     ).rejects.toThrow();
     await expect(svc.financeControls.assetAction(de, C, 'agree', { year: 2026, sqlCost: 90000 })).rejects.toThrow();
     await expect(svc.financeControls.assetAction(dep, C, 'agree', { year: 2026, sqlCost: 95000 })).rejects.toThrow(/difference/);

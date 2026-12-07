@@ -9,10 +9,21 @@ const G = GOV_OPS_COMPANY_ID;
 const KBK_SITE = 'st-arsh-001';
 const GUARD_SITE = 'st-sasa-011';
 let n = 0;
-const doc = () => [{ kind: 'document' as const, name: `synthetic-${++n}.png`, data: `data:image/png;base64,${Buffer.from(`synthetic photo ${n} `.repeat(30)).toString('base64')}` }];
+const doc = () => [
+  {
+    kind: 'document' as const,
+    name: `synthetic-${++n}.png`,
+    data: `data:image/png;base64,${Buffer.from(`synthetic photo ${n} `.repeat(30)).toString('base64')}`,
+  },
+];
 const sig = (k: number) => `data:image/png;base64,${Buffer.from(`synthetic signature ${k} `.repeat(40)).toString('base64')}`;
 /** Part U6: prepared by one storekeeper, checked by a second (PIC), then ready for delivery. */
-const readyToSend = async (ss: { act: (u: never, op: string, i: Record<string, unknown>) => Promise<unknown> }, a: unknown, b: unknown, id: string) => {
+const readyToSend = async (
+  ss: { act: (u: never, op: string, i: Record<string, unknown>) => Promise<unknown> },
+  a: unknown,
+  b: unknown,
+  id: string,
+) => {
   await ss.act(a as never, 'stage', { id, stage: 'prepared' });
   await ss.act(b as never, 'stage', { id, stage: 'pic' });
   await ss.act(a as never, 'stage', { id, stage: 'ready' });
@@ -56,18 +67,37 @@ async function setup() {
     cm: await svc.user('u-cm-inas'),
   };
 }
-type V = { id: string; status: string; ref: string; lines: { n: number; issued: { refId: string } | null; purRequestId: string | null; confirmedQty: number | null; changes: unknown[] }[] };
+type V = {
+  id: string;
+  status: string;
+  ref: string;
+  lines: { n: number; issued: { refId: string } | null; purRequestId: string | null; confirmedQty: number | null; changes: unknown[] }[];
+};
 
 describe('Part T: site supplies request', () => {
   it('KBK: request, OGM confirms with a change, stock check, issue as a delivery that takes store stock, short receipt flags', async () => {
     const { svc, store, ss, cleaner, om, ogm, sk, proc } = await setup();
-    const r = (await ss.act(om, 'request', { siteId: KBK_SITE, startedByName: 'Synthetic supervisor', alsoSentBy: 'sharepoint', alsoSentRef: 'SP-12', lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 5, purpose: 'Monthly refill', area: 'Blok A' }] })) as V;
+    const r = (await ss.act(om, 'request', {
+      siteId: KBK_SITE,
+      startedByName: 'Synthetic supervisor',
+      alsoSentBy: 'sharepoint',
+      alsoSentRef: 'SP-12',
+      lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 5, purpose: 'Monthly refill', area: 'Blok A' }],
+    })) as V;
     expect(r.ref).toMatch(/^KBK-20261116-001$/);
     expect(r.status).toBe('kelulusan');
     // The duplicate is shown, not added.
-    await expect(ss.act(om, 'request', { siteId: KBK_SITE, startedByName: 'x', lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 1 }] })).rejects.toThrow(/already on open request KBK-20261116-001/);
+    await expect(
+      ss.act(om, 'request', {
+        siteId: KBK_SITE,
+        startedByName: 'x',
+        lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 1 }],
+      }),
+    ).rejects.toThrow(/already on open request KBK-20261116-001/);
     // A KBK line names the site supply it refills.
-    await expect(ss.act(om, 'request', { siteId: KBK_SITE, startedByName: 'x', lines: [{ stockItemId: cleaner.id, qty: 1 }] })).rejects.toThrow(/site supply or equipment/);
+    await expect(
+      ss.act(om, 'request', { siteId: KBK_SITE, startedByName: 'x', lines: [{ stockItemId: cleaner.id, qty: 1 }] }),
+    ).rejects.toThrow(/site supply or equipment/);
     // The storekeeper cannot confirm; the OGM confirms and the change is kept with the old figure.
     await expect(ss.act(sk, 'confirm', { id: r.id })).rejects.toThrow(/OGM/);
     await expect(ss.act(ogm, 'confirm', { id: r.id, changes: [{ n: 1, qty: 4 }] })).rejects.toThrow(/say why/);
@@ -82,13 +112,26 @@ describe('Part T: site supplies request', () => {
     expect(done.status).toBe('tindakan');
     expect((await store.get('stockItems', cleaner.id))!.onHand).toBe(6);
     const del = (await store.get('cleaningStock', done.lines[0].issued!.refId))!;
-    expect(del).toMatchObject({ kind: 'delivery', requestId: r.id, supplies: [{ supplyId: 'floor-cleaner', sent: 4, stockItemId: cleaner.id, area: 'Blok A' }] });
+    expect(del).toMatchObject({
+      kind: 'delivery',
+      requestId: r.id,
+      supplies: [{ supplyId: 'floor-cleaner', sent: 4, stockItemId: cleaner.id, area: 'Blok A' }],
+    });
     // Not closed until the supervisor's count is in; then a short count shows as a short delivery.
     await expect(ss.act(om, 'close', { id: r.id })).rejects.toThrow(/not delivered and confirmed/);
-    await svc.cleaning.receiveDelivery(om, KBK_SITE, del.id, { supplies: [{ supplyId: 'floor-cleaner', qty: 3 }], note: '', proof: { image: doc()[0].data, takenAt: NOW } as never }).catch(async () => {
-      // receiveDelivery wants a time-marked photo; record the count directly for this synthetic test.
-      await store.update('cleaningStock', del.id, { supplies: [{ ...del.supplies[0], counted: 3 }], received: { by: om.name, byId: om.id, at: NOW, note: '' } });
-    });
+    await svc.cleaning
+      .receiveDelivery(om, KBK_SITE, del.id, {
+        supplies: [{ supplyId: 'floor-cleaner', qty: 3 }],
+        note: '',
+        proof: { image: doc()[0].data, takenAt: NOW } as never,
+      })
+      .catch(async () => {
+        // receiveDelivery wants a time-marked photo; record the count directly for this synthetic test.
+        await store.update('cleaningStock', del.id, {
+          supplies: [{ ...del.supplies[0], counted: 3 }],
+          received: { by: om.name, byId: om.id, at: NOW, note: '' },
+        });
+      });
     const setup0 = (await store.get('cleaningSites', `clean-${KBK_SITE}`))!;
     const st = stockStatus(setup0, await store.list('cleaningStock', { companyId: 'co-arsh', siteId: KBK_SITE }));
     expect(st.supplies.find((x) => x.supply.id === 'floor-cleaner')!.flags).toContain('short_delivery');
@@ -98,7 +141,11 @@ describe('Part T: site supplies request', () => {
 
   it('nobody confirms their own request; another company sees nothing; the requester sees every step', async () => {
     const { store, ss, cleaner, om, ogm, cm } = await setup();
-    const r = (await ss.act(om, 'request', { siteId: KBK_SITE, startedByName: 'Synthetic supervisor', lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 2 }] })) as V;
+    const r = (await ss.act(om, 'request', {
+      siteId: KBK_SITE,
+      startedByName: 'Synthetic supervisor',
+      lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 2 }],
+    })) as V;
     await ss.act(ogm, 'settings', { deputyUserId: om.id, reason: 'Synthetic deputy for the test' });
     await expect(ss.act(om, 'confirm', { id: r.id })).rejects.toThrow(/Nobody confirms their own/);
     expect(((await ss.act(cm, 'board', {})) as { rows: unknown[] }).rows).toEqual([]);
@@ -114,8 +161,12 @@ describe('Part T: site supplies request', () => {
     const { svc, store, ss, shirt, guards, po, fc, om, ogm, sk, proc } = await setup();
     await expect(ss.act(om, 'siteType', { siteId: GUARD_SITE, contract: 'PKK_NEPAL' })).rejects.toThrow(/Say why/);
     await ss.act(om, 'siteType', { siteId: GUARD_SITE, contract: 'PKK_NEPAL', reason: 'Guards here are Nepali' });
-    await expect(ss.act(om, 'request', { siteId: GUARD_SITE, lines: [{ stockItemId: shirt.id, qty: 2 }] })).rejects.toThrow(/one line per guard/);
-    await expect(ss.act(om, 'request', { siteId: GUARD_SITE, lines: [{ stockItemId: shirt.id, staffNo: guards[0].staffNo, qty: 4 }] })).rejects.toThrow(/receipt number and amount/);
+    await expect(ss.act(om, 'request', { siteId: GUARD_SITE, lines: [{ stockItemId: shirt.id, qty: 2 }] })).rejects.toThrow(
+      /one line per guard/,
+    );
+    await expect(
+      ss.act(om, 'request', { siteId: GUARD_SITE, lines: [{ stockItemId: shirt.id, staffNo: guards[0].staffNo, qty: 4 }] }),
+    ).rejects.toThrow(/receipt number and amount/);
     const r = (await ss.act(om, 'request', {
       siteId: GUARD_SITE,
       lines: [
@@ -138,9 +189,36 @@ describe('Part T: site supplies request', () => {
     expect((await store.get('stockItems', shirt.id))!.onHand).toBe(22);
     const bulkId = issued.lines[0].issued!.refId;
     await expect(ss.act(om, 'handOut', { id: bulkId, n: 1 })).rejects.toThrow(/Count what arrived/);
-    await expect(ss.act(om, 'bulkCount', { id: bulkId, lines: [{ n: 1, arrived: 6 }, { n: 2, arrived: 1 }] })).rejects.toThrow(/photo/);
-    await expect(ss.act(om, 'bulkCount', { id: bulkId, proof: doc(), doSigned: true, lines: [{ n: 1, arrived: 6 }, { n: 2, arrived: 1 }] })).rejects.toThrow(/short or damaged/);
-    await ss.act(om, 'bulkCount', { id: bulkId, proof: doc(), doSigned: true, note: 'One shirt missing', lines: [{ n: 1, arrived: 6 }, { n: 2, arrived: 1 }] });
+    await expect(
+      ss.act(om, 'bulkCount', {
+        id: bulkId,
+        lines: [
+          { n: 1, arrived: 6 },
+          { n: 2, arrived: 1 },
+        ],
+      }),
+    ).rejects.toThrow(/photo/);
+    await expect(
+      ss.act(om, 'bulkCount', {
+        id: bulkId,
+        proof: doc(),
+        doSigned: true,
+        lines: [
+          { n: 1, arrived: 6 },
+          { n: 2, arrived: 1 },
+        ],
+      }),
+    ).rejects.toThrow(/short or damaged/);
+    await ss.act(om, 'bulkCount', {
+      id: bulkId,
+      proof: doc(),
+      doSigned: true,
+      note: 'One shirt missing',
+      lines: [
+        { n: 1, arrived: 6 },
+        { n: 2, arrived: 1 },
+      ],
+    });
     const iss = (await ss.act(om, 'handOut', { id: bulkId, n: 1, patrolPersonId: po.id })) as { id: string; qty: number };
     expect(iss.qty).toBe(6);
     await svc.handoverStep(om, iss.id, 'patrol', { received: true, signature: sig(1) });
@@ -153,7 +231,14 @@ describe('Part T: site supplies request', () => {
   it('a buy line creates a linked purchase; the line issues only after goods received; the store never goes below zero', async () => {
     const { store, ss, torch, cleaner, om, ogm, sk, proc } = await setup();
     await ss.act(om, 'siteType', { siteId: GUARD_SITE, contract: 'PKK', reason: 'Local guards' });
-    const r = (await ss.act(om, 'request', { siteId: GUARD_SITE, startedByName: 'Synthetic patrol officer', lines: [{ stockItemId: torch.id, qty: 2, purpose: 'Night post' }, { stockItemId: cleaner.id, qty: 3, purpose: 'Guard post' }] })) as V;
+    const r = (await ss.act(om, 'request', {
+      siteId: GUARD_SITE,
+      startedByName: 'Synthetic patrol officer',
+      lines: [
+        { stockItemId: torch.id, qty: 2, purpose: 'Night post' },
+        { stockItemId: cleaner.id, qty: 3, purpose: 'Guard post' },
+      ],
+    })) as V;
     expect(r.ref).toMatch(/^PKK-/);
     expect(r.status).toBe('kelulusan');
     await ss.act(ogm, 'confirm', { id: r.id });
@@ -169,7 +254,10 @@ describe('Part T: site supplies request', () => {
     await expect(ss.act(sk, 'issue', { id: r.id, lines: [2] })).rejects.toThrow(/only 1 in the store/);
     (await store.get('stockItems', cleaner.id))!.onHand = 10;
     // Two storekeepers at once: one issue (the memory store runs them one after the other).
-    const both = await Promise.allSettled([ss.act(sk, 'issue', { id: r.id, lines: [2] }), ss.act((await setup()).sk2, 'issue', { id: r.id, lines: [2] })]);
+    const both = await Promise.allSettled([
+      ss.act(sk, 'issue', { id: r.id, lines: [2] }),
+      ss.act((await setup()).sk2, 'issue', { id: r.id, lines: [2] }),
+    ]);
     expect(both.filter((x) => x.status === 'fulfilled').length).toBe(1);
     expect((await store.get('stockItems', cleaner.id))!.onHand).toBe(7);
     await expect(ss.act(sk, 'issue', { id: r.id, lines: [1] })).rejects.toThrow(/purchase is not received/);
@@ -181,10 +269,21 @@ describe('Part T: site supplies request', () => {
 
   it('goods received with condition: only good pieces go into the store; damaged shows in the match notes', async () => {
     const { svc, store, proc, sk, cleaner } = await setup();
-    const pr = await svc.raisePurRequest(proc, G, { title: 'Synthetic cleaner', category: 'CLEANING', lines: [{ item: 'Floor cleaner', stockItemId: cleaner.id, qty: 10, unitPrice: 5 }] });
+    const pr = await svc.raisePurRequest(proc, G, {
+      title: 'Synthetic cleaner',
+      category: 'CLEANING',
+      lines: [{ item: 'Floor cleaner', stockItemId: cleaner.id, qty: 10, unitPrice: 5 }],
+    });
     await store.update('purRequests', pr.id, { status: 'ordered', po: { ref: 'PO-1', by: 'x', at: NOW, amount: 50 } });
-    await expect(svc.purStep(sk, pr.id, 'receive', { qty: [10], ref: 'DO-SYN-2', proof: doc(), condition: [{ damaged: 2 }] })).rejects.toThrow(/say what is wrong/);
-    const got = await svc.purStep(sk, pr.id, 'receive', { qty: [10], ref: 'DO-SYN-2', proof: doc(), condition: [{ damaged: 2, note: 'Two bottles leaking' }] });
+    await expect(
+      svc.purStep(sk, pr.id, 'receive', { qty: [10], ref: 'DO-SYN-2', proof: doc(), condition: [{ damaged: 2 }] }),
+    ).rejects.toThrow(/say what is wrong/);
+    const got = await svc.purStep(sk, pr.id, 'receive', {
+      qty: [10],
+      ref: 'DO-SYN-2',
+      proof: doc(),
+      condition: [{ damaged: 2, note: 'Two bottles leaking' }],
+    });
     expect(got.grn!.condition![0]).toEqual({ good: 8, damaged: 2, wrong: 0, note: 'Two bottles leaking' });
     expect((await store.get('stockItems', cleaner.id))!.onHand).toBe(18);
     const fin = await svc.user('u-fd');
@@ -194,10 +293,15 @@ describe('Part T: site supplies request', () => {
 
   it('Min/Max: never invented; the store Min/Max by Procurement, the site Min/Max by the OM and approved by the OGM', async () => {
     const { store, ss, cleaner, om, ogm, proc, sk } = await setup();
-    const o = (await ss.act(om, 'options', { siteId: KBK_SITE })) as { supplies: { id: string; min: number | null; max: number | null }[]; items: { id: string; max: number | null }[] };
+    const o = (await ss.act(om, 'options', { siteId: KBK_SITE })) as {
+      supplies: { id: string; min: number | null; max: number | null }[];
+      items: { id: string; max: number | null }[];
+    };
     expect(o.supplies.every((x) => x.min === null && x.max === null)).toBe(true);
     expect(o.items.find((x) => x.id === cleaner.id)!.max).toBeNull();
-    await expect(ss.act(sk, 'storeMinMax', { stockItemId: cleaner.id, min: 2, max: 8, reason: 'x' })).rejects.toThrow(/Procurement executive/);
+    await expect(ss.act(sk, 'storeMinMax', { stockItemId: cleaner.id, min: 2, max: 8, reason: 'x' })).rejects.toThrow(
+      /Procurement executive/,
+    );
     await expect(ss.act(proc, 'storeMinMax', { stockItemId: cleaner.id, min: 2, max: 8 })).rejects.toThrow(/Say how/);
     await ss.act(proc, 'storeMinMax', { stockItemId: cleaner.id, min: 2, max: 8, reason: '3 months of synthetic usage' });
     const b = (await ss.act(proc, 'board', {})) as { storeFlags: { id: string; flag: string }[] };
@@ -214,7 +318,9 @@ describe('Part T: site supplies request', () => {
     const { svc, store, ss, shirt, guards, po, om, sk, sk2 } = await setup();
     const iss = await svc.stockIssue(sk, G, { itemId: shirt.id, personId: guards[0].id, qty: 1, omUserId: om.id, patrolPersonId: po.id });
     await svc.stockReturn(sk, iss.id, 'worn', 'Faded');
-    await expect(ss.act(sk, 'dispose', { issueId: iss.id, reason: 'Worn out', marksRemoved: true, photo: doc() })).rejects.toThrow(/someone other than/);
+    await expect(ss.act(sk, 'dispose', { issueId: iss.id, reason: 'Worn out', marksRemoved: true, photo: doc() })).rejects.toThrow(
+      /someone other than/,
+    );
     await expect(ss.act(sk2, 'dispose', { issueId: iss.id, reason: 'Worn out' })).rejects.toThrow(/marks removed/);
     await expect(ss.act(sk2, 'dispose', { issueId: iss.id, reason: 'Worn out', marksRemoved: true })).rejects.toThrow(/photo/);
     await ss.act(sk2, 'dispose', { issueId: iss.id, reason: 'Worn out', marksRemoved: true, photo: doc() });
@@ -232,6 +338,13 @@ describe('Part T: site supplies request', () => {
     expect(s0.primaOnlyFrom).toBeNull();
     await expect(ss.act(sk, 'settings', { reason: 'x', primaOnlyFrom: '2026-11-16' })).rejects.toThrow(/OGM/);
     await ss.act(ogm, 'settings', { reason: 'Changeover over', primaOnlyFrom: '2026-11-16' });
-    await expect(ss.act(om, 'request', { siteId: KBK_SITE, startedByName: 'x', alsoSentBy: 'paper', lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 1 }] })).rejects.toThrow(/Prima only/);
+    await expect(
+      ss.act(om, 'request', {
+        siteId: KBK_SITE,
+        startedByName: 'x',
+        alsoSentBy: 'paper',
+        lines: [{ stockItemId: cleaner.id, supplyId: 'floor-cleaner', qty: 1 }],
+      }),
+    ).rejects.toThrow(/Prima only/);
   });
 });

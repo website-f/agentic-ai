@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, generateDataset, guardCover, guardContractFlags, guardRuleClashes, KPM_GUARD_RULES, kpmGuardKit, kpmGuardTerms, planRoute, type GuardTerms } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  generateDataset,
+  guardCover,
+  guardContractFlags,
+  guardRuleClashes,
+  KPM_GUARD_RULES,
+  kpmGuardKit,
+  kpmGuardTerms,
+  planRoute,
+  type GuardTerms,
+} from '../src';
 
 const TODAY = '2026-11-04';
 const NOW = '2026-11-04T03:00:00.000Z';
@@ -14,12 +26,16 @@ describe('guard duty and officer route plans (Fauzan, 4 Nov 2026)', () => {
     const { svc, ds } = fresh();
     const om = await svc.user('u-om-klang');
     const selangor = new Set(ds.branches.filter((b) => b.state === 'Selangor').map((b) => b.id));
-    const site = ds.sites.find((s) => selangor.has(s.branchId) && ds.shifts.filter((x) => x.siteId === s.id && x.date === TODAY && x.personId).length >= 2)!;
+    const site = ds.sites.find(
+      (s) => selangor.has(s.branchId) && ds.shifts.filter((x) => x.siteId === s.id && x.date === TODAY && x.personId).length >= 2,
+    )!;
     const r = await svc.duty.posts(om, site.id, TODAY);
     expect(r.access).toBe('manage');
     const shifts = ds.shifts.filter((x) => x.siteId === site.id && x.date === TODAY && x.personId);
     for (const sh of shifts) {
-      const mine = r.preview.tasks.filter((t) => t.who === sh.personId && ms(t.start) >= ms(sh.start) && ms(t.end) <= ms(sh.end)).sort((a, b) => a.start.localeCompare(b.start));
+      const mine = r.preview.tasks
+        .filter((t) => t.who === sh.personId && ms(t.start) >= ms(sh.start) && ms(t.end) <= ms(sh.end))
+        .sort((a, b) => a.start.localeCompare(b.start));
       expect(mine[0].kind).toBe('handover');
       expect(mine.at(-1)!.kind).toBe('handover');
       // Covers the whole shift with no gap or overlap.
@@ -78,26 +94,56 @@ describe('guard duty and officer route plans (Fauzan, 4 Nov 2026)', () => {
 
   it('contract terms: guards per shift and rate per guard-hour give the cover check and deduction estimate (KPM SST, 4 Nov 2026)', async () => {
     // The KPM contract Fauzan shared: RM12.61 per guard-hour, one guard on each 12-hour shift = RM9,230.52 a month.
-    const kpm: GuardTerms = { id: 'gterms-x', companyId: 'c', siteId: 'x', contractRef: 'SYNTHETIC', ratePerGuardHour: 12.61, ...kpmGuardTerms(1), version: 1, updatedBy: 'x', updatedAt: NOW };
+    const kpm: GuardTerms = {
+      id: 'gterms-x',
+      companyId: 'c',
+      siteId: 'x',
+      contractRef: 'SYNTHETIC',
+      ratePerGuardHour: 12.61,
+      ...kpmGuardTerms(1),
+      version: 1,
+      updatedBy: 'x',
+      updatedAt: NOW,
+    };
     const none = guardCover(kpm, [], 'x', TODAY);
     expect(none.monthlyPrice).toBe(9230.52);
     expect(none.missedClockingCost).toBe(2.52);
     expect(none.shortGuardHours).toBe(24);
     expect(none.deduction).toBe(302.64);
-    expect(guardCover(kpm, [{ siteId: 'x', date: TODAY, personId: 'g', start: `${TODAY}T07:00:00+08:00`, end: `${TODAY}T19:00:00+08:00` } as never], 'x', TODAY).offTimes).toEqual(['07:00-19:00']);
+    expect(
+      guardCover(
+        kpm,
+        [{ siteId: 'x', date: TODAY, personId: 'g', start: `${TODAY}T07:00:00+08:00`, end: `${TODAY}T19:00:00+08:00` } as never],
+        'x',
+        TODAY,
+      ).offTimes,
+    ).toEqual(['07:00-19:00']);
 
     const { svc, ds } = fresh();
     const om = await svc.user('u-om-klang');
     const selangor = new Set(ds.branches.filter((b) => b.state === 'Selangor').map((b) => b.id));
-    const site = ds.sites.find((s) => selangor.has(s.branchId) && ds.shifts.filter((x) => x.siteId === s.id && x.date === TODAY && x.personId).length >= 1)!;
+    const site = ds.sites.find(
+      (s) => selangor.has(s.branchId) && ds.shifts.filter((x) => x.siteId === s.id && x.date === TODAY && x.personId).length >= 1,
+    )!;
     const cm = await svc.user(ds.users.find((u) => u.role === 'company_manager' && u.companyIds.includes(site.companyId))!.id);
-    const sh = ds.shifts.filter((x) => x.siteId === site.id && x.date === TODAY && x.personId).sort((a, b) => a.start.localeCompare(b.start))[0];
+    const sh = ds.shifts
+      .filter((x) => x.siteId === site.id && x.date === TODAY && x.personId)
+      .sort((a, b) => a.start.localeCompare(b.start))[0];
     const start = new Date(Date.parse(sh.start) + 8 * 3600_000).toISOString().slice(11, 16);
     const end = new Date(Date.parse(sh.end) + 8 * 3600_000).toISOString().slice(11, 16);
     const rostered = ds.shifts.filter((x) => x.siteId === site.id && x.date === TODAY && x.personId && x.start === sh.start).length;
-    const terms = { contractRef: 'SYNTHETIC-KPM', ratePerGuardHour: 12.61, shifts: [{ name: 'Day', start, end, guards: rostered + 1 }], minCheckpoints: 50, officerVisitDays: 7, dailyReportBy: '09:00' };
+    const terms = {
+      contractRef: 'SYNTHETIC-KPM',
+      ratePerGuardHour: 12.61,
+      shifts: [{ name: 'Day', start, end, guards: rostered + 1 }],
+      minCheckpoints: 50,
+      officerVisitDays: 7,
+      dailyReportBy: '09:00',
+    };
     await expect(svc.duty.saveTerms(cm, site.id, terms, null)).rejects.toThrow(/Not allowed/);
-    await expect(svc.duty.saveTerms(om, site.id, { ...terms, shifts: [{ name: 'Long', start: '06:00', end: '20:00', guards: 1 }] }, null)).rejects.toThrow(/12 hours/);
+    await expect(
+      svc.duty.saveTerms(om, site.id, { ...terms, shifts: [{ name: 'Long', start: '06:00', end: '20:00', guards: 1 }] }, null),
+    ).rejects.toThrow(/12 hours/);
     await expect(svc.duty.saveTerms(om, site.id, { ...terms, ratePerGuardHour: -1 }, null)).rejects.toThrow(/Rate/);
     const saved = await svc.duty.saveTerms(om, site.id, terms, null);
     await expect(svc.duty.saveTerms(om, site.id, terms, null)).rejects.toThrow(/changed/);
@@ -120,7 +166,14 @@ describe('guard duty and officer route plans (Fauzan, 4 Nov 2026)', () => {
     expect(planRoute(base).tasks.find((t) => t.kind === 'visit')!.siteId).toBe('busy-high');
     const due = planRoute({ ...base, visitEvery: new Map([['quiet-low', 7]]) });
     expect(due.tasks.find((t) => t.kind === 'visit')!.siteId).toBe('quiet-low');
-    const short = planRoute({ ...base, visitEvery: new Map([['quiet-low', 7], ['busy-high', 1]]), hours: { start: '08:00', end: '08:40', mealMin: 0 } });
+    const short = planRoute({
+      ...base,
+      visitEvery: new Map([
+        ['quiet-low', 7],
+        ['busy-high', 1],
+      ]),
+      hours: { start: '08:00', end: '08:40', mealMin: 0 },
+    });
     expect(short.warnings.some((w) => /Contract visit due and not fitted today/.test(w))).toBe(true);
   });
 
@@ -141,8 +194,18 @@ describe('guard duty and officer route plans (Fauzan, 4 Nov 2026)', () => {
     expect(clash[0].note).toMatch(/Our rule applies: no guard over 60/);
     expect(clash[1].note).toMatch(/breaches the contract/);
     expect(guardRuleClashes({ ...KPM_GUARD_RULES, maxAge: 55 })[0].note).toMatch(/contract is stricter/);
-    const g = (id: string, nationality: 'MY' | 'NP', dob: string, hiredOn: string) => ({ id, name: id, nationality, dob, hiredOn }) as never;
-    const flags = guardContractFlags(KPM_GUARD_RULES, [g('nepali', 'NP', '1990-01-01', '2026-10-01'), g('nocsg', 'MY', '1990-01-01', '2026-01-01'), g('fine', 'MY', '1990-01-01', '2026-01-01')], [{ personId: 'fine', type: 'CSG_TRAINING' } as never], TODAY);
+    const g = (id: string, nationality: 'MY' | 'NP', dob: string, hiredOn: string) =>
+      ({ id, name: id, nationality, dob, hiredOn }) as never;
+    const flags = guardContractFlags(
+      KPM_GUARD_RULES,
+      [
+        g('nepali', 'NP', '1990-01-01', '2026-10-01'),
+        g('nocsg', 'MY', '1990-01-01', '2026-01-01'),
+        g('fine', 'MY', '1990-01-01', '2026-01-01'),
+      ],
+      [{ personId: 'fine', type: 'CSG_TRAINING' } as never],
+      TODAY,
+    );
     expect(flags).toHaveLength(2);
     expect(flags[0]).toMatch(/nepali is not Malaysian/);
     expect(flags[1]).toMatch(/nocsg has no CSG 6 months/);
@@ -151,8 +214,20 @@ describe('guard duty and officer route plans (Fauzan, 4 Nov 2026)', () => {
     const om = await svc.user('u-om-klang');
     const selangor = new Set(ds.branches.filter((b) => b.state === 'Selangor').map((b) => b.id));
     const site = ds.sites.find((s) => selangor.has(s.branchId))!;
-    await expect(svc.duty.saveTerms(om, site.id, { ...kpmGuardTerms(1), contractRef: '', ratePerGuardHour: null, guardRules: { ...KPM_GUARD_RULES, maxAge: 200 } }, null)).rejects.toThrow(/age limit/);
-    await svc.duty.saveTerms(om, site.id, { ...kpmGuardTerms(1), contractRef: '', ratePerGuardHour: null, guardRules: KPM_GUARD_RULES }, null);
+    await expect(
+      svc.duty.saveTerms(
+        om,
+        site.id,
+        { ...kpmGuardTerms(1), contractRef: '', ratePerGuardHour: null, guardRules: { ...KPM_GUARD_RULES, maxAge: 200 } },
+        null,
+      ),
+    ).rejects.toThrow(/age limit/);
+    await svc.duty.saveTerms(
+      om,
+      site.id,
+      { ...kpmGuardTerms(1), contractRef: '', ratePerGuardHour: null, guardRules: KPM_GUARD_RULES },
+      null,
+    );
     expect((await svc.duty.posts(om, site.id, TODAY)).ruleClashes).toHaveLength(6);
   });
 });

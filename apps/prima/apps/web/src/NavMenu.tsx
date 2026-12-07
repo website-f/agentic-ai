@@ -91,7 +91,10 @@ export function NavMenu({
   const sections = useMemo(() => given ?? layoutNav(items), [given, items]);
   const here = given ? given.find((s) => s.groups.some((g) => g.items.some((i) => i.view === current)))?.id : whereIs(current)?.section.id;
   // P129: which section a search result sits in, as this menu shows it.
-  const sectionTitle = useMemo(() => new Map(sections.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => [i.view, s.title] as const)))), [sections]);
+  const sectionTitle = useMemo(
+    () => new Map(sections.flatMap((s) => s.groups.flatMap((g) => g.items.map((i) => [i.view, s.title] as const)))),
+    [sections],
+  );
 
   const [open, setOpen] = useState<Record<string, boolean>>(() => sectionState(userId));
   const isOpen = (id: string) => open[id] ?? (items.length <= ALL_OPEN || id === 'home' || id === 'main' || id === here || id === 'more');
@@ -177,6 +180,7 @@ export function NavMenu({
     <button
       key={n.view}
       type="button"
+      data-nav-view={n.view}
       className={variant === 'sheet' ? 'sheet-item' : undefined}
       aria-current={current === n.view ? 'page' : undefined}
       onClick={() => pick(n.view)}
@@ -210,7 +214,12 @@ export function NavMenu({
             onKeyDown={onKey}
           />
           {query ? (
-            <button type="button" className="navm-clear" aria-label="Clear the search" onClick={() => (setQuery(''), input.current?.focus())}>
+            <button
+              type="button"
+              className="navm-clear"
+              aria-label="Clear the search"
+              onClick={() => (setQuery(''), input.current?.focus())}
+            >
               <XIcon size={14} aria-hidden="true" />
             </button>
           ) : (
@@ -249,19 +258,17 @@ export function NavMenu({
                   <ViewIcon view={n.view} fallback={n.icon} />
                   <span className="navm-hit-text">
                     <Marked text={n.label} query={query} />
-                    {given ? (
-                      inSection && (
-                        <span className="navm-hit-where" data-no-translate>
-                          {tr(inSection, lang)}
-                        </span>
-                      )
-                    ) : (
-                      where && (
-                        <span className="navm-hit-where" data-no-translate>
-                          {tr(where.section.title, lang)} · {tr(where.group.title, lang)}
-                        </span>
-                      )
-                    )}
+                    {given
+                      ? inSection && (
+                          <span className="navm-hit-where" data-no-translate>
+                            {tr(inSection, lang)}
+                          </span>
+                        )
+                      : where && (
+                          <span className="navm-hit-where" data-no-translate>
+                            {tr(where.section.title, lang)} · {tr(where.group.title, lang)}
+                          </span>
+                        )}
                   </span>
                 </button>
               );

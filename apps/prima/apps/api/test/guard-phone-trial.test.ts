@@ -5,7 +5,8 @@ import { describe, it } from 'node:test';
 import { guardLoginFor, type Person } from '@prima/core';
 import { pilotAdmits } from '../src/auth';
 
-const person = (id: string, staffNo: string, role = 'guard') => ({ id, companyId: 'co-sasa', name: 'Synthetic', staffNo, role, status: 'active' }) as unknown as Person;
+const person = (id: string, staffNo: string, role = 'guard') =>
+  ({ id, companyId: 'co-sasa', name: 'Synthetic', staffNo, role, status: 'active' }) as unknown as Person;
 
 describe('guard phone trial on staging', () => {
   const staging = { PRIMA_ROLLOUTS: 'all_office,guard_phone_trial' };

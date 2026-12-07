@@ -135,12 +135,18 @@ describe('Microsoft sign-in settings', () => {
     assert.throws(() => entraConfig({ ENTRA_TENANT_ID: TENANT }));
     assert.throws(() => entraConfig({ ENTRA_TENANT_ID: TENANT, ENTRA_SPA_CLIENT_ID: SPA }));
     assert.throws(() => entraConfig({ ENTRA_TENANT_ID: 'contoso', ENTRA_SPA_CLIENT_ID: SPA, ENTRA_API_CLIENT_ID: API }));
-    assert.throws(() => entraConfig({ ENTRA_TENANT_ID: TENANT, ENTRA_SPA_CLIENT_ID: SPA, ENTRA_API_CLIENT_ID: API, ENTRA_API_APP_ID_URI: 'prima' }));
+    assert.throws(() =>
+      entraConfig({ ENTRA_TENANT_ID: TENANT, ENTRA_SPA_CLIENT_ID: SPA, ENTRA_API_CLIENT_ID: API, ENTRA_API_APP_ID_URI: 'prima' }),
+    );
   });
 
   it('reads two registrations, and the earlier single registration as both', () => {
     assert.deepEqual(entraConfig({ ENTRA_TENANT_ID: TENANT.toUpperCase(), ENTRA_SPA_CLIENT_ID: SPA, ENTRA_API_CLIENT_ID: API }), cfg);
-    assert.equal(entraConfig({ ENTRA_TENANT_ID: TENANT, ENTRA_SPA_CLIENT_ID: SPA, ENTRA_API_CLIENT_ID: API, ENTRA_API_APP_ID_URI: 'api://Prima-API/' })?.apiAppIdUri, 'api://prima-api');
+    assert.equal(
+      entraConfig({ ENTRA_TENANT_ID: TENANT, ENTRA_SPA_CLIENT_ID: SPA, ENTRA_API_CLIENT_ID: API, ENTRA_API_APP_ID_URI: 'api://Prima-API/' })
+        ?.apiAppIdUri,
+      'api://prima-api',
+    );
     assert.deepEqual(entraConfig({ ENTRA_TENANT_ID: TENANT, ENTRA_CLIENT_ID: SPA }), {
       tenantId: TENANT,
       apiClientId: SPA,
@@ -258,7 +264,9 @@ describe('Microsoft sign-in settings', () => {
     mode = 'down';
     const down = await Promise.allSettled(Array.from({ length: 5 }, () => src('k1')));
     assert.equal(calls, 2);
-    assert.ok(down.every((r) => r.status === 'rejected' && /Could not load Microsoft signing keys \(503\)/.test(String(r.reason?.message))));
+    assert.ok(
+      down.every((r) => r.status === 'rejected' && /Could not load Microsoft signing keys \(503\)/.test(String(r.reason?.message))),
+    );
     // Once keys are held, a later failed refresh does not stop a known key, and an unknown key is still refused as such.
     t += 6 * 60_000;
     mode = 'ok';
@@ -267,7 +275,10 @@ describe('Microsoft sign-in settings', () => {
     mode = 'down';
     const later = await Promise.allSettled([src('new-kid'), src('k1'), src('k1')]);
     assert.equal(later[0].status, 'rejected', 'the request that started the failed refresh hears it failed');
-    assert.ok(later.slice(1).every((r) => r.status === 'fulfilled' && r.value), 'known key still works for waiters');
+    assert.ok(
+      later.slice(1).every((r) => r.status === 'fulfilled' && r.value),
+      'known key still works for waiters',
+    );
   });
 
   it('rotated key during an outage: unavailable for the first request and for every later one in the retry gap, then recovers (Arisha review)', async () => {
@@ -288,11 +299,17 @@ describe('Microsoft sign-in settings', () => {
     mode = 'down';
     const first = await Promise.allSettled([src('k2'), src('k2'), src('k2')]);
     assert.equal(calls, 2);
-    assert.ok(first.every((r) => r.status === 'rejected'), 'starter and waiters: unavailable');
+    assert.ok(
+      first.every((r) => r.status === 'rejected'),
+      'starter and waiters: unavailable',
+    );
     // Later in the retry gap: still unavailable, never "unknown key" (which would ask staff to sign in again).
     t += 60_000;
     await assert.rejects(src('k2'), /Could not load Microsoft signing keys \(503\)/);
-    await assert.rejects(verifyEntraToken(token({}, { kid: 'k2' }, other.privateKey), cfg, src, NOW), (e: Error) => !(e instanceof EntraTokenError));
+    await assert.rejects(
+      verifyEntraToken(token({}, { kid: 'k2' }, other.privateKey), cfg, src, NOW),
+      (e: Error) => !(e instanceof EntraTokenError),
+    );
     assert.ok(await src('k1'), 'the old key still works');
     assert.equal(calls, 2, 'no fetch in the retry gap');
     // Endpoint back after the gap: one fetch, the new key works for everyone.
@@ -328,7 +345,10 @@ describe('Microsoft sign-in settings', () => {
     release();
     const got = await all;
     assert.equal(calls, 2);
-    assert.ok(got.slice(0, 3).every((r) => r.status === 'rejected'), 'every expired k1 request fails closed, starter included');
+    assert.ok(
+      got.slice(0, 3).every((r) => r.status === 'rejected'),
+      'every expired k1 request fails closed, starter included',
+    );
     assert.equal(got[3].status, 'rejected', 'a key we do not hold is unavailable, not unknown');
     // And in the retry gap after that failure, the same.
     t += 60_000;
@@ -387,7 +407,8 @@ describe('Microsoft sign-in settings', () => {
 });
 
 describe('Sign-in check: the web app ID token gives the last password sign-in (rule SIGNIN-CHECK)', () => {
-  const idt = (over: Record<string, unknown> = {}, key = good.privateKey) => token({ aud: SPA, auth_time: sec - 3 * 86_400, scp: undefined, ...over }, {}, key);
+  const idt = (over: Record<string, unknown> = {}, key = good.privateKey) =>
+    token({ aud: SPA, auth_time: sec - 3 * 86_400, scp: undefined, ...over }, {}, key);
   it('reads auth_time from a Prima web app ID token for the same account', async () => {
     assert.equal(await verifyEntraSignInTime(idt(), OID, cfg, keys), (sec - 3 * 86_400) * 1000);
     assert.equal(await verifyEntraSignInTime(idt(), OID.toUpperCase(), cfg, keys), (sec - 3 * 86_400) * 1000);

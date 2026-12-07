@@ -8,7 +8,12 @@ import { OFFICE_GUIDE, officeGuideFor } from '../src/office-guide';
 import { generateDataset, myt } from '../src';
 
 const root = join(__dirname, '..', '..', '..');
-const src = ['apps/web/src/views/Office.tsx', 'apps/web/src/views/Commercial.tsx', 'packages/core/src/service.ts', 'packages/core/src/access.ts']
+const src = [
+  'apps/web/src/views/Office.tsx',
+  'apps/web/src/views/Commercial.tsx',
+  'packages/core/src/service.ts',
+  'packages/core/src/access.ts',
+]
   .map((f) => readFileSync(join(root, f), 'utf8'))
   .join('\n');
 
@@ -24,7 +29,16 @@ const quoted = (s: string) =>
 describe('company office guide cards', () => {
   it('every text has Bahasa Melayu and English; entered-once, a source and whom to ask are filled', () => {
     for (const c of OFFICE_GUIDE) {
-      const texts = [c.title, c.purpose, c.who, c.screen.action, c.enteredOnce, ...Object.values(c.steps), ...c.sources.map((s) => s.what), ...c.notVerified];
+      const texts = [
+        c.title,
+        c.purpose,
+        c.who,
+        c.screen.action,
+        c.enteredOnce,
+        ...Object.values(c.steps),
+        ...c.sources.map((s) => s.what),
+        ...c.notVerified,
+      ];
       for (const v of texts) {
         expect(v.bm.trim().length, c.id).toBeGreaterThan(0);
         expect(v.en.trim().length, c.id).toBeGreaterThan(0);

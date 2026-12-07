@@ -7,7 +7,15 @@ import { AppController } from '../src/controllers';
 function harness() {
   const calls: unknown[][] = [];
   const svc: Record<string, (...a: unknown[]) => unknown> = {};
-  for (const m of ['fwmRecruitment', 'openFwRecruitFile', 'setFwRecruitTravel', 'recordFwRecruitStep', 'clearFwRecruitFile', 'recordFwRecruitArrival', 'stopFwRecruitFile'])
+  for (const m of [
+    'fwmRecruitment',
+    'openFwRecruitFile',
+    'setFwRecruitTravel',
+    'recordFwRecruitStep',
+    'clearFwRecruitFile',
+    'recordFwRecruitArrival',
+    'stopFwRecruitFile',
+  ])
     svc[m] = async (...a: unknown[]) => calls.push([m, ...a]);
   const db = { asUser: async (id: string, fn: (s: unknown, u: unknown) => unknown) => fn(svc, { id }) };
   return { c: new AppController(db as never), calls };
@@ -32,9 +40,16 @@ it('step route refuses unknown steps, languages, types and dates, and binds the 
     assert.throws(() => c.recordFwRecruitStep('u-signed-in', 'fwr-1', step, bad as never), JSON.stringify([step, bad]));
   }
   assert.equal(calls.length, 0);
-  await assert.rejects(Promise.resolve().then(() => c.recordFwRecruitStep('u-signed-in', 'fwr-1', 'CONTRACT', { ...ok, proof: 'not-a-list' } as never)));
+  await assert.rejects(
+    Promise.resolve().then(() => c.recordFwRecruitStep('u-signed-in', 'fwr-1', 'CONTRACT', { ...ok, proof: 'not-a-list' } as never)),
+  );
   assert.equal(calls.length, 0);
-  await c.recordFwRecruitStep('u-signed-in', 'fwr-1', 'CONTRACT', { ...ok, byId: 'u-someone-else', passed: true, status: 'cleared' } as never);
+  await c.recordFwRecruitStep('u-signed-in', 'fwr-1', 'CONTRACT', {
+    ...ok,
+    byId: 'u-someone-else',
+    passed: true,
+    status: 'cleared',
+  } as never);
   const [, user, id, step, input] = calls[0] as [string, { id: string }, string, string, Record<string, unknown>];
   assert.equal(user.id, 'u-signed-in');
   assert.deepEqual([id, step], ['fwr-1', 'CONTRACT']);
@@ -45,7 +60,12 @@ it('step route refuses unknown steps, languages, types and dates, and binds the 
 it('open, travel, arrival and stop routes check their fields', async () => {
   const { c, calls } = harness();
   const ok = { companyId: 'co-sasa', candidateName: 'UAT Candidate', passportLast4: '1234', country: 'NP', agency: 'UAT Agency' };
-  for (const bad of [{ ...ok, companyId: undefined }, { ...ok, country: 'NPL' }, { ...ok, plannedTravelOn: 'soon' }, { ...ok, agency: 7 }]) {
+  for (const bad of [
+    { ...ok, companyId: undefined },
+    { ...ok, country: 'NPL' },
+    { ...ok, plannedTravelOn: 'soon' },
+    { ...ok, agency: 7 },
+  ]) {
     assert.throws(() => c.openFwRecruitFile('u-signed-in', bad as never), JSON.stringify(bad));
   }
   await c.openFwRecruitFile('u-signed-in', { ...ok, status: 'cleared' } as never);

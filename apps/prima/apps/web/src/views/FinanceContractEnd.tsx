@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { api, type FinControls } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction } from '../ui';
 import { DataTable } from '../DataTable';
+import { rm } from '../money';
 
 /**
  * Contract ends and money held by clients (Fauzan, 2 Nov 2026: suggestions 3 and 24, automation A11). When a contract
@@ -11,7 +12,6 @@ import { DataTable } from '../DataTable';
  * claim back, IG/BG to release and the stamp duty refund for an agreement cancelled before it started.
  */
 
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 type Dep = FinControls['contractEnd']['deposits'][number];
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -41,8 +41,8 @@ export function ContractEnds({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Contracts that ended</h3>
         <Help className="muted small fin-intro">
-          Billing stops on the day a contract ends or is terminated. Prima lists what follows; each line ticks itself when it is done elsewhere (invoice recorded,
-          money seen on the bank statement, guarantee closed).
+          Billing stops on the day a contract ends or is terminated. Prima lists what follows; each line ticks itself when it is done
+          elsewhere (invoice recorded, money seen on the bank statement, guarantee closed).
         </Help>
       </div>
       {/* P107: the ended contracts as a table; "Open" shows the follow-up steps under the row. */}
@@ -53,7 +53,13 @@ export function ContractEnds({ v }: { v: FinControls }) {
         rowKey={(e) => e.contract.id}
         searchText={(e) => e.steps.map((s) => s.text).join(' ')}
         columns={[
-          { id: 'client', label: 'Client', value: (e) => e.contract.client, phone: 'title', render: (e) => <span className="fin-strong">{e.contract.client}</span> },
+          {
+            id: 'client',
+            label: 'Client',
+            value: (e) => e.contract.client,
+            phone: 'title',
+            render: (e) => <span className="fin-strong">{e.contract.client}</span>,
+          },
           { id: 'contract', label: 'Contract', value: (e) => e.contract.ref, phone: 'sub' },
           {
             id: 'ended',
@@ -71,7 +77,11 @@ export function ContractEnds({ v }: { v: FinControls }) {
             label: 'Status',
             value: (e) => endState(e),
             translate: true,
-            render: (e) => <Chip tone={e.late ? 'crit' : e.open ? 'warn' : 'ok'}>{e.open ? `${e.open} to do${e.late ? `, ${e.late} late` : ''}` : 'All done'}</Chip>,
+            render: (e) => (
+              <Chip tone={e.late ? 'crit' : e.open ? 'warn' : 'ok'}>
+                {e.open ? `${e.open} to do${e.late ? `, ${e.late} late` : ''}` : 'All done'}
+              </Chip>
+            ),
           },
         ]}
         filters={[{ id: 'status', label: 'Status', value: (e) => endState(e), options: END_STATES.map((s) => ({ value: s, label: s })) }]}
@@ -115,7 +125,8 @@ export function ClientDeposits({ v }: { v: FinControls }) {
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState<Record<string, string>>({ kind: 'deposit' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const go = (action: string, input: Record<string, unknown>, msg: string) => act.run(() => api.finControlAction(v.companyId, 'deposits', action, input), msg);
+  const go = (action: string, input: Record<string, unknown>, msg: string) =>
+    act.run(() => api.finControlAction(v.companyId, 'deposits', action, input), msg);
   const ce = v.contractEnd;
   const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   return (
@@ -123,8 +134,8 @@ export function ClientDeposits({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Deposits and retention held by clients</h3>
         <Help className="muted small fin-intro">
-          Money a client keeps until the contract ends. A second person checks each one. Claim it back when the contract ends; Prima finds the payment on the bank
-          statement.
+          Money a client keeps until the contract ends. A second person checks each one. Claim it back when the contract ends; Prima finds
+          the payment on the bank statement.
         </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
@@ -170,7 +181,13 @@ export function ClientDeposits({ v }: { v: FinControls }) {
             className="btn btn-primary btn-sm"
             disabled={act.busy}
             onClick={async () => {
-              if (await go('add', { ...f, amount: Number(f.amount), dueBackOn: f.dueBackOn || undefined }, 'Added. Someone else checks it next.')) {
+              if (
+                await go(
+                  'add',
+                  { ...f, amount: Number(f.amount), dueBackOn: f.dueBackOn || undefined },
+                  'Added. Someone else checks it next.',
+                )
+              ) {
                 setAdding(false);
                 setF({ kind: 'deposit' });
               }
@@ -198,7 +215,13 @@ export function ClientDeposits({ v }: { v: FinControls }) {
             sort: 'date',
           },
           { id: 'paidBack', label: 'Paid back', value: (d) => d.refund?.date ?? null, sort: 'date', hideBelow: 1100 },
-          { id: 'status', label: 'Status', value: (d) => STATUS[d.status][1], translate: true, render: (d) => <Chip tone={STATUS[d.status][0]}>{STATUS[d.status][1]}</Chip> },
+          {
+            id: 'status',
+            label: 'Status',
+            value: (d) => STATUS[d.status][1],
+            translate: true,
+            render: (d) => <Chip tone={STATUS[d.status][0]}>{STATUS[d.status][1]}</Chip>,
+          },
         ]}
         filters={[
           { id: 'kind', label: 'Type', value: depKind },
@@ -221,19 +244,31 @@ export function ClientDeposits({ v }: { v: FinControls }) {
 const depKind = (d: Dep) => (d.kind === 'deposit' ? 'Deposit' : 'Retention');
 
 /** The steps for one deposit (check, claim back, write off), under its row once "Act" is pressed. */
-function DepositLine({ d, go, busy }: { d: Dep; go: (action: string, input: Record<string, unknown>, msg: string) => Promise<unknown>; busy: boolean }) {
+function DepositLine({
+  d,
+  go,
+  busy,
+}: {
+  d: Dep;
+  go: (action: string, input: Record<string, unknown>, msg: string) => Promise<unknown>;
+  busy: boolean;
+}) {
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   return (
     <div className="fin-block">
-      {(
+      {
         <div className="fin-pt">
           {d.status === 'pending' && (
             <>
               <Field label="What you checked it against">
                 <input className="input" value={f.comment ?? ''} onChange={set('comment')} />
               </Field>
-              <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => go('check', { depositId: d.id, comment: f.comment }, 'Checked.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={busy}
+                onClick={() => go('check', { depositId: d.id, comment: f.comment }, 'Checked.')}
+              >
                 Checked
               </button>
             </>
@@ -252,7 +287,9 @@ function DepositLine({ d, go, busy }: { d: Dep; go: (action: string, input: Reco
               <button
                 className="btn btn-sm btn-primary"
                 disabled={busy}
-                onClick={() => go('claim', { depositId: d.id, ref: f.ref, docs: f.docs, comment: f.comment || undefined }, 'Claim recorded.')}
+                onClick={() =>
+                  go('claim', { depositId: d.id, ref: f.ref, docs: f.docs, comment: f.comment || undefined }, 'Claim recorded.')
+                }
               >
                 Record the claim
               </button>
@@ -263,13 +300,18 @@ function DepositLine({ d, go, busy }: { d: Dep; go: (action: string, input: Reco
               <Field label="Write off (Finance Director or CEO): reason">
                 <input className="input" value={f.why ?? ''} onChange={set('why')} />
               </Field>
-              <button className="btn btn-sm" disabled={busy || !f.why} onClick={() => go('writeOff', { depositId: d.id, comment: f.why }, 'Written off.')}>
+              <button
+                data-step="final"
+                className="btn btn-sm"
+                disabled={busy || !f.why}
+                onClick={() => go('writeOff', { depositId: d.id, comment: f.why }, 'Written off.')}
+              >
                 Write off
               </button>
             </div>
           )}
         </div>
-      )}
+      }
     </div>
   );
 }

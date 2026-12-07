@@ -1,5 +1,18 @@
 import { ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
-import { boundedJson, delegatedApp, GUID, idList, KEY, label, linkedIdentity, onBehalfOf, record, TIMEOUT_MS, type DelegatedActor, type DelegatedApp } from '../connections-mail/delegated';
+import {
+  boundedJson,
+  delegatedApp,
+  GUID,
+  idList,
+  KEY,
+  label,
+  linkedIdentity,
+  onBehalfOf,
+  record,
+  TIMEOUT_MS,
+  type DelegatedActor,
+  type DelegatedApp,
+} from '../connections-mail/delegated';
 
 /**
  * Power BI "embed for your organization" (user owns data): each viewer sees an approved report under THEIR
@@ -18,10 +31,23 @@ export interface ApprovedPowerBiReport {
   companyIds: string[];
   allowedUserIds: string[];
 }
-interface PowerBiConfiguration { app: DelegatedApp; reports: ApprovedPowerBiReport[] }
-interface PowerBiIdentity { serviceId: 'powerbi'; userId: string }
-export interface PowerBiStatus extends PowerBiIdentity { status: 'NotConfigured' | 'ConfiguredNotVerified'; reports: { key: string; name: string }[] }
-export interface PowerBiCheck extends PowerBiIdentity { status: 'VerifiedForCurrentUser'; reportKey: string; checkedAt: string }
+interface PowerBiConfiguration {
+  app: DelegatedApp;
+  reports: ApprovedPowerBiReport[];
+}
+interface PowerBiIdentity {
+  serviceId: 'powerbi';
+  userId: string;
+}
+export interface PowerBiStatus extends PowerBiIdentity {
+  status: 'NotConfigured' | 'ConfiguredNotVerified';
+  reports: { key: string; name: string }[];
+}
+export interface PowerBiCheck extends PowerBiIdentity {
+  status: 'VerifiedForCurrentUser';
+  reportKey: string;
+  checkedAt: string;
+}
 export interface PowerBiEmbed extends PowerBiIdentity {
   status: 'VerifiedForCurrentUser';
   reportKey: string;
@@ -47,15 +73,34 @@ export function powerBiConfiguration(env: NodeJS.ProcessEnv): PowerBiConfigurati
     const reports: ApprovedPowerBiReport[] = [];
     for (const r of list) {
       // Unknown keys (embedToken, publishToWebUrl, servicePrincipal, url...) are refused, not ignored.
-      if (!record(r) || Object.keys(r).some(k => !['key', 'name', 'workspaceId', 'reportId', 'companyIds', 'allowedUserIds'].includes(k)) ||
-          typeof r.key !== 'string' || !KEY.test(r.key) || !label(r.name) ||
-          typeof r.workspaceId !== 'string' || !GUID.test(r.workspaceId) || typeof r.reportId !== 'string' || !GUID.test(r.reportId) ||
-          !idList(r.companyIds) || !idList(r.allowedUserIds)) return null;
-      if (reports.some(x => x.key === r.key || x.reportId === r.reportId)) return null;
-      reports.push({ key: r.key, name: r.name, workspaceId: r.workspaceId, reportId: r.reportId, companyIds: [...r.companyIds], allowedUserIds: [...r.allowedUserIds] });
+      if (
+        !record(r) ||
+        Object.keys(r).some((k) => !['key', 'name', 'workspaceId', 'reportId', 'companyIds', 'allowedUserIds'].includes(k)) ||
+        typeof r.key !== 'string' ||
+        !KEY.test(r.key) ||
+        !label(r.name) ||
+        typeof r.workspaceId !== 'string' ||
+        !GUID.test(r.workspaceId) ||
+        typeof r.reportId !== 'string' ||
+        !GUID.test(r.reportId) ||
+        !idList(r.companyIds) ||
+        !idList(r.allowedUserIds)
+      )
+        return null;
+      if (reports.some((x) => x.key === r.key || x.reportId === r.reportId)) return null;
+      reports.push({
+        key: r.key,
+        name: r.name,
+        workspaceId: r.workspaceId,
+        reportId: r.reportId,
+        companyIds: [...r.companyIds],
+        allowedUserIds: [...r.allowedUserIds],
+      });
     }
     return { app, reports };
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export class PowerBiReports {
@@ -66,17 +111,27 @@ export class PowerBiReports {
   ) {}
 
   private allowed(actor: DelegatedActor, r: ApprovedPowerBiReport): boolean {
-    return !actor.user.integration && r.allowedUserIds.includes(actor.user.id) && r.companyIds.every(id => actor.visibleCompanyIds.includes(id));
+    return (
+      !actor.user.integration &&
+      r.allowedUserIds.includes(actor.user.id) &&
+      r.companyIds.every((id) => actor.visibleCompanyIds.includes(id))
+    );
   }
 
   status(actor: DelegatedActor): PowerBiStatus {
     const cfg = powerBiConfiguration(this.env());
     const identity = { serviceId: 'powerbi' as const, userId: actor.user.id };
     if (!cfg) return { ...identity, status: 'NotConfigured', reports: [] };
-    return { ...identity, status: 'ConfiguredNotVerified', reports: cfg.reports.filter(r => this.allowed(actor, r)).map(r => ({ key: r.key, name: r.name })) };
+    return {
+      ...identity,
+      status: 'ConfiguredNotVerified',
+      reports: cfg.reports.filter((r) => this.allowed(actor, r)).map((r) => ({ key: r.key, name: r.name })),
+    };
   }
 
-  private unavailable(): never { throw new ServiceUnavailableException('Power BI access could not be verified. Try again or ask IT to review the connection.'); }
+  private unavailable(): never {
+    throw new ServiceUnavailableException('Power BI access could not be verified. Try again or ask IT to review the connection.');
+  }
 
   /** Access evidence only: the same checks as embed, without returning the embed URL. */
   async check(actor: DelegatedActor, key: string): Promise<PowerBiCheck> {
@@ -87,10 +142,19 @@ export class PowerBiReports {
   async embed(actor: DelegatedActor, key: string): Promise<PowerBiEmbed> {
     const { report, embedUrl, checkedAt } = await this.verified(actor, key);
     return {
-      serviceId: 'powerbi', userId: actor.user.id,
-      status: 'VerifiedForCurrentUser', reportKey: report.key, name: report.name, reportId: report.reportId, embedUrl,
-      tokenType: 'Aad', tokenScopes: [POWERBI_SCOPE],
-      openInService: { url: `https://${SERVICE_HOST}/groups/${report.workspaceId}/reports/${report.reportId}`, label: 'Open in Power BI (opens the Power BI service, not part of Prima)' },
+      serviceId: 'powerbi',
+      userId: actor.user.id,
+      status: 'VerifiedForCurrentUser',
+      reportKey: report.key,
+      name: report.name,
+      reportId: report.reportId,
+      embedUrl,
+      tokenType: 'Aad',
+      tokenScopes: [POWERBI_SCOPE],
+      openInService: {
+        url: `https://${SERVICE_HOST}/groups/${report.workspaceId}/reports/${report.reportId}`,
+        label: 'Open in Power BI (opens the Power BI service, not part of Prima)',
+      },
       checkedAt,
     };
   }
@@ -99,7 +163,7 @@ export class PowerBiReports {
   private async verified(actor: DelegatedActor, key: string) {
     const cfg = powerBiConfiguration(this.env());
     if (!cfg) throw new ServiceUnavailableException('Power BI is not configured.');
-    const report = cfg.reports.find(r => r.key === key);
+    const report = cfg.reports.find((r) => r.key === key);
     if (!report || !this.allowed(actor, report)) throw new ForbiddenException('This report is not available to this user.');
     const identity = linkedIdentity(actor, cfg.app, 'Sign in with your linked Microsoft account to open Power BI reports.');
     const token = await onBehalfOf(this.http, cfg.app, identity, POWERBI_SCOPE, () => this.unavailable());
@@ -107,7 +171,10 @@ export class PowerBiReports {
     let data: Record<string, unknown>;
     try {
       const response = await this.http(`${API}/groups/${report.workspaceId}/reports/${report.reportId}`, {
-        method: 'GET', redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS), headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+        method: 'GET',
+        redirect: 'error',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
       });
       if ([401, 403, 404].includes(response.status)) throw new ForbiddenException('Power BI says you do not have access to this report.');
       if (!response.ok) this.unavailable();
@@ -124,13 +191,27 @@ export class PowerBiReports {
   private secureEmbedUrl(value: unknown, report: ApprovedPowerBiReport): string {
     if (typeof value !== 'string' || value.length > 2048) this.unavailable();
     let url: URL;
-    try { url = new URL(value as string); } catch { return this.unavailable(); }
+    try {
+      url = new URL(value as string);
+    } catch {
+      return this.unavailable();
+    }
     const params = [...url.searchParams.keys()];
-    if (url.protocol !== 'https:' || url.hostname !== SERVICE_HOST || url.port || url.username || url.password || url.hash ||
-        url.pathname !== '/reportEmbed' || url.searchParams.has('r') ||
-        url.searchParams.get('reportId')?.toLowerCase() !== report.reportId ||
-        (url.searchParams.has('groupId') && url.searchParams.get('groupId')?.toLowerCase() !== report.workspaceId) ||
-        params.some(k => !['reportId', 'groupId', 'w', 'config'].includes(k)) || new Set(params).size !== params.length) this.unavailable();
+    if (
+      url.protocol !== 'https:' ||
+      url.hostname !== SERVICE_HOST ||
+      url.port ||
+      url.username ||
+      url.password ||
+      url.hash ||
+      url.pathname !== '/reportEmbed' ||
+      url.searchParams.has('r') ||
+      url.searchParams.get('reportId')?.toLowerCase() !== report.reportId ||
+      (url.searchParams.has('groupId') && url.searchParams.get('groupId')?.toLowerCase() !== report.workspaceId) ||
+      params.some((k) => !['reportId', 'groupId', 'w', 'config'].includes(k)) ||
+      new Set(params).size !== params.length
+    )
+      this.unavailable();
     return url.toString();
   }
 }

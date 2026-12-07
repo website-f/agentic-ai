@@ -103,14 +103,24 @@ export function deployability(person: Person, credentials: Credential[], on: Iso
     const med = latestCredentials(credentials.filter((c) => c.personId === person.id)).get('MEDICAL_CHECK');
     const medOk = !!med && !!med.expiresOn && med.expiresOn >= on;
     if (age > ex.upToAge)
-      findings.push({ level: 'block', code: 'OVER_AGE', message: `${person.name} is ${age}. No guard may work over ${ex.upToAge}.`, ruleId: RULES.ageException.id });
+      findings.push({
+        level: 'block',
+        code: 'OVER_AGE',
+        message: `${person.name} is ${age}. No guard may work over ${ex.upToAge}.`,
+        ruleId: RULES.ageException.id,
+      });
     else if (inForce && medOk)
-      findings.push({ level: 'warn', code: 'AGE_EXCEPTION', message: `${person.name} is ${age}: working on an age exception until ${exc!.until} (${exc!.by}).`, ruleId: RULES.ageException.id });
+      findings.push({
+        level: 'warn',
+        code: 'AGE_EXCEPTION',
+        message: `${person.name} is ${age}: working on an age exception until ${exc!.until} (${exc!.by}).`,
+        ruleId: RULES.ageException.id,
+      });
     else
       findings.push({
         level: 'block',
         code: 'OVER_AGE',
-        message: `${person.name} is ${age}. Group policy allows guards up to ${RULES.maxGuardAge.value}; up to ${ex.upToAge} only with ${inForce ? 'a valid yearly medical on record' : medOk ? "an age exception from the HR Director or the CEO" : 'a valid yearly medical and an age exception from the HR Director or the CEO'}.`,
+        message: `${person.name} is ${age}. Group policy allows guards up to ${RULES.maxGuardAge.value}; up to ${ex.upToAge} only with ${inForce ? 'a valid yearly medical on record' : medOk ? 'an age exception from the HR Director or the CEO' : 'a valid yearly medical and an age exception from the HR Director or the CEO'}.`,
         ruleId: RULES.maxGuardAge.id,
       });
   }
@@ -236,9 +246,16 @@ export function checkRequirement(person: Person, latest: Map<CredentialType, Cre
   }
 
   if (res.status === 'UNKNOWN') return { ...base, level: 'block', code: `MISSING_${type}`, message: `No ${label} on record.` };
-  if (res.status === 'OVERDUE') return { ...base, level: 'block', code: `EXPIRED_${type}`, message: `${label} expired ${-(res.daysLeft ?? 0)} days ago.` };
+  if (res.status === 'OVERDUE')
+    return { ...base, level: 'block', code: `EXPIRED_${type}`, message: `${label} expired ${-(res.daysLeft ?? 0)} days ago.` };
   if (res.status === 'DUE')
-    return { ...base, level: 'warn', code: `DUE_${type}`, message: `${label} expires in ${res.daysLeft} days.`, ruleId: RULES.credentialLeadDays.id };
+    return {
+      ...base,
+      level: 'warn',
+      code: `DUE_${type}`,
+      message: `${label} expires in ${res.daysLeft} days.`,
+      ruleId: RULES.credentialLeadDays.id,
+    };
   return { ...base, level: 'ok', code: 'OK', message: null };
 }
 
@@ -256,7 +273,13 @@ export function shiftHours(s: Pick<Shift, 'start' | 'end'>): number {
  * Check assigning a person to a shift against their other shifts (W6). The caller passes
  * the person's existing shifts; the candidate shift is not in that list.
  */
-export function checkAssignment(args: { person: Person; credentials: Credential[]; shift: Shift; site: Site; otherShifts: Shift[] }): Finding[] {
+export function checkAssignment(args: {
+  person: Person;
+  credentials: Credential[];
+  shift: Shift;
+  site: Site;
+  otherShifts: Shift[];
+}): Finding[] {
   const { person, credentials, shift, site, otherShifts } = args;
   const findings: Finding[] = [];
 
@@ -273,14 +296,26 @@ export function checkAssignment(args: { person: Person; credentials: Credential[
   // Signed employment agreement on the HR file (rule GUARD-AGREEMENT, Fauzan 23 Nov 2026).
   const ga = RULES.guardAgreement.value;
   if (person.role !== 'office' && !hasSignedAgreement(person) && addDays(person.hiredOn, ga.graceDays) <= shift.date)
-    findings.push({ level: ga.level, code: 'NO_AGREEMENT', message: `No signed employment agreement uploaded for ${person.name}. Upload it on the HR file.`, ruleId: RULES.guardAgreement.id });
+    findings.push({
+      level: ga.level,
+      code: 'NO_AGREEMENT',
+      message: `No signed employment agreement uploaded for ${person.name}. Upload it on the HR file.`,
+      ruleId: RULES.guardAgreement.id,
+    });
   // E9: site risk briefing before the first shift at a medium or high risk site (rule QMS-RISK-BRIEF). Only when the
   // guard has no earlier shift at this site in what the roster holds.
   const rb = RULES.riskBriefing.value;
   if (rb.risks.includes(site.risk) && !otherShifts.some((o) => o.siteId === site.id && o.date < shift.date)) {
-    const briefed = credentials.some((c) => c.personId === person.id && c.type === 'SITE_BRIEFING' && c.number === `SITE ${site.id}` && c.issuedOn <= shift.date);
+    const briefed = credentials.some(
+      (c) => c.personId === person.id && c.type === 'SITE_BRIEFING' && c.number === `SITE ${site.id}` && c.issuedOn <= shift.date,
+    );
     if (!briefed)
-      findings.push({ level: rb.level, code: 'RISK_BRIEFING', message: `First shift at a ${site.risk} risk site: record the site risk briefing for ${person.name} first.`, ruleId: RULES.riskBriefing.id });
+      findings.push({
+        level: rb.level,
+        code: 'RISK_BRIEFING',
+        message: `First shift at a ${site.risk} risk site: record the site risk briefing for ${person.name} first.`,
+        ruleId: RULES.riskBriefing.id,
+      });
   }
   if (person.nationality !== 'MY' && site.sector === 'government' && RULES.fwPrivateOnly.value) {
     findings.push({
@@ -454,7 +489,12 @@ export function tenderEligibility(channel: TenderChannel, licences: CompanyLicen
     const l = licences.find((x) => x.type === type);
     const label = LICENCE_LABEL[type];
     if (!l || l.expiresOn === null) {
-      out.push({ level: 'block', code: `NO_RECORD_${type}`, message: `${label}: no record. Upload it before bidding.`, ruleId: 'COM-TENDER-ELIGIBLE' });
+      out.push({
+        level: 'block',
+        code: `NO_RECORD_${type}`,
+        message: `${label}: no record. Upload it before bidding.`,
+        ruleId: 'COM-TENDER-ELIGIBLE',
+      });
     } else if (l.expiresOn < today) {
       out.push({
         level: 'block',
@@ -470,7 +510,12 @@ export function tenderEligibility(channel: TenderChannel, licences: CompanyLicen
         ruleId: 'COM-TENDER-ELIGIBLE',
       });
     } else if (licenceStatus(l, today).status === 'DUE') {
-      out.push({ level: 'warn', code: `DUE_${type}`, message: `${label} is due for renewal on ${l.expiresOn}.`, ruleId: 'COM-TENDER-ELIGIBLE' });
+      out.push({
+        level: 'warn',
+        code: `DUE_${type}`,
+        message: `${label} is due for renewal on ${l.expiresOn}.`,
+        ruleId: 'COM-TENDER-ELIGIBLE',
+      });
     }
   }
   return out;
@@ -513,7 +558,11 @@ export function armsIssueCheck(args: {
   if (!shift || shift.personId !== person.id || shift.siteId !== site.id)
     block('NO_ARMED_SHIFT', `${person.name} is not rostered at ${site.name} for this shift.`);
   if (['MAINTENANCE', 'NEEDS_MAINTENANCE', 'UNDER_INSPECTION', 'DAMAGED', 'IN_REPAIR', 'UNUSABLE'].includes(firearm.status))
-    block('NOT_IN_VAULT', `ROSAK - JANGAN DIGUNAKAN: ${firearm.tag} (${firearm.status.replace(/_/g, ' ').toLowerCase()}). It returns to use only after the reuse confirmation.`, 'ARMS-DAMAGE');
+    block(
+      'NOT_IN_VAULT',
+      `ROSAK - JANGAN DIGUNAKAN: ${firearm.tag} (${firearm.status.replace(/_/g, ' ').toLowerCase()}). It returns to use only after the reuse confirmation.`,
+      'ARMS-DAMAGE',
+    );
   else if (firearm.status !== 'IN_VAULT' || args.firearmBusy)
     block('NOT_IN_VAULT', `${firearm.tag} is not in the vault (status ${firearm.status.replace('_', ' ').toLowerCase()}).`);
   if (!firearm.licenceExpiresOn || firearm.licenceExpiresOn < today)
@@ -546,7 +595,8 @@ export function armsIssueCheck(args: {
         : `${firearm.tag} has no RFID tag recorded. Record its tag first.`,
       'ARMS-RFID',
     );
-  else if (!scan && (args.scanRequired ?? RULES.armsRfid.value.scanRequired)) block('RFID_NOT_SCANNED', `Scan ${firearm.tag}’s RFID tag before issuing.`, 'ARMS-RFID');
+  else if (!scan && (args.scanRequired ?? RULES.armsRfid.value.scanRequired))
+    block('RFID_NOT_SCANNED', `Scan ${firearm.tag}’s RFID tag before issuing.`, 'ARMS-RFID');
   if (!witness.trim()) block('NO_WITNESS', 'A second person must witness the issue.', 'ARMS-WITNESS');
   else if (witness.trim().toLowerCase() === issuer.trim().toLowerCase() || witness.trim().toLowerCase() === person.name.toLowerCase())
     block('SAME_WITNESS', 'The witness must be someone other than the issuer and the guard.', 'ARMS-WITNESS');

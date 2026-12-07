@@ -26,7 +26,20 @@ function survey(over: Record<string, unknown> = {}, images = [img('a'), img('b')
     lat: 1.47,
     lng: 103.9,
     accuracyM: 12,
-    details: { siteType: 'warehouse', operatingHours: '24 hours', perimeterM: 820, areaM2: 15000, floors: 1, entrances: 3, vehicleGates: 2, cctvCameras: 6, lighting: 'poor', fence: 'partial', alarm: false, guardhouse: true },
+    details: {
+      siteType: 'warehouse',
+      operatingHours: '24 hours',
+      perimeterM: 820,
+      areaM2: 15000,
+      floors: 1,
+      entrances: 3,
+      vehicleGates: 2,
+      cctvCameras: 6,
+      lighting: 'poor',
+      fence: 'partial',
+      alarm: false,
+      guardhouse: true,
+    },
     measures: [{ label: 'Loading bay width', value: 24, unit: 'm' }],
     risks: ['theft', 'dark_areas', 'not-a-risk'],
     riskNote: 'Back fence broken near the river',
@@ -35,14 +48,28 @@ function survey(over: Record<string, unknown> = {}, images = [img('a'), img('b')
       { name: 'Loading bay', coverHours: 12, shiftHours: 12, guardsPerShift: 1, armed: false },
     ],
     findings: 'Poor lighting at the back; two gates need guards round the clock.',
-    photos: images.map((i, k) => ({ sha256: sha256Hex(i), bytes: 40, caption: `Photo ${k + 1}`, capturedAt: myt(TODAY, '09:30'), lat: 1.47, lng: 103.9, accuracyM: 10 })),
+    photos: images.map((i, k) => ({
+      sha256: sha256Hex(i),
+      bytes: 40,
+      caption: `Photo ${k + 1}`,
+      capturedAt: myt(TODAY, '09:30'),
+      lat: 1.47,
+      lng: 103.9,
+      accuracyM: 10,
+    })),
     ...over,
   };
 }
 
 describe('offline site survey', () => {
   it('works out guards a day from the posts', () => {
-    expect(guardsPerDay([{ coverHours: 24, shiftHours: 12, guardsPerShift: 2 }, { coverHours: 12, shiftHours: 12, guardsPerShift: 1 }, { coverHours: 24, shiftHours: 8, guardsPerShift: 1 }])).toBe(8);
+    expect(
+      guardsPerDay([
+        { coverHours: 24, shiftHours: 12, guardsPerShift: 2 },
+        { coverHours: 12, shiftHours: 12, guardsPerShift: 1 },
+        { coverHours: 24, shiftHours: 8, guardsPerShift: 1 },
+      ]),
+    ).toBe(8);
   });
 
   it('receives a survey sent later, takes photos one by one, then sends it to the Project Director', async () => {
@@ -72,7 +99,9 @@ describe('offline site survey', () => {
     expect((await svc.siteSurveys.addPhoto(cm, body.id, { n: 1, image: images[0] })).missing).toEqual([2]);
     expect(ds.siteSurveyPhotos.filter((p) => p.surveyId === body.id)).toHaveLength(1);
     // Nobody else sends the surveyor's photos.
-    await expect(svc.siteSurveys.addPhoto(await svc.user('u-gm-sasa'), body.id, { n: 2, image: images[1] })).rejects.toThrow(/Only the person/);
+    await expect(svc.siteSurveys.addPhoto(await svc.user('u-gm-sasa'), body.id, { n: 2, image: images[1] })).rejects.toThrow(
+      /Only the person/,
+    );
     const done = await svc.siteSurveys.addPhoto(cm, body.id, { n: 2, image: images[1] });
     expect(done.status).toBe('submitted');
     expect(ds.audit.some((a) => a.action === 'survey.submit' && a.entityId === body.id)).toBe(true);
@@ -151,7 +180,9 @@ describe('offline site survey', () => {
     expect(ds.siteSurveys.find((x) => x.id === body.id)!.place).toBe(lead.prospect);
 
     // Not a Project Director: the company manager, the GM, the CEO view only.
-    await expect(svc.siteSurveys.review(await svc.user('u-gm-sasa'), body.id, 'accepted', 'ok fine')).rejects.toThrow(/Project Director only/);
+    await expect(svc.siteSurveys.review(await svc.user('u-gm-sasa'), body.id, 'accepted', 'ok fine')).rejects.toThrow(
+      /Project Director only/,
+    );
     await expect(svc.siteSurveys.review(coo, body.id, 'accepted', '')).rejects.toThrow(/short comment/);
     const done = await svc.siteSurveys.review(coo, body.id, 'accepted', 'Matches the client brief');
     expect(done.status).toBe('accepted');
@@ -224,7 +255,9 @@ describe('offline site survey', () => {
     const body = survey({ noPhotoReason: 'Client does not allow photos' }, []);
     await svc.siteSurveys.receive(cm, body);
     await svc.siteSurveys.review(await svc.user('u-coo'), body.id, 'returned', 'Count the gates again');
-    await expect(svc.siteSurveys.receive(await svc.user('u-gm-sasa'), survey({ redoOf: body.id }, [img('r0')]))).rejects.toThrow(/Only the person who made/);
+    await expect(svc.siteSurveys.receive(await svc.user('u-gm-sasa'), survey({ redoOf: body.id }, [img('r0')]))).rejects.toThrow(
+      /Only the person who made/,
+    );
     await svc.siteSurveys.receive(cm, survey({ redoOf: body.id }, [img('r1')]));
     await expect(svc.siteSurveys.receive(cm, survey({ redoOf: body.id }, [img('r2')]))).rejects.toThrow(/already been redone/);
   });

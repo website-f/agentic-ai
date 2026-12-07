@@ -1,12 +1,12 @@
 import { Select } from '../SearchSelect';
-import { useState } from "react";
-import { isOwnerAdmin } from "@prima/core";
-import { api } from "../api";
-import { useApp } from "../App";
-import { DisciplineAppealBox } from "./People";
-import { Card, Empty } from "../kit";
-import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from "../ui";
-import "../styles/hrx.css";
+import { useState } from 'react';
+import { isOwnerAdmin } from '@prima/core';
+import { api } from '../api';
+import { useApp } from '../App';
+import { DisciplineAppealBox } from './People';
+import { Card, Empty } from '../kit';
+import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
+import '../styles/hrx.css';
 
 /**
  * HR Phase 3, slice 3E (Fauzan, 2 Nov 2026): each staff member's HR file. Misconduct with the right to be heard,
@@ -14,78 +14,89 @@ import "../styles/hrx.css";
  * the HR Director records a serious outcome, and the app never decides.
  */
 const KIND_LABEL = {
-  misconduct: "Misconduct",
-  sexual_harassment: "Sexual harassment complaint",
-  grievance: "Grievance",
-  performance: "Performance",
+  misconduct: 'Misconduct',
+  sexual_harassment: 'Sexual harassment complaint',
+  grievance: 'Grievance',
+  performance: 'Performance',
 } as const;
 const STEP_LABEL = {
-  note: "Note",
-  verbal_warning: "Verbal warning",
-  written_warning: "Written warning",
-  final_warning: "Final warning",
-  show_cause: "Show-cause letter",
+  note: 'Note',
+  verbal_warning: 'Verbal warning',
+  written_warning: 'Written warning',
+  final_warning: 'Final warning',
+  show_cause: 'Show-cause letter',
   reply: "Staff member's reply",
-  suspension_pending_inquiry: "Suspension before the inquiry",
-  inquiry_set: "Inquiry panel set",
-  inquiry_held: "Inquiry held",
-  refuse_inquiry: "Inquiry refused (written reasons)",
-  outcome: "Outcome",
-  appeal: "Appeal lodged",
-  appeal_decided: "Appeal decided",
-  closed: "Closed",
+  suspension_pending_inquiry: 'Suspension before the inquiry',
+  inquiry_set: 'Inquiry panel set',
+  inquiry_held: 'Inquiry held',
+  refuse_inquiry: 'Inquiry refused (written reasons)',
+  outcome: 'Outcome',
+  appeal: 'Appeal lodged',
+  appeal_decided: 'Appeal decided',
+  closed: 'Closed',
 } as const;
-const APPEAL_RESULT = { upheld: "Upheld", varied: "Varied to a lighter decision", overturned: "Overturned" } as const;
+const APPEAL_RESULT = { upheld: 'Upheld', varied: 'Varied to a lighter decision', overturned: 'Overturned' } as const;
 const VARIED_TO = {
-  no_action: "No action",
-  verbal_warning: "Verbal warning",
-  written_warning: "Written warning",
-  final_warning: "Final warning",
-  suspension: "Suspension without wages",
-  downgrade: "Downgrade",
+  no_action: 'No action',
+  verbal_warning: 'Verbal warning',
+  written_warning: 'Written warning',
+  final_warning: 'Final warning',
+  suspension: 'Suspension without wages',
+  downgrade: 'Downgrade',
 } as const;
 /** Languages an appeal letter may be in; HR picks the one the staff member wrote in. */
-const APPEAL_LANGS = { ms: "Bahasa Melayu", en: "English", ne: "Nepali", bn: "Bengali", my: "Burmese", hi: "Hindi", ur: "Urdu", id: "Bahasa Indonesia", ta: "Tamil", zh: "Chinese" } as const;
+const APPEAL_LANGS = {
+  ms: 'Bahasa Melayu',
+  en: 'English',
+  ne: 'Nepali',
+  bn: 'Bengali',
+  my: 'Burmese',
+  hi: 'Hindi',
+  ur: 'Urdu',
+  id: 'Bahasa Indonesia',
+  ta: 'Tamil',
+  zh: 'Chinese',
+} as const;
 type StepKind = keyof typeof STEP_LABEL;
-type Outcome = "no_action" | "warning" | "suspension" | "downgrade" | "dismissal";
+type Outcome = 'no_action' | 'warning' | 'suspension' | 'downgrade' | 'dismissal';
 
 function keepsHr(u: { role: string; department?: string | null; leadership?: string | null }) {
-  return (u.role === "pwvsb_officer" && u.department === "hr") || u.leadership === "cos" || u.leadership === "deputy_cos";
+  return (u.role === 'pwvsb_officer' && u.department === 'hr') || u.leadership === 'cos' || u.leadership === 'deputy_cos';
 }
 
 export function HrCasesPanel() {
   const { me } = useApp();
   const u = me.user;
-  const allowed = keepsHr(u) || u.opsTier === "ceo" || u.role === "company_manager";
+  const allowed = keepsHr(u) || u.opsTier === 'ceo' || u.role === 'company_manager';
   const list = useLoad(() => (allowed ? api.hrCases() : Promise.resolve(null)), [allowed]);
   // The staff list for opening a case: HR, and the owner, who may open one too (P78).
   const staff = useLoad(() => (keepsHr(u) || isOwnerAdmin(u) ? api.hrLeaveSettings() : Promise.resolve(null)), [u.id]);
   const act = useAction();
   const [opening, setOpening] = useState(false);
   const [f, setF] = useState({
-    personId: "",
-    kind: "misconduct" as keyof typeof KIND_LABEL,
-    title: "",
-    complainantId: "",
-    receivedOn: "",
-    note: "",
+    personId: '',
+    kind: 'misconduct' as keyof typeof KIND_LABEL,
+    title: '',
+    complainantId: '',
+    receivedOn: '',
+    note: '',
   });
   const [openId, setOpenId] = useState<string | null>(null);
   const [st, setSt] = useState({
-    kind: "note" as StepKind,
-    note: "",
-    panelIds: "",
-    hearingOn: "",
-    proven: "",
-    outcome: "" as "" | Outcome,
-    days: "",
+    kind: 'note' as StepKind,
+    note: '',
+    panelIds: '',
+    hearingOn: '',
+    proven: '',
+    outcome: '' as '' | Outcome,
+    days: '',
   });
   if (!allowed) return null;
   if (list.error) return <ErrorNotice error={list.error} />;
   if (!list.data) return <Loading what="HR cases" />;
   const d = list.data;
   const people = staff.data?.staff ?? [];
-  const openCount = d.rows.filter((r) => r.status === "open").length;
+  const openCount = d.rows.filter((r) => r.status === 'open').length;
   return (
     <Card
       flush
@@ -109,7 +120,12 @@ export function HrCasesPanel() {
             <div className="hx-form-grid">
               <label className="field">
                 <span className="label">Staff member</span>
-                <Select className="select" value={f.personId} onChange={(e) => setF({ ...f, personId: e.target.value })} aria-label="Staff member">
+                <Select
+                  className="select"
+                  value={f.personId}
+                  onChange={(e) => setF({ ...f, personId: e.target.value })}
+                  aria-label="Staff member"
+                >
                   <option value="">Choose</option>
                   {people
                     .filter((p) => !p.own)
@@ -122,7 +138,12 @@ export function HrCasesPanel() {
               </label>
               <label className="field">
                 <span className="label">Kind</span>
-                <Select className="select" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as keyof typeof KIND_LABEL })} aria-label="Kind">
+                <Select
+                  className="select"
+                  value={f.kind}
+                  onChange={(e) => setF({ ...f, kind: e.target.value as keyof typeof KIND_LABEL })}
+                  aria-label="Kind"
+                >
                   {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
                     <option key={k} value={k}>
                       {KIND_LABEL[k]}
@@ -132,7 +153,12 @@ export function HrCasesPanel() {
               </label>
               <label className="field">
                 <span className="label">Complainant (if any)</span>
-                <Select className="select" value={f.complainantId} onChange={(e) => setF({ ...f, complainantId: e.target.value })} aria-label="Complainant">
+                <Select
+                  className="select"
+                  value={f.complainantId}
+                  onChange={(e) => setF({ ...f, complainantId: e.target.value })}
+                  aria-label="Complainant"
+                >
                   <option value="">None</option>
                   {people
                     .filter((p) => !p.own && p.personId !== f.personId)
@@ -145,15 +171,33 @@ export function HrCasesPanel() {
               </label>
               <label className="field">
                 <span className="label">Received on</span>
-                <input className="input" type="date" value={f.receivedOn} onChange={(e) => setF({ ...f, receivedOn: e.target.value })} aria-label="Received on" />
+                <input
+                  className="input"
+                  type="date"
+                  value={f.receivedOn}
+                  onChange={(e) => setF({ ...f, receivedOn: e.target.value })}
+                  aria-label="Received on"
+                />
               </label>
               <label className="field hx-form-wide">
                 <span className="label">What the case is about</span>
-                <input className="input" placeholder="What the case is about" aria-label="What the case is about" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="What the case is about"
+                  aria-label="What the case is about"
+                  value={f.title}
+                  onChange={(e) => setF({ ...f, title: e.target.value })}
+                />
               </label>
               <label className="field hx-form-wide">
                 <span className="label">First note</span>
-                <input className="input" placeholder="First note" aria-label="First note" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="First note"
+                  aria-label="First note"
+                  value={f.note}
+                  onChange={(e) => setF({ ...f, note: e.target.value })}
+                />
               </label>
             </div>
             <div className="hx-form-actions">
@@ -161,7 +205,7 @@ export function HrCasesPanel() {
                 className="btn btn-primary btn-sm"
                 disabled={act.busy || !f.personId || f.title.trim().length < 5 || !f.receivedOn}
                 onClick={async () => {
-                  const r = await act.run(() => api.openHrCase({ ...f, complainantId: f.complainantId || null }), "Case opened.");
+                  const r = await act.run(() => api.openHrCase({ ...f, complainantId: f.complainantId || null }), 'Case opened.');
                   if (r) {
                     setOpening(false);
                     list.reload();
@@ -181,7 +225,7 @@ export function HrCasesPanel() {
       {d.rows.length > 0 && (
         <ul className="hx-rows">
           {d.rows.slice(0, 40).map((c) => (
-            <li key={c.id} className="hx-row" data-tone={c.replyOverdue ? "crit" : undefined}>
+            <li key={c.id} className="hx-row" data-tone={c.replyOverdue ? 'crit' : undefined}>
               <div className="hx-row-main">
                 <span className="hx-row-title">
                   {c.person?.name ?? c.personId} · {KIND_LABEL[c.kind]}
@@ -190,18 +234,18 @@ export function HrCasesPanel() {
                   {c.title} · received {dateLabel(c.receivedOn)}
                 </span>
                 {(c.shAnswerBy || c.replyOverdue) && (
-                  <span className="hp-due" data-late={c.replyOverdue ? "1" : undefined}>
-                    {c.shAnswerBy ? `Inquire or answer in writing by ${dateLabel(c.shAnswerBy)}` : ""}
-                    {c.shAnswerBy && c.replyOverdue ? " · " : ""}
-                    {c.replyOverdue ? "Reply overdue" : ""}
+                  <span className="hp-due" data-late={c.replyOverdue ? '1' : undefined}>
+                    {c.shAnswerBy ? `Inquire or answer in writing by ${dateLabel(c.shAnswerBy)}` : ''}
+                    {c.shAnswerBy && c.replyOverdue ? ' · ' : ''}
+                    {c.replyOverdue ? 'Reply overdue' : ''}
                   </span>
                 )}
               </div>
               <div className="hx-row-side">
                 {c.confidential && <Chip tone="crit">confidential</Chip>}
-                <Chip tone={c.status === "open" ? "warn" : "neutral"}>{c.status}</Chip>
+                <Chip tone={c.status === 'open' ? 'warn' : 'neutral'}>{c.status}</Chip>
                 <button className="btn btn-sm" aria-expanded={openId === c.id} onClick={() => setOpenId(openId === c.id ? null : c.id)}>
-                  {openId === c.id ? "Close" : "File"}
+                  {openId === c.id ? 'Close' : 'File'}
                 </button>
               </div>
               {openId === c.id && (
@@ -219,14 +263,16 @@ export function HrCasesPanel() {
                           </span>
                           <span className="hx-row-text">
                             {s.note}
-                            {s.replyDue ? ` (reply by ${dateLabel(s.replyDue)})` : ""}
-                            {s.panel ? ` (panel: ${s.panel.join(", ")}, hearing ${s.hearingOn ? dateLabel(s.hearingOn) : ""})` : ""}
-                            {s.proven != null ? ` (${s.proven ? "proven" : "not proven"})` : ""}
-                            {s.outcome ? ` (${s.outcome.replace("_", " ")}${s.suspensionDays ? `, ${s.suspensionDays} days` : ""})` : ""}
+                            {s.replyDue ? ` (reply by ${dateLabel(s.replyDue)})` : ''}
+                            {s.panel ? ` (panel: ${s.panel.join(', ')}, hearing ${s.hearingOn ? dateLabel(s.hearingOn) : ''})` : ''}
+                            {s.proven != null ? ` (${s.proven ? 'proven' : 'not proven'})` : ''}
+                            {s.outcome ? ` (${s.outcome.replace('_', ' ')}${s.suspensionDays ? `, ${s.suspensionDays} days` : ''})` : ''}
                             {s.appealResult
-                              ? ` (${APPEAL_RESULT[s.appealResult]}${s.variedTo ? `: ${VARIED_TO[s.variedTo as keyof typeof VARIED_TO] ?? s.variedTo}` : ""})`
-                              : ""}
-                            {s.kind === "appeal" && s.lang ? ` (letter in ${APPEAL_LANGS[s.lang as keyof typeof APPEAL_LANGS] ?? s.lang})` : ""}
+                              ? ` (${APPEAL_RESULT[s.appealResult]}${s.variedTo ? `: ${VARIED_TO[s.variedTo as keyof typeof VARIED_TO] ?? s.variedTo}` : ''})`
+                              : ''}
+                            {s.kind === 'appeal' && s.lang
+                              ? ` (letter in ${APPEAL_LANGS[s.lang as keyof typeof APPEAL_LANGS] ?? s.lang})`
+                              : ''}
                           </span>
                         </div>
                       </li>
@@ -238,14 +284,19 @@ export function HrCasesPanel() {
                       <div className="hx-form-grid">
                         <label className="field">
                           <span className="label">Step</span>
-                          <Select className="select" value={st.kind} onChange={(e) => setSt({ ...st, kind: e.target.value as StepKind })} aria-label="Step">
+                          <Select
+                            className="select"
+                            value={st.kind}
+                            onChange={(e) => setSt({ ...st, kind: e.target.value as StepKind })}
+                            aria-label="Step"
+                          >
                             {(Object.keys(STEP_LABEL) as StepKind[])
                               .filter(
                                 (k) =>
-                                  k !== "appeal" &&
-                                  k !== "appeal_decided" &&
-                                  (k === "outcome" ? c.canDecideOutcome : c.canAct) &&
-                                  (k !== "refuse_inquiry" || c.kind === "sexual_harassment"),
+                                  k !== 'appeal' &&
+                                  k !== 'appeal_decided' &&
+                                  (k === 'outcome' ? c.canDecideOutcome : c.canAct) &&
+                                  (k !== 'refuse_inquiry' || c.kind === 'sexual_harassment'),
                               )
                               .map((k) => (
                                 <option key={k} value={k}>
@@ -254,7 +305,7 @@ export function HrCasesPanel() {
                               ))}
                           </Select>
                         </label>
-                        {st.kind === "inquiry_set" && (
+                        {st.kind === 'inquiry_set' && (
                           <>
                             <label className="field">
                               <span className="label">Inquiry panel</span>
@@ -262,8 +313,8 @@ export function HrCasesPanel() {
                                 className="select"
                                 multiple
                                 aria-label="Inquiry panel"
-                                value={st.panelIds ? st.panelIds.split(",") : []}
-                                onChange={(e) => setSt({ ...st, panelIds: Array.from(e.target.selectedOptions, (o) => o.value).join(",") })}
+                                value={st.panelIds ? st.panelIds.split(',') : []}
+                                onChange={(e) => setSt({ ...st, panelIds: Array.from(e.target.selectedOptions, (o) => o.value).join(',') })}
                               >
                                 {people
                                   .filter((p) => p.personId !== c.personId && p.personId !== c.complainantId)
@@ -276,24 +327,40 @@ export function HrCasesPanel() {
                             </label>
                             <label className="field">
                               <span className="label">Hearing day</span>
-                              <input className="input" type="date" aria-label="Hearing day" value={st.hearingOn} onChange={(e) => setSt({ ...st, hearingOn: e.target.value })} />
+                              <input
+                                className="input"
+                                type="date"
+                                aria-label="Hearing day"
+                                value={st.hearingOn}
+                                onChange={(e) => setSt({ ...st, hearingOn: e.target.value })}
+                              />
                             </label>
                           </>
                         )}
-                        {st.kind === "inquiry_held" && (
+                        {st.kind === 'inquiry_held' && (
                           <label className="field">
                             <span className="label">Proven?</span>
-                            <select className="select" value={st.proven} onChange={(e) => setSt({ ...st, proven: e.target.value })} aria-label="Proven">
+                            <select
+                              className="select"
+                              value={st.proven}
+                              onChange={(e) => setSt({ ...st, proven: e.target.value })}
+                              aria-label="Proven"
+                            >
                               <option value="">Proven?</option>
                               <option value="yes">Proven</option>
                               <option value="no">Not proven</option>
                             </select>
                           </label>
                         )}
-                        {st.kind === "outcome" && (
+                        {st.kind === 'outcome' && (
                           <label className="field">
                             <span className="label">Outcome</span>
-                            <select className="select" value={st.outcome} onChange={(e) => setSt({ ...st, outcome: e.target.value as Outcome })} aria-label="Outcome">
+                            <select
+                              className="select"
+                              value={st.outcome}
+                              onChange={(e) => setSt({ ...st, outcome: e.target.value as Outcome })}
+                              aria-label="Outcome"
+                            >
                               <option value="">Outcome</option>
                               <option value="no_action">No action</option>
                               <option value="warning">Warning</option>
@@ -303,15 +370,28 @@ export function HrCasesPanel() {
                             </select>
                           </label>
                         )}
-                        {(st.kind === "suspension_pending_inquiry" || st.outcome === "suspension") && (
+                        {(st.kind === 'suspension_pending_inquiry' || st.outcome === 'suspension') && (
                           <label className="field">
                             <span className="label">Days</span>
-                            <input className="input" inputMode="numeric" placeholder="Days" aria-label="Days" value={st.days} onChange={(e) => setSt({ ...st, days: e.target.value })} />
+                            <input
+                              className="input"
+                              inputMode="numeric"
+                              placeholder="Days"
+                              aria-label="Days"
+                              value={st.days}
+                              onChange={(e) => setSt({ ...st, days: e.target.value })}
+                            />
                           </label>
                         )}
                         <label className="field hx-form-wide">
                           <span className="label">What happened</span>
-                          <input className="input" placeholder="What happened (needed)" aria-label="What happened" value={st.note} onChange={(e) => setSt({ ...st, note: e.target.value })} />
+                          <input
+                            className="input"
+                            placeholder="What happened (needed)"
+                            aria-label="What happened"
+                            value={st.note}
+                            onChange={(e) => setSt({ ...st, note: e.target.value })}
+                          />
                         </label>
                       </div>
                       <div className="hx-form-actions">
@@ -326,19 +406,19 @@ export function HrCasesPanel() {
                                   note: st.note,
                                   panelIds: st.panelIds
                                     ? st.panelIds
-                                        .split(",")
+                                        .split(',')
                                         .map((x) => x.trim())
                                         .filter(Boolean)
                                     : undefined,
                                   hearingOn: st.hearingOn || null,
-                                  proven: st.proven ? st.proven === "yes" : null,
+                                  proven: st.proven ? st.proven === 'yes' : null,
                                   outcome: st.outcome || null,
                                   suspensionDays: st.days ? Number(st.days) : null,
                                 }),
-                              "Recorded.",
+                              'Recorded.',
                             );
                             if (r) {
-                              setSt({ kind: "note", note: "", panelIds: "", hearingOn: "", proven: "", outcome: "", days: "" });
+                              setSt({ kind: 'note', note: '', panelIds: '', hearingOn: '', proven: '', outcome: '', days: '' });
                               list.reload();
                             }
                           }}
@@ -364,7 +444,7 @@ export function HrCasesPanel() {
   );
 }
 
-type CaseRow = Awaited<ReturnType<typeof api.hrCases>>["rows"][number];
+type CaseRow = Awaited<ReturnType<typeof api.hrCases>>['rows'][number];
 
 /**
  * The appeal on a case (IWAY finding, Fauzan 6 Nov 2026): HR records the staff member's written appeal within the
@@ -372,7 +452,7 @@ type CaseRow = Awaited<ReturnType<typeof api.hrCases>>["rows"][number];
  */
 function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
   const act = useAction();
-  const [a, setA] = useState({ note: "", lang: "ms", result: "", variedTo: "" });
+  const [a, setA] = useState({ note: '', lang: 'ms', result: '', variedTo: '' });
   const ap = c.appeal;
   if (!ap.against) return null;
   return (
@@ -380,13 +460,13 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
       <h3 className="hx-form-title">Appeal</h3>
       <p className="hx-row-text">
         Against {STEP_LABEL[ap.against.kind as StepKind] ?? ap.against.kind}
-        {ap.against.outcome ? ` (${ap.against.outcome.replace("_", " ")})` : ""} by {ap.against.by}.{" "}
+        {ap.against.outcome ? ` (${ap.against.outcome.replace('_', ' ')})` : ''} by {ap.against.by}.{' '}
         {ap.decided ? (
-          <Chip tone="ok">{APPEAL_RESULT[ap.decided.result ?? "upheld"]}</Chip>
+          <Chip tone="ok">{APPEAL_RESULT[ap.decided.result ?? 'upheld']}</Chip>
         ) : ap.pending ? (
           <Chip tone="warn">waiting for a decision</Chip>
         ) : (
-          <span className="muted">The staff member may appeal in writing by {ap.dueBy ? dateLabel(ap.dueBy) : ""}.</span>
+          <span className="muted">The staff member may appeal in writing by {ap.dueBy ? dateLabel(ap.dueBy) : ''}.</span>
         )}
       </p>
       {ap.canLodge && (
@@ -404,7 +484,12 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
             </label>
             <label className="field">
               <span className="label">Language of the letter</span>
-              <Select className="select" aria-label="Language of the letter" value={a.lang} onChange={(e) => setA({ ...a, lang: e.target.value })}>
+              <Select
+                className="select"
+                aria-label="Language of the letter"
+                value={a.lang}
+                onChange={(e) => setA({ ...a, lang: e.target.value })}
+              >
                 {Object.entries(APPEAL_LANGS).map(([k, l]) => (
                   <option key={k} value={k}>
                     {l}
@@ -418,7 +503,10 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
               className="btn btn-sm btn-primary"
               disabled={act.busy || a.note.trim().length < 10}
               onClick={async () => {
-                const r = await act.run(() => api.hrCaseStep(c.id, { kind: "appeal", note: a.note, lang: a.lang as keyof typeof APPEAL_LANGS }), "Appeal recorded.");
+                const r = await act.run(
+                  () => api.hrCaseStep(c.id, { kind: 'appeal', note: a.note, lang: a.lang as keyof typeof APPEAL_LANGS }),
+                  'Appeal recorded.',
+                );
                 if (r) onDone();
               }}
             >
@@ -433,7 +521,12 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
           <div className="hx-form-grid">
             <label className="field">
               <span className="label">Decision</span>
-              <Select className="select" aria-label="Appeal decision" value={a.result} onChange={(e) => setA({ ...a, result: e.target.value })}>
+              <Select
+                className="select"
+                aria-label="Appeal decision"
+                value={a.result}
+                onChange={(e) => setA({ ...a, result: e.target.value })}
+              >
                 <option value="">Decision</option>
                 {Object.entries(APPEAL_RESULT).map(([k, l]) => (
                   <option key={k} value={k}>
@@ -442,10 +535,15 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
                 ))}
               </Select>
             </label>
-            {a.result === "varied" && (
+            {a.result === 'varied' && (
               <label className="field">
                 <span className="label">Varied to</span>
-                <Select className="select" aria-label="Varied to" value={a.variedTo} onChange={(e) => setA({ ...a, variedTo: e.target.value })}>
+                <Select
+                  className="select"
+                  aria-label="Varied to"
+                  value={a.variedTo}
+                  onChange={(e) => setA({ ...a, variedTo: e.target.value })}
+                >
                   <option value="">Lighter decision</option>
                   {Object.entries(VARIED_TO).map(([k, l]) => (
                     <option key={k} value={k}>
@@ -469,17 +567,17 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
           <div className="hx-form-actions">
             <button
               className="btn btn-sm btn-primary"
-              disabled={act.busy || !a.result || a.note.trim().length < 20 || (a.result === "varied" && !a.variedTo)}
+              disabled={act.busy || !a.result || a.note.trim().length < 20 || (a.result === 'varied' && !a.variedTo)}
               onClick={async () => {
                 const r = await act.run(
                   () =>
                     api.hrCaseStep(c.id, {
-                      kind: "appeal_decided",
+                      kind: 'appeal_decided',
                       note: a.note,
                       appealResult: a.result as keyof typeof APPEAL_RESULT,
-                      variedTo: a.result === "varied" ? (a.variedTo as keyof typeof VARIED_TO) : null,
+                      variedTo: a.result === 'varied' ? (a.variedTo as keyof typeof VARIED_TO) : null,
                     }),
-                  "Appeal decided.",
+                  'Appeal decided.',
                 );
                 if (r) onDone();
               }}

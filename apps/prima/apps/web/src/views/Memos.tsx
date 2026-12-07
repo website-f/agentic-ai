@@ -24,8 +24,10 @@ const AUDIENCE_LABEL: Record<Memo['audience'], string> = {
 };
 type Regions = Memos['states'];
 
-const whereLabel = (m: Pick<Memo, 'states' | 'audience'>) => (m.audience === 'TEAM' ? '' : m.states?.length ? `in ${m.states.join(', ')}` : 'everywhere');
-const audienceLabel = (m: Pick<Memo, 'audience' | 'publishedBy'>) => (m.audience === 'TEAM' ? `Team of ${m.publishedBy}` : AUDIENCE_LABEL[m.audience]);
+const whereLabel = (m: Pick<Memo, 'states' | 'audience'>) =>
+  m.audience === 'TEAM' ? '' : m.states?.length ? `in ${m.states.join(', ')}` : 'everywhere';
+const audienceLabel = (m: Pick<Memo, 'audience' | 'publishedBy'>) =>
+  m.audience === 'TEAM' ? `Team of ${m.publishedBy}` : AUDIENCE_LABEL[m.audience];
 
 const PAGE_SUB =
   'The Chief of Staff publishes memos to all staff. The COO publishes memos to all guards and officers. A memo can be limited to some states, such as Penang. Managers can send a memo to their own team. Open a memo and tap "I have read this" by its read-by date.';
@@ -108,7 +110,11 @@ export function MemosView() {
         </Card>
       </div>
       {writing && (
-        <Drawer title="New memo" sub="Readers acknowledge it by the read-by date, and you see who has not read it." onClose={() => setWriting(false)}>
+        <Drawer
+          title="New memo"
+          sub="Readers acknowledge it by the read-by date, and you see who has not read it."
+          onClose={() => setWriting(false)}
+        >
           <Publish
             audiences={data.canPublish}
             teamSize={data.teamSize}
@@ -126,7 +132,17 @@ export function MemosView() {
 const isUnread = (m: Memo) => m.forMe && !m.myRead && m.status === 'active';
 /** A memo's state in words, as its chip says it (the search and the sort use it). */
 const statusText = (m: Memo) =>
-  m.status === 'withdrawn' ? 'Withdrawn' : m.status === 'replaced' ? 'Replaced' : m.forMe ? (m.myRead ? 'Read' : m.lateForMe ? 'Not read, late' : 'Not read') : '';
+  m.status === 'withdrawn'
+    ? 'Withdrawn'
+    : m.status === 'replaced'
+      ? 'Replaced'
+      : m.forMe
+        ? m.myRead
+          ? 'Read'
+          : m.lateForMe
+            ? 'Not read, late'
+            : 'Not read'
+        : '';
 
 const MEMO_COLUMNS: DtColumn<Memo>[] = [
   {
@@ -232,11 +248,26 @@ function Publish({
       </label>
       <label className="field">
         <span className="label">Title</span>
-        <input className="input" aria-label="Title" placeholder="Title" maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Title"
+          placeholder="Title"
+          maxLength={120}
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Memo</span>
-        <textarea className="textarea" aria-label="Memo" placeholder="Memo" rows={6} maxLength={5000} value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea
+          className="textarea"
+          aria-label="Memo"
+          placeholder="Memo"
+          rows={6}
+          maxLength={5000}
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Read by</span>
@@ -263,7 +294,12 @@ function Publish({
           {regions.map((r) => (
             <div key={r.region} className="ss-region">
               <label className="ss-region-name">
-                <input type="checkbox" checked={r.states.every((s) => states.includes(s))} onChange={(e) => toggle(r.states, e.target.checked)} /> {r.region}
+                <input
+                  type="checkbox"
+                  checked={r.states.every((s) => states.includes(s))}
+                  onChange={(e) => toggle(r.states, e.target.checked)}
+                />{' '}
+                {r.region}
               </label>
               {r.states.map((st) => (
                 <label key={st}>
@@ -284,13 +320,16 @@ function Publish({
           >
             Check and publish
           </button>
-          {title.trim().length > 0 && title.trim().length < 3 && <span className="muted small">The title needs at least 3 characters.</span>}
+          {title.trim().length > 0 && title.trim().length < 3 && (
+            <span className="muted small">The title needs at least 3 characters.</span>
+          )}
         </div>
       ) : (
         <div className="notice" data-tone="info">
           <div>
             {`This memo goes to ${reach} ${audience === 'STAFF' ? 'staff' : audience === 'FIELD' ? 'guards and officers' : 'people in your team'}${audience === 'TEAM' ? '' : ` ${whereLabel({ states, audience })}`}, to read by ${dateLabel(readBy)}.`}
-            {replaces ? ' The earlier memo will show as replaced.' : ''} It cannot be edited after publishing; you can withdraw or replace it with a reason.
+            {replaces ? ' The earlier memo will show as replaced.' : ''} It cannot be edited after publishing; you can withdraw or replace
+            it with a reason.
           </div>
           <div className="ss-actions">
             <button
@@ -326,8 +365,14 @@ function Publish({
 function StatusChip({ m }: { m: Memo }) {
   if (m.status === 'withdrawn') return <Chip tone="neutral">Withdrawn</Chip>;
   if (m.status === 'replaced') return <Chip tone="neutral">Replaced</Chip>;
-  if (m.forMe) return m.myRead ? <Chip tone="ok">Read</Chip> : <Chip tone={m.lateForMe ? 'crit' : 'warn'}>{m.lateForMe ? 'Not read, late' : 'Not read'}</Chip>;
-  if (m.tracker && m.expectedCount != null) return <Chip tone={m.notReadCount ? 'warn' : 'ok'}>{`${m.readCount} of ${m.expectedCount} read`}</Chip>;
+  if (m.forMe)
+    return m.myRead ? (
+      <Chip tone="ok">Read</Chip>
+    ) : (
+      <Chip tone={m.lateForMe ? 'crit' : 'warn'}>{m.lateForMe ? 'Not read, late' : 'Not read'}</Chip>
+    );
+  if (m.tracker && m.expectedCount != null)
+    return <Chip tone={m.notReadCount ? 'warn' : 'ok'}>{`${m.readCount} of ${m.expectedCount} read`}</Chip>;
   return <Chip tone="info">{m.readCount} read</Chip>;
 }
 
@@ -384,7 +429,11 @@ function MemoBody({ m }: { m: Memo }) {
       )}
       {m.canManage && (
         <div className="ss-actions">
-          <button className="btn btn-sm" disabled={act.busy || !m.notReadCount} onClick={() => act.run(() => api.remindMemo(m.id), 'Reminder recorded.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || !m.notReadCount}
+            onClick={() => act.run(() => api.remindMemo(m.id), 'Reminder recorded.')}
+          >
             Remind those who have not read
           </button>
           <button data-no-confirm="" className="btn btn-sm" onClick={() => setWithdraw(!withdraw)}>
@@ -394,14 +443,17 @@ function MemoBody({ m }: { m: Memo }) {
       )}
       {withdraw && (
         <div className="ss-actions">
-          <Named label="Reason for withdrawing"><input
-            className="input"
-            aria-label="Reason for withdrawing"
-            placeholder="Why it is withdrawn"
-            value={why}
-            onChange={(e) => setWhy(e.target.value)}
-          /></Named>
+          <Named label="Reason for withdrawing">
+            <input
+              className="input"
+              aria-label="Reason for withdrawing"
+              placeholder="Why it is withdrawn"
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+            />
+          </Named>
           <button
+            data-step="final"
             className="btn btn-sm btn-danger"
             disabled={act.busy || why.trim().length < 5}
             onClick={() =>

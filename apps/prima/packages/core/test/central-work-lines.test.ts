@@ -16,8 +16,17 @@ describe('central staff are told of work waiting for them', () => {
     const { svc, ds } = fresh();
     const dev = await svc.user('u-dev-sasa-001');
     const site = ds.sites.find((s) => s.id === dev.siteIds[0])!;
-    const g = ds.people.find((p) => p.companyId === 'co-sasa' && p.branchId === site.branchId && p.role === 'guard' && p.status === 'active')!;
-    const q = await svc.requestLeave(dev, { staffNo: g.staffNo, face: { score: 0.93, live: true }, from: addDays(TODAY, 3), to: addDays(TODAY, 4), reason: 'Family wedding', kind: 'ANNUAL' });
+    const g = ds.people.find(
+      (p) => p.companyId === 'co-sasa' && p.branchId === site.branchId && p.role === 'guard' && p.status === 'active',
+    )!;
+    const q = await svc.requestLeave(dev, {
+      staffNo: g.staffNo,
+      face: { score: 0.93, live: true },
+      from: addDays(TODAY, 3),
+      to: addDays(TODAY, 4),
+      reason: 'Family wedding',
+      kind: 'ANNUAL',
+    });
     const om = ds.users.find((u) => u.opsTier === 'om' && u.areaStates!.includes(ds.branches.find((b) => b.id === g.branchId)!.state))!;
     const line = (await svc.alertItems(om)).find((i) => i.tag === 'Leave');
     expect(line?.title).toMatch(/leave request.* waiting for you/);

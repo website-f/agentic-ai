@@ -33,10 +33,12 @@ export function quotationCostCheck(
   q: { guards: number; nepaliGuards?: number; hoursPerDay: number; ratePerGuard: number },
   rates: Partial<Record<FinSiteCostKind, number>>,
   st: StatutorySettings = DEFAULT_STATUTORY,
+  /** The wage the company prices on (minimumWageIn or quotationWage for its sales); the rule's rate when not given. */
+  wage: { monthly: number; note?: string | null } = { monthly: RULES.minimumWage.value.monthly },
 ): QuotationCostCheck {
   const nepali = Math.min(q.guards, Math.max(0, Math.round(q.nepaliGuards ?? 0)));
   const local = q.guards - nepali;
-  const basic = RULES.minimumWage.value.monthly;
+  const basic = wage.monthly;
   const otHours = Math.max(0, q.hoursPerDay - REST_HOURS - NORMAL_HOURS) * DAYS;
   const ot = r2(otHours * (basic / DAYS / NORMAL_HOURS) * OT_RATE);
   const wages = basic + ot;
@@ -57,7 +59,11 @@ export function quotationCostCheck(
     { label: `Minimum wage (RM${basic} a month)`, local: basic, nepali: nepali ? basic : null },
     { label: `Overtime, ${r2(otHours)} hours a month at ${OT_RATE}x`, local: ot, nepali: nepali ? ot : null },
     { label: 'EPF (employer)', local: epfShare(basic, AGE, 'MY', st).er, nepali: nepali ? epfShare(basic, AGE, 'NP', st).er : null },
-    { label: 'SOCSO (employer)', local: socsoShare(wages, AGE, st).er, nepali: nepali ? Math.round(Math.min(wages, st.socso.wageCap) * st.socso.olderErRate * 20) / 20 : null },
+    {
+      label: 'SOCSO (employer)',
+      local: socsoShare(wages, AGE, st).er,
+      nepali: nepali ? Math.round(Math.min(wages, st.socso.wageCap) * st.socso.olderErRate * 20) / 20 : null,
+    },
     { label: 'EIS (employer)', local: eisShare(wages, AGE, 'MY', st).er, nepali: nepali ? 0 : null },
     { label: FIN_SITE_COST_LABEL.uniform, local: uniform, nepali: nepali ? uniform : null },
     { label: FIN_SITE_COST_LABEL.equipment, local: equipment, nepali: nepali ? equipment : null },
@@ -74,10 +80,16 @@ export function quotationCostCheck(
   const monthlyCost = missing.length ? null : known;
   const reasons: string[] = [];
   if (q.ratePerGuard < perLocal || (perNepali != null && q.ratePerGuard < perNepali))
-    reasons.push(`RM${q.ratePerGuard.toFixed(2)} a guard is below the cost of one guard (RM${perLocal.toFixed(2)} local${perNepali != null ? `, RM${perNepali.toFixed(2)} Nepali` : ''})`);
+    reasons.push(
+      `RM${q.ratePerGuard.toFixed(2)} a guard is below the cost of one guard (RM${perLocal.toFixed(2)} local${perNepali != null ? `, RM${perNepali.toFixed(2)} Nepali` : ''})`,
+    );
   if (monthlyPrice < known)
-    reasons.push(`RM${monthlyPrice.toFixed(2)} a month is below the cost of RM${known.toFixed(2)}${missing.length ? ' even before the rates not set' : ''}`);
-  if (missing.length) reasons.push(`Rate not set: ${missing.join(', ')}. The Finance Director enters it; the cost check is incomplete until then.`);
+    reasons.push(
+      `RM${monthlyPrice.toFixed(2)} a month is below the cost of RM${known.toFixed(2)}${missing.length ? ' even before the rates not set' : ''}`,
+    );
+  if (missing.length)
+    reasons.push(`Rate not set: ${missing.join(', ')}. The Finance Director enters it; the cost check is incomplete until then.`);
+  if (wage.note) reasons.push(wage.note);
   return {
     perGuard: { local: perLocal, nepali: perNepali },
     lines,

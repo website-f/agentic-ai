@@ -1,21 +1,19 @@
-import { RULES } from "./rules";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { FwCheckKind } from "./types";
-import type { FwConcern } from "./types";
-import type { FwmTaskKind } from "./types";
-import type { FwPaper } from "./types";
-import type { FwWelfareCheck } from "./types";
-import type { IsoDate } from "./types";
-import type { Id } from "./types";
-import type { IsoDateTime } from "./types";
-import type { JaPaper } from "./types";
-import { ageOn } from "./time";
-import type { FwContractLanguage } from "./types";
-import type { FwRecruitFile } from "./types";
-import type { FwRecruitStep } from "./types";
-
-
+import { RULES } from './rules';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { FwCheckKind } from './types';
+import type { FwConcern } from './types';
+import type { FwmTaskKind } from './types';
+import type { FwPaper } from './types';
+import type { FwWelfareCheck } from './types';
+import type { IsoDate } from './types';
+import type { Id } from './types';
+import type { IsoDateTime } from './types';
+import type { JaPaper } from './types';
+import { ageOn } from './time';
+import type { FwContractLanguage } from './types';
+import type { FwRecruitFile } from './types';
+import type { FwRecruitStep } from './types';
 
 export const FW_PAPER_LABEL: Record<FwPaper, string> = {
   PLKS_PERMIT: 'Work permit (PLKS)',
@@ -66,7 +64,15 @@ export function fwStage(daysLeft: number, submitted: boolean): FwStage {
   const passed = reached === 0 ? steps : steps.filter((d) => d >= reached);
   const levels: FwLevel[] = [];
   for (const d of passed) if (!levels.includes(LEVEL_AT[d])) levels.push(LEVEL_AT[d]);
-  if (submitted) return { step: reached, priority: 'P4', urgent: false, alerted: ['FWM'], paused: true, label: 'Renewal submitted, waiting for the new date' };
+  if (submitted)
+    return {
+      step: reached,
+      priority: 'P4',
+      urgent: false,
+      alerted: ['FWM'],
+      paused: true,
+      label: 'Renewal submitted, waiting for the new date',
+    };
   const urgent = reached <= 15;
   return {
     step: reached,
@@ -214,7 +220,6 @@ export const FW_TO_JA_PAPER: Record<FwPaper, JaPaper> = {
   KDN_LETTER: 'KDN_LETTER',
 };
 
-
 /**
  * Who must acknowledge, and from how many days before the deadline (rule FWM-ACK): at 30 days or less everyone
  * alerted acknowledges within 1 working day. FWM and the Chief of Staff from 30 days, the COO from 15, the CEO from 7.
@@ -318,7 +323,8 @@ export function fwRecruitMissing(f: Pick<FwRecruitFile, 'steps' | 'plannedTravel
   const c = f.steps.CONTRACT;
   if (c && f.plannedTravelOn && c.on > f.plannedTravelOn) out.push('Contract signed after the planned travel date');
   const a = f.steps.AGE;
-  if (a?.dob && f.plannedTravelOn && !fwRecruitAge(a.dob, f.plannedTravelOn).ok) out.push('Age outside 18 to 60 on the planned travel date');
+  if (a?.dob && f.plannedTravelOn && !fwRecruitAge(a.dob, f.plannedTravelOn).ok)
+    out.push('Age outside 18 to 60 on the planned travel date');
   return out;
 }
 

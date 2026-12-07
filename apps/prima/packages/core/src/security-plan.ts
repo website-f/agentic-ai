@@ -1,28 +1,27 @@
-import { AccessDenied } from "./access";
-import type { CleaningService } from "./cleaning-service";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { ReviewConflict } from "./service";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { addMinutes } from "./time";
-import { ageOn } from "./time";
-import { dateOf } from "./time";
-import { fromMs } from "./time";
-import { minutesBetween } from "./time";
-import { toMs } from "./time";
-import type { Credential } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { Person } from "./types";
-import type { Shift } from "./types";
-import type { Site } from "./types";
-import type { User } from "./types";
-import { coverageFor, isDuty } from "./roster-engine";
-import type { SiteCoverageRow } from "./roster-records";
-
+import { AccessDenied } from './access';
+import type { CleaningService } from './cleaning-service';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { ReviewConflict } from './service';
+import type { Store } from './store';
+import { addDays } from './time';
+import { addMinutes } from './time';
+import { ageOn } from './time';
+import { dateOf } from './time';
+import { fromMs } from './time';
+import { minutesBetween } from './time';
+import { toMs } from './time';
+import type { Credential } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { Person } from './types';
+import type { Shift } from './types';
+import type { Site } from './types';
+import type { User } from './types';
+import { coverageFor, isDuty } from './roster-engine';
+import type { SiteCoverageRow } from './roster-records';
 
 export type DutyKind = 'handover' | 'patrol' | 'post' | 'meal' | 'log' | 'visit' | 'travel' | 'lunch';
 
@@ -87,7 +86,11 @@ export const SECURITY_MONTHLY_RETURN = {
     'guard tour system down: from and to, cause, and the fallback used (watchman clock, or 3 time-stamp photos from different angles at each point)',
     'equipment faults: reported time and fixed or replaced time',
   ],
-  officers: ['per planned visit (task id): arrival and leaving time with GPS, findings, photo', 'sites not visited and why', 'extra visits not in the plan'],
+  officers: [
+    'per planned visit (task id): arrival and leaving time with GPS, findings, photo',
+    'sites not visited and why',
+    'extra visits not in the plan',
+  ],
   rules: [
     'Task ids come from Prima’s published plan.',
     'A round is on time when it starts within 15 minutes of the planned time.',
@@ -137,7 +140,14 @@ export interface GuardContractRules {
 }
 
 /** The KPM school guard contract's guard rules. */
-export const KPM_GUARD_RULES: GuardContractRules = { maxAge: 65, malaysiansOnly: true, csgWithinMonths: 6, vettingWithinWorkingDays: 60, urineTestWithinDays: 14, maxRelatives: 2 };
+export const KPM_GUARD_RULES: GuardContractRules = {
+  maxAge: 65,
+  malaysiansOnly: true,
+  csgWithinMonths: 6,
+  vettingWithinWorkingDays: 60,
+  urineTestWithinDays: 14,
+  maxRelatives: 2,
+};
 
 /** Where the contract and our group rules differ. Our rule applies; the flag says what the contract would expect. */
 export interface GuardRuleClash {
@@ -157,7 +167,10 @@ export function guardRuleClashes(r: GuardContractRules | null | undefined): Guar
       topic: 'Guard age',
       ours: `no guard over ${maxAge}`,
       contract: `up to ${r.maxAge}`,
-      note: r.maxAge > maxAge ? `Our rule applies: no guard over ${maxAge} here, although the contract allows ${r.maxAge}.` : `The contract is stricter: guards over ${r.maxAge} would breach the contract here, although our rule allows ${maxAge}.`,
+      note:
+        r.maxAge > maxAge
+          ? `Our rule applies: no guard over ${maxAge} here, although the contract allows ${r.maxAge}.`
+          : `The contract is stricter: guards over ${r.maxAge} would breach the contract here, although our rule allows ${maxAge}.`,
     });
   const csg = RULES.csgDeadlineMonths.value;
   if (r.csgWithinMonths != null && r.csgWithinMonths !== csg)
@@ -165,10 +178,18 @@ export function guardRuleClashes(r: GuardContractRules | null | undefined): Guar
       topic: 'CSG course',
       ours: `within ${csg} months of joining`,
       contract: `within ${r.csgWithinMonths} months of the contract start or appointment`,
-      note: r.csgWithinMonths < csg ? `Our rule applies, but a guard here without CSG after ${r.csgWithinMonths} months breaches the contract; they are flagged on the plan.` : `Our rule applies: CSG within ${csg} months, sooner than the contract asks.`,
+      note:
+        r.csgWithinMonths < csg
+          ? `Our rule applies, but a guard here without CSG after ${r.csgWithinMonths} months breaches the contract; they are flagged on the plan.`
+          : `Our rule applies: CSG within ${csg} months, sooner than the contract asks.`,
     });
   if (r.malaysiansOnly)
-    out.push({ topic: 'Nationality', ours: 'Malaysian and Nepali guards', contract: 'Malaysian citizens only', note: 'Our rule allows Nepali guards; any rostered here are flagged on the plan as a contract breach.' });
+    out.push({
+      topic: 'Nationality',
+      ours: 'Malaysian and Nepali guards',
+      contract: 'Malaysian citizens only',
+      note: 'Our rule allows Nepali guards; any rostered here are flagged on the plan as a contract breach.',
+    });
   if (r.vettingWithinWorkingDays != null)
     out.push({
       topic: 'KDN vetting',
@@ -176,8 +197,20 @@ export function guardRuleClashes(r: GuardContractRules | null | undefined): Guar
       contract: `vetting passed within ${r.vettingWithinWorkingDays} working days, or the guard is replaced at once`,
       note: 'Our rule applies; follow up any vetting still pending near the contract’s limit.',
     });
-  if (r.urineTestWithinDays != null) out.push({ topic: 'Urine test', ours: 'no group rule', contract: `passed within ${r.urineTestWithinDays} days, result to the premise administrator`, note: 'No group rule to compare; the contract requirement is noted for HR.' });
-  if (r.maxRelatives != null) out.push({ topic: 'Relatives', ours: 'no group rule', contract: `at most ${r.maxRelatives} related guards on the contract`, note: 'No group rule to compare; the contract requirement is noted for the OM.' });
+  if (r.urineTestWithinDays != null)
+    out.push({
+      topic: 'Urine test',
+      ours: 'no group rule',
+      contract: `passed within ${r.urineTestWithinDays} days, result to the premise administrator`,
+      note: 'No group rule to compare; the contract requirement is noted for HR.',
+    });
+  if (r.maxRelatives != null)
+    out.push({
+      topic: 'Relatives',
+      ours: 'no group rule',
+      contract: `at most ${r.maxRelatives} related guards on the contract`,
+      note: 'No group rule to compare; the contract requirement is noted for the OM.',
+    });
   return out;
 }
 
@@ -185,7 +218,12 @@ export function guardRuleClashes(r: GuardContractRules | null | undefined): Guar
  * Rostered guards who meet our rules but not the contract's (Fauzan, 4 Nov 2026): flagged, never blocked. A guard who
  * breaks our own rule is stopped by the roster checks already.
  */
-export function guardContractFlags(r: GuardContractRules | null | undefined, guards: Person[], credentials: Credential[], date: IsoDate): string[] {
+export function guardContractFlags(
+  r: GuardContractRules | null | undefined,
+  guards: Person[],
+  credentials: Credential[],
+  date: IsoDate,
+): string[] {
   if (!r) return [];
   const out: string[] = [];
   for (const g of guards) {
@@ -219,7 +257,11 @@ export const GUARD_DEDUCTION_RULES = [
   { key: 'absent', what: 'Guards not placed at the premise, or not as the schedule sets', formula: 'KHS x guards missing x hours missing' },
   { key: 'clocking', what: 'Patrol and clocking not done (or late) at the set points', formula: 'missed clockings x 20% x KHS' },
   { key: 'equipment', what: 'Equipment not supplied, not working or not maintained', formula: '1% x the month’s service payment' },
-  { key: 'uniform', what: 'Guard not in the approved uniform or not ready for duty', formula: 'KHS x guards x hours late, or 1% x the month’s service payment' },
+  {
+    key: 'uniform',
+    what: 'Guard not in the approved uniform or not ready for duty',
+    formula: 'KHS x guards x hours late, or 1% x the month’s service payment',
+  },
   { key: 'loss', what: 'Loss or damage to the client’s property by negligence', formula: 'a penalty the client sets' },
 ] as const;
 
@@ -240,11 +282,16 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const hmMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
 /** Length of a shift in hours; an end at or before the start runs past midnight. */
 export function guardShiftHours(start: string, end: string): number {
-  return (((hmMin(end) - hmMin(start) + 1440) % 1440) || 1440) / 60;
+  return ((hmMin(end) - hmMin(start) + 1440) % 1440 || 1440) / 60;
 }
 
 /** Checks the terms the OM entered; throws plain words. */
-export function checkGuardTerms(v: unknown): Pick<GuardTerms, 'contractRef' | 'ratePerGuardHour' | 'shifts' | 'minCheckpoints' | 'officerVisitDays' | 'dailyReportBy' | 'guardRules'> {
+export function checkGuardTerms(
+  v: unknown,
+): Pick<
+  GuardTerms,
+  'contractRef' | 'ratePerGuardHour' | 'shifts' | 'minCheckpoints' | 'officerVisitDays' | 'dailyReportBy' | 'guardRules'
+> {
   const t = (v ?? {}) as Record<string, unknown>;
   const contractRef = typeof t.contractRef === 'string' ? t.contractRef.trim().slice(0, 120) : '';
   let rate: number | null = null;
@@ -270,7 +317,8 @@ export function checkGuardTerms(v: unknown): Pick<GuardTerms, 'contractRef' | 'r
   let officerVisitDays: number | null = null;
   if (t.officerVisitDays != null && t.officerVisitDays !== '') {
     officerVisitDays = Number(t.officerVisitDays);
-    if (!Number.isInteger(officerVisitDays) || officerVisitDays < 1 || officerVisitDays > 90) throw new BadRequest('Officer visit: every 1 to 90 days.');
+    if (!Number.isInteger(officerVisitDays) || officerVisitDays < 1 || officerVisitDays > 90)
+      throw new BadRequest('Officer visit: every 1 to 90 days.');
   }
   const dailyReportBy = t.dailyReportBy == null || t.dailyReportBy === '' ? null : String(t.dailyReportBy);
   if (dailyReportBy !== null && !HHMM.test(dailyReportBy)) throw new BadRequest('Daily report time as HH:MM.');
@@ -318,11 +366,22 @@ export function guardCover(terms: GuardTerms, shifts: Shift[], siteId: Id, date:
     const rostered = mine.filter((s) => s.personId && hm(s.start) === c.start).length;
     const hours = guardShiftHours(c.start, c.end);
     const short = Math.max(0, c.guards - rostered);
-    return { name: c.name, start: c.start, end: c.end, hours, required: c.guards, rostered, short, deduction: terms.ratePerGuardHour == null ? null : Math.round(terms.ratePerGuardHour * short * hours * 100) / 100 };
+    return {
+      name: c.name,
+      start: c.start,
+      end: c.end,
+      hours,
+      required: c.guards,
+      rostered,
+      short,
+      deduction: terms.ratePerGuardHour == null ? null : Math.round(terms.ratePerGuardHour * short * hours * 100) / 100,
+    };
   });
   // Guards rostered at times the contract does not list (e.g. roster 07:00, contract 08:00) are not counted as cover.
   const starts = new Set(terms.shifts.map((c) => c.start));
-  const offTimes = [...new Set(mine.filter((s) => s.personId && !starts.has(hm(s.start))).map((s) => `${hm(s.start)}-${hm(s.end)}`))].sort();
+  const offTimes = [
+    ...new Set(mine.filter((s) => s.personId && !starts.has(hm(s.start))).map((s) => `${hm(s.start)}-${hm(s.end)}`)),
+  ].sort();
   const rate = terms.ratePerGuardHour;
   const guardHours = terms.shifts.reduce((n, c) => n + c.guards * guardShiftHours(c.start, c.end), 0);
   return {
@@ -363,19 +422,39 @@ export function planPosts(input: {
   const roundMin = Math.max(R.minRoundMin, input.checkpoints * R.perCheckpointMin);
   const tasks: DutyTask[] = [];
   const warnings: string[] = [];
-  const shifts = input.shifts.filter((s) => s.date === input.date && s.siteId === input.site.id).sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
+  const shifts = input.shifts
+    .filter((s) => s.date === input.date && s.siteId === input.site.id)
+    .sort((a, b) => a.start.localeCompare(b.start) || a.id.localeCompare(b.id));
   if (!shifts.length) warnings.push('No shifts on the roster for this day.');
   if (!input.checkpoints) warnings.push('No patrol checkpoints set at this site: rounds are planned as a walk of the site.');
   const T = input.terms ?? null;
   if (T) {
-    if (input.checkpoints < T.minCheckpoints) warnings.push(`The contract needs at least ${T.minCheckpoints} guard tour points; ${input.checkpoints} set at this site.`);
+    if (input.checkpoints < T.minCheckpoints)
+      warnings.push(`The contract needs at least ${T.minCheckpoints} guard tour points; ${input.checkpoints} set at this site.`);
     const c = guardCover(T, input.shifts, input.site.id, input.date);
-    if (c.offTimes.length) warnings.push(`Roster shifts ${c.offTimes.join(', ')} do not match the contract's shift times (${T.shifts.map((x) => `${x.start}-${x.end}`).join(', ')}): change the roster or the terms, or those guards do not count as cover.`);
+    if (c.offTimes.length)
+      warnings.push(
+        `Roster shifts ${c.offTimes.join(', ')} do not match the contract's shift times (${T.shifts.map((x) => `${x.start}-${x.end}`).join(', ')}): change the roster or the terms, or those guards do not count as cover.`,
+      );
     for (const x of c.cover.filter((x) => x.short > 0))
-      warnings.push(`${x.name} ${x.start}-${x.end}: the contract needs ${x.required} guard${x.required === 1 ? '' : 's'}, ${x.rostered} on the roster${x.deduction != null ? `: about RM${x.deduction.toFixed(2)} deduction if not filled` : ''}.`);
-    const onDay = new Set(input.shifts.filter((x) => x.siteId === input.site.id && x.date === input.date && x.personId).map((x) => x.personId!));
-    warnings.push(...guardContractFlags(T.guardRules, (input.guards ?? []).filter((g) => onDay.has(g.id)), input.credentials ?? [], input.date));
-    if (T.shifts.some((x) => x.guards === 1)) warnings.push('One guard on a shift: the contract says how often to patrol is agreed with the premise administrator. Set it as the site’s patrol interval.');
+      warnings.push(
+        `${x.name} ${x.start}-${x.end}: the contract needs ${x.required} guard${x.required === 1 ? '' : 's'}, ${x.rostered} on the roster${x.deduction != null ? `: about RM${x.deduction.toFixed(2)} deduction if not filled` : ''}.`,
+      );
+    const onDay = new Set(
+      input.shifts.filter((x) => x.siteId === input.site.id && x.date === input.date && x.personId).map((x) => x.personId!),
+    );
+    warnings.push(
+      ...guardContractFlags(
+        T.guardRules,
+        (input.guards ?? []).filter((g) => onDay.has(g.id)),
+        input.credentials ?? [],
+        input.date,
+      ),
+    );
+    if (T.shifts.some((x) => x.guards === 1))
+      warnings.push(
+        'One guard on a shift: the contract says how often to patrol is agreed with the premise administrator. Set it as the site’s patrol interval.',
+      );
   }
   // Shifts on the same post and the same hours share the work: rounds alternate and meals are staggered.
   const groups = new Map<string, Shift[]>();
@@ -385,12 +464,26 @@ export function planPosts(input: {
   }
   let seq = 0;
   const add = (s: Shift, who: Id, kind: DutyKind, title: string, start: IsoDateTime, min: number) => {
-    tasks.push({ id: `dt-${input.site.id}-${input.date.replace(/-/g, '')}-${++seq}`, who, whoName: input.names.get(who) ?? who, postId: s.postId, siteId: s.siteId, kind, title, start, end: addMinutes(start, min), minutes: min });
+    tasks.push({
+      id: `dt-${input.site.id}-${input.date.replace(/-/g, '')}-${++seq}`,
+      who,
+      whoName: input.names.get(who) ?? who,
+      postId: s.postId,
+      siteId: s.siteId,
+      kind,
+      title,
+      start,
+      end: addMinutes(start, min),
+      minutes: min,
+    });
   };
   for (const group of groups.values()) {
     const post = input.posts.find((p) => p.id === group[0].postId);
     const filled = group.filter((s) => s.personId);
-    if (filled.length < group.length) warnings.push(`${post?.name ?? 'A post'} ${hm(group[0].start)}-${hm(group[0].end)}: ${group.length - filled.length} shift(s) not filled.`);
+    if (filled.length < group.length)
+      warnings.push(
+        `${post?.name ?? 'A post'} ${hm(group[0].start)}-${hm(group[0].end)}: ${group.length - filled.length} shift(s) not filled.`,
+      );
     const len = minutesBetween(group[0].start, group[0].end);
     // Rounds: one guard each time, in turns; a lone guard locks the post while on a round.
     const rounds: number[] = [];
@@ -398,20 +491,36 @@ export function planPosts(input: {
     const B = input.breaks && input.breaks.minutesPerShift > 0 && input.breaks.maxSegmentMinutes > 0 ? input.breaks : null;
     // Roster break plan: the shift's break minutes in pieces no longer than the plan allows, spread over the shift.
     const pieces: number[] = [];
-    if (B) for (let left = B.minutesPerShift; left > 0; left -= Math.min(left, B.maxSegmentMinutes)) pieces.push(Math.min(left, B.maxSegmentMinutes));
+    if (B)
+      for (let left = B.minutesPerShift; left > 0; left -= Math.min(left, B.maxSegmentMinutes))
+        pieces.push(Math.min(left, B.maxSegmentMinutes));
     const meals = B
       ? pieces.map((_, i) => Math.round((len * (i + 1)) / (pieces.length + 1)))
-      : len >= 11 * 60 ? [Math.round(len / 3), Math.round((2 * len) / 3)] : len >= 6 * 60 ? [Math.round(len / 2)] : [];
+      : len >= 11 * 60
+        ? [Math.round(len / 3), Math.round((2 * len) / 3)]
+        : len >= 6 * 60
+          ? [Math.round(len / 2)]
+          : [];
     // Breaks already placed for other guards on this post: two never go at once, so the post is never empty.
     const away: [number, number][] = [];
     filled.forEach((s, gi) => {
       const who = s.personId!;
       const busy: [number, number, DutyKind, string][] = [];
-      busy.push([0, R.handoverMin, 'handover', `Take over ${post?.name ?? 'the post'}: log book, keys, radio, incidents from the last shift`]);
+      busy.push([
+        0,
+        R.handoverMin,
+        'handover',
+        `Take over ${post?.name ?? 'the post'}: log book, keys, radio, incidents from the last shift`,
+      ]);
       busy.push([len - R.handoverMin, len, 'handover', 'Hand over to the next shift and sign the log book']);
       rounds.forEach((t, ri) => {
         if (ri % filled.length !== gi) return;
-        busy.push([t, t + roundMin, 'patrol', `Patrol round ${ri + 1}${input.checkpoints ? ` (${input.checkpoints} checkpoints, in a different order from the last round)` : ''}${filled.length === 1 ? ': lock the post or call the officer if visitors are waiting' : ''}`]);
+        busy.push([
+          t,
+          t + roundMin,
+          'patrol',
+          `Patrol round ${ri + 1}${input.checkpoints ? ` (${input.checkpoints} checkpoints, in a different order from the last round)` : ''}${filled.length === 1 ? ': lock the post or call the officer if visitors are waiting' : ''}`,
+        ]);
       });
       if (T?.dailyReportBy && gi === 0 && hm(s.start) === T.shifts[0]?.start) {
         // The day's first shift writes up the daily report for the premise administrator (due next morning).
@@ -424,15 +533,21 @@ export function planPosts(input: {
         // Staggered: each guard on the post eats at a different time so the post is never empty.
         const dur = B ? pieces[mi] : R.mealMin;
         let at = m + gi * dur;
-        while (busy.some(([a, b]) => at < b && at + dur > a) || (filled.length > 1 && away.some(([a, b]) => at < b && at + dur > a))) at += 5;
+        while (busy.some(([a, b]) => at < b && at + dur > a) || (filled.length > 1 && away.some(([a, b]) => at < b && at + dur > a)))
+          at += 5;
         away.push([at, at + dur]);
-        const label = B ? `Break ${mi + 1} (${B.paid ? 'paid' : 'unpaid'}${filled.length > 1 ? ', in turns' : ''})` : filled.length > 1 ? `Meal break ${mi + 1} (in turns)` : `Meal break ${mi + 1} (at the post: no relief)`;
+        const label = B
+          ? `Break ${mi + 1} (${B.paid ? 'paid' : 'unpaid'}${filled.length > 1 ? ', in turns' : ''})`
+          : filled.length > 1
+            ? `Meal break ${mi + 1} (in turns)`
+            : `Meal break ${mi + 1} (at the post: no relief)`;
         if (at + dur <= len - R.handoverMin) busy.push([at, at + dur, 'meal', label]);
       }
       for (let t = R.logEveryMin; t < len - R.handoverMin; t += R.logEveryMin) {
         let at = t;
         while (busy.some(([a, b]) => at < b && at + R.logMin > a)) at += 5;
-        if (at + R.logMin <= len - R.handoverMin) busy.push([at, at + R.logMin, 'log', 'Log book: write the situation and visitors so far']);
+        if (at + R.logMin <= len - R.handoverMin)
+          busy.push([at, at + R.logMin, 'log', 'Log book: write the situation and visitors so far']);
       }
       busy.sort((a, b) => a[0] - b[0]);
       // Fill the gaps with post duty.
@@ -474,7 +589,12 @@ export function checkOfficerHours(h: unknown): OfficerHours | null {
   if (!hm(v.start) || !hm(v.end) || v.start === v.end) throw new BadRequest('Officer hours: give start and end as HH:MM.');
   const meal = Number(v.mealMin ?? 60);
   if (!Number.isInteger(meal) || meal < 0 || meal > 120) throw new BadRequest('Officer hours: meal break is 0 to 120 minutes.');
-  const len = ((Number((v.end as string).slice(0, 2)) * 60 + Number((v.end as string).slice(3))) - (Number((v.start as string).slice(0, 2)) * 60 + Number((v.start as string).slice(3))) + 1440) % 1440;
+  const len =
+    (Number((v.end as string).slice(0, 2)) * 60 +
+      Number((v.end as string).slice(3)) -
+      (Number((v.start as string).slice(0, 2)) * 60 + Number((v.start as string).slice(3))) +
+      1440) %
+    1440;
   if (len > 14 * 60) throw new BadRequest('Officer hours: at most 14 hours in a day.');
   return { start: v.start as string, end: v.end as string, mealMin: meal };
 }
@@ -499,7 +619,13 @@ export function planRoute(input: {
     return `${day ? addDays(input.date, day) : input.date}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00+08:00`;
   };
   const H = input.hours ?? null;
-  const prio = (s: Site) => (input.openCases.get(s.id) ?? 0) * 100 + ({ high: 30, medium: 20, low: 10 }[s.risk]) + Math.min(60, input.lastVisit.has(s.id) ? Math.round((Date.parse(input.date) - Date.parse(input.lastVisit.get(s.id)!)) / 86_400_000) : 60);
+  const prio = (s: Site) =>
+    (input.openCases.get(s.id) ?? 0) * 100 +
+    { high: 30, medium: 20, low: 10 }[s.risk] +
+    Math.min(
+      60,
+      input.lastVisit.has(s.id) ? Math.round((Date.parse(input.date) - Date.parse(input.lastVisit.get(s.id)!)) / 86_400_000) : 60,
+    );
   // A site whose contract visit is due today or overdue comes first.
   const due = (s: Site) => {
     const n = input.visitEvery?.get(s.id);
@@ -520,7 +646,18 @@ export function planRoute(input: {
   let seq = 0;
   const left = [...want];
   const push = (kind: DutyKind, title: string, s: Site | null, min: number) => {
-    tasks.push({ id: `rt-${input.officer.id}-${input.date.replace(/-/g, '')}-${++seq}`, who: input.officer.id, whoName: input.officer.name, postId: null, siteId: s?.id ?? null, kind, title, start: at(t), end: at(t + min), minutes: min });
+    tasks.push({
+      id: `rt-${input.officer.id}-${input.date.replace(/-/g, '')}-${++seq}`,
+      who: input.officer.id,
+      whoName: input.officer.name,
+      postId: null,
+      siteId: s?.id ?? null,
+      kind,
+      title,
+      start: at(t),
+      end: at(t + min),
+      minutes: min,
+    });
     t += min;
   };
   while (left.length) {
@@ -538,13 +675,24 @@ export function planRoute(input: {
     if (t + drive + visit > end) break;
     if (drive) push('travel', `Drive to ${next.name} (about ${Math.round(km(here!, next))} km)`, next, drive);
     const cases = input.openCases.get(next.id) ?? 0;
-    push('visit', `Visit ${next.name}: guards at post, uniform, log book${cases ? `, ${cases} open case${cases === 1 ? '' : 's'}` : ''}${next.armed ? ', armoury register' : ''}`, next, visit);
+    push(
+      'visit',
+      `Visit ${next.name}: guards at post, uniform, log book${cases ? `, ${cases} open case${cases === 1 ? '' : 's'}` : ''}${next.armed ? ', armoury register' : ''}`,
+      next,
+      visit,
+    );
     here = next;
     left.splice(left.indexOf(next), 1);
   }
-  if (left.length) warnings.push(`${left.length} site${left.length === 1 ? '' : 's'} not visited today (next days): ${left.map((s) => s.name).join(', ')}.`);
+  if (left.length)
+    warnings.push(
+      `${left.length} site${left.length === 1 ? '' : 's'} not visited today (next days): ${left.map((s) => s.name).join(', ')}.`,
+    );
   const late = left.filter(due);
-  if (late.length) warnings.push(`Contract visit due and not fitted today: ${late.map((s) => `${s.name} (every ${input.visitEvery!.get(s.id)} days)`).join(', ')}. Give the officer more hours or move a visit.`);
+  if (late.length)
+    warnings.push(
+      `Contract visit due and not fitted today: ${late.map((s) => `${s.name} (every ${input.visitEvery!.get(s.id)} days)`).join(', ')}. Give the officer more hours or move a visit.`,
+    );
   return { tasks, warnings };
 }
 
@@ -599,7 +747,11 @@ export const DUTY_RUN_LABEL: Record<DutyRunState, string> = {
 };
 
 /** Where a planned duty stands at a moment: marked, open for a mark, or missed. */
-export function dutyRunState(task: Pick<DutyTask, 'start' | 'end'>, mark: Pick<DutyMark, 'result' | 'late'> | null | undefined, nowMs: number): DutyRunState {
+export function dutyRunState(
+  task: Pick<DutyTask, 'start' | 'end'>,
+  mark: Pick<DutyMark, 'result' | 'late'> | null | undefined,
+  nowMs: number,
+): DutyRunState {
   const r = RULES.dutyRun.value;
   if (mark) return mark.result === 'not_done' ? 'not_done' : mark.late ? 'late' : 'done';
   if (nowMs > toMs(task.end) + r.closeAfterMin * 60_000) return 'missed';
@@ -608,10 +760,15 @@ export function dutyRunState(task: Pick<DutyTask, 'start' | 'end'>, mark: Pick<D
 }
 
 /** Whether a mark may be made now, and whether it is late. */
-export function dutyMarkWindow(task: Pick<DutyTask, 'start' | 'end'>, nowMs: number): { open: boolean; late: boolean; reason: string | null } {
+export function dutyMarkWindow(
+  task: Pick<DutyTask, 'start' | 'end'>,
+  nowMs: number,
+): { open: boolean; late: boolean; reason: string | null } {
   const r = RULES.dutyRun.value;
-  if (nowMs < toMs(task.start) - r.openBeforeMin * 60_000) return { open: false, late: false, reason: `This duty opens ${r.openBeforeMin} minutes before it starts.` };
-  if (nowMs > toMs(task.end) + r.closeAfterMin * 60_000) return { open: false, late: true, reason: 'This duty closed: it shows as missed. Tell your OM.' };
+  if (nowMs < toMs(task.start) - r.openBeforeMin * 60_000)
+    return { open: false, late: false, reason: `This duty opens ${r.openBeforeMin} minutes before it starts.` };
+  if (nowMs > toMs(task.end) + r.closeAfterMin * 60_000)
+    return { open: false, late: true, reason: 'This duty closed: it shows as missed. Tell your OM.' };
   return { open: true, late: nowMs > toMs(task.end) + r.lateAfterMin * 60_000, reason: null };
 }
 
@@ -619,21 +776,43 @@ export function dutyMarkWindow(task: Pick<DutyTask, 'start' | 'end'>, nowMs: num
  * Duties from the published monthly roster (Part O) as shifts for the planner and the guard's phone: one per duty day
  * with planned times. A site with no published roster for the month keeps the older shift list.
  */
-export async function publishedRosterShifts(store: Store, filter: { companyId: Id; siteId?: Id; personId?: Id; dates: IsoDate[] }): Promise<Shift[]> {
-  const versions = (await optionalRows(store.list('rosterVersions', { companyId: filter.companyId }))).filter((v) => v.status === 'published' && (!filter.siteId || v.siteId === filter.siteId));
+export async function publishedRosterShifts(
+  store: Store,
+  filter: { companyId: Id; siteId?: Id; personId?: Id; dates: IsoDate[] },
+): Promise<Shift[]> {
+  const versions = (await optionalRows(store.list('rosterVersions', { companyId: filter.companyId }))).filter(
+    (v) => v.status === 'published' && (!filter.siteId || v.siteId === filter.siteId),
+  );
   if (!versions.length) return [];
   const ids = new Set(versions.map((v) => v.id));
   const days = (await optionalRows(store.list('rosterDays', { companyId: filter.companyId }))).filter(
-    (d) => ids.has(d.rosterVersionId) && !d.removed && filter.dates.includes(d.date) && (!filter.siteId || d.siteId === filter.siteId) && (!filter.personId || d.personId === filter.personId),
+    (d) =>
+      ids.has(d.rosterVersionId) &&
+      !d.removed &&
+      filter.dates.includes(d.date) &&
+      (!filter.siteId || d.siteId === filter.siteId) &&
+      (!filter.personId || d.personId === filter.personId),
   );
   return days
     .filter((d) => isDuty(d.planned) && d.plannedStart && d.plannedEnd)
-    .map((d) => ({ id: d.id, companyId: d.companyId, siteId: d.siteId, postId: d.postId ?? `roster-${d.siteId}`, personId: d.personId, date: d.date, start: d.plannedStart!, end: d.plannedEnd!, status: 'published' as const }));
+    .map((d) => ({
+      id: d.id,
+      companyId: d.companyId,
+      siteId: d.siteId,
+      postId: d.postId ?? `roster-${d.siteId}`,
+      personId: d.personId,
+      date: d.date,
+      start: d.plannedStart!,
+      end: d.plannedEnd!,
+      status: 'published' as const,
+    }));
 }
 
 /** Whether a site has a published monthly roster covering the month of a date. */
 async function rosterMonthPublished(store: Store, companyId: Id, siteId: Id, date: IsoDate): Promise<boolean> {
-  return (await optionalRows(store.list('rosterVersions', { companyId }))).some((v) => v.siteId === siteId && v.month === date.slice(0, 7) && v.status === 'published');
+  return (await optionalRows(store.list('rosterVersions', { companyId }))).some(
+    (v) => v.siteId === siteId && v.month === date.slice(0, 7) && v.status === 'published',
+  );
 }
 
 export class SecurityPlanService {
@@ -653,22 +832,41 @@ export class SecurityPlanService {
     const shifts = fromRoster
       ? await publishedRosterShifts(this.store, { companyId: site.companyId, siteId, dates: [date] })
       : (await this.store.list('shifts', { siteId })).filter((s) => s.date === date);
-    const cov = fromRoster ? coverageFor((await optionalRows(this.store.list('siteCoverage', { siteId }))) as SiteCoverageRow[], siteId, date) : null;
+    const cov = fromRoster
+      ? coverageFor((await optionalRows(this.store.list('siteCoverage', { siteId }))) as SiteCoverageRow[], siteId, date)
+      : null;
     const breaks = cov && cov.breakPermissionRef && (cov as SiteCoverageRow).breakPlan ? (cov as SiteCoverageRow).breakPlan : null;
     const posts = (await this.store.list('posts', { siteId })).map((p) => ({ id: p.id, name: p.name, guardsPerShift: p.guardsPerShift }));
-    if (fromRoster && shifts.some((s) => s.postId === `roster-${siteId}`)) posts.push({ id: `roster-${siteId}`, name: 'Site post', guardsPerShift: 1 });
+    if (fromRoster && shifts.some((s) => s.postId === `roster-${siteId}`))
+      posts.push({ id: `roster-${siteId}`, name: 'Site post', guardsPerShift: 1 });
     const checkpoints = (await this.store.list('checkpoints', { siteId })).length;
     const all = await this.store.list('people', { companyId: site.companyId });
     const people = new Map(all.map((p) => [p.id, p.name]));
     const onRoster = new Set(shifts.map((s) => s.personId).filter(Boolean));
     const guards = all.filter((p) => onRoster.has(p.id));
-    const credentials = guards.length ? (await this.store.list('credentials', { companyId: site.companyId })).filter((c) => onRoster.has(c.personId)) : [];
+    const credentials = guards.length
+      ? (await this.store.list('credentials', { companyId: site.companyId })).filter((c) => onRoster.has(c.personId))
+      : [];
     const terms = (await this.store.get('guardTerms', `gterms-${siteId}`)) ?? null;
     const basis =
-      shifts.map((s) => `${s.id}:${s.personId ?? '-'}${fromRoster ? `:${s.start}:${s.end}` : ''}`).sort().join(',') +
+      shifts
+        .map((s) => `${s.id}:${s.personId ?? '-'}${fromRoster ? `:${s.start}:${s.end}` : ''}`)
+        .sort()
+        .join(',') +
       (terms ? `|terms v${terms.version}` : '') +
       (breaks ? `|breaks ${breaks.minutesPerShift}/${breaks.maxSegmentMinutes}/${breaks.paid ? 'paid' : 'unpaid'}` : '');
-    return { shifts, posts, checkpoints, names: people, basis, terms, guards, credentials, breaks: breaks ? { minutesPerShift: breaks.minutesPerShift, maxSegmentMinutes: breaks.maxSegmentMinutes, paid: breaks.paid } : null, fromRoster };
+    return {
+      shifts,
+      posts,
+      checkpoints,
+      names: people,
+      basis,
+      terms,
+      guards,
+      credentials,
+      breaks: breaks ? { minutesPerShift: breaks.minutesPerShift, maxSegmentMinutes: breaks.maxSegmentMinutes, paid: breaks.paid } : null,
+      fromRoster,
+    };
   }
 
   /** The site's guard duties for a date: the published plan if any (and whether the roster changed since), else a preview. */
@@ -683,7 +881,11 @@ export class SecurityPlanService {
     const preview = planPosts({ site, date, ...inp });
     // How the published plan is going: each duty's mark by the guard, or due, missed, to come.
     const nowMs = toMs(this.clock());
-    const marks = saved ? new Map((await optionalRows(this.store.list('dutyMarks', { siteId }))).filter((m) => m.planId === saved.id).map((m) => [m.taskId, m])) : new Map<Id, DutyMark>();
+    const marks = saved
+      ? new Map(
+          (await optionalRows(this.store.list('dutyMarks', { siteId }))).filter((m) => m.planId === saved.id).map((m) => [m.taskId, m]),
+        )
+      : new Map<Id, DutyMark>();
     const run = saved
       ? saved.tasks.map((t) => {
           const m = marks.get(t.id) ?? null;
@@ -692,12 +894,26 @@ export class SecurityPlanService {
       : [];
     const count = (st: DutyRunState) => run.filter((r) => r.state === st).length;
     return {
-      site: { id: site.id, name: site.name, client: site.client, armed: site.armed, patrolEvery: site.patrolIntervalMin ?? RULES.patrolGapMin.value, checkpoints: inp.checkpoints },
+      site: {
+        id: site.id,
+        name: site.name,
+        client: site.client,
+        armed: site.armed,
+        patrolEvery: site.patrolIntervalMin ?? RULES.patrolGapMin.value,
+        checkpoints: inp.checkpoints,
+      },
       access,
       date,
       source: inp.fromRoster ? ('monthly_roster' as const) : ('shifts' as const),
       run,
-      runTotals: { done: count('done'), late: count('late'), notDone: count('not_done'), missed: count('missed'), now: count('now'), toCome: count('to_come') },
+      runTotals: {
+        done: count('done'),
+        late: count('late'),
+        notDone: count('not_done'),
+        missed: count('missed'),
+        now: count('now'),
+        toCome: count('to_come'),
+      },
       saved: saved ?? null,
       outOfDate: !!saved && saved.basis !== inp.basis,
       preview,
@@ -724,7 +940,15 @@ export class SecurityPlanService {
       const id = `gterms-${siteId}`;
       const cur = await tx.get('guardTerms', id);
       if ((cur?.version ?? null) !== expectedVersion) throw new ReviewConflict('Someone changed these terms. Load them again.');
-      const row: GuardTerms = { id, companyId: site.companyId, siteId, ...t, version: (cur?.version ?? 0) + 1, updatedBy: user.name, updatedAt: now };
+      const row: GuardTerms = {
+        id,
+        companyId: site.companyId,
+        siteId,
+        ...t,
+        version: (cur?.version ?? 0) + 1,
+        updatedBy: user.name,
+        updatedAt: now,
+      };
       if (cur) await tx.update('guardTerms', id, row);
       else await tx.insert('guardTerms', row);
       await tx.audit({
@@ -744,7 +968,8 @@ export class SecurityPlanService {
     const site = await this.store.get('sites', siteId);
     if (!site) throw new NotFound('Site');
     if ((await this.cleaning.access(user, site)) !== 'manage') throw new AccessDenied('roster.publish', site.companyId);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < this.today() || date > addDays(this.today(), 31)) throw new BadRequest('Publish today or up to 31 days ahead.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < this.today() || date > addDays(this.today(), 31))
+      throw new BadRequest('Publish today or up to 31 days ahead.');
     const now = fromMs(toMs(this.clock()));
     return this.store.transaction(async (tx) => {
       await tx.lock?.('sites', siteId);
@@ -761,12 +986,36 @@ export class SecurityPlanService {
         const lastEnd = new Map<Id, string>();
         for (const t of kept) if ((lastEnd.get(t.who) ?? '') < t.end) lastEnd.set(t.who, t.end);
         const keptIds = new Set(kept.map((t) => t.id));
-        tasks = [...kept, ...out.tasks.filter((t) => !keptIds.has(t.id) && (!lastEnd.has(t.who) || toMs(t.start) >= toMs(lastEnd.get(t.who)!)))].sort((a, b) => a.who.localeCompare(b.who) || a.start.localeCompare(b.start));
+        tasks = [
+          ...kept,
+          ...out.tasks.filter((t) => !keptIds.has(t.id) && (!lastEnd.has(t.who) || toMs(t.start) >= toMs(lastEnd.get(t.who)!))),
+        ].sort((a, b) => a.who.localeCompare(b.who) || a.start.localeCompare(b.start));
       }
-      const row: DutyPlan = { id, companyId: site.companyId, kind: 'post', siteId, officerId: null, date, status: 'published', tasks, warnings: out.warnings, basis: inp.basis, publishedAt: now, publishedBy: user.name };
+      const row: DutyPlan = {
+        id,
+        companyId: site.companyId,
+        kind: 'post',
+        siteId,
+        officerId: null,
+        date,
+        status: 'published',
+        tasks,
+        warnings: out.warnings,
+        basis: inp.basis,
+        publishedAt: now,
+        publishedBy: user.name,
+      };
       if (cur) await tx.update('dutyPlans', id, row);
       else await tx.insert('dutyPlans', row);
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: cur ? 'duty.posts.republish' : 'duty.posts.publish', entity: 'duty_plan', entityId: id, summary: `Guard duty plan for ${site.name} on ${date}: ${out.tasks.filter((t) => t.kind === 'patrol').length} rounds, ${inp.shifts.length} shifts` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: cur ? 'duty.posts.republish' : 'duty.posts.publish',
+        entity: 'duty_plan',
+        entityId: id,
+        summary: `Guard duty plan for ${site.name} on ${date}: ${out.tasks.filter((t) => t.kind === 'patrol').length} rounds, ${inp.shifts.length} shifts`,
+      });
       return row;
     });
   }
@@ -780,7 +1029,10 @@ export class SecurityPlanService {
       let access: 'manage' | 'view' | null = null;
       for (const s of sites) {
         const a = await this.cleaning.access(user, s);
-        if (a === 'manage') { access = 'manage'; break; }
+        if (a === 'manage') {
+          access = 'manage';
+          break;
+        }
         if (a === 'view') access = 'view';
       }
       if (access) out.push({ id: o.id, name: o.name, title: o.title, sites: sites.length, access });
@@ -803,10 +1055,14 @@ export class SecurityPlanService {
     }
     if (!access) throw new AccessDenied('view', o.homeCompanyId ?? '(officer)');
     const companies = [...new Set(sites.map((s) => s.companyId))];
-    const cases = (await this.store.list('cases', { companyId: companies })).filter((c) => c.siteId && (c.status === 'open' || c.status === 'acknowledged' || c.status === 'escalated'));
+    const cases = (await this.store.list('cases', { companyId: companies })).filter(
+      (c) => c.siteId && (c.status === 'open' || c.status === 'acknowledged' || c.status === 'escalated'),
+    );
     const openCases = new Map<Id, number>();
     for (const c of cases) openCases.set(c.siteId!, (openCases.get(c.siteId!) ?? 0) + 1);
-    const visits = (await this.store.list('siteVisits', { companyId: companies })).filter((v) => v.userId === o.id && dateOf(v.startedAt) < date);
+    const visits = (await this.store.list('siteVisits', { companyId: companies })).filter(
+      (v) => v.userId === o.id && dateOf(v.startedAt) < date,
+    );
     const lastVisit = new Map<Id, IsoDate>();
     for (const v of visits) {
       const d = dateOf(v.startedAt);
@@ -827,9 +1083,20 @@ export class SecurityPlanService {
     const r = await this.routeInput(user, officerId, date);
     const saved = await this.store.get('dutyPlans', `route-${officerId}-${date}`);
     const h = hours != null ? checkOfficerHours(hours) : (saved?.hours ?? null);
-    const out = planRoute({ officer: { id: r.o.id, name: r.o.name }, date, sites: r.sites, openCases: r.openCases, lastVisit: r.lastVisit, visitEvery: r.visitEvery, hours: h });
+    const out = planRoute({
+      officer: { id: r.o.id, name: r.o.name },
+      date,
+      sites: r.sites,
+      openCases: r.openCases,
+      lastVisit: r.lastVisit,
+      visitEvery: r.visitEvery,
+      hours: h,
+    });
     const seenIds = new Set(r.seen.map((s) => s.id));
-    const hide = (t: DutyTask): DutyTask => (t.siteId && !seenIds.has(t.siteId) ? { ...t, title: t.kind === 'visit' ? 'Visit (another company’s site)' : 'Drive (another company’s site)' } : t);
+    const hide = (t: DutyTask): DutyTask =>
+      t.siteId && !seenIds.has(t.siteId)
+        ? { ...t, title: t.kind === 'visit' ? 'Visit (another company’s site)' : 'Drive (another company’s site)' }
+        : t;
     return {
       hours: h ?? { start: DUTY_RULES.officerDay.start, end: DUTY_RULES.officerDay.end, mealMin: DUTY_RULES.officerDay.lunchMin },
       officer: { id: r.o.id, name: r.o.name, title: r.o.title, sites: r.sites.length },
@@ -843,21 +1110,53 @@ export class SecurityPlanService {
 
   async publishRoute(user: User, officerId: Id, date: IsoDate, expectPublishedAt: IsoDateTime | null, hours?: unknown) {
     const h = checkOfficerHours(hours);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < this.today() || date > addDays(this.today(), 31)) throw new BadRequest('Publish today or up to 31 days ahead.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < this.today() || date > addDays(this.today(), 31))
+      throw new BadRequest('Publish today or up to 31 days ahead.');
     const r = await this.routeInput(user, officerId, date);
     if (r.access !== 'manage') throw new AccessDenied('roster.publish', r.o.homeCompanyId ?? '(officer)');
     const now = fromMs(toMs(this.clock()));
-    const out = planRoute({ officer: { id: r.o.id, name: r.o.name }, date, sites: r.sites, openCases: r.openCases, lastVisit: r.lastVisit, visitEvery: r.visitEvery, hours: h });
+    const out = planRoute({
+      officer: { id: r.o.id, name: r.o.name },
+      date,
+      sites: r.sites,
+      openCases: r.openCases,
+      lastVisit: r.lastVisit,
+      visitEvery: r.visitEvery,
+      hours: h,
+    });
     const companyId = r.o.homeCompanyId ?? r.sites[0]?.companyId;
     if (!companyId) throw new BadRequest('This officer has no sites.');
     return this.store.transaction(async (tx) => {
       const id = `route-${officerId}-${date}`;
       const cur = await tx.get('dutyPlans', id);
-      if ((cur?.publishedAt ?? null) !== expectPublishedAt) throw new ReviewConflict('Someone published this route already. Load it again.');
-      const row: DutyPlan = { id, companyId, kind: 'route', siteId: null, officerId, date, status: 'published', tasks: out.tasks, warnings: out.warnings, basis: r.sites.map((s) => s.id).join(','), publishedAt: now, publishedBy: user.name, hours: h };
+      if ((cur?.publishedAt ?? null) !== expectPublishedAt)
+        throw new ReviewConflict('Someone published this route already. Load it again.');
+      const row: DutyPlan = {
+        id,
+        companyId,
+        kind: 'route',
+        siteId: null,
+        officerId,
+        date,
+        status: 'published',
+        tasks: out.tasks,
+        warnings: out.warnings,
+        basis: r.sites.map((s) => s.id).join(','),
+        publishedAt: now,
+        publishedBy: user.name,
+        hours: h,
+      };
       if (cur) await tx.update('dutyPlans', id, row);
       else await tx.insert('dutyPlans', row);
-      await tx.audit({ at: now, actor: user.name, companyId, action: 'duty.route.publish', entity: 'duty_plan', entityId: id, summary: `Route for ${r.o.name} on ${date}: ${out.tasks.filter((t) => t.kind === 'visit').length} visits${h ? `, hours ${h.start}-${h.end}` : ""}` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId,
+        action: 'duty.route.publish',
+        entity: 'duty_plan',
+        entityId: id,
+        summary: `Route for ${r.o.name} on ${date}: ${out.tasks.filter((t) => t.kind === 'visit').length} visits${h ? `, hours ${h.start}-${h.end}` : ''}`,
+      });
       return row;
     });
   }
@@ -868,11 +1167,18 @@ export class SecurityPlanService {
   async myDuties(p: Person) {
     const today = this.today();
     const dates = [addDays(today, -1), today, addDays(today, 1)];
-    const plans = (await this.store.list('dutyPlans', { companyId: p.companyId })).filter((d) => d.kind === 'post' && dates.includes(d.date) && d.tasks.some((t) => t.who === p.id));
-    const marks = new Map((await optionalRows(this.store.list('dutyMarks', { companyId: p.companyId }))).filter((m) => m.personId === p.id && dates.includes(m.date)).map((m) => [m.taskId, m]));
+    const plans = (await this.store.list('dutyPlans', { companyId: p.companyId })).filter(
+      (d) => d.kind === 'post' && dates.includes(d.date) && d.tasks.some((t) => t.who === p.id),
+    );
+    const marks = new Map(
+      (await optionalRows(this.store.list('dutyMarks', { companyId: p.companyId })))
+        .filter((m) => m.personId === p.id && dates.includes(m.date))
+        .map((m) => [m.taskId, m]),
+    );
     const nowMs = toMs(this.clock());
     const sites = new Map<Id, string>();
-    for (const pl of plans) if (pl.siteId && !sites.has(pl.siteId)) sites.set(pl.siteId, (await this.store.get('sites', pl.siteId))?.name ?? pl.siteId);
+    for (const pl of plans)
+      if (pl.siteId && !sites.has(pl.siteId)) sites.set(pl.siteId, (await this.store.get('sites', pl.siteId))?.name ?? pl.siteId);
     const duties = plans
       .flatMap((pl) => pl.tasks.filter((t) => t.who === p.id).map((t) => ({ pl, t })))
       // Leave out what finished more than 12 hours ago.
@@ -884,7 +1190,7 @@ export class SecurityPlanService {
         return {
           planId: pl.id,
           taskId: t.id,
-          siteName: pl.siteId ? sites.get(pl.siteId) ?? '' : '',
+          siteName: pl.siteId ? (sites.get(pl.siteId) ?? '') : '',
           kind: t.kind,
           title: t.title,
           start: t.start,
@@ -939,7 +1245,15 @@ export class SecurityPlanService {
         late: w.late,
       };
       await tx.insert('dutyMarks', row);
-      await tx.audit({ at: now, actor: user.name, companyId: plan.companyId, action: 'duty.mark', entity: 'duty_plan', entityId: plan.id, summary: `${p.staffNo} marked "${task.title}" ${result === 'done' ? (w.late ? 'done late' : 'done') : `not done: ${note}`}` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: plan.companyId,
+        action: 'duty.mark',
+        entity: 'duty_plan',
+        entityId: plan.id,
+        summary: `${p.staffNo} marked "${task.title}" ${result === 'done' ? (w.late ? 'done late' : 'done') : `not done: ${note}`}`,
+      });
       return { id: row.id, ok: true as const, late: row.late };
     });
   }

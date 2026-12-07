@@ -16,7 +16,12 @@ type Call = { url: string; method: string; headers: Record<string, string>; body
 function fake(answer: (c: Call) => Response) {
   const calls: Call[] = [];
   const http = (async (url: string, init: RequestInit = {}) => {
-    const c: Call = { url, method: init.method ?? 'GET', headers: (init.headers ?? {}) as Record<string, string>, body: typeof init.body === 'string' ? init.body : String(init.body ?? '') };
+    const c: Call = {
+      url,
+      method: init.method ?? 'GET',
+      headers: (init.headers ?? {}) as Record<string, string>,
+      body: typeof init.body === 'string' ? init.body : String(init.body ?? ''),
+    };
     calls.push(c);
     return answer(c);
   }) as typeof fetch;
@@ -45,8 +50,14 @@ describe('job posts to company pages', () => {
     assert.equal(r.link, 'https://www.facebook.com/100200300400/posts/777');
     assert.equal(f.calls[0].url, 'https://graph.facebook.com/v21.0/100200300400/feed');
     assert.match(f.calls[0].body, /message=We\+are\+hiring/);
-    const bad = new LiveJobAdPublisher(jobAdsConfiguration(env)!, fake(() => new Response('{"error":{"message":"token xyz"}}', { status: 400 })).http);
-    await assert.rejects(bad.publish('facebook', 'co-syn', 'x'.repeat(30)), (e: Error) => e.message === 'Facebook did not take the post (400).' && !e.message.includes('f'.repeat(20)));
+    const bad = new LiveJobAdPublisher(
+      jobAdsConfiguration(env)!,
+      fake(() => new Response('{"error":{"message":"token xyz"}}', { status: 400 })).http,
+    );
+    await assert.rejects(
+      bad.publish('facebook', 'co-syn', 'x'.repeat(30)),
+      (e: Error) => e.message === 'Facebook did not take the post (400).' && !e.message.includes('f'.repeat(20)),
+    );
   });
 
   it('posts to the LinkedIn company page with the escaped wording and reads the post id from the header', async () => {

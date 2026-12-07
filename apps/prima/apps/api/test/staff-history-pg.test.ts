@@ -44,7 +44,9 @@ describe('group employment history under PostgreSQL walls', () => {
   before(async () => {
     await resetDb(URL);
     db = new Db();
-    codes = Object.fromEntries((await admin<{ id: string; data: { code: string } }>(`SELECT id, data FROM prima.companies`)).map((r) => [r.id, r.data.code]));
+    codes = Object.fromEntries(
+      (await admin<{ id: string; data: { code: string } }>(`SELECT id, data FROM prima.companies`)).map((r) => [r.id, r.data.code]),
+    );
   });
   after(async () => {
     await db.onModuleDestroy();
@@ -52,12 +54,22 @@ describe('group employment history under PostgreSQL walls', () => {
 
   it('the JA feed links a guard who left Sasa and came back at Inas, without the number in any history table', async () => {
     const one = await db.asUser('u-ja-sync', (svc, u) =>
-      svc.jaIngest(u, 'guard', [guard(codes['co-sasa'], { status: 'left', hiredOn: '2019-03-01', leftOn: '2022-06-30', leftHow: 'terminated', csg: { certificateNo: 'CSG-PGH', doneOn: '2019-09-01' } })]),
+      svc.jaIngest(u, 'guard', [
+        guard(codes['co-sasa'], {
+          status: 'left',
+          hiredOn: '2019-03-01',
+          leftOn: '2022-06-30',
+          leftHow: 'terminated',
+          csg: { certificateNo: 'CSG-PGH', doneOn: '2019-09-01' },
+        }),
+      ]),
     );
     assert.deepEqual(one.rejected, []);
     const two = await db.asUser('u-ja-sync', (svc, u) => svc.jaIngest(u, 'guard', [guard(codes['co-inas'], { idFull: '880808088888' })]));
     assert.deepEqual(two.rejected, []);
-    const links = await admin<{ id: string; data: { groupPersonId: string; companyId: string } }>(`SELECT id, data FROM prima.person_links WHERE data->>'companyId' IN ('co-sasa','co-inas') AND id LIKE 'p-ja-%PGH%'`);
+    const links = await admin<{ id: string; data: { groupPersonId: string; companyId: string } }>(
+      `SELECT id, data FROM prima.person_links WHERE data->>'companyId' IN ('co-sasa','co-inas') AND id LIKE 'p-ja-%PGH%'`,
+    );
     assert.equal(links.length, 2);
     assert.equal(links[0].data.groupPersonId, links[1].data.groupPersonId);
     pa = links.find((l) => l.data.companyId === 'co-sasa')!.id;
@@ -85,41 +97,73 @@ describe('group employment history under PostgreSQL walls', () => {
     await assert.rejects(db.asUser('u-rom-south', (svc, u) => svc.groupHistory(u, pb)));
     await assert.rejects(
       db.asUser('u-cm-inas', (_svc, _u, store) =>
-        store.insert('personLinks', { id: 'x-forged', personId: pb, companyId: 'co-inas', groupPersonId: 'gp-x', idKey: null, method: 'hr_link', foreign: false, guard: true, linkedAt: '2026-11-04T00:00:00Z', linkedBy: 'x', linkedById: 'x', note: null }),
+        store.insert('personLinks', {
+          id: 'x-forged',
+          personId: pb,
+          companyId: 'co-inas',
+          groupPersonId: 'gp-x',
+          idKey: null,
+          method: 'hr_link',
+          foreign: false,
+          guard: true,
+          linkedAt: '2026-11-04T00:00:00Z',
+          linkedBy: 'x',
+          linkedById: 'x',
+          note: null,
+        }),
       ),
     );
   });
 
   it('the ROM looks up one person by number across companies; red notice; the COO decides do not hire again by lookup', async () => {
-    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.setRehire(u, { personId: pb, status: 'do_not_rehire', reason: 'Ditamatkan selepas siasatan 2022 (ujian PG)' })));
-    await db.asUser('u-cos', (svc, u) => svc.setRehire(u, { personId: pb, status: 'do_not_rehire', reason: 'Ditamatkan selepas siasatan 2022 (ujian PG)' }));
+    await assert.rejects(
+      db.asUser('u-pwvsb-hr', (svc, u) =>
+        svc.setRehire(u, { personId: pb, status: 'do_not_rehire', reason: 'Ditamatkan selepas siasatan 2022 (ujian PG)' }),
+      ),
+    );
+    await db.asUser('u-cos', (svc, u) =>
+      svc.setRehire(u, { personId: pb, status: 'do_not_rehire', reason: 'Ditamatkan selepas siasatan 2022 (ujian PG)' }),
+    );
     // The ROM reads no row, yet the lookup (a database function) answers for the number typed: summary and red notice.
     const r = await db.asUser('u-rom-south', (svc, u) => svc.historyLookup(u, { idFull: IC, nationality: 'MY' }));
     assert.equal(r.known, true);
     assert.equal(r.doNotRehire, true);
     assert.equal(r.rehireNotes, null);
-    assert.deepEqual(r.summary!.employments.map((e) => e.to), ['2022-06-30', null]);
+    assert.deepEqual(
+      r.summary!.employments.map((e) => e.to),
+      ['2022-06-30', null],
+    );
     assert.match(r.summary!.employments[0].companyName, /Sasa/);
     assert.doesNotMatch(JSON.stringify(r), /terminated|siasatan|PGH-|880808/);
-    const checks = await admin<{ data: { idMasked: string; userId: string } }>(`SELECT data FROM prima.hire_checks WHERE data->>'userId' = 'u-rom-south'`);
+    const checks = await admin<{ data: { idMasked: string; userId: string } }>(
+      `SELECT data FROM prima.hire_checks WHERE data->>'userId' = 'u-rom-south'`,
+    );
     assert.equal(checks.length, 1);
     assert.equal(checks[0].data.idMasked, '********8888');
     // Company heads cannot look up; without the wall the database function refuses too.
     await assert.rejects(db.asUser('u-cm-arsh', (svc, u) => svc.historyLookup(u, { idFull: IC, nationality: 'MY' })));
     await assert.rejects(
-      db.asUser('u-cm-arsh', async (_svc, _u, store) => (store as unknown as { groupHistoryLookup: (k: string) => Promise<unknown> }).groupHistoryLookup('k1$x')),
+      db.asUser('u-cm-arsh', async (_svc, _u, store) =>
+        (store as unknown as { groupHistoryLookup: (k: string) => Promise<unknown> }).groupHistoryLookup('k1$x'),
+      ),
       /Not allowed/,
     );
     await assert.rejects(
       db.asUser('u-rom-south', async (_svc, _u, store) =>
-        (store as unknown as { historySetMark: (k: string, m: unknown, e: unknown) => Promise<unknown> }).historySetMark('k1$x', { status: 'eligible', setAt: 'x', setBy: 'x' }, { status: 'eligible', reason: 'Ujian tanpa kuasa', by: 'x', byId: 'x', at: 'x' }),
+        (store as unknown as { historySetMark: (k: string, m: unknown, e: unknown) => Promise<unknown> }).historySetMark(
+          'k1$x',
+          { status: 'eligible', setAt: 'x', setBy: 'x' },
+          { status: 'eligible', reason: 'Ujian tanpa kuasa', by: 'x', byId: 'x', at: 'x' },
+        ),
       ),
       /Not allowed/,
     );
     // The COO reads the reasons and lifts the mark with a reason, through the database function.
     const c = await db.asUser('u-coo', (svc, u) => svc.historyLookup(u, { idFull: IC, nationality: 'MY' }));
     assert.ok(c.rehireNotes!.some((n) => /siasatan/.test(n.reason)));
-    await db.asUser('u-coo', (svc, u) => svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'Disemak semula oleh COO (ujian PG)' }));
+    await db.asUser('u-coo', (svc, u) =>
+      svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'Disemak semula oleh COO (ujian PG)' }),
+    );
     const again = await db.asUser('u-rom-south', (svc, u) => svc.historyLookup(u, { idFull: IC, nationality: 'MY' }));
     assert.equal(again.doNotRehire, false);
     assert.equal(again.rehire!.status, 'check_first');
@@ -142,16 +186,30 @@ describe('group employment history under PostgreSQL walls', () => {
     const [lc] = await admin<{ data: { groupPersonId: string } }>(`SELECT data FROM prima.person_links WHERE id = $1`, [pc]);
     const [lb] = await admin<{ data: { groupPersonId: string } }>(`SELECT data FROM prima.person_links WHERE id = $1`, [pb]);
     assert.equal(lc.data.groupPersonId, lb.data.groupPersonId);
-    const g = await admin<{ data: { employments: unknown[] } }>(`SELECT data FROM prima.group_people WHERE id = $1`, [lb.data.groupPersonId]);
+    const g = await admin<{ data: { employments: unknown[] } }>(`SELECT data FROM prima.group_people WHERE id = $1`, [
+      lb.data.groupPersonId,
+    ]);
     assert.equal(g[0].data.employments.length, 3);
   });
 
   it('HR adds an old-file employment and carries the CSG certificate; the KDN card never carries', async () => {
-    await db.asUser('u-pwvsb-hr', (svc, u) => svc.addOldEmployment(u, { personId: pb, companyId: 'co-arsh', role: 'guard', from: '2012-01-01', to: '2014-12-31', ended: 'resigned', sourceRef: 'Fail lama 12/A (ujian PG)' }));
+    await db.asUser('u-pwvsb-hr', (svc, u) =>
+      svc.addOldEmployment(u, {
+        personId: pb,
+        companyId: 'co-arsh',
+        role: 'guard',
+        from: '2012-01-01',
+        to: '2014-12-31',
+        ended: 'resigned',
+        sourceRef: 'Fail lama 12/A (ujian PG)',
+      }),
+    );
     const cm = await db.asUser('u-rom-central', (svc, u) => svc.historyLookup(u, { idFull: IC, nationality: 'MY' }));
     assert.ok(cm.summary!.employments.some((e) => e.source === 'old_file'));
     assert.doesNotMatch(JSON.stringify(cm), /Fail lama/);
-    const csg = (await admin<{ id: string }>(`SELECT id FROM prima.credentials WHERE data->>'personId' = $1 AND data->>'type' = 'CSG_TRAINING'`, [pa]))[0].id;
+    const csg = (
+      await admin<{ id: string }>(`SELECT id FROM prima.credentials WHERE data->>'personId' = $1 AND data->>'type' = 'CSG_TRAINING'`, [pa])
+    )[0].id;
     const row = await db.asUser('u-pwvsb-hr', (svc, u) => svc.carryHistoryPaper(u, { personId: pb, credentialId: csg }));
     assert.equal(row.companyId, 'co-inas');
     await assert.rejects(db.asUser('u-cm-inas', (svc, u) => svc.carryHistoryPaper(u, { personId: pb, credentialId: csg })));
@@ -163,7 +221,9 @@ describe('group employment history under PostgreSQL walls', () => {
       await admin(`UPDATE prima.users SET data = data || jsonb_build_object('personId', $1::text) WHERE id = $2`, [pb, id]);
       await db.asUser(id, (svc, u) => svc.historyLookup(u, { idFull: IC, nationality: 'MY' }));
       await assert.rejects(
-        db.asUser(id, (svc, u) => svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'eligible', reason: 'Boleh diambil semula (ujian PG)' })),
+        db.asUser(id, (svc, u) =>
+          svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'eligible', reason: 'Boleh diambil semula (ujian PG)' }),
+        ),
         /own history/,
         id,
       );
@@ -171,15 +231,29 @@ describe('group employment history under PostgreSQL walls', () => {
     }
     // Without the personId, the same COO decision goes through the function.
     await db.asUser('u-coo', (svc, u) => svc.historyLookup(u, { idFull: IC, nationality: 'MY' }));
-    await db.asUser('u-coo', (svc, u) => svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'Disemak semula oleh COO (ujian PG 2)' }));
+    await db.asUser('u-coo', (svc, u) =>
+      svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'Disemak semula oleh COO (ujian PG 2)' }),
+    );
   });
 
   it('an HR officer neither looks up nor reads foreign workers; the HR Director and FWM management do', async () => {
     const r = await db.asUser('u-ja-sync', (svc, u) =>
-      svc.jaIngest(u, 'guard', [guard(codes['co-arsh'], { externalId: 'PGH-NP', staffNo: 'PGH-NP', nationality: 'NP', name: 'Ujian Nepal PG', dob: '1995-05-05', idFull: 'PA7777777' })]),
+      svc.jaIngest(u, 'guard', [
+        guard(codes['co-arsh'], {
+          externalId: 'PGH-NP',
+          staffNo: 'PGH-NP',
+          nationality: 'NP',
+          name: 'Ujian Nepal PG',
+          dob: '1995-05-05',
+          idFull: 'PA7777777',
+        }),
+      ]),
     );
     assert.deepEqual(r.rejected, []);
-    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.historyLookup(u, { idFull: 'PA7777777', nationality: 'NP' })), /Malaysians/);
+    await assert.rejects(
+      db.asUser('u-pwvsb-hr', (svc, u) => svc.historyLookup(u, { idFull: 'PA7777777', nationality: 'NP' })),
+      /Malaysians/,
+    );
     // The database function itself returns nothing foreign to an HR officer, whatever the API asks.
     const key = await db.asUser('u-pwvsb-hr', async (svc) => svc.idLinks.key('PA7777777', 'NP')!);
     const officer = await db.asUser('u-pwvsb-hr', async (_svc, _u, store) => ({
@@ -197,7 +271,9 @@ describe('group employment history under PostgreSQL walls', () => {
     assert.ok(fwm.record);
     // FWM management's function call never returns a Malaysian.
     const myKey = await db.asUser('u-fwm-mgr', async (svc) => svc.idLinks.key(IC, 'MY')!);
-    const fwmMy = await db.asUser('u-fwm-mgr', async (_svc, _u, store) => (store as unknown as { groupHistoryLookup: (k: string) => Promise<{ groups: unknown[] }> }).groupHistoryLookup(myKey));
+    const fwmMy = await db.asUser('u-fwm-mgr', async (_svc, _u, store) =>
+      (store as unknown as { groupHistoryLookup: (k: string) => Promise<{ groups: unknown[] }> }).groupHistoryLookup(myKey),
+    );
     assert.equal(fwmMy.groups.length, 0);
   });
 });

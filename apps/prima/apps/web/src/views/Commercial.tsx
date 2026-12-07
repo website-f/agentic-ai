@@ -12,7 +12,18 @@ import { api, type Commercial, type QuotationAction } from '../api';
 import { useApp, useRouteTab } from '../App';
 import { ProtocolPanel, TenderSteps, stepsMissing } from './TenderProtocol';
 import { TenderKkmPanel } from './TenderKkm';
-import { PriorityChip, TenderBidFiles, TenderChecklist, TenderChecks, TenderDecisionPanel, TenderPapers, TenderQueries, TenderRecordPanel, TenderAttendancePanel, TenderItPart } from './TenderFlow';
+import {
+  PriorityChip,
+  TenderBidFiles,
+  TenderChecklist,
+  TenderChecks,
+  TenderDecisionPanel,
+  TenderPapers,
+  TenderQueries,
+  TenderRecordPanel,
+  TenderAttendancePanel,
+  TenderItPart,
+} from './TenderFlow';
 import { Chip, Drawer, ErrorNotice, ExpiryChip, Findings, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { Card, Empty, Facts, PageHead, Stat, Stats } from '../kit';
 import { SopHelp } from '../sop/SopHelp';
@@ -96,7 +107,9 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
     {
       key: 'decided',
       label: 'Decided',
-      rows: data.tenders.filter((t) => t.tender.status === 'won' || t.tender.status === 'lost' || t.tender.status === 'no_bid').sort((a, b) => byClose(b, a)),
+      rows: data.tenders
+        .filter((t) => t.tender.status === 'won' || t.tender.status === 'lost' || t.tender.status === 'no_bid')
+        .sort((a, b) => byClose(b, a)),
     },
   ];
 
@@ -106,34 +119,42 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
         title="Tenders and quotations"
         sub={
           <>
-            Every bid and quotation is in {company?.name ?? 'this company'}'s own name, so its own papers decide whether it can bid. Government tenders are tracked by
-            the Director Office Administrator, private ones by the COO / Private Sector team or a branch. The admin team prepares; the Company Manager approves.
+            Every bid and quotation is in {company?.name ?? 'this company'}'s own name, so its own papers decide whether it can bid.
+            Government tenders are tracked by the Director Office Administrator, private ones by the COO / Private Sector team or a branch.
+            The admin team prepares; the Company Manager approves.
           </>
         }
         actions={
           <>
             <SopHelp id="sales" />
             {(data.can.addTender || data.can.prepare) && (
-            <>
-              {data.can.addTender && (
-                <button className="btn btn-primary" onClick={() => setNewTender(true)}>
-                  <PlusIcon size={16} weight="bold" aria-hidden="true" />
-                  Add tender
-                </button>
-              )}
-              {data.can.addTender && <ImportButton kind="tender" companyId={companyId} label="Import tenders" />}
-              {data.can.prepare && (
-                <button className={data.can.addTender ? 'btn' : 'btn btn-primary'} onClick={() => setNewQuote({ tenderId: null, client: '' })}>
-                  <PlusIcon size={16} weight="bold" aria-hidden="true" />
-                  New quotation
-                </button>
-              )}
-            </>
+              <>
+                {data.can.addTender && (
+                  <button className="btn btn-primary" onClick={() => setNewTender(true)}>
+                    <PlusIcon size={16} weight="bold" aria-hidden="true" />
+                    Add tender
+                  </button>
+                )}
+                {data.can.addTender && <ImportButton kind="tender" companyId={companyId} label="Import tenders" />}
+                {data.can.prepare && (
+                  <button
+                    className={data.can.addTender ? 'btn' : 'btn btn-primary'}
+                    onClick={() => setNewQuote({ tenderId: null, client: '' })}
+                  >
+                    <PlusIcon size={16} weight="bold" aria-hidden="true" />
+                    New quotation
+                  </button>
+                )}
+              </>
             )}
           </>
         }
       />
-      <nav className="cm-jump" aria-label="On this page" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '0 0 12px' }}>
+      <nav
+        className="cm-jump"
+        aria-label="On this page"
+        style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6, margin: '0 0 12px' }}
+      >
         <span className="muted small">On this page:</span>
         {(
           [
@@ -171,7 +192,13 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
           tone={live.some((t) => t.daysLeft <= 7) ? 'warn' : undefined}
           icon={<CalendarBlankIcon size={16} />}
         />
-        <Stat label="Cannot bid yet" value={blocked} note="Papers block the bid" tone={blocked ? 'crit' : 'ok'} icon={<ProhibitIcon size={16} />} />
+        <Stat
+          label="Cannot bid yet"
+          value={blocked}
+          note="Papers block the bid"
+          tone={blocked ? 'crit' : 'ok'}
+          icon={<ProhibitIcon size={16} />}
+        />
         <Stat
           label="Quotes waiting approval"
           value={awaitingQuotes}
@@ -181,7 +208,12 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
         />
       </Stats>
 
-      <Card id="cm-tenders" title="Tender pipeline" sub="Closing date first. Open a tender to work on its papers, steps and bid files." actions={<span className="bz-count">{data.tenders.length}</span>}>
+      <Card
+        id="cm-tenders"
+        title="Tender pipeline"
+        sub="Closing date first. Open a tender to work on its papers, steps and bid files."
+        actions={<span className="bz-count">{data.tenders.length}</span>}
+      >
         {data.tenders.length === 0 ? (
           <Empty
             title="No tenders recorded for this company yet."
@@ -250,7 +282,11 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
             <ul className="bz-rows">
               {data.quotations.map((q) => (
                 <li key={q.id}>
-                  <button className="bz-row" data-tone={q.status === 'returned' ? 'crit' : q.status === 'awaiting_approval' ? 'warn' : undefined} onClick={() => setOpenQuote(q.id)}>
+                  <button
+                    className="bz-row"
+                    data-tone={q.status === 'returned' ? 'crit' : q.status === 'awaiting_approval' ? 'warn' : undefined}
+                    onClick={() => setOpenQuote(q.id)}
+                  >
                     <span className="bz-row-main">
                       <span className="bz-row-title">
                         {q.client} <span className="muted small mono">{q.ref}</span>
@@ -341,7 +377,13 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
 function TenderTile({ t, onOpen }: { t: TenderRow; onOpen: () => void }) {
   const tn = t.tender;
   const isLive = tn.status === 'open' || tn.status === 'preparing';
-  const tone = !isLive ? undefined : t.findings.some((f) => f.level === 'block') || t.daysLeft <= 7 ? 'crit' : t.daysLeft <= 14 ? 'warn' : undefined;
+  const tone = !isLive
+    ? undefined
+    : t.findings.some((f) => f.level === 'block') || t.daysLeft <= 7
+      ? 'crit'
+      : t.daysLeft <= 14
+        ? 'warn'
+        : undefined;
   return (
     <button type="button" className="bz-tile" data-tone={tone} onClick={onOpen}>
       <span className="bz-row-main">
@@ -452,7 +494,13 @@ function TenderDrawer({
       <div className="bz-facts">
         <Facts
           items={[
-            [t.proposal ? 'Send by' : 'Closes', <strong key="c">{dateLabel(t.closesOn)}{(t.status === 'open' || t.status === 'preparing') && row.daysLeft >= 0 ? ` · ${row.daysLeft} days left` : ''}</strong>],
+            [
+              t.proposal ? 'Send by' : 'Closes',
+              <strong key="c">
+                {dateLabel(t.closesOn)}
+                {(t.status === 'open' || t.status === 'preparing') && row.daysLeft >= 0 ? ` · ${row.daysLeft} days left` : ''}
+              </strong>,
+            ],
             ['Estimated value', t.estMonthly ? `${rm(t.estMonthly)} a month` : 'Not known'],
             ['Size', `${t.guards} guards, ${t.sites} site${t.sites === 1 ? '' : 's'}`],
             ['Type', t.channel === 'GOVERNMENT' ? 'Government' : 'Private'],
@@ -461,7 +509,12 @@ function TenderDrawer({
           ]}
         />
       </div>
-      <NextStep row={row} canStart={can.prepare && t.status === 'open' && stepsMissing(row, 'preparing').length === 0} onStart={() => set('preparing')} busy={act.busy} />
+      <NextStep
+        row={row}
+        canStart={can.prepare && t.status === 'open' && stepsMissing(row, 'preparing').length === 0}
+        onStart={() => set('preparing')}
+        busy={act.busy}
+      />
       <section className="bz-sec">
         <h3>Can this company bid?</h3>
         {t.status !== 'open' && t.status !== 'preparing' ? (
@@ -476,13 +529,15 @@ function TenderDrawer({
       </section>
       {t.proposal && (
         <div className="notice" data-tone="info">
-          Proposal: our own offer to {t.buyer}, prepared by Marketing in the company's name, with no tender papers. What we offer: {t.proposal.scope.replace(/[.\s]*$/, '.')}
+          Proposal: our own offer to {t.buyer}, prepared by Marketing in the company's name, with no tender papers. What we offer:{' '}
+          {t.proposal.scope.replace(/[.\s]*$/, '.')}
           {t.proposal.contact ? ` Client contact: ${t.proposal.contact}.` : ''} Send by {t.closesOn}.
         </div>
       )}
       {t.desk === 'MARKETING' && !t.proposal && (
         <div className="notice" data-tone="info">
-          Marketing prepares and lodges this bid in the company's name. The company manager approves the price and the bid once, with a comment.
+          Marketing prepares and lodges this bid in the company's name. The company manager approves the price and the bid once, with a
+          comment.
           {t.bidNotice && !t.decision && (t.status === 'open' || t.status === 'preparing')
             ? ` The company manager may say "do not bid" (Tidak bida, below) until ${dateTimeLabel(t.bidNotice.until)}; no answer means go ahead.`
             : ''}
@@ -500,7 +555,8 @@ function TenderDrawer({
       )}
       {row.bidWall && (
         <div className="notice" data-tone="info">
-          Another group company also entered this tender. This company's own bid files, prices and notes are hidden from the Director Office.
+          Another group company also entered this tender. This company's own bid files, prices and notes are hidden from the Director
+          Office.
         </div>
       )}
       <TenderRecordPanel row={row} canEdit={row.canWork || row.canConfirmNa} />
@@ -567,12 +623,26 @@ function TenderDrawer({
         <p className="muted small">Follow the protocol first. Still to do: {stepsMissing(row, 'preparing').join(', ')}.</p>
       )}
       {!can.prepare && <p className="muted small">You can view this tender. The company's admin team and manager update it.</p>}
-      {!t.proposal && <p className="muted small">The bid itself is lodged by an authorised person on the portal. The app records it and keeps the evidence.</p>}
+      {!t.proposal && (
+        <p className="muted small">
+          The bid itself is lodged by an authorised person on the portal. The app records it and keeps the evidence.
+        </p>
+      )}
     </Drawer>
   );
 }
 
-function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Commercial['can']; tenderTitle?: string; onClose: () => void }) {
+function QuoteDrawer({
+  q,
+  can,
+  tenderTitle,
+  onClose,
+}: {
+  q: Quotation;
+  can: Commercial['can'];
+  tenderTitle?: string;
+  onClose: () => void;
+}) {
   const { me, go, canOpen } = useApp();
   const act = useAction();
   const [note, setNote] = useState('');
@@ -585,7 +655,9 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
   };
   const ownQuote = q.preparedById === me.user.id;
   // A draft or returned quotation's numbers can be corrected with a reason; every change is audited (review, 2 Nov 2026).
-  const [fix, setFix] = useState<null | { guards: string; hoursPerDay: 8 | 12; ratePerGuard: string; validUntil: string; reason: string }>(null);
+  const [fix, setFix] = useState<null | { guards: string; hoursPerDay: 8 | 12; ratePerGuard: string; validUntil: string; reason: string }>(
+    null,
+  );
   const saveFix = async () => {
     if (!fix) return;
     const r = await act.run(
@@ -602,7 +674,11 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
     if (r) onClose();
   };
   return (
-    <Drawer title={`${q.ref} · ${q.client}`} sub={<Chip tone={QUOTE_STATUS[q.status].tone}>{QUOTE_STATUS[q.status].label}</Chip>} onClose={onClose}>
+    <Drawer
+      title={`${q.ref} · ${q.client}`}
+      sub={<Chip tone={QUOTE_STATUS[q.status].tone}>{QUOTE_STATUS[q.status].label}</Chip>}
+      onClose={onClose}
+    >
       <div className="bz-tn-total">
         <span className="bz-sub">Total</span>
         <strong className="bz-amt">{rm(q.monthlyTotal)}</strong>
@@ -627,12 +703,16 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
         </div>
       )}
       <Help className="notice" data-tone="info">
-        Price check is manual for now. Automatic cost checks (minimum wage, overtime, EPF, SOCSO, EIS) start once the costing rules are approved.
+        Price check is manual for now. Automatic cost checks (minimum wage, overtime, EPF, SOCSO, EIS) start once the costing rules are
+        approved.
       </Help>
       {(can.prepare || can.approve) && ['draft', 'returned', 'awaiting_approval', 'approved', 'sent'].includes(q.status) && (
         <div className="field">
           <label className="label" htmlFor="q-note">
-            Note {q.status === 'awaiting_approval' && can.approve ? '(needed to approve or return it; a short one is fine to approve)' : '(optional)'}
+            Note{' '}
+            {q.status === 'awaiting_approval' && can.approve
+              ? '(needed to approve or return it; a short one is fine to approve)'
+              : '(optional)'}
           </label>
           <textarea id="q-note" className="textarea" value={note} onChange={(e) => setNote(e.target.value)} />
         </div>
@@ -640,7 +720,15 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
       {can.prepare && (q.status === 'draft' || q.status === 'returned') && !fix && (
         <button
           className="btn btn-sm"
-          onClick={() => setFix({ guards: String(q.guards), hoursPerDay: q.hoursPerDay, ratePerGuard: String(q.ratePerGuard), validUntil: q.validUntil, reason: '' })}
+          onClick={() =>
+            setFix({
+              guards: String(q.guards),
+              hoursPerDay: q.hoursPerDay,
+              ratePerGuard: String(q.ratePerGuard),
+              validUntil: q.validUntil,
+              reason: '',
+            })
+          }
         >
           Correct guards, rate or date
         </button>
@@ -651,22 +739,45 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
           <div className="bz-form">
             <label className="field">
               <span className="label">Guards</span>
-              <input className="input" type="number" min={1} max={1000} value={fix.guards} onChange={(e) => setFix({ ...fix, guards: e.target.value })} />
+              <input
+                className="input"
+                type="number"
+                min={1}
+                max={1000}
+                value={fix.guards}
+                onChange={(e) => setFix({ ...fix, guards: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Hours a day</span>
-              <select className="select" value={fix.hoursPerDay} onChange={(e) => setFix({ ...fix, hoursPerDay: Number(e.target.value) === 8 ? 8 : 12 })}>
+              <select
+                className="select"
+                value={fix.hoursPerDay}
+                onChange={(e) => setFix({ ...fix, hoursPerDay: Number(e.target.value) === 8 ? 8 : 12 })}
+              >
                 <option value={8}>8</option>
                 <option value={12}>12</option>
               </select>
             </label>
             <label className="field">
               <span className="label">Rate per guard (RM a month)</span>
-              <input className="input" type="number" min={1} step="0.01" value={fix.ratePerGuard} onChange={(e) => setFix({ ...fix, ratePerGuard: e.target.value })} />
+              <input
+                className="input"
+                type="number"
+                min={1}
+                step="0.01"
+                value={fix.ratePerGuard}
+                onChange={(e) => setFix({ ...fix, ratePerGuard: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Valid until</span>
-              <input className="input" type="date" value={fix.validUntil} onChange={(e) => setFix({ ...fix, validUntil: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                value={fix.validUntil}
+                onChange={(e) => setFix({ ...fix, validUntil: e.target.value })}
+              />
             </label>
             <label className="field bz-span">
               <span className="label">Reason for the correction (needed)</span>
@@ -692,7 +803,11 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
         )}
         {can.approve && q.status === 'awaiting_approval' && (
           <>
-            <button className="btn btn-primary btn-decide-yes" disabled={act.busy || ownQuote || !note.trim()} onClick={() => run('approve')}>
+            <button
+              className="btn btn-primary btn-decide-yes"
+              disabled={act.busy || ownQuote || !note.trim()}
+              onClick={() => run('approve')}
+            >
               Approve
             </button>
             <button className="btn btn-decide-no" disabled={act.busy} onClick={() => run('return')}>
@@ -716,18 +831,21 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
           </>
         )}
       </div>
-      {q.costCheck && (q.costCheck.reasons.length > 0 ? (
-        <div className="notice warn small" style={{ marginTop: 8 }}>
-          <strong>Cost check:</strong> {q.costCheck.reasons.join(' ')}
-          <div className="muted">
-            Cost of one guard: RM{q.costCheck.perGuard.local.toFixed(2)}
-            {q.costCheck.perGuard.nepali != null ? ` local, RM${q.costCheck.perGuard.nepali.toFixed(2)} Nepali` : ''}. {q.costCheck.basis}
+      {q.costCheck &&
+        (q.costCheck.reasons.length > 0 ? (
+          <div className="notice warn small" style={{ marginTop: 8 }}>
+            <strong>Cost check:</strong> {q.costCheck.reasons.join(' ')}
+            <div className="muted">
+              Cost of one guard: RM{q.costCheck.perGuard.local.toFixed(2)}
+              {q.costCheck.perGuard.nepali != null ? ` local, RM${q.costCheck.perGuard.nepali.toFixed(2)} Nepali` : ''}. {q.costCheck.basis}
+            </div>
           </div>
-        </div>
-      ) : (
-        <p className="muted small">Cost check passed: the price covers wages, overtime, EPF, SOCSO, EIS and the cost rates entered.</p>
-      ))}
-      {ownQuote && q.status === 'awaiting_approval' && <p className="muted small">You prepared this quotation, so another person must approve it.</p>}
+        ) : (
+          <p className="muted small">Cost check passed: the price covers wages, overtime, EPF, SOCSO, EIS and the cost rates entered.</p>
+        ))}
+      {ownQuote && q.status === 'awaiting_approval' && (
+        <p className="muted small">You prepared this quotation, so another person must approve it.</p>
+      )}
       {q.status === 'awaiting_approval' && !can.approve && <p className="muted small">Waiting for the Company Manager.</p>}
       {/* P177b (COM-3): an accepted quotation goes on to its signed contract and mobilisation on Contracts. */}
       {q.status === 'accepted' && (
@@ -745,7 +863,17 @@ function QuoteDrawer({ q, can, tenderTitle, onClose }: { q: Quotation; can: Comm
 }
 
 /** P78: enter a tender so its protocol, papers, checks and bid can be worked from this screen. */
-function NewTenderDrawer({ companyId, companyName, onClose, onSaved }: { companyId: string; companyName: string; onClose: () => void; onSaved: (id: string) => void }) {
+function NewTenderDrawer({
+  companyId,
+  companyName,
+  onClose,
+  onSaved,
+}: {
+  companyId: string;
+  companyName: string;
+  onClose: () => void;
+  onSaved: (id: string) => void;
+}) {
   const act = useAction();
   const today = new Date().toISOString().slice(0, 10);
   const [tried, setTried] = useState(false);
@@ -799,11 +927,22 @@ function NewTenderDrawer({ companyId, companyName, onClose, onSaved }: { company
     if (t) onSaved(t.id);
   };
   return (
-    <Drawer title="Add tender" sub={`Entered in ${companyName}'s name. It starts open; the protocol, papers and the manager's signature follow.`} onClose={onClose}>
+    <Drawer
+      title="Add tender"
+      sub={`Entered in ${companyName}'s name. It starts open; the protocol, papers and the manager's signature follow.`}
+      onClose={onClose}
+    >
       <div className="bz-form">
         <label className="field">
           <span className="label">Tender reference</span>
-          <input className="input" value={f.ref} maxLength={60} placeholder="e.g. JKR/T/2026/114" aria-invalid={inv('ref')} onChange={(e) => set({ ref: e.target.value })} />
+          <input
+            className="input"
+            value={f.ref}
+            maxLength={60}
+            placeholder="e.g. JKR/T/2026/114"
+            aria-invalid={inv('ref')}
+            onChange={(e) => set({ ref: e.target.value })}
+          />
           {err('ref')}
         </label>
         <div className="field">
@@ -819,44 +958,96 @@ function NewTenderDrawer({ companyId, companyName, onClose, onSaved }: { company
         </div>
         <label className="field bz-span">
           <span className="label">Title</span>
-          <input className="input" value={f.title} maxLength={160} placeholder="What the buyer wants guarded" aria-invalid={inv('title')} onChange={(e) => set({ title: e.target.value })} />
+          <input
+            className="input"
+            value={f.title}
+            maxLength={160}
+            placeholder="What the buyer wants guarded"
+            aria-invalid={inv('title')}
+            onChange={(e) => set({ title: e.target.value })}
+          />
           {err('title')}
         </label>
         <label className="field bz-span">
           <span className="label">Buyer</span>
-          <input className="input" value={f.buyer} maxLength={120} placeholder="Ministry, agency or client" aria-invalid={inv('buyer')} onChange={(e) => set({ buyer: e.target.value })} />
+          <input
+            className="input"
+            value={f.buyer}
+            maxLength={120}
+            placeholder="Ministry, agency or client"
+            aria-invalid={inv('buyer')}
+            onChange={(e) => set({ buyer: e.target.value })}
+          />
           {err('buyer')}
         </label>
         <label className="field">
           <span className="label">Closing date</span>
-          <input className="input" type="date" min={today} value={f.closesOn} aria-invalid={inv('closesOn')} onChange={(e) => set({ closesOn: e.target.value })} />
+          <input
+            className="input"
+            type="date"
+            min={today}
+            value={f.closesOn}
+            aria-invalid={inv('closesOn')}
+            onChange={(e) => set({ closesOn: e.target.value })}
+          />
           {err('closesOn')}
         </label>
         <label className="field">
           <span className="label">Where it came from (optional)</span>
-          <input className="input" value={f.source} maxLength={80} placeholder="MyProcurement, ePerolehan, invitation" onChange={(e) => set({ source: e.target.value })} />
+          <input
+            className="input"
+            value={f.source}
+            maxLength={80}
+            placeholder="MyProcurement, ePerolehan, invitation"
+            onChange={(e) => set({ source: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Guards needed</span>
-          <input className="input num" inputMode="numeric" value={f.guards} aria-invalid={inv('guards')} onChange={(e) => set({ guards: e.target.value })} />
+          <input
+            className="input num"
+            inputMode="numeric"
+            value={f.guards}
+            aria-invalid={inv('guards')}
+            onChange={(e) => set({ guards: e.target.value })}
+          />
           {err('guards')}
         </label>
         <label className="field">
           <span className="label">Sites</span>
-          <input className="input num" inputMode="numeric" value={f.sites} aria-invalid={inv('sites')} onChange={(e) => set({ sites: e.target.value })} />
+          <input
+            className="input num"
+            inputMode="numeric"
+            value={f.sites}
+            aria-invalid={inv('sites')}
+            onChange={(e) => set({ sites: e.target.value })}
+          />
           {err('sites')}
         </label>
         <label className="field">
           <span className="label">Estimated value, RM a month (optional)</span>
-          <input className="input num" inputMode="decimal" value={f.estMonthly} aria-invalid={inv('estMonthly')} onChange={(e) => set({ estMonthly: e.target.value })} />
+          <input
+            className="input num"
+            inputMode="decimal"
+            value={f.estMonthly}
+            aria-invalid={inv('estMonthly')}
+            onChange={(e) => set({ estMonthly: e.target.value })}
+          />
           {err('estMonthly')}
         </label>
         <label className="field">
           <span className="label">Leads the pursuit (optional)</span>
-          <input className="input" value={f.owner} maxLength={80} placeholder="You, if left empty" onChange={(e) => set({ owner: e.target.value })} />
+          <input
+            className="input"
+            value={f.owner}
+            maxLength={80}
+            placeholder="You, if left empty"
+            onChange={(e) => set({ owner: e.target.value })}
+          />
         </label>
         <label className="row small bz-span">
-          <input type="checkbox" checked={f.armed} onChange={(e) => set({ armed: e.target.checked })} /> The work needs armed guards (bank, cash, close protection). Arms Control follows it.
+          <input type="checkbox" checked={f.armed} onChange={(e) => set({ armed: e.target.checked })} /> The work needs armed guards (bank,
+          cash, close protection). Arms Control follows it.
         </label>
       </div>
       <ErrorNotice error={act.error} />
@@ -960,7 +1151,14 @@ function NewQuoteDrawer({
           <label className="label" htmlFor="nq-rate">
             RM per guard a month
           </label>
-          <input id="nq-rate" className="input num" inputMode="decimal" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="e.g. 3200" />
+          <input
+            id="nq-rate"
+            className="input num"
+            inputMode="decimal"
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+            placeholder="e.g. 3200"
+          />
         </div>
         <div className="field">
           <label className="label" htmlFor="nq-valid">

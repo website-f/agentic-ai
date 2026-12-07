@@ -92,7 +92,20 @@ export function blankForm(companyId = ''): SurveyForm {
     lat: null,
     lng: null,
     accuracyM: null,
-    details: { siteType: 'other', operatingHours: '', perimeterM: '', areaM2: '', floors: '', entrances: '', vehicleGates: '', cctvCameras: '', lighting: 'good', fence: 'full', alarm: false, guardhouse: false },
+    details: {
+      siteType: 'other',
+      operatingHours: '',
+      perimeterM: '',
+      areaM2: '',
+      floors: '',
+      entrances: '',
+      vehicleGates: '',
+      cctvCameras: '',
+      lighting: 'good',
+      fence: 'full',
+      alarm: false,
+      guardhouse: false,
+    },
     measures: [],
     risks: [],
     riskNote: '',
@@ -123,7 +136,8 @@ function open(): Promise<IDBDatabase | null> {
       req.onupgradeneeded = (ev) => {
         const db = req.result;
         // Version 1 kept surveys unlocked. It was never released to staff; anything it left is test data and is wiped.
-        if (ev.oldVersion === 1) for (const name of [SURVEYS, PHOTOS, KV]) if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name);
+        if (ev.oldVersion === 1)
+          for (const name of [SURVEYS, PHOTOS, KV]) if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name);
         if (!db.objectStoreNames.contains(SURVEYS)) db.createObjectStore(SURVEYS, { keyPath: 'id' });
         if (!db.objectStoreNames.contains(PHOTOS)) db.createObjectStore(PHOTOS, { keyPath: 'key' });
         if (!db.objectStoreNames.contains(KV)) db.createObjectStore(KV, { keyPath: 'k' });
@@ -211,7 +225,11 @@ async function seal(ownerId: string, bind: string, value: unknown): Promise<Seal
   const key = await ownerKey(ownerId);
   if (!key) throw new Error('The phone could not lock the survey.');
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(`${ownerId}|${bind}`) }, key, enc.encode(JSON.stringify(value)));
+  const ct = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: enc.encode(`${ownerId}|${bind}`) },
+    key,
+    enc.encode(JSON.stringify(value)),
+  );
   return { iv: iv.buffer, ct };
 }
 
@@ -221,7 +239,11 @@ async function unseal<T>(ownerId: string, bind: string, box: Partial<Sealed> | u
   try {
     const key = await ownerKey(ownerId, false);
     if (!key) return null;
-    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(box.iv), additionalData: enc.encode(`${ownerId}|${bind}`) }, key, box.ct);
+    const pt = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: new Uint8Array(box.iv), additionalData: enc.encode(`${ownerId}|${bind}`) },
+      key,
+      box.ct,
+    );
     return JSON.parse(dec.decode(pt)) as T;
   } catch {
     return null;
@@ -315,12 +337,25 @@ export async function deletePhoto(key: string): Promise<void> {
 }
 
 /** Keeps a new photo on the phone and returns what the survey lists about it. */
-export async function keepPhoto(ownerId: string, surveyId: string, p: { image: string; caption?: string; capturedAt: string; lat: number | null; lng: number | null; accuracyM: number | null }): Promise<LocalPhoto> {
+export async function keepPhoto(
+  ownerId: string,
+  surveyId: string,
+  p: { image: string; caption?: string; capturedAt: string; lat: number | null; lng: number | null; accuracyM: number | null },
+): Promise<LocalPhoto> {
   const sha256 = sha256Hex(p.image);
   const key = `${surveyId}:${sha256.slice(0, 24)}`;
   await putPhoto(ownerId, key, p.image);
   const bytes = Math.floor(((p.image.length - p.image.indexOf(',') - 1) * 3) / 4);
-  return { key, sha256, bytes, caption: (p.caption ?? '').slice(0, 200), capturedAt: p.capturedAt, lat: p.lat, lng: p.lng, accuracyM: p.accuracyM };
+  return {
+    key,
+    sha256,
+    bytes,
+    caption: (p.caption ?? '').slice(0, 200),
+    capturedAt: p.capturedAt,
+    lat: p.lat,
+    lng: p.lng,
+    accuracyM: p.accuracyM,
+  };
 }
 
 // What the phone remembers for working with no signal: who last signed in here, and their companies, leads and sites.
@@ -374,7 +409,9 @@ export async function forgetOwner(): Promise<void> {
   if (!id) return;
   const rows = (await allRows()).filter((r) => r.ownerId === id);
   if (rows.some((r) => r.state !== 'sent')) return;
-  const photos = ((await tx<{ key: string; ownerId: string }[]>(PHOTOS, 'readonly', (st) => st.getAll())) ?? []).filter((p) => p.ownerId === id);
+  const photos = ((await tx<{ key: string; ownerId: string }[]>(PHOTOS, 'readonly', (st) => st.getAll())) ?? []).filter(
+    (p) => p.ownerId === id,
+  );
   for (const r of rows) await tx(SURVEYS, 'readwrite', (st) => st.delete(r.id));
   for (const p of photos) await tx(PHOTOS, 'readwrite', (st) => st.delete(p.key));
   await tx(KEYS, 'readwrite', (st) => st.delete(id));
@@ -420,13 +457,23 @@ export function surveyBody(s: LocalSurvey): Record<string, unknown> {
       vehicleGates: numOrNull(f.details.vehicleGates),
       cctvCameras: numOrNull(f.details.cctvCameras),
     },
-    measures: f.measures.filter((m) => m.label.trim() || m.value.trim()).map((m) => ({ label: m.label, value: numOrNull(m.value), unit: m.unit })),
+    measures: f.measures
+      .filter((m) => m.label.trim() || m.value.trim())
+      .map((m) => ({ label: m.label, value: numOrNull(m.value), unit: m.unit })),
     risks: f.risks,
     riskNote: f.riskNote,
     posts: f.posts,
     findings: f.findings,
     noPhotoReason: s.photos.length ? '' : (f.noPhotoReason ?? ''),
-    photos: s.photos.map((p) => ({ sha256: p.sha256, bytes: p.bytes, caption: p.caption, capturedAt: p.capturedAt, lat: p.lat, lng: p.lng, accuracyM: p.accuracyM })),
+    photos: s.photos.map((p) => ({
+      sha256: p.sha256,
+      bytes: p.bytes,
+      caption: p.caption,
+      capturedAt: p.capturedAt,
+      lat: p.lat,
+      lng: p.lng,
+      accuracyM: p.accuracyM,
+    })),
     redoOf: f.redoOf,
   };
 }
@@ -449,7 +496,8 @@ export function missingBits(s: LocalSurvey): string[] {
   if (f.target === 'site' && !f.siteId) out.push('Choose the site.');
   if (f.target === 'new' && f.place.trim().length < 2) out.push('Name the place.');
   if (!f.posts.length) out.push('Add at least one guard post.');
-  if (!s.photos.length && (f.noPhotoReason ?? '').trim().length < 5) out.push('Take at least one photo, or say why photos are not allowed here.');
+  if (!s.photos.length && (f.noPhotoReason ?? '').trim().length < 5)
+    out.push('Take at least one photo, or say why photos are not allowed here.');
   if (f.findings.trim().length < 3) out.push('Write what you found.');
   for (const [k, label] of Object.entries(NUMBER_LABEL)) {
     const v = f.details[k as keyof typeof NUMBER_LABEL];
@@ -504,7 +552,12 @@ export function syncSurveys(ownerId: string, force = false): Promise<SyncResult>
           for (const n of receipt.missing) {
             const p = s.photos[n - 1];
             const image = p ? await getPhoto(p.key) : null;
-            if (!image) throw new ApiError(`Photo ${n} is no longer on this phone. Ask the Project Director to return the survey, then redo it.`, 400, []);
+            if (!image)
+              throw new ApiError(
+                `Photo ${n} is no longer on this phone. Ask the Project Director to return the survey, then redo it.`,
+                400,
+                [],
+              );
             receipt = await api.siteSurveyPhoto(s.id, n, image);
           }
           if (receipt.status === 'receiving_photos') throw new ApiError('Some photos did not arrive. Trying again.', 503, []);
@@ -523,7 +576,13 @@ export function syncSurveys(ownerId: string, force = false): Promise<SyncResult>
           }
           if (isNetwork(e)) {
             const tries = s.tries + 1;
-            s = { ...s, state: 'ready', tries, nextTryAt: Date.now() + Math.min(RETRY_MAX_MS, 30_000 * 2 ** Math.min(tries - 1, 5)), error: null };
+            s = {
+              ...s,
+              state: 'ready',
+              tries,
+              nextTryAt: Date.now() + Math.min(RETRY_MAX_MS, 30_000 * 2 ** Math.min(tries - 1, 5)),
+              error: null,
+            };
             res.offline = true;
             res.waiting++;
           } else {

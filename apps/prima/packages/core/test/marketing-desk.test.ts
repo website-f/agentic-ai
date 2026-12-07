@@ -2,7 +2,21 @@
 // company's name. Synthetic records only.
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, MemoryStore, PrimaService, RULES, addDays, can, checkCaughtItems, generateDataset, isMarketing, isMarketingLead, verifyChain, type Dataset, type User } from '../src';
+import {
+  AccessDenied,
+  MemoryStore,
+  PrimaService,
+  RULES,
+  addDays,
+  can,
+  checkCaughtItems,
+  generateDataset,
+  isMarketing,
+  isMarketingLead,
+  verifyChain,
+  type Dataset,
+  type User,
+} from '../src';
 import { RULES as TENDER_RULES } from '../src';
 // Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
 // they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
@@ -21,7 +35,9 @@ function fresh() {
 function pdf(name: string, text: string): { kind: 'document'; name: string; data: string } {
   const content = deflateSync(Buffer.from(`BT /F1 12 Tf 20 60 Td [(${text})] TJ ET`));
   const body = Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`,
+    ),
     content,
     Buffer.from('\nendstream\nendobj\n5 0 obj<</Author(Staff)/Title(Bid)>>endobj\ntrailer<</Root 1 0 R/Info 5 0 R>>\n%%EOF'),
   ]);
@@ -37,7 +53,17 @@ function execs(ds: Dataset, companyId: string) {
   return { own: all.find(covers)!, other: all.find((u) => !covers(u))! };
 }
 
-const base = { kind: 'TENDER', ref: 'MKT-0001', title: 'Guarding services, test zone (mock)', buyer: 'Test Utility (mock)', channel: 'GOVERNMENT' as const, source: 'Public portal', closesOn: addDays(TODAY, 20), guards: 10, note: '' };
+const base = {
+  kind: 'TENDER',
+  ref: 'MKT-0001',
+  title: 'Guarding services, test zone (mock)',
+  buyer: 'Test Utility (mock)',
+  channel: 'GOVERNMENT' as const,
+  source: 'Public portal',
+  closesOn: addDays(TODAY, 20),
+  guards: 10,
+  note: '',
+};
 
 async function startDesk(svc: PrimaService) {
   return svc.startMarketingDesk(await svc.user('u-fauzan'), TODAY, 'Marketing does all from today');
@@ -45,7 +71,10 @@ async function startDesk(svc: PrimaService) {
 
 describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
   it('splits a check note into items, one per line', () => {
-    expect(checkCaughtItems('a\n  2) Bank letter expired\n* SST registration missing\n\n')).toEqual(['Bank letter expired', 'SST registration missing']);
+    expect(checkCaughtItems('a\n  2) Bank letter expired\n* SST registration missing\n\n')).toEqual([
+      'Bank letter expired',
+      'SST registration missing',
+    ]);
     expect(checkCaughtItems('ok!')).toEqual(['ok!']);
     expect(checkCaughtItems(Array.from({ length: 40 }, (_, i) => `Item ${i}`).join('\n'))).toHaveLength(30);
   });
@@ -54,7 +83,12 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
     const { ds } = fresh();
     const team = ds.users.filter(isMarketing);
     expect(team.filter((u) => u.marketingRole === 'executive')).toHaveLength(7);
-    expect(team.filter(isMarketingLead).map((u) => u.marketingRole).sort()).toEqual(['deputy', 'manager']);
+    expect(
+      team
+        .filter(isMarketingLead)
+        .map((u) => u.marketingRole)
+        .sort(),
+    ).toEqual(['deputy', 'manager']);
     const { own, other } = execs(ds, 'co-sasa');
     expect(can(own, ds.grants, TODAY, 'tender.work', 'co-sasa')).toBe(true);
     expect(can(other, ds.grants, TODAY, 'tender.work', 'co-sasa')).toBe(false);
@@ -117,7 +151,8 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
     expect(Date.parse(t().bidNotice!.until) - Date.parse(t().bidNotice!.at)).toBe(RULES.marketingDesk.value.noBidNoticeHours * 3_600_000);
     expect((await svc.home(cm, 'co-sasa')).todo.some((i) => /Marketing will bid/.test(i.title))).toBe(true);
     // The company's admin team, the Director Office and other executives cannot work a desk bid.
-    for (const u of [ae, cm, doa, other]) await expect(svc.addTenderPapers(u, id, 'ARAHAN', [proof()])).rejects.toBeInstanceOf(AccessDenied);
+    for (const u of [ae, cm, doa, other])
+      await expect(svc.addTenderPapers(u, id, 'ARAHAN', [proof()])).rejects.toBeInstanceOf(AccessDenied);
     await svc.addTenderPapers(own, id, 'ARAHAN', [proof()]);
     await svc.draftTenderChecklist(own, id);
     expect(t().checklist!.length).toBeGreaterThan(3);
@@ -127,8 +162,10 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
       await svc.doTenderStep(own, id, s.step.id, 'ok', s.step.needsDocument ? [proof()] : []);
     expect((await svc.updateTender(own, id, 'preparing')).status).toBe('preparing');
     await expect(svc.doTenderStep(ae, id, (await row(own)).checklist[0].item.id, 'ok', [])).rejects.toBeInstanceOf(AccessDenied);
-    for (const s of (await row(own)).protocol.filter((s) => !s.done && !s.step.auto)) await svc.doTenderStep(own, id, s.step.id, 'ok', s.step.needsDocument ? [proof()] : []);
-    for (const c of (await row(own)).checklist.filter((c) => !c.done)) await svc.doTenderStep(own, id, c.item.id, 'ok', c.item.needsDocument ? [proof()] : []);
+    for (const s of (await row(own)).protocol.filter((s) => !s.done && !s.step.auto))
+      await svc.doTenderStep(own, id, s.step.id, 'ok', s.step.needsDocument ? [proof()] : []);
+    for (const c of (await row(own)).checklist.filter((c) => !c.done))
+      await svc.doTenderStep(own, id, c.item.id, 'ok', c.item.needsDocument ? [proof()] : []);
     await svc.setTenderBidFiles(own, id, [
       { part: 'TEKNIKAL', required: 'Dokumen Teknikal.pdf' },
       { part: 'HARGA', required: 'Jadual Harga.pdf' },
@@ -151,7 +188,11 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
     expect((await row(own)).nextCheck).toBe('CHECK');
     // AH14: each line the Marketing check sends back is one item the first pass missed, counted for the preparer.
     await svc.verifyTender(dep, id, false, '1. Price schedule file not named as the tender asks\n- Company search older than 90 days\n-');
-    expect(t().checkCaught!.at(-1)).toMatchObject({ byId: dep.id, preparerId: own.id, items: ['Price schedule file not named as the tender asks', 'Company search older than 90 days'] });
+    expect(t().checkCaught!.at(-1)).toMatchObject({
+      byId: dep.id,
+      preparerId: own.id,
+      items: ['Price schedule file not named as the tender asks', 'Company search older than 90 days'],
+    });
     expect(t().checkCaught![0]).toMatchObject({ preparerId: mgr.id, items: ['Executive to sign as preparer'] });
     await svc.verifyTender(own, id, true, '');
     for (const u of [own, other, cm, ae, doa]) await expect(svc.verifyTender(u, id, true, 'not mine')).rejects.toBeInstanceOf(AccessDenied);
@@ -193,7 +234,10 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
     await svc.setNoEntryReason(own, idle.companyId, 'MOF registration expired, renewal sent on 20 Nov');
     await svc.setNoEntryReason(mgr, idle.companyId, 'MOF registration expired; renewal with the ministry');
     const after = await svc.marketingBoard(mgr);
-    expect(after.rows.find((r) => r.companyId === idle.companyId)!.reason).toMatchObject({ by: mgr.name, reason: 'MOF registration expired; renewal with the ministry' });
+    expect(after.rows.find((r) => r.companyId === idle.companyId)!.reason).toMatchObject({
+      by: mgr.name,
+      reason: 'MOF registration expired; renewal with the ministry',
+    });
     expect(after.totals.noReason).toBe(after.totals.zero - 1);
     // Re-setting the protocol keeps the desk start and the reasons.
     const p = await svc.tenderProtocol(mgr);
@@ -238,7 +282,15 @@ describe('Marketing department (Fauzan, 22-23 Nov 2026)', () => {
     expect((await svc.commercial(own, 'co-sasa')).quotations).toEqual([]);
     expect((await svc.tenderBoard(own)).quotationsWaiting).toEqual([]);
     await expect(
-      svc.createQuotation(own, 'co-sasa', { client: 'Test JMB', siteName: 'Tower A', tenderId: null, guards: 4, hoursPerDay: 12, ratePerGuard: 3200, validDays: 30 }),
+      svc.createQuotation(own, 'co-sasa', {
+        client: 'Test JMB',
+        siteName: 'Tower A',
+        tenderId: null,
+        guards: 4,
+        hoursPerDay: 12,
+        ratePerGuard: 3200,
+        validDays: 30,
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
     await svc.recordTenderOpportunity(own, { ...base, closesOn: addDays(TODAY, 3), companyIds: ['co-sasa'] });
     const levels = async () => (await svc.marketingBoard(own)).alerts.map((a) => a.level);

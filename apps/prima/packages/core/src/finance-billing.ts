@@ -1,27 +1,26 @@
-import { AccessDenied } from "./access";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinCashCtx } from "./finance-cash";
-import { finContractEndOn } from "./finance-contract-end";
-import { periodEnd } from "./payroll";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { ClientAccount } from "./types";
-import type { Contract } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatement } from "./types";
-import type { FinStatementLine } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-
+import { AccessDenied } from './access';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinCashCtx } from './finance-cash';
+import { finContractEndOn } from './finance-contract-end';
+import { periodEnd } from './payroll';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { ClientAccount } from './types';
+import type { Contract } from './types';
+import type { FinSign } from './types';
+import type { FinStatement } from './types';
+import type { FinStatementLine } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -108,11 +107,19 @@ export function finContractMonthly(c: Contract, period: string): number | null {
 export function finBillingDue(contracts: Contract[], companyId: Id, period: string) {
   const start = `${period}-01`;
   const end = periodEnd(period);
-  return contracts
-    // A terminated contract is billed only up to the day it ended (Fauzan, 2 Nov 2026: suggestion 24).
-    .filter((c) => c.companyId === companyId && ['ready', 'active', 'suspended', 'terminated'].includes(c.state) && c.startOn <= end && finContractEndOn(c) >= start)
-    .sort((a, b) => a.clientName.localeCompare(b.clientName) || a.ref.localeCompare(b.ref))
-    .map((c) => ({ contract: c, expected: finContractMonthly(c, period) }));
+  return (
+    contracts
+      // A terminated contract is billed only up to the day it ended (Fauzan, 2 Nov 2026: suggestion 24).
+      .filter(
+        (c) =>
+          c.companyId === companyId &&
+          ['ready', 'active', 'suspended', 'terminated'].includes(c.state) &&
+          c.startOn <= end &&
+          finContractEndOn(c) >= start,
+      )
+      .sort((a, b) => a.clientName.localeCompare(b.clientName) || a.ref.localeCompare(b.ref))
+      .map((c) => ({ contract: c, expected: finContractMonthly(c, period) }))
+  );
 }
 
 const billingId = (contractId: Id, period: string) => `bill-${contractId}-${period}`;
@@ -152,7 +159,8 @@ export function finBillingAction(
   if (action === 'invoice') {
     const no = noSecrets(text(input.invoiceNo, 'SQL Account invoice number', 2, 40), 'Invoice number');
     const date = isoDate(input.invoiceDate, 'Invoice date');
-    if (date < `${period}-01` || date > ctx.today) throw new BadRequest(`The invoice date is in ${period} or later, and not in the future.`);
+    if (date < `${period}-01` || date > ctx.today)
+      throw new BadRequest(`The invoice date is in ${period} or later, and not in the future.`);
     const amount = money(input.amount, 'Invoice amount');
     const clash = list.find((x) => x.id !== id && x.invoice && norm(x.invoice.no) === norm(no));
     if (clash) throw new BadRequest(`Invoice ${no} is already recorded for ${clash.client} (${clash.contractRef}, ${clash.period}).`);
@@ -212,7 +220,11 @@ export function finBillingAction(
     if (old.none.byId === ctx.user.id) throw new AccessDenied('view', '(someone other than the person who gave the reason checks it)');
     if (input.ok === false) {
       const why = requireReason(input.comment, 'send it back');
-      const line: FinBillingLine = { ...old, none: null, history: [...old.history, { what: `"no invoice" not accepted: ${why}`, by: sign.by, at: sign.at }] };
+      const line: FinBillingLine = {
+        ...old,
+        none: null,
+        history: [...old.history, { what: `"no invoice" not accepted: ${why}`, by: sign.by, at: sign.at }],
+      };
       return {
         patch: { billing: save(line) },
         action: 'finance.billing.none_returned',
@@ -298,7 +310,10 @@ export function finGovtAction(ctx: FinCashCtx, f: FinStatus, action: string, inp
     if (list.some((c) => c.status !== 'cancelled' && norm(c.invoiceNo) === norm(invoiceNo)))
       throw new BadRequest(`Invoice ${invoiceNo} already has a claim here.`);
     const amount = money(input.amount, 'Claim amount');
-    const claimRef = noSecrets(text(input.claimRef, 'Claim reference (ePerolehan, iGFMAS, letter or file number)', 2, 80), 'Claim reference');
+    const claimRef = noSecrets(
+      text(input.claimRef, 'Claim reference (ePerolehan, iGFMAS, letter or file number)', 2, 80),
+      'Claim reference',
+    );
     const submittedOn = isoDate(input.submittedOn, 'Date submitted');
     if (submittedOn > ctx.today) throw new BadRequest('The claim is recorded once it is submitted.');
     const expectedBy = input.expectedBy ? isoDate(input.expectedBy, 'Expected payment date') : addDays(submittedOn, R().govtPayDays);
@@ -317,7 +332,13 @@ export function finGovtAction(ctx: FinCashCtx, f: FinStatus, action: string, inp
       expectedBy,
       status: 'submitted',
       nextOn: expectedBy,
-      log: [logOf('submitted', `Submitted ${submittedOn} (${claimRef}), payment expected by ${expectedBy}${note ? `: ${note}` : ''}`, submittedOn)],
+      log: [
+        logOf(
+          'submitted',
+          `Submitted ${submittedOn} (${claimRef}), payment expected by ${expectedBy}${note ? `: ${note}` : ''}`,
+          submittedOn,
+        ),
+      ],
       paid: null,
       opened: sign,
     };
@@ -381,7 +402,10 @@ export function finGovtAction(ctx: FinCashCtx, f: FinStatus, action: string, inp
     let t = requireComment(input.comment, 'link the payment');
     // Agencies sometimes deduct (late delivery penalties, retention): a different amount says why.
     if (Math.abs(line.amount - c.amount) >= 0.005)
-      t = requireReason(input.comment, `link RM${line.amount.toFixed(2)} to a RM${c.amount.toFixed(2)} claim (say what the agency deducted)`);
+      t = requireReason(
+        input.comment,
+        `link RM${line.amount.toFixed(2)} to a RM${c.amount.toFixed(2)} claim (say what the agency deducted)`,
+      );
     const lines = st.lines.map((l) =>
       l.id === line.id ? { ...l, match: { kind: 'govt' as const, claimId: c.id, by: sign.by, byId: sign.byId, at: sign.at } } : l,
     );
@@ -404,7 +428,12 @@ export function finGovtAction(ctx: FinCashCtx, f: FinStatus, action: string, inp
     if (!openClaim(c)) throw new BadRequest('That claim is not waiting for payment.');
     const why = requireReason(input.comment, 'cancel the claim');
     const n: FinGovtClaim = { ...c, status: 'cancelled', nextOn: null, log: [...c.log, logOf('cancel', why)] };
-    return { patch: { govtClaims: save(n) }, action: 'finance.govt.cancel', summary: `Government claim ${c.id} cancelled: ${why}`, result: n };
+    return {
+      patch: { govtClaims: save(n) },
+      action: 'finance.govt.cancel',
+      summary: `Government claim ${c.id} cancelled: ${why}`,
+      result: n,
+    };
   }
   throw new BadRequest('Unknown government claim action.');
 }
@@ -421,7 +450,8 @@ export function finMatchGovt(statements: FinStatement[], claims: FinGovtClaim[],
     const cands: { st: (typeof sts)[number]; i: number }[] = [];
     for (const st of sts)
       st.lines.forEach((l, i) => {
-        if (!l.match && l.amount > 0 && Math.abs(l.amount - c.amount) < 0.005 && l.date >= (c.log[0].on ?? c.submittedOn)) cands.push({ st, i });
+        if (!l.match && l.amount > 0 && Math.abs(l.amount - c.amount) < 0.005 && l.date >= (c.log[0].on ?? c.submittedOn))
+          cands.push({ st, i });
       });
     const refs = [norm(c.invoiceNo), norm(c.claimRef)].filter((r) => r.length >= 4);
     const byRef = cands.filter(({ st, i }) => refs.some((r) => norm(`${st.lines[i].ref} ${st.lines[i].description}`).includes(r)));
@@ -434,7 +464,14 @@ export function finMatchGovt(statements: FinStatement[], claims: FinGovtClaim[],
       ...c,
       status: 'paid' as const,
       nextOn: null,
-      paid: { statementId: pick.st.id, lineId: line.id, date: line.date, amount: line.amount, how: 'auto' as const, by: 'Prima (automatic)' },
+      paid: {
+        statementId: pick.st.id,
+        lineId: line.id,
+        date: line.date,
+        amount: line.amount,
+        how: 'auto' as const,
+        by: 'Prima (automatic)',
+      },
       log: [
         ...c.log,
         {
@@ -451,7 +488,11 @@ export function finMatchGovt(statements: FinStatement[], claims: FinGovtClaim[],
 }
 
 /** Takes back government payments found on a replaced statement or an unmatched line: the claim waits again. */
-export function finUnmatchGovt(claims: FinGovtClaim[], hit: (p: { statementId: Id; lineId: Id }) => boolean, at: IsoDateTime): FinGovtClaim[] {
+export function finUnmatchGovt(
+  claims: FinGovtClaim[],
+  hit: (p: { statementId: Id; lineId: Id }) => boolean,
+  at: IsoDateTime,
+): FinGovtClaim[] {
   return claims.map((c) =>
     c.status === 'paid' && c.paid && hit(c.paid)
       ? {
@@ -533,7 +574,8 @@ export function finAllocateAction(ctx: FinCashCtx, f: FinStatus, action: string,
   if (action === 'allocate') {
     if (line.match) throw new BadRequest('That bank line is already matched.');
     const to = FIN_ALLOCATE_TO.find((x) => x === input.to);
-    if (!to) throw new BadRequest('Say what the money is for: an invoice, a transfer between group companies, a refund, or something else.');
+    if (!to)
+      throw new BadRequest('Say what the money is for: an invoice, a transfer between group companies, a refund, or something else.');
     const ref = noSecrets(
       text(
         input.ref,
@@ -599,7 +641,10 @@ export function finMoneyInExceptions(f: FinStatus, contracts: Contract[] | null,
   if (contracts)
     for (const r of finBillingRows(f, contracts, [], period)) {
       if (r.status === 'missing')
-        out.push({ key: `bill:${r.contractId}:${period}`, text: `${r.client} (contract ${r.contractRef}) has no invoice in SQL Account for ${period}` });
+        out.push({
+          key: `bill:${r.contractId}:${period}`,
+          text: `${r.client} (contract ${r.contractRef}) has no invoice in SQL Account for ${period}`,
+        });
       if (r.status === 'none_to_check')
         out.push({
           key: `bill:${r.contractId}:${period}`,
@@ -627,7 +672,13 @@ export function finMoneyInExceptions(f: FinStatus, contracts: Contract[] | null,
 }
 
 /** Counts for Finance home. */
-export function finMoneyInHome(f: FinStatus, ctx: { userId: Id; reviewer: boolean }, contracts: Contract[] | null, period: string, today: IsoDate) {
+export function finMoneyInHome(
+  f: FinStatus,
+  ctx: { userId: Id; reviewer: boolean },
+  contracts: Contract[] | null,
+  period: string,
+  today: IsoDate,
+) {
   const rows = contracts ? finBillingRows(f, contracts, [], period) : [];
   const claims = f.govtClaims ?? [];
   const unid = finUnidentified(f, today);
@@ -646,7 +697,9 @@ export function finMoneyInHome(f: FinStatus, ctx: { userId: Id; reviewer: boolea
 
 /** The Money in tab: billing for the chosen month, government claims, unidentified money in and allocations to check. */
 export function finMoneyInView(f: FinStatus, contracts: Contract[], clients: ClientAccount[], period: string, today: IsoDate) {
-  const claims = [...(f.govtClaims ?? [])].sort((a, b) => Number(openClaim(b)) - Number(openClaim(a)) || a.expectedBy.localeCompare(b.expectedBy));
+  const claims = [...(f.govtClaims ?? [])].sort(
+    (a, b) => Number(openClaim(b)) - Number(openClaim(a)) || a.expectedBy.localeCompare(b.expectedBy),
+  );
   return {
     period,
     rule: RULES.financeMoneyIn,

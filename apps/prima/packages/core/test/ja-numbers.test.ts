@@ -5,8 +5,22 @@ import { MemoryStore, PrimaService, generateDataset, jaNumberResolver, myt, type
 // Synthetic data only.
 const TODAY = '2026-11-23';
 const NOW = myt(TODAY, '10:00');
-const entry = (value: string, checked = true) => ({ value, how: 'person' as const, checked, why: 'keyed in', by: 'Test', byId: 'u-test', at: NOW });
-const file = (personId: string, ja: string, checked = true): ClockNumbers => ({ id: personId, companyId: 'co-sasa', personId, numbers: { ja: entry(ja, checked) }, history: [] });
+const entry = (value: string, checked = true) => ({
+  value,
+  how: 'person' as const,
+  checked,
+  why: 'keyed in',
+  by: 'Test',
+  byId: 'u-test',
+  at: NOW,
+});
+const file = (personId: string, ja: string, checked = true): ClockNumbers => ({
+  id: personId,
+  companyId: 'co-sasa',
+  personId,
+  numbers: { ja: entry(ja, checked) },
+  history: [],
+});
 
 describe('jaNumberResolver', () => {
   const people = [
@@ -88,7 +102,12 @@ describe('JA salary and roster uploads by JA number', () => {
   it("a JA salary row whose number is one guard's staff number and another's JA number is flagged, not paid to either", async () => {
     const { svc, guards, cm, ds } = await setup();
     ds.clockNumbers.push(file(guards[2].id, guards[3].staffNo));
-    const r = await svc.jaUploadPay(cm, { companyId: 'co-sasa', period: '2026-10', fileName: 'oct.csv', rows: [{ staffNo: guards[3].staffNo, basic: '1700', gross: '1700', net: '1700' }] });
+    const r = await svc.jaUploadPay(cm, {
+      companyId: 'co-sasa',
+      period: '2026-10',
+      fileName: 'oct.csv',
+      rows: [{ staffNo: guards[3].staffNo, basic: '1700', gross: '1700', net: '1700' }],
+    });
     expect(r.accepted).toBe(0);
     expect(r.rejected).toHaveLength(1);
     expect(r.rejected[0].reason).toMatch(/another guard's JA number/);
@@ -98,7 +117,12 @@ describe('JA salary and roster uploads by JA number', () => {
   it('publishes a roster line sent with the JA number for that guard', async () => {
     const { svc, site, guards, cm } = await setup();
     const day = '2026-11-25';
-    const r = await svc.jaUploadRoster(cm, { siteId: site.id, month: '2026-11', fileName: 'nov.csv', rows: [{ staffNo: 'JA-90001', date: day, start: '07:00', end: '19:00', post: '' }] });
+    const r = await svc.jaUploadRoster(cm, {
+      siteId: site.id,
+      month: '2026-11',
+      fileName: 'nov.csv',
+      rows: [{ staffNo: 'JA-90001', date: day, start: '07:00', end: '19:00', post: '' }],
+    });
     expect(r.published).toBe(1);
     expect(r.byJaNumber).toBe(1);
     expect(r.rejected).toEqual([]);
@@ -117,7 +141,19 @@ describe('JA feed and JA history import by JA number', () => {
     const sasa = (await store.list('companies', {})).find((c) => c.id === 'co-sasa')!;
     const feed = await svc.user('u-ja-sync');
     const r = await svc.jaIngest(feed, 'paySummary', [
-      { externalId: 'ps-1', company: sasa.code, updatedAt: NOW, staffNo: 'JA-41', period: '2026-10', basic: 1700, otHours: 0, otPay: 0, gross: 1700, net: 1700, deductions: [] },
+      {
+        externalId: 'ps-1',
+        company: sasa.code,
+        updatedAt: NOW,
+        staffNo: 'JA-41',
+        period: '2026-10',
+        basic: 1700,
+        otHours: 0,
+        otPay: 0,
+        gross: 1700,
+        net: 1700,
+        deductions: [],
+      },
     ]);
     expect(r.rejected).toEqual([]);
     const rec = ds.jaRecords.find((x) => x.id === 'ja:paySummary:co-sasa:ps-1')!;

@@ -1,7 +1,21 @@
 // Prima Home Build 4 on the site device (link additions 25 to 30; Fauzan, 5 Dec 2026 "Go").
 // Synthetic data only, in memory.
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, cmsEventIdOf, cmsEventPayload, demoPin, generateDataset, homeEstateRoll, homeHardwareItems, myt, type GateEntry, type PrimaHomeSite, type SiteAlarm, type SiteSystem } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  cmsEventIdOf,
+  cmsEventPayload,
+  demoPin,
+  generateDataset,
+  homeEstateRoll,
+  homeHardwareItems,
+  myt,
+  type GateEntry,
+  type PrimaHomeSite,
+  type SiteAlarm,
+  type SiteSystem,
+} from '../src';
 
 const TODAY = '2026-12-05';
 const NOW = myt(TODAY, '10:30');
@@ -12,7 +26,10 @@ const uuid = () => `00000000-0000-4000-8000-${String(++seq).padStart(12, '0')}`;
 const iso = (ms: number) => new Date(ms).toISOString();
 const ALL = ['holiday_watch', 'elderly_check', 'escort', 'child_alone'];
 
-async function setup(duties: string[] = ALL, access: Record<string, unknown> | null = { plateEntry: true, phoneKey: true, faceDoor: false, faceMatch: true, gateCheckIn: true }) {
+async function setup(
+  duties: string[] = ALL,
+  access: Record<string, unknown> | null = { plateEntry: true, phoneKey: true, faceDoor: false, faceMatch: true, gateCheckIn: true },
+) {
   const ds = generateDataset({ today: TODAY, now: NOW });
   const clock = { now: NOW };
   const svc = new PrimaService(new MemoryStore(ds), () => clock.now);
@@ -22,30 +39,110 @@ async function setup(duties: string[] = ALL, access: Record<string, unknown> | n
   const guard = ds.people.find((p) => p.companyId === site.companyId && p.status === 'active' && p.staffNo && p.pinHash)!;
   const sign = { staffNo: guard.staffNo!, pin: demoPin(guard.staffNo!) };
   const photo = (n: number) => ({ image: jpeg(n), lat: site.lat, lng: site.lng, accuracyM: 8 });
-  ds.grants.push({ id: 'gr-ph-b4', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic test', validFrom: TODAY, validTo: '2027-12-31' } as (typeof ds.grants)[number]);
-  svc.primaHomeInKeys = [{ keyId: 'ph-test-in-b4', secret: 'x'.repeat(40), companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-sasa' }], notAfter: null }];
+  ds.grants.push({
+    id: 'gr-ph-b4',
+    userId: 'u-primahome-link',
+    companyId: site.companyId,
+    scope: 'monitor',
+    basis: 'Synthetic test',
+    validFrom: TODAY,
+    validTo: '2027-12-31',
+  } as (typeof ds.grants)[number]);
+  svc.primaHomeInKeys = [
+    {
+      keyId: 'ph-test-in-b4',
+      secret: 'x'.repeat(40),
+      companyId: site.companyId,
+      sites: [{ siteId: site.id, estateId: 'est-sasa' }],
+      notAfter: null,
+    },
+  ];
   ds.primaHomeSites.push({
-    id: 'phs-BUILD4XX', companyId: site.companyId, siteId: site.id, siteCode: site.code, siteName: site.name, estateId: 'est-sasa', from: '2026-12-01', until: null, status: 'active',
-    reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om-klang', requestedAt: myt('2026-12-01', '09:00'), decidedBy: 'CM', decidedById: 'u-cm-sasa', decidedAt: myt('2026-12-01', '09:00'), decisionNote: 'ok',
-    screensOn: true, screensLog: [], endedAt: null, endedBy: null, endedById: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null,
+    id: 'phs-BUILD4XX',
+    companyId: site.companyId,
+    siteId: site.id,
+    siteCode: site.code,
+    siteName: site.name,
+    estateId: 'est-sasa',
+    from: '2026-12-01',
+    until: null,
+    status: 'active',
+    reason: 'Synthetic tie',
+    requestedBy: 'OM',
+    requestedById: 'u-om-klang',
+    requestedAt: myt('2026-12-01', '09:00'),
+    decidedBy: 'CM',
+    decidedById: 'u-cm-sasa',
+    decidedAt: myt('2026-12-01', '09:00'),
+    decisionNote: 'ok',
+    screensOn: true,
+    screensLog: [],
+    endedAt: null,
+    endedBy: null,
+    endedById: null,
+    endReason: null,
+    keyScopeRemovedAt: null,
+    keyScopeRemovedBy: null,
   } as PrimaHomeSite);
   const link = await svc.user('u-primahome-link');
   const send = async (kind: string, subjectId: string, payload: Record<string, unknown>, revision = 1) => {
     const at = iso(Date.parse(clock.now));
-    const r = await svc.primaHome.receive(link, 'ph-test-in-b4', { messages: [{ messageId: uuid(), kind, version: 1, estateId: 'est-sasa', companyId: site.companyId, siteId: site.id, source: 'prima-home', subjectId, revision, correlationId: null, occurredAt: at, sentAt: at, keyId: 'ph-test-in-b4', payload }] });
+    const r = await svc.primaHome.receive(link, 'ph-test-in-b4', {
+      messages: [
+        {
+          messageId: uuid(),
+          kind,
+          version: 1,
+          estateId: 'est-sasa',
+          companyId: site.companyId,
+          siteId: site.id,
+          source: 'prima-home',
+          subjectId,
+          revision,
+          correlationId: null,
+          occurredAt: at,
+          sentAt: at,
+          keyId: 'ph-test-in-b4',
+          payload,
+        },
+      ],
+    });
     return r.results[0];
   };
   await send('units.roll', 'roll', {
-    units: [{ unitLabel: 'B-12-03', block: 'B', floor: '12' }, { unitLabel: 'A-1-1', block: 'A', floor: '1' }],
+    units: [
+      { unitLabel: 'B-12-03', block: 'B', floor: '12' },
+      { unitLabel: 'A-1-1', block: 'A', floor: '1' },
+    ],
     gates: [{ name: 'Main gate', kind: 'gate', secondCheck: false }],
     guardDuties: duties,
     children: [{ childId: '11111111-1111-4111-8111-111111111111', unitLabel: 'A-1-1', firstName: 'Aiman', until: '2026-12-31' }],
     ...(access ? { access, autoPlates: ['VAB1234', 'bad plate!'] } : {}),
   });
-  const act = (op: Parameters<PrimaService['homeEstateAct']>[1], over: Record<string, unknown> = {}) => svc.homeEstateAct(dev, op, { ...sign, clientRef: cref(), ...over });
+  const act = (op: Parameters<PrimaService['homeEstateAct']>[1], over: Record<string, unknown> = {}) =>
+    svc.homeEstateAct(dev, op, { ...sign, clientRef: cref(), ...over });
   const out = (kind: string) => ds.primaHomeOutbox.filter((r) => r.kind === kind).map((r) => r.envelope.payload as Record<string, unknown>);
   const task = (taskId: string, what: string, over: Record<string, unknown> = {}, revision = 1) =>
-    send('guard.task', `task:${taskId}`, { taskId, requestRef: 'REQ-1', what, where: 'B-12-03', unitLabel: 'B-12-03', by: myt(TODAY, '18:00'), from: TODAY, to: TODAY, dailyBy: null, how: null, text: 'Synthetic task', cancelled: false, ...over }, revision);
+    send(
+      'guard.task',
+      `task:${taskId}`,
+      {
+        taskId,
+        requestRef: 'REQ-1',
+        what,
+        where: 'B-12-03',
+        unitLabel: 'B-12-03',
+        by: myt(TODAY, '18:00'),
+        from: TODAY,
+        to: TODAY,
+        dailyBy: null,
+        how: null,
+        text: 'Synthetic task',
+        cancelled: false,
+        ...over,
+      },
+      revision,
+    );
   return { ds, svc, clock, dev, site, sign, guard, photo, send, act, out, task };
 }
 
@@ -53,7 +150,9 @@ describe('Prima Home Build 4 (link additions 25 to 30)', () => {
   it('reads children, access and auto plates from the roll; children only while the job is agreed', async () => {
     const { ds, site } = await setup();
     const roll = homeEstateRoll(ds.primaHomeInbox.filter((r) => r.siteId === site.id));
-    expect(roll.children).toEqual([{ childId: '11111111-1111-4111-8111-111111111111', unitLabel: 'A-1-1', firstName: 'Aiman', until: '2026-12-31' }]);
+    expect(roll.children).toEqual([
+      { childId: '11111111-1111-4111-8111-111111111111', unitLabel: 'A-1-1', firstName: 'Aiman', until: '2026-12-31' },
+    ]);
     expect(roll.access).toEqual({ plateEntry: true, phoneKey: true, faceDoor: false, faceMatch: true, gateCheckIn: true });
     expect(roll.autoPlates).toEqual(['VAB1234']);
     const off = await setup(['holiday_watch'], null);
@@ -108,15 +207,26 @@ describe('Prima Home Build 4 (link additions 25 to 30)', () => {
     await expect(act('child_stop', { childId: 'nobody', outcome: 'held_at_gate' })).rejects.toThrow(/Child on the list/);
     await expect(act('child_stop', { childId: '11111111-1111-4111-8111-111111111111', outcome: 'ran' })).rejects.toThrow(/what happened/);
     await act('child_stop', { childId: '11111111-1111-4111-8111-111111111111', outcome: 'held_at_gate', gate: 'Main gate' });
-    expect(out('child.stopped')).toEqual([expect.objectContaining({ childId: '11111111-1111-4111-8111-111111111111', outcome: 'held_at_gate', gate: 'Main gate' })]);
+    expect(out('child.stopped')).toEqual([
+      expect.objectContaining({ childId: '11111111-1111-4111-8111-111111111111', outcome: 'held_at_gate', gate: 'Main gate' }),
+    ]);
     expect(ds.primaHomeOutbox.find((r) => r.kind === 'child.stopped')!.urgent).toBe(true);
     const off = await setup(['holiday_watch']);
-    await expect(off.act('child_stop', { childId: '11111111-1111-4111-8111-111111111111', outcome: 'held_at_gate' })).rejects.toThrow(/not a job agreed/);
+    await expect(off.act('child_stop', { childId: '11111111-1111-4111-8111-111111111111', outcome: 'held_at_gate' })).rejects.toThrow(
+      /not a job agreed/,
+    );
   });
 
   it('sends the guard face check once per entry, only while face match is on and within the hour', async () => {
     const { act, out, ds, site, clock } = await setup();
-    const entry = { id: 'ge-b4-1', ref: 'GE-B4-1', companyId: site.companyId, siteId: site.id, inAt: myt(TODAY, '10:20'), home: { estateId: 'est-sasa' } } as unknown as GateEntry;
+    const entry = {
+      id: 'ge-b4-1',
+      ref: 'GE-B4-1',
+      companyId: site.companyId,
+      siteId: site.id,
+      inAt: myt(TODAY, '10:20'),
+      home: { estateId: 'est-sasa' },
+    } as unknown as GateEntry;
     ds.gateEntries.push(entry);
     await expect(act('face_check', { gateRef: 'GE-B4-1', result: 'maybe' })).rejects.toThrow(/match, no match or unsure/);
     await act('face_check', { gateRef: 'GE-B4-1', result: 'no_match' });
@@ -133,14 +243,52 @@ describe('Prima Home Build 4 (link additions 25 to 30)', () => {
     const { ds, site, svc, send, out } = await setup();
     const link = await svc.user('u-primahome-link');
     ds.siteSystems.push(
-      { id: 'sys-b4-cctv', companyId: site.companyId, siteId: site.id, kind: 'CCTV', name: 'NVR', linked: true, status: 'offline', cameras: 8, camerasOnline: 0, lastHeartbeatAt: myt(TODAY, '09:00') } as SiteSystem,
-      { id: 'sys-b4-cam', companyId: site.companyId, siteId: site.id, kind: 'BODYCAM', name: 'Bodycam', linked: true, status: 'online', cameras: 1, camerasOnline: 1, lastHeartbeatAt: myt(TODAY, '10:00') } as SiteSystem,
+      {
+        id: 'sys-b4-cctv',
+        companyId: site.companyId,
+        siteId: site.id,
+        kind: 'CCTV',
+        name: 'NVR',
+        linked: true,
+        status: 'offline',
+        cameras: 8,
+        camerasOnline: 0,
+        lastHeartbeatAt: myt(TODAY, '09:00'),
+      } as SiteSystem,
+      {
+        id: 'sys-b4-cam',
+        companyId: site.companyId,
+        siteId: site.id,
+        kind: 'BODYCAM',
+        name: 'Bodycam',
+        linked: true,
+        status: 'online',
+        cameras: 1,
+        camerasOnline: 1,
+        lastHeartbeatAt: myt(TODAY, '10:00'),
+      } as SiteSystem,
     );
-    const alarm = { id: 'cms-B4EVENT0001', companyId: site.companyId, siteId: site.id, kind: 'INTRUSION', source: 'CMS app', at: myt(TODAY, '10:00'), status: 'acknowledged', ackAt: myt(TODAY, '10:02'), ackBy: 'Operator Synthetic', verdict: null, caseId: null, note: 'Synthetic note with a name', detection: { system: 'cctv', device: 'CAM-07 rear fence', label: 'Person', confidence: 0.8, verified: false } } as SiteAlarm;
+    const alarm = {
+      id: 'cms-B4EVENT0001',
+      companyId: site.companyId,
+      siteId: site.id,
+      kind: 'INTRUSION',
+      source: 'CMS app',
+      at: myt(TODAY, '10:00'),
+      status: 'acknowledged',
+      ackAt: myt(TODAY, '10:02'),
+      ackBy: 'Operator Synthetic',
+      verdict: null,
+      caseId: null,
+      note: 'Synthetic note with a name',
+      detection: { system: 'cctv', device: 'CAM-07 rear fence', label: 'Person', confidence: 0.8, verified: false },
+    } as SiteAlarm;
     ds.siteAlarms.push(alarm);
     let r = await svc.homeFeedsSweep(link);
     expect(r).toMatchObject({ hardware: 0, cmsEvents: 0 });
-    await svc.gateSettingsSet(await svc.user('u-om-klang'), site.id, { homeFeeds: { dutyCoverage: false, patrolRounds: false, incidentSummary: false, hardwareStatus: true, cmsEvents: true } });
+    await svc.gateSettingsSet(await svc.user('u-om-klang'), site.id, {
+      homeFeeds: { dutyCoverage: false, patrolRounds: false, incidentSummary: false, hardwareStatus: true, cmsEvents: true },
+    });
     r = await svc.homeFeedsSweep(link);
     expect(r.hardware).toBe(1);
     const mine = () => out('cms.event').filter((p) => p.eventId === 'cms-B4EVENT0001');
@@ -164,8 +312,21 @@ describe('Prima Home Build 4 (link additions 25 to 30)', () => {
     expect(mine()[1].steps).toHaveLength(3);
     expect(mine()[1].closed).toBe(true);
     // The summary back: kept only for an event we sent.
-    expect((await send('cms.summary', 'cms:other', { eventId: 'cms-OTHER', summary: 'x', signedAt: NOW, draftedBy: 'arisha', checkedBy: 'om' })).reason).toBe('unknown_cms_event');
-    expect((await send('cms.summary', 'cms:b4', { eventId: 'cms-B4EVENT0001', summary: 'Intrusion alarm at the rear fence; CMS checked the camera; false alarm.', signedAt: NOW, draftedBy: 'arisha', checkedBy: 'om' })).status).toBe('saved');
+    expect(
+      (await send('cms.summary', 'cms:other', { eventId: 'cms-OTHER', summary: 'x', signedAt: NOW, draftedBy: 'arisha', checkedBy: 'om' }))
+        .reason,
+    ).toBe('unknown_cms_event');
+    expect(
+      (
+        await send('cms.summary', 'cms:b4', {
+          eventId: 'cms-B4EVENT0001',
+          summary: 'Intrusion alarm at the rear fence; CMS checked the camera; false alarm.',
+          signedAt: NOW,
+          draftedBy: 'arisha',
+          checkedBy: 'om',
+        })
+      ).status,
+    ).toBe('saved');
     const om = await svc.user('u-om-klang');
     const list = await svc.homeCmsSummaries(om, site.id);
     expect(list).toEqual([expect.objectContaining({ eventId: 'cms-B4EVENT0001', alarmId: 'cms-B4EVENT0001', alarmKind: 'INTRUSION' })]);
@@ -178,7 +339,12 @@ describe('Prima Home Build 4 (link additions 25 to 30)', () => {
     expect(long).toMatch(/^[A-Za-z0-9._:-]+$/);
     expect(cmsEventIdOf(`cms-${'x'.repeat(100)}`)).toBe(long);
     expect(cmsEventIdOf(`cms-${'x'.repeat(99)}y`)).not.toBe(long);
-    const items = homeHardwareItems([{ id: 'a', siteId: 's', kind: 'ALARM_PANEL', linked: true, status: 'unknown', lastHeartbeatAt: null }], 's', null, Date.parse(NOW));
+    const items = homeHardwareItems(
+      [{ id: 'a', siteId: 's', kind: 'ALARM_PANEL', linked: true, status: 'unknown', lastHeartbeatAt: null }],
+      's',
+      null,
+      Date.parse(NOW),
+    );
     expect(items).toEqual([{ hwId: 'device:s', kind: 'guard_device', online: false }]);
     const p = cmsEventPayload({ id: 'cms-1', kind: 'FIRE', at: NOW, ackAt: null, status: 'new', verdict: null }, NOW);
     expect(p.steps).toHaveLength(1);

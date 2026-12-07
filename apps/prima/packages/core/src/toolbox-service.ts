@@ -42,7 +42,10 @@ function patchOf<T extends { id: unknown; companyId: unknown }>(r: T): Omit<T, '
   void _co;
   return rest;
 }
-const s = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max);
+const s = (v: unknown, max = 300) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const MONTHS_BM = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
 const last4 = (v: unknown) => {
@@ -86,7 +89,15 @@ export class ToolboxService {
 
   // ---------- who ----------
   private wide(u: User) {
-    return !u.integration && (u.opsTier === 'ceo' || u.opsTier === 'coo' || u.leadership === 'cos' || u.leadership === 'deputy_cos' || isCorpAdminOwner(u) || this.doa(u));
+    return (
+      !u.integration &&
+      (u.opsTier === 'ceo' ||
+        u.opsTier === 'coo' ||
+        u.leadership === 'cos' ||
+        u.leadership === 'deputy_cos' ||
+        isCorpAdminOwner(u) ||
+        this.doa(u))
+    );
   }
   /** The Director Office (a company director sign-in is not the Director Office here). */
   private doa(u: User) {
@@ -112,7 +123,9 @@ export class ToolboxService {
   private async director(u: User, companyId: Id) {
     if (u.integration || !u.companyIds.includes(companyId)) return false;
     if (u.role === 'director') return true;
-    const profile = (await this.store.list('corpProfiles', { companyId: [companyId] }).catch(() => [])).find((p) => p.companyId === companyId);
+    const profile = (await this.store.list('corpProfiles', { companyId: [companyId] }).catch(() => [])).find(
+      (p) => p.companyId === companyId,
+    );
     return !!profile?.directors.some((d) => d.name.trim().toLowerCase() === u.name.trim().toLowerCase());
   }
   private deptMember(u: User, dept: string) {
@@ -174,7 +187,9 @@ export class ToolboxService {
   private async agendaFor(scope: string): Promise<Section[]> {
     const st = await this.settings();
     const std = (scope.startsWith('co:') ? st.agenda.company : st.agenda.department).map((x) => ({ ...x }));
-    const own = (await this.recs('section')).filter((r) => r.scope === scope && r.status === 'active').map((r) => ({ key: String(r.d.key), title: String(r.d.title), source: 'manual', own: true }));
+    const own = (await this.recs('section'))
+      .filter((r) => r.scope === scope && r.status === 'active')
+      .map((r) => ({ key: String(r.d.key), title: String(r.d.title), source: 'manual', own: true }));
     return [...std, ...own];
   }
   private async upsert(user: User, rec: ToolboxRec, action: string, summary: string, cur?: ToolboxRec | null) {
@@ -182,7 +197,15 @@ export class ToolboxService {
       if (cur) await tx.update('toolboxRecs', rec.id, patchOf(rec) as never);
       else await tx.insert('toolboxRecs', rec as never);
       // Group-level audit row with the company or department named (central readers hold no company grant).
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: `toolbox.${action}`, entity: 'toolbox_rec', entityId: rec.id, summary: `${rec.scope}: ${summary}`.slice(0, 300) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: `toolbox.${action}`,
+        entity: 'toolbox_rec',
+        entityId: rec.id,
+        summary: `${rec.scope}: ${summary}`.slice(0, 300),
+      });
       return rec;
     });
   }
@@ -209,31 +232,62 @@ export class ToolboxService {
     const on = dateOf(m.start) < this.today() ? dateOf(m.start) : this.today();
     const year = on.slice(0, 4);
     const out: Record<string, PackLine[]> = {};
-    const L = (key: string, text: string, source: string, red = false) => (out[key] ??= []).push({ text: noIc(text), source, ...(red ? { red } : {}) });
+    const L = (key: string, text: string, source: string, red = false) =>
+      (out[key] ??= []).push({ text: noIc(text), source, ...(red ? { red } : {}) });
     const none = (key: string, source: string) => !out[key]?.length && L(key, 'tiada rekod', source, true);
     const recs = await this.recs();
     const lines = recs.filter((r) => r.kind === 'line' && r.scope === scope && r.status !== 'closed');
-    for (const ln of lines) L(String(ln.d.section), `${ln.d.matter}: ${ln.d.status}${ln.d.target ? `, sasaran ${ln.d.target}` : ''}${ln.d.ownerName ? `, ${ln.d.ownerName}` : ''}`, 'Baris status');
-    L(co ? 'a' : '1', `Dijemput: ${m.attendeeIds?.length ?? 0} orang${m.attendees.length ? ` + ${m.attendees.length} tetamu` : ''}`, 'Mesyuarat');
+    for (const ln of lines)
+      L(
+        String(ln.d.section),
+        `${ln.d.matter}: ${ln.d.status}${ln.d.target ? `, sasaran ${ln.d.target}` : ''}${ln.d.ownerName ? `, ${ln.d.ownerName}` : ''}`,
+        'Baris status',
+      );
+    L(
+      co ? 'a' : '1',
+      `Dijemput: ${m.attendeeIds?.length ?? 0} orang${m.attendees.length ? ` + ${m.attendees.length} tetamu` : ''}`,
+      'Mesyuarat',
+    );
     if (co) {
       const lic = (await this.store.list('licences', { companyId: [co] })).filter((l) => l.companyId === co);
       for (const l of lic.filter((x) => ['KDN_LICENCE', 'MAJLIS_PREMISE'].includes(x.type)))
-        L('b', `${l.type === 'KDN_LICENCE' ? 'Lesen KDN' : `Lesen PBT${l.title ? ` ${l.title}` : ''}`} ${l.reference}: ${l.expiresOn ? `tamat ${l.expiresOn}` : 'tiada tarikh tamat'}${l.renewal?.kdn ? ' (pembaharuan KDN dibuka)' : ''}`, 'Pentadbiran Pusat', !l.expiresOn || l.expiresOn < addDays(on, 60));
+        L(
+          'b',
+          `${l.type === 'KDN_LICENCE' ? 'Lesen KDN' : `Lesen PBT${l.title ? ` ${l.title}` : ''}`} ${l.reference}: ${l.expiresOn ? `tamat ${l.expiresOn}` : 'tiada tarikh tamat'}${l.renewal?.kdn ? ' (pembaharuan KDN dibuka)' : ''}`,
+          'Pentadbiran Pusat',
+          !l.expiresOn || l.expiresOn < addDays(on, 60),
+        );
       const br = recs.filter((r) => r.kind === 'branch' && r.companyId === co && r.status !== 'closed');
-      for (const b of br) L('b', `Cawangan ${b.d.state}${b.d.zone ? ` (${b.d.zone})` : ''}: KDN ${b.d.kdnStatus}, PBT ${b.d.pbtStatus ?? 'tiada rekod'}${b.d.vault ? ', bilik kebal' : ''}${b.d.chosen ? ', cawangan pilihan' : ''}`, 'Daftar cawangan', b.d.kdnStatus !== 'lulus');
+      for (const b of br)
+        L(
+          'b',
+          `Cawangan ${b.d.state}${b.d.zone ? ` (${b.d.zone})` : ''}: KDN ${b.d.kdnStatus}, PBT ${b.d.pbtStatus ?? 'tiada rekod'}${b.d.vault ? ', bilik kebal' : ''}${b.d.chosen ? ', cawangan pilihan' : ''}`,
+          'Daftar cawangan',
+          b.d.kdnStatus !== 'lulus',
+        );
       const max = (await this.settings()).maxBranches;
       if (max != null && br.length > max) L('b', `Cawangan ${br.length} melebihi had ${max}`, 'Tetapan', true);
       none('b', 'Pentadbiran Pusat');
-      const contracts = (await this.store.list('contracts', { companyId: [co] })).filter((c) => c.companyId === co && ['active', 'ready', 'mobilising'].includes(c.state));
+      const contracts = (await this.store.list('contracts', { companyId: [co] })).filter(
+        (c) => c.companyId === co && ['active', 'ready', 'mobilising'].includes(c.state),
+      );
       for (const c of contracts) {
         const left = daysBetween(on, c.endOn);
         L('c', `${c.clientName} (${c.ref}): tamat ${c.endOn}, ${left} hari`, 'Kontrak', left <= 90);
       }
       const k = await this.svc.kdn.counts(co).catch(() => null);
-      if (k) L('c', `Pengawal tempatan ${k.local}, Nepal ${k.nepali}; tanpa CSG ${k.csg.notTrained} (tiada rekod ${k.csg.unknown})`, 'HR / JA', k.csg.notTrained + k.csg.unknown > 0);
+      if (k)
+        L(
+          'c',
+          `Pengawal tempatan ${k.local}, Nepal ${k.nepali}; tanpa CSG ${k.csg.notTrained} (tiada rekod ${k.csg.unknown})`,
+          'HR / JA',
+          k.csg.notTrained + k.csg.unknown > 0,
+        );
       none('c', 'Kontrak');
       // X9: 12 months per client account from the invoices sent and Finance's receipts with named deductions.
-      const accounts = (await this.store.list('clientAccounts', { companyId: [co] })).filter((a) => a.companyId === co && a.stage !== 'ended');
+      const accounts = (await this.store.list('clientAccounts', { companyId: [co] })).filter(
+        (a) => a.companyId === co && a.stage !== 'ended',
+      );
       const receipts = recs.filter((r) => r.kind === 'receipt' && r.companyId === co);
       const nowMonth = Number(on.slice(5, 7));
       for (const a of accounts) {
@@ -251,18 +305,29 @@ export class ToolboxService {
           }
           const got = receipts.filter((r) => r.d.accountId === a.id && r.d.period === period);
           const paid = got.reduce((n, r) => n + Number(r.d.amount ?? 0), 0);
-          const ded = got.reduce((n, r) => n + ((r.d.deductions as { amount: number }[]) ?? []).reduce((x, y) => x + Number(y.amount), 0), 0);
+          const ded = got.reduce(
+            (n, r) => n + ((r.d.deductions as { amount: number }[]) ?? []).reduce((x, y) => x + Number(y.amount), 0),
+            0,
+          );
           const out$ = Math.max(0, Math.round((inv.amount - paid - ded) * 100) / 100);
-          cells.push(`${MONTHS_BM[mo - 1]}: RM${inv.amount} diterima RM${paid}${ded ? ` potongan RM${ded}` : ''}${out$ ? ` baki RM${out$}` : ''}`);
+          cells.push(
+            `${MONTHS_BM[mo - 1]}: RM${inv.amount} diterima RM${paid}${ded ? ` potongan RM${ded}` : ''}${out$ ? ` baki RM${out$}` : ''}`,
+          );
         }
         L('d', `${a.name}${a.contractEndsOn ? ` (tamat ${a.contractEndsOn})` : ''}: ${cells.join('; ') || 'tiada bulan'}`, 'Kewangan', red);
       }
       for (const r of receipts.filter((x) => (x.d.deductions as unknown[])?.length && String(x.d.period).startsWith(year)))
-        for (const d of r.d.deductions as { kind: string; amount: number; note?: string }[]) L('d', `Potongan ${r.d.period}: ${d.kind} RM${d.amount}${d.note ? ` (${d.note})` : ''}`, 'Kewangan');
+        for (const d of r.d.deductions as { kind: string; amount: number; note?: string }[])
+          L('d', `Potongan ${r.d.period}: ${d.kind} RM${d.amount}${d.note ? ` (${d.note})` : ''}`, 'Kewangan');
       none('d', 'Kewangan');
       for (const p of recs.filter((r) => r.kind === 'pgm' && r.companyId === co)) {
         const arrears = Math.max(0, Number(p.d.approvedAmount ?? 0) - Number(p.d.receivedAmount ?? 0));
-        L('e', `PGM ${p.d.pgmYear} ${p.d.zone ?? ''} (${p.d.contractRef ?? ''}): ${p.d.approvedOn ? `lulus ${p.d.approvedOn} RM${p.d.approvedAmount}` : 'belum lulus'}, diterima RM${p.d.receivedAmount ?? 0}${arrears ? `, tunggakan RM${arrears}` : ''}`, 'Kewangan', arrears > 0);
+        L(
+          'e',
+          `PGM ${p.d.pgmYear} ${p.d.zone ?? ''} (${p.d.contractRef ?? ''}): ${p.d.approvedOn ? `lulus ${p.d.approvedOn} RM${p.d.approvedAmount}` : 'belum lulus'}, diterima RM${p.d.receivedAmount ?? 0}${arrears ? `, tunggakan RM${arrears}` : ''}`,
+          'Kewangan',
+          arrears > 0,
+        );
       }
       none('e', 'Kewangan');
       // X10: 12 months of statutory and tax payments from Finance regular payments.
@@ -278,7 +343,9 @@ export class ToolboxService {
         [/SST|kastam|customs/i, 'SST'],
       ];
       for (const [re, label] of STAT) {
-        const reg = (fin?.regular ?? []).find((x) => re.test(`${x.body ?? ''} ${x.name}`) && x.kind !== 'loan' && x.kind !== 'hire_purchase');
+        const reg = (fin?.regular ?? []).find(
+          (x) => re.test(`${x.body ?? ''} ${x.name}`) && x.kind !== 'loan' && x.kind !== 'hire_purchase',
+        );
         if (!reg) {
           L('f', `${label}: tiada rekod bayaran tetap`, 'Kewangan', true);
           continue;
@@ -290,54 +357,118 @@ export class ToolboxService {
           const due = reg.dues.find((d) => d.period === period);
           if (!due || !(due.paymentId || due.debited)) miss.push(MONTHS_BM[mo - 1]);
         }
-        L('f', `${label}: ${miss.length ? `tiada rekod bayaran ${miss.join(', ')}` : `semua bulan hingga ${MONTHS_BM[Math.max(0, nowMonth - 2)]} direkod`}`, 'Kewangan', miss.length > 0);
+        L(
+          'f',
+          `${label}: ${miss.length ? `tiada rekod bayaran ${miss.join(', ')}` : `semua bulan hingga ${MONTHS_BM[Math.max(0, nowMonth - 2)]} direkod`}`,
+          'Kewangan',
+          miss.length > 0,
+        );
       }
-      if (k) L('h', `CSG: belum berlatih ${k.csg.notTrained}, tiada rekod ${k.csg.unknown}; TNG: belum berlatih ${k.tng.notTrained}, tiada rekod ${k.tng.unknown}`, 'HR / JA', k.csg.notTrained + k.tng.notTrained > 0);
+      if (k)
+        L(
+          'h',
+          `CSG: belum berlatih ${k.csg.notTrained}, tiada rekod ${k.csg.unknown}; TNG: belum berlatih ${k.tng.notTrained}, tiada rekod ${k.tng.unknown}`,
+          'HR / JA',
+          k.csg.notTrained + k.tng.notTrained > 0,
+        );
       none('h', 'HR / JA');
       const month = on.slice(0, 7);
-      const tenders = (await this.store.list('tenders', { companyId: [co] })).filter((t) => t.companyId === co && t.closesOn.slice(0, 7) === month);
+      const tenders = (await this.store.list('tenders', { companyId: [co] })).filter(
+        (t) => t.companyId === co && t.closesOn.slice(0, 7) === month,
+      );
       const byCh = new Map<string, number>();
       for (const t of tenders) byCh.set(t.channel, (byCh.get(t.channel) ?? 0) + 1);
-      L('i', `Tender ditutup bulan ini: ${tenders.length}${byCh.size ? ` (${[...byCh].map(([c, n]) => `${c} ${n}`).join(', ')})` : ''}`, 'Tender');
+      L(
+        'i',
+        `Tender ditutup bulan ini: ${tenders.length}${byCh.size ? ` (${[...byCh].map(([c, n]) => `${c} ${n}`).join(', ')})` : ''}`,
+        'Tender',
+      );
       for (const l of lic.filter((x) => x.type === 'VENDOR_PANEL' || x.type === 'MOF_REGISTRATION'))
-        L('i', `${l.type === 'MOF_REGISTRATION' ? 'MOF' : `Panel ${l.title ?? ''}`} ${l.reference}: ${l.expiresOn ? `tamat ${l.expiresOn}` : 'tiada tarikh'}`, 'Pentadbiran Pusat', !l.expiresOn || l.expiresOn < addDays(on, 60));
+        L(
+          'i',
+          `${l.type === 'MOF_REGISTRATION' ? 'MOF' : `Panel ${l.title ?? ''}`} ${l.reference}: ${l.expiresOn ? `tamat ${l.expiresOn}` : 'tiada tarikh'}`,
+          'Pentadbiran Pusat',
+          !l.expiresOn || l.expiresOn < addDays(on, 60),
+        );
       for (const n of recs.filter((r) => r.kind === 'nominee' && r.companyId === co && r.status !== 'removed'))
-        L('j', `${n.d.name} (${n.d.position}), ${n.d.record ?? 'MOF'}: ditambah ${n.d.addedOn}${n.d.removalRequestedOn ? `, mohon dikeluarkan ${n.d.removalRequestedOn}` : ''}`, 'Daftar penama');
+        L(
+          'j',
+          `${n.d.name} (${n.d.position}), ${n.d.record ?? 'MOF'}: ditambah ${n.d.addedOn}${n.d.removalRequestedOn ? `, mohon dikeluarkan ${n.d.removalRequestedOn}` : ''}`,
+          'Daftar penama',
+        );
       none('j', 'Daftar penama');
       const vaults = (await this.store.list('vaults', { companyId: [co] }).catch(() => [])).filter((v) => v.companyId === co);
-      const creds = (await this.store.list('credentials', { companyId: [co] })).filter((c) => c.companyId === co && c.type === ('FIREARM_LICENCE' as never));
+      const creds = (await this.store.list('credentials', { companyId: [co] })).filter(
+        (c) => c.companyId === co && c.type === ('FIREARM_LICENCE' as never),
+      );
       const permits = lic.filter((x) => x.type === ('FIREARM_PERMIT' as never));
-      L('k', `Bilik kebal ${vaults.length}; lesen senjata kakitangan ${creds.length}${permits.length ? `; permit ${permits.length}` : ''}`, 'Kawalan Senjata');
-      for (const c of creds.filter((x) => x.expiresOn && x.expiresOn < addDays(on, 90))) L('k', `Lesen ${c.number.slice(-4)} tamat ${c.expiresOn}`, 'Kawalan Senjata', true);
+      L(
+        'k',
+        `Bilik kebal ${vaults.length}; lesen senjata kakitangan ${creds.length}${permits.length ? `; permit ${permits.length}` : ''}`,
+        'Kawalan Senjata',
+      );
+      for (const c of creds.filter((x) => x.expiresOn && x.expiresOn < addDays(on, 90)))
+        L('k', `Lesen ${c.number.slice(-4)} tamat ${c.expiresOn}`, 'Kawalan Senjata', true);
       const branches = (await this.store.list('branches', { companyId: [co] })).filter((b) => b.companyId === co && b.status !== 'closed');
       for (const b of branches) L('l', `${b.name} (${b.state}), model ${b.model}`, 'Cawangan');
       none('l', 'Cawangan');
       const people = (await this.store.list('people', { companyId: [co] })).filter((p) => p.companyId === co && p.status === 'active');
       L('m', `Pekerja Nepal aktif: ${people.filter((p) => p.nationality === 'NP').length}`, 'FWM');
-      for (const r of (fin?.regular ?? []).filter((x) => ['hire_purchase', 'loan', 'bill', 'rent', 'insurance'].includes(x.kind) && x.status === 'active')) {
-        const paid = r.dues.filter((d) => d.paymentId || d.debited).map((d) => d.period).sort().at(-1);
+      for (const r of (fin?.regular ?? []).filter(
+        (x) => ['hire_purchase', 'loan', 'bill', 'rent', 'insurance'].includes(x.kind) && x.status === 'active',
+      )) {
+        const paid = r.dues
+          .filter((d) => d.paymentId || d.debited)
+          .map((d) => d.period)
+          .sort()
+          .at(-1);
         L('n', `${r.name}: bayaran terakhir ${paid ?? 'tiada rekod'}`, 'Kewangan', !paid);
       }
-      for (const b of fin?.banks ?? []) L('n', `Akaun bank ${b.bank ?? ''} ${last4((b as { accountNo?: string }).accountNo ?? (b as { last4?: string }).last4)}`.trim(), 'Kewangan');
+      for (const b of fin?.banks ?? [])
+        L(
+          'n',
+          `Akaun bank ${b.bank ?? ''} ${last4((b as { accountNo?: string }).accountNo ?? (b as { last4?: string }).last4)}`.trim(),
+          'Kewangan',
+        );
       L('n', fin?.auditedTo ? `Akaun beraudit hingga ${fin.auditedTo.date}` : 'Akaun beraudit: tiada rekod', 'Kewangan', !fin?.auditedTo);
-      for (const l of lic.filter((x) => x.type === 'ISO_CERT')) L('n', `ISO ${l.reference}: ${l.expiresOn ? `tamat ${l.expiresOn}` : 'tiada tarikh'}`, 'Pentadbiran Pusat', !l.expiresOn || l.expiresOn < addDays(on, 60));
+      for (const l of lic.filter((x) => x.type === 'ISO_CERT'))
+        L(
+          'n',
+          `ISO ${l.reference}: ${l.expiresOn ? `tamat ${l.expiresOn}` : 'tiada tarikh'}`,
+          'Pentadbiran Pusat',
+          !l.expiresOn || l.expiresOn < addDays(on, 60),
+        );
       none('n', 'Kewangan');
       // X18: SULIT, items in one person's name; the detail is cut for readers who may not see it (view()).
       for (const p of recs.filter((r) => r.kind === 'personal' && r.companyId === co && r.status === 'active'))
-        L('sulit', `${p.d.what}: ${p.d.name}, RM${p.d.amount}${p.d.paidOn ? `, dibayar ${p.d.paidOn}` : ''}${p.d.assetRef ? `, aset ${p.d.assetRef}` : ''}${p.d.note ? ` (${p.d.note})` : ''}`, 'Kewangan (SULIT)');
+        L(
+          'sulit',
+          `${p.d.what}: ${p.d.name}, RM${p.d.amount}${p.d.paidOn ? `, dibayar ${p.d.paidOn}` : ''}${p.d.assetRef ? `, aset ${p.d.assetRef}` : ''}${p.d.note ? ` (${p.d.note})` : ''}`,
+          'Kewangan (SULIT)',
+        );
     } else {
       const users = (await this.store.list('users')).filter((u) => u.role === 'pwvsb_officer' && u.department === dept && !u.integration);
       L('2', `Kakitangan: ${users.length}`, 'HR');
       const ids = new Set(users.map((u) => u.id));
-      const leave = (await this.store.list('leaveRequests', {}).catch(() => [])).filter((l) => users.some((u) => u.personId === l.personId) && l.status !== 'rejected' && l.status !== 'cancelled' && l.to >= on && l.from <= addDays(on, 14));
+      const leave = (await this.store.list('leaveRequests', {}).catch(() => [])).filter(
+        (l) =>
+          users.some((u) => u.personId === l.personId) &&
+          l.status !== 'rejected' &&
+          l.status !== 'cancelled' &&
+          l.to >= on &&
+          l.from <= addDays(on, 14),
+      );
       L('2', `Cuti dalam 2 minggu: ${leave.length}`, 'HR');
       const tasks = (await this.store.list('workTasks', {}).catch(() => [])).filter((t) => ids.has(t.userId) && t.status === 'open');
       const late = tasks.filter((t) => dateOf(t.dueAt) < on);
       L('3', `Tugasan terbuka: ${tasks.length}, lewat: ${late.length}`, 'Kerja', late.length > 0);
-      const findings = (await this.store.list('actFindings', {}).catch(() => [])).filter((f) => ids.has(f.ownerUserId) && !['closed', 'resolved'].includes(String((f as { status?: string }).status)));
+      const findings = (await this.store.list('actFindings', {}).catch(() => [])).filter(
+        (f) => ids.has(f.ownerUserId) && !['closed', 'resolved'].includes(String((f as { status?: string }).status)),
+      );
       L('5', `Penemuan ACT terbuka: ${findings.length}`, 'ACT', findings.length > 0);
     }
-    for (const sec of await this.agendaFor(scope)) if (!out[sec.key]?.length && sec.source === 'manual') L(sec.key, 'tiada baris', 'Baris status');
+    for (const sec of await this.agendaFor(scope))
+      if (!out[sec.key]?.length && sec.source === 'manual') L(sec.key, 'tiada baris', 'Baris status');
     void asOf;
     return out;
   }
@@ -373,7 +504,15 @@ export class ToolboxService {
     // X18: each opening of a pack with SULIT detail is logged.
     if (cut?.sulitShown)
       await this.store.transaction(async (tx) => {
-        await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'toolbox.sulit_open', entity: 'meeting', entityId: m.id, summary: `${scope}: SULIT section opened.` });
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: null,
+          action: 'toolbox.sulit_open',
+          entity: 'meeting',
+          entityId: m.id,
+          summary: `${scope}: SULIT section opened.`,
+        });
       });
     const lines = (await this.recs('line')).filter((r) => r.scope === scope && r.status !== 'closed');
     const stale = await this.staleAge(scope, lines);
@@ -394,7 +533,17 @@ export class ToolboxService {
       verifiedBy: (min?.d.verifiedBy as string | undefined) ?? null,
       versions: ((min?.d.versions as unknown[] | undefined) ?? []).length,
       remarks: (min?.d.remarks as unknown[] | undefined) ?? [],
-      lines: lines.map((l) => ({ id: l.id, section: l.d.section, matter: l.d.matter, status: l.d.status, ownerName: l.d.ownerName ?? null, target: l.d.target ?? null, note: l.d.note ?? '', changedOn: dateOf(l.at), stale: stale.get(l.id) ?? 0 })),
+      lines: lines.map((l) => ({
+        id: l.id,
+        section: l.d.section,
+        matter: l.d.matter,
+        status: l.d.status,
+        ownerName: l.d.ownerName ?? null,
+        target: l.d.target ?? null,
+        note: l.d.note ?? '',
+        changedOn: dateOf(l.at),
+        stale: stale.get(l.id) ?? 0,
+      })),
       can: { prepare: await this.prepares(user, scope), verify: await this.canVerify(user, scope, m, min) },
     };
   }
@@ -412,7 +561,8 @@ export class ToolboxService {
     const { m, scope } = await this.meeting(i.meetingId);
     if (!(await this.prepares(user, scope))) throw new AccessDenied('view', '(the company admin team or the department builds the pack)');
     const cur = await this.minutesOf(m.id);
-    if (cur && ['submitted', 'verified'].includes(cur.status)) throw new BadRequest('The minutes are submitted or verified; the pack cannot change.');
+    if (cur && ['submitted', 'verified'].includes(cur.status))
+      throw new BadRequest('The minutes are submitted or verified; the pack cannot change.');
     const pack = await this.pack(scope, m);
     const agenda = (cur?.d.agenda as Section[] | undefined) ?? (await this.agendaFor(scope));
     const rec: ToolboxRec = {
@@ -456,7 +606,9 @@ export class ToolboxService {
     const note = i.note === undefined ? ((cur?.d.note as string | undefined) ?? '') : s(i.note, 500);
     const shownClosed = status === 'selesai' ? ((cur?.d.closedShown as number | undefined) ?? 0) : 0;
     const rec: ToolboxRec = {
-      id: cur?.id ?? `tbx-line-${scope.replace(/[^a-z0-9-]/gi, '')}-${Date.parse(this.now()).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
+      id:
+        cur?.id ??
+        `tbx-line-${scope.replace(/[^a-z0-9-]/gi, '')}-${Date.parse(this.now()).toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`,
       kind: 'line',
       scope,
       companyId: this.parse(scope).co,
@@ -481,7 +633,18 @@ export class ToolboxService {
     const title = s(i.title, 120);
     if (title.length < 3) throw new BadRequest('Name the section.');
     const n = (await this.recs('section')).filter((r) => r.scope === scope).length + 1;
-    const rec: ToolboxRec = { id: `tbx-sec-${scope.replace(/[^a-z0-9-]/gi, '')}-${n}`, kind: 'section', scope, companyId: co, status: 'active', d: { key: `x${n}`, title }, by: user.name, byId: user.id, at: this.now(), history: this.hist(null, user, `section added: ${title}`) };
+    const rec: ToolboxRec = {
+      id: `tbx-sec-${scope.replace(/[^a-z0-9-]/gi, '')}-${n}`,
+      kind: 'section',
+      scope,
+      companyId: co,
+      status: 'active',
+      d: { key: `x${n}`, title },
+      by: user.name,
+      byId: user.id,
+      at: this.now(),
+      history: this.hist(null, user, `section added: ${title}`),
+    };
     return this.upsert(user, rec, 'section', `section added: ${title}`);
   }
 
@@ -497,18 +660,27 @@ export class ToolboxService {
   /** X5 and X17: the minutes text, the per-section ticks and the pasted or uploaded AI notes. */
   async draft(user: User, i: Record<string, unknown>) {
     const { m, cur, rec } = await this.minutesRec(user, i.meetingId);
-    if (['submitted', 'verified'].includes(cur.status)) throw new BadRequest('Submitted or verified minutes cannot change; a correction is a new version.');
+    if (['submitted', 'verified'].includes(cur.status))
+      throw new BadRequest('Submitted or verified minutes cannot change; a correction is a new version.');
     if (i.text !== undefined) rec.d.text = s(i.text, 20_000);
     if (i.ticks && typeof i.ticks === 'object') {
       const keys = new Set(((rec.d.agenda as Section[]) ?? []).map((x) => x.key));
       const t: Record<string, string> = { ...((rec.d.ticks as Record<string, string>) ?? {}) };
-      for (const [k, v] of Object.entries(i.ticks as Record<string, unknown>)) if (keys.has(k) && (v === 'changed' || v === 'nochange')) t[k] = `${v}:${user.name}`;
+      for (const [k, v] of Object.entries(i.ticks as Record<string, unknown>))
+        if (keys.has(k) && (v === 'changed' || v === 'nochange')) t[k] = `${v}:${user.name}`;
       rec.d.ticks = t;
     }
     if (i.aiText !== undefined || i.aiFile !== undefined) {
       const proofs = Array.isArray(i.aiFile) ? (i.aiFile as ProofInput[]) : [];
       const docs = proofs.length ? await this.svc.kdnSaveDocs(user, m.companyId ?? 'pwvsb', proofs, true) : [];
-      rec.d.aiNotes = { text: s(i.aiText, 20_000), docIds: docs.map((d) => d.id), docNames: docs.map((d) => d.name), checked: false, by: user.name, at: this.now() };
+      rec.d.aiNotes = {
+        text: s(i.aiText, 20_000),
+        docIds: docs.map((d) => d.id),
+        docNames: docs.map((d) => d.name),
+        checked: false,
+        by: user.name,
+        at: this.now(),
+      };
     }
     if (i.aiChecked === true) {
       if (!rec.d.aiNotes) throw new BadRequest('Paste or attach the AI notes first.');
@@ -534,7 +706,8 @@ export class ToolboxService {
     if (text.length < 20 && !ai) throw new BadRequest('Type or paste the minutes.');
     // A figure dated after the meeting cannot be in its minutes.
     const after = [...text.matchAll(/\b(20\d{2}-\d{2}-\d{2})\b/g)].map((x) => x[1]).filter((d) => d > dateOf(m.end));
-    if (after.length && !s(i.datesReason, 300)) throw new BadRequest(`The minutes carry dates after the meeting (${after.slice(0, 3).join(', ')}). Fix them or give the reason.`);
+    if (after.length && !s(i.datesReason, 300))
+      throw new BadRequest(`The minutes carry dates after the meeting (${after.slice(0, 3).join(', ')}). Fix them or give the reason.`);
     const prev = (await this.scopeMeetings(scope)).filter((x) => x.start < m.start).at(-1);
     const prevMin = prev ? await this.minutesOf(prev.id) : null;
     const lines = (await this.recs('line')).filter((r) => r.scope === scope && r.status !== 'closed');
@@ -553,7 +726,9 @@ export class ToolboxService {
   private async canVerify(user: User, scope: string, m: Meeting, min: ToolboxRec | null) {
     if (!min || min.status !== 'submitted' || min.d.preparedById === user.id) return false;
     const { co, dept } = this.parse(scope);
-    const visiting = (await this.centralDirector(user)) && (m.attendance ?? []).some((a) => a.userId === user.id && a.state === 'present') || (await this.centralDirector(user)) && (m.attendeeIds ?? []).includes(user.id);
+    const visiting =
+      ((await this.centralDirector(user)) && (m.attendance ?? []).some((a) => a.userId === user.id && a.state === 'present')) ||
+      ((await this.centralDirector(user)) && (m.attendeeIds ?? []).includes(user.id));
     if (visiting) return true;
     if (co) {
       if (await this.director(user, co)) return true;
@@ -577,7 +752,11 @@ export class ToolboxService {
     const { m, scope, cur, rec } = await this.minutesRec(user, i.meetingId, false);
     if (cur.status !== 'submitted') throw new BadRequest('Nothing to verify.');
     if (cur.d.preparedById === user.id) throw new BadRequest('You prepared these minutes, so someone else verifies them.');
-    if (!(await this.canVerify(user, scope, m, cur))) throw new AccessDenied('view', '(the director who chairs, else the company manager; the department head; or the visiting central director)');
+    if (!(await this.canVerify(user, scope, m, cur)))
+      throw new AccessDenied(
+        'view',
+        '(the director who chairs, else the company manager; the department head; or the visiting central director)',
+      );
     const why = s(i.comment, 300);
     if (why.length < 3) throw new BadRequest('Give a comment (every approval has a reason).');
     if (i.return === true) {
@@ -599,19 +778,52 @@ export class ToolboxService {
       // A "selesai" line shows once more, then drops to history (X4).
       for (const l of lines.filter((x) => x.d.status === 'selesai')) {
         const shown = Number(l.d.closedShown ?? 0) + 1;
-        const next: ToolboxRec = { ...structuredClone(l), d: { ...l.d, closedShown: shown }, status: shown >= 2 ? 'closed' : 'open', history: [...l.history, { at: this.now(), by: user.name, note: shown >= 2 ? 'closed after showing once as done' : 'shown as done' }] };
+        const next: ToolboxRec = {
+          ...structuredClone(l),
+          d: { ...l.d, closedShown: shown },
+          status: shown >= 2 ? 'closed' : 'open',
+          history: [
+            ...l.history,
+            { at: this.now(), by: user.name, note: shown >= 2 ? 'closed after showing once as done' : 'shown as done' },
+          ],
+        };
         await tx.update('toolboxRecs', l.id, patchOf(next) as never);
       }
       // The meeting counts as held for the standing plan once its minutes are verified (X7); owners get action items.
       const actions = lines
         .filter((l) => l.d.ownerId && l.d.status !== 'selesai' && l.d.status !== 'tiada')
-        .map((l) => ({ text: `${l.d.matter}`, owner: String(l.d.ownerName ?? ''), ownerId: l.d.ownerId as Id, due: (l.d.target as IsoDate | null) ?? null, done: false }));
+        .map((l) => ({
+          text: `${l.d.matter}`,
+          owner: String(l.d.ownerName ?? ''),
+          ownerId: l.d.ownerId as Id,
+          due: (l.d.target as IsoDate | null) ?? null,
+          done: false,
+        }));
       await tx.update('meetings', m.id, {
         status: 'held',
-        minutes: { text: String(rec.d.text || '(nota AI dilampirkan)').slice(0, 20_000), by: String(rec.d.preparedBy ?? user.name), at: this.now() },
-        summary: { text: `Minit toolbox ${rec.d.bil}, disahkan oleh ${user.name}.`, actions, reader: 'toolbox status lines', at: this.now(), checkedBy: null, checkedAt: null },
+        minutes: {
+          text: String(rec.d.text || '(nota AI dilampirkan)').slice(0, 20_000),
+          by: String(rec.d.preparedBy ?? user.name),
+          at: this.now(),
+        },
+        summary: {
+          text: `Minit toolbox ${rec.d.bil}, disahkan oleh ${user.name}.`,
+          actions,
+          reader: 'toolbox status lines',
+          at: this.now(),
+          checkedBy: null,
+          checkedAt: null,
+        },
       } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'toolbox.verify', entity: 'meeting', entityId: m.id, summary: `${scope}: minutes ${rec.d.bil} verified: ${why}`.slice(0, 300) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'toolbox.verify',
+        entity: 'meeting',
+        entityId: m.id,
+        summary: `${scope}: minutes ${rec.d.bil} verified: ${why}`.slice(0, 300),
+      });
       return rec;
     });
   }
@@ -622,7 +834,17 @@ export class ToolboxService {
     if (cur.status !== 'verified') throw new BadRequest('Only verified minutes are corrected as a new version.');
     const why = s(i.reason, 300);
     if (why.length < 3) throw new BadRequest('Give the reason for the correction.');
-    rec.d.versions = [...((cur.d.versions as unknown[]) ?? []), { text: cur.d.text, preparedBy: cur.d.preparedBy, verifiedBy: cur.d.verifiedBy, verifiedAt: cur.d.verifiedAt, reason: why, at: this.now() }];
+    rec.d.versions = [
+      ...((cur.d.versions as unknown[]) ?? []),
+      {
+        text: cur.d.text,
+        preparedBy: cur.d.preparedBy,
+        verifiedBy: cur.d.verifiedBy,
+        verifiedAt: cur.d.verifiedAt,
+        reason: why,
+        at: this.now(),
+      },
+    ];
     rec.status = 'draft';
     rec.d.verifiedBy = null;
     rec.d.verifiedById = null;
@@ -644,7 +866,27 @@ export class ToolboxService {
     rec.history = this.hist(cur, user, `Ulasan pengarah: ${text}`);
     await this.upsert(user, rec, 'remarks', `director remark on ${m.id}`, cur);
     const id = `tbx-line-${scope.replace(/[^a-z0-9-]/gi, '')}-dr-${Date.parse(this.now()).toString(36)}`;
-    const line: ToolboxRec = { id, kind: 'line', scope, companyId: this.parse(scope).co, status: 'open', d: { section: scope.startsWith('co:') ? 'o' : '8', matter: `Ulasan pengarah: ${text}`, status: 'baru', ownerId: null, ownerName: null, target: null, note: '', closedShown: 0 }, by: user.name, byId: user.id, at: this.now(), history: this.hist(null, user, 'from the director remarks') };
+    const line: ToolboxRec = {
+      id,
+      kind: 'line',
+      scope,
+      companyId: this.parse(scope).co,
+      status: 'open',
+      d: {
+        section: scope.startsWith('co:') ? 'o' : '8',
+        matter: `Ulasan pengarah: ${text}`,
+        status: 'baru',
+        ownerId: null,
+        ownerName: null,
+        target: null,
+        note: '',
+        closedShown: 0,
+      },
+      by: user.name,
+      byId: user.id,
+      at: this.now(),
+      history: this.hist(null, user, 'from the director remarks'),
+    };
     return this.upsert(user, line, 'line', `director remark line`, null);
   }
 
@@ -658,7 +900,14 @@ export class ToolboxService {
       out.push(`${sec.key}) ${sec.title}`);
       for (const l of v.pack?.[sec.key] ?? []) out.push(`   - ${l.text} [${l.source}]${l.red ? ' (!)' : ''}`);
     }
-    out.push('', 'Minit:', ...noIc(v.text ?? '').split('\n'), '', `Disediakan oleh: ${v.preparedBy}`, `Disahkan oleh: ${v.verifiedBy} (pengesahan dalam Prima menggantikan tandatangan dan cop)`);
+    out.push(
+      '',
+      'Minit:',
+      ...noIc(v.text ?? '').split('\n'),
+      '',
+      `Disediakan oleh: ${v.preparedBy}`,
+      `Disahkan oleh: ${v.verifiedBy} (pengesahan dalam Prima menggantikan tandatangan dan cop)`,
+    );
     const pdf = simplePdf(out);
     let bin = '';
     for (let k = 0; k < pdf.length; k += 0x8000) bin += String.fromCharCode(...pdf.subarray(k, k + 0x8000));
@@ -671,7 +920,9 @@ export class ToolboxService {
     const companyId = s(i.companyId, 60);
     if (!(await this.store.get('companies', companyId))) throw new BadRequest('Choose the company.');
     const fin = kind === 'pgm' || kind === 'receipt' || kind === 'personal';
-    const ok = fin ? this.finance(user) || (kind === 'pgm' && this.companyOffice(user, companyId) && user.role !== 'director') : (this.companyOffice(user, companyId) && user.role !== 'director') || isCorpAdminOwner(user);
+    const ok = fin
+      ? this.finance(user) || (kind === 'pgm' && this.companyOffice(user, companyId) && user.role !== 'director')
+      : (this.companyOffice(user, companyId) && user.role !== 'director') || isCorpAdminOwner(user);
     if (!ok) throw new AccessDenied('view', fin ? '(Finance)' : "(the company's office or Central Admin)");
     const id = s(i.id, 120);
     const cur = id ? ((await this.store.get('toolboxRecs', id).catch(() => undefined)) as ToolboxRec | undefined) : undefined;
@@ -682,13 +933,15 @@ export class ToolboxService {
     if (kind === 'branch') {
       for (const k of ['state', 'zone', 'address', 'pbtStatus', 'pbtLicenceId', 'tenure', 'note', 'chosenReason']) take(k, 300);
       if (i.kdnStatus !== undefined) {
-        if (!['lulus', 'dalam_proses', 'batal'].includes(String(i.kdnStatus))) throw new BadRequest('KDN status: lulus, dalam_proses or batal.');
+        if (!['lulus', 'dalam_proses', 'batal'].includes(String(i.kdnStatus)))
+          throw new BadRequest('KDN status: lulus, dalam_proses or batal.');
         d.kdnStatus = i.kdnStatus;
       }
       if (i.vault !== undefined) d.vault = i.vault === true;
       if (i.chosen !== undefined) {
         d.chosen = i.chosen === true;
-        if (d.chosen && (!isDate(i.chosenOn) || s(i.chosenReason).length < 3)) throw new BadRequest('A chosen branch needs the decision date and reason.');
+        if (d.chosen && (!isDate(i.chosenOn) || s(i.chosenReason).length < 3))
+          throw new BadRequest('A chosen branch needs the decision date and reason.');
         d.chosenOn = i.chosenOn;
       }
       if (!s(d.state) || !d.kdnStatus) throw new BadRequest('Give the state and the KDN status.');
@@ -701,7 +954,8 @@ export class ToolboxService {
         d.removedOn = i.removedOn;
         status = 'removed';
       }
-      if (/\d{6}-?\d{2}-?\d{4}/.test(`${d.name} ${d.position} ${d.reason ?? ''}`)) throw new BadRequest('Keep the IC number on the attached MOF document only, never in the list.');
+      if (/\d{6}-?\d{2}-?\d{4}/.test(`${d.name} ${d.position} ${d.reason ?? ''}`))
+        throw new BadRequest('Keep the IC number on the attached MOF document only, never in the list.');
       if (!s(d.name) || !s(d.position) || !d.addedOn) throw new BadRequest('Give the name, position and date added.');
       if (Array.isArray(i.docs) && (i.docs as unknown[]).length) {
         const docs = await this.svc.kdnSaveDocs(user, companyId, i.docs as ProofInput[], true);
@@ -718,19 +972,34 @@ export class ToolboxService {
       if (!/^\d{4}-\d{2}$/.test(s(i.period, 7))) throw new BadRequest('Give the invoice month (YYYY-MM).');
       const amount = Number(i.amount);
       if (!Number.isFinite(amount) || amount < 0) throw new BadRequest('Give the amount received.');
-      const ded = (Array.isArray(i.deductions) ? (i.deductions as Record<string, unknown>[]) : []).map((x) => ({ kind: s(x.kind, 20), amount: Number(x.amount), note: s(x.note, 120) }));
-      if (ded.some((x) => !(DEDUCTIONS as readonly string[]).includes(x.kind) || !Number.isFinite(x.amount) || x.amount <= 0)) throw new BadRequest('Name each deduction: penalty, contra, factoring, handling, sst or other, with the amount.');
+      const ded = (Array.isArray(i.deductions) ? (i.deductions as Record<string, unknown>[]) : []).map((x) => ({
+        kind: s(x.kind, 20),
+        amount: Number(x.amount),
+        note: s(x.note, 120),
+      }));
+      if (ded.some((x) => !(DEDUCTIONS as readonly string[]).includes(x.kind) || !Number.isFinite(x.amount) || x.amount <= 0))
+        throw new BadRequest('Name each deduction: penalty, contra, factoring, handling, sst or other, with the amount.');
       if (ded.some((x) => x.kind === 'other' && x.note.length < 3)) throw new BadRequest('Say what the "other" deduction is.');
-      Object.assign(d, { accountId: acc.id, period: s(i.period, 7), amount, receivedOn: isDate(i.receivedOn) ? i.receivedOn : this.today(), deductions: ded, ref: s(i.ref, 80) });
+      Object.assign(d, {
+        accountId: acc.id,
+        period: s(i.period, 7),
+        amount,
+        receivedOn: isDate(i.receivedOn) ? i.receivedOn : this.today(),
+        deductions: ded,
+        ref: s(i.ref, 80),
+      });
     } else {
       for (const k of ['what', 'name', 'assetRef', 'note']) take(k);
       if (i.amount !== undefined) d.amount = Number(i.amount);
       if (isDate(i.paidOn)) d.paidOn = i.paidOn;
       if (i.ended === true) status = 'ended';
-      if (!s(d.what) || !s(d.name) || !Number.isFinite(Number(d.amount))) throw new BadRequest('Give what it is, whose name and the amount.');
+      if (!s(d.what) || !s(d.name) || !Number.isFinite(Number(d.amount)))
+        throw new BadRequest('Give what it is, whose name and the amount.');
     }
     if (kind === 'branch' && d.chosen) {
-      const other = (await this.recs('branch')).find((r) => r.companyId === companyId && r.id !== cur?.id && r.d.chosen && r.d.zone && r.d.zone === d.zone);
+      const other = (await this.recs('branch')).find(
+        (r) => r.companyId === companyId && r.id !== cur?.id && r.d.chosen && r.d.zone && r.d.zone === d.zone,
+      );
       if (other) throw new BadRequest(`Zone ${d.zone} already has a chosen branch (${other.d.state}); untick it first.`);
     }
     const note = s(i.reason ?? i.note, 200) || (cur ? 'updated' : 'added');
@@ -753,10 +1022,19 @@ export class ToolboxService {
     const scope = `co:${companyId}`;
     if (!(await this.reads(user, scope)) && !this.finance(user)) throw new AccessDenied('view', '(company registers)');
     const sulit = await this.seesSulit(user, companyId);
-    const all = (await this.recs()).filter((r) => r.companyId === companyId && ['branch', 'nominee', 'pgm', 'receipt', 'personal'].includes(r.kind));
+    const all = (await this.recs()).filter(
+      (r) => r.companyId === companyId && ['branch', 'nominee', 'pgm', 'receipt', 'personal'].includes(r.kind),
+    );
     return all
       .filter((r) => r.kind !== 'personal' || sulit)
-      .map((r) => ({ id: r.id, kind: r.kind, status: r.status, d: Object.fromEntries(Object.entries(r.d).map(([k, v]) => [k, typeof v === 'string' ? noIc(v) : v])), at: r.at, by: r.by }));
+      .map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        status: r.status,
+        d: Object.fromEntries(Object.entries(r.d).map(([k, v]) => [k, typeof v === 'string' ? noIc(v) : v])),
+        at: r.at,
+        by: r.by,
+      }));
   }
 
   // ---------- X16 rotation ----------
@@ -768,8 +1046,13 @@ export class ToolboxService {
     const scope = s(i.scope, 80);
     this.parse(scope);
     const dir = await this.store.get('users', s(i.directorId, 120));
-    if (!dir || !(await this.centralDirector(dir))) throw new BadRequest('Choose a central management director (CEO, COO, CoS, DCoS, FD, Ops Director or OGM).');
-    return this.saveSetting(user, { rotation: { ...(await this.settings()).rotation, [scope]: dir.id } }, `rotation ${scope} -> ${dir.name}: ${why}`);
+    if (!dir || !(await this.centralDirector(dir)))
+      throw new BadRequest('Choose a central management director (CEO, COO, CoS, DCoS, FD, Ops Director or OGM).');
+    return this.saveSetting(
+      user,
+      { rotation: { ...(await this.settings()).rotation, [scope]: dir.id } },
+      `rotation ${scope} -> ${dir.name}: ${why}`,
+    );
   }
   /** Central Admin changes the agenda versions or numbers with a reason; a held meeting keeps its own copy (X2). */
   async setSetting(user: User, i: Record<string, unknown>) {
@@ -795,7 +1078,18 @@ export class ToolboxService {
   }
   private async saveSetting(user: User, patch: Record<string, unknown>, note: string) {
     const cur = ((await this.store.get('toolboxRecs', 'tbx-settings').catch(() => undefined)) as ToolboxRec | undefined) ?? null;
-    const rec: ToolboxRec = { id: 'tbx-settings', kind: 'settings', scope: 'group', companyId: null, status: 'active', d: { ...(cur?.d ?? {}), ...patch }, by: cur?.by ?? user.name, byId: cur?.byId ?? user.id, at: this.now(), history: this.hist(cur, user, note) };
+    const rec: ToolboxRec = {
+      id: 'tbx-settings',
+      kind: 'settings',
+      scope: 'group',
+      companyId: null,
+      status: 'active',
+      d: { ...(cur?.d ?? {}), ...patch },
+      by: cur?.by ?? user.name,
+      byId: cur?.byId ?? user.id,
+      at: this.now(),
+      history: this.hist(cur, user, note),
+    };
     return this.upsert(user, rec, 'settings', note, cur);
   }
 
@@ -829,7 +1123,8 @@ export class ToolboxService {
     const ops = (Array.isArray(i.ops) ? (i.ops as unknown[]) : []).map((x) => s(x, 200)).filter(Boolean);
     const guardIds = (Array.isArray(i.guardIds) ? (i.guardIds as unknown[]) : []).map((x) => s(x, 120)).filter(Boolean);
     const headcount = i.headcount === undefined ? null : Number(i.headcount);
-    if (!guardIds.length && !(Number.isInteger(headcount) && headcount! > 0)) throw new BadRequest('Pick the guards present, or give the head count (guards in the JA app).');
+    if (!guardIds.length && !(Number.isInteger(headcount) && headcount! > 0))
+      throw new BadRequest('Pick the guards present, or give the head count (guards in the JA app).');
     const proof = Array.isArray(i.photos) ? (i.photos as ProofInput[]) : [];
     const photoIds = await this.svc.toolboxSavePhotos(user, st.site.companyId, st.site.id, proof);
     if (!photoIds.length) throw new BadRequest('Take the photo at the site (time and GPS stamped).');
@@ -840,7 +1135,19 @@ export class ToolboxService {
       scope: `co:${st.site.companyId}`,
       companyId: st.site.companyId,
       status: 'held',
-      d: { siteId: st.site.id, siteName: st.site.name, state: st.state, on, time: s(i.time, 5) || null, safety: topics, ops, guardIds, headcount, photoIds, issues },
+      d: {
+        siteId: st.site.id,
+        siteName: st.site.name,
+        state: st.state,
+        on,
+        time: s(i.time, 5) || null,
+        safety: topics,
+        ops,
+        guardIds,
+        headcount,
+        photoIds,
+        issues,
+      },
       by: user.name,
       byId: user.id,
       at: this.now(),
@@ -855,12 +1162,21 @@ export class ToolboxService {
     if (!states && !cm) throw new AccessDenied('view', '(site toolbox talks)');
     const days = (await this.settings()).siteTalkDays;
     const since = addDays(this.today(), -days);
-    const [sites, branches, talks] = await Promise.all([this.store.list('sites', {}), this.store.list('branches', {}), this.recs('siteTalk')]);
+    const [sites, branches, talks] = await Promise.all([
+      this.store.list('sites', {}),
+      this.store.list('branches', {}),
+      this.recs('siteTalk'),
+    ]);
     const rows = [];
     for (const site of sites) {
       const state = site.state ?? branches.find((b) => b.id === site.branchId)?.state ?? null;
       if (cm ? !user.companyIds.includes(site.companyId) : states !== 'all' && !(states as string[]).includes(state ?? '')) continue;
-      const last = talks.filter((t) => t.d.siteId === site.id).map((t) => String(t.d.on)).sort().at(-1) ?? null;
+      const last =
+        talks
+          .filter((t) => t.d.siteId === site.id)
+          .map((t) => String(t.d.on))
+          .sort()
+          .at(-1) ?? null;
       rows.push({ siteId: site.id, siteName: site.name, companyId: site.companyId, state, last, due: !last || last < since });
     }
     return { days, rows: rows.sort((a, b) => Number(b.due) - Number(a.due) || a.siteName.localeCompare(b.siteName)) };
@@ -875,9 +1191,14 @@ export class ToolboxService {
     const users = await this.store.list('users');
     const recs = await this.recs();
     const scopes: { scope: string; name: string }[] = [];
-    for (const c of companies) if (users.some((u) => u.role === 'company_manager' && u.companyIds.includes(c.id))) scopes.push({ scope: `co:${c.id}`, name: c.name });
-    const depts = [...new Set(users.filter((u) => u.role === 'pwvsb_officer' && u.department && !u.integration).map((u) => u.department!))].sort();
-    for (const d of depts) if (users.filter((u) => u.role === 'pwvsb_officer' && u.department === d).length >= 2) scopes.push({ scope: `dept:${d}`, name: d });
+    for (const c of companies)
+      if (users.some((u) => u.role === 'company_manager' && u.companyIds.includes(c.id)))
+        scopes.push({ scope: `co:${c.id}`, name: c.name });
+    const depts = [
+      ...new Set(users.filter((u) => u.role === 'pwvsb_officer' && u.department && !u.integration).map((u) => u.department!)),
+    ].sort();
+    for (const d of depts)
+      if (users.filter((u) => u.role === 'pwvsb_officer' && u.department === d).length >= 2) scopes.push({ scope: `dept:${d}`, name: d });
     const mine: typeof scopes = [];
     for (const x of scopes) if (await this.reads(user, x.scope)) mine.push(x);
     if (!mine.length) throw new AccessDenied('view', '(toolbox)');
@@ -901,14 +1222,30 @@ export class ToolboxService {
     for (const x of mine) {
       const ms = meetings.filter((m) => m.status !== 'cancelled' && this.scopeOf(m) === x.scope);
       const mins = recs.filter((r) => r.kind === 'minutes' && r.scope === x.scope);
-      const verified = mins.filter((r) => r.status === 'verified').map((r) => ({ r, m: ms.find((m) => m.id === r.d.meetingId) })).filter((v) => v.m).sort((a, b) => a.m!.start.localeCompare(b.m!.start));
+      const verified = mins
+        .filter((r) => r.status === 'verified')
+        .map((r) => ({ r, m: ms.find((m) => m.id === r.d.meetingId) }))
+        .filter((v) => v.m)
+        .sort((a, b) => a.m!.start.localeCompare(b.m!.start));
       const last = verified.at(-1)?.m ?? null;
       const lines = recs.filter((r) => r.kind === 'line' && r.scope === x.scope && r.status !== 'closed');
       const stale = await this.staleAge(x.scope, lines);
       const oldest = lines.map((l) => l.at).sort()[0] ?? null;
-      const present = (from: string, to: string) => ms.some((m) => dateOf(m.start) >= from && dateOf(m.start) < to && (m.attendance ?? []).some((a) => a.userId && centralIds.has(a.userId) && a.state === 'present'));
-      const lastPack = mins.map((r) => r.d.pack as Record<string, PackLine[]> | undefined).filter(Boolean).at(-1) ?? {};
-      const red = Object.entries(lastPack).filter(([k]) => k !== 'sulit').reduce((n, [, v]) => n + v.filter((l) => l.red).length, 0);
+      const present = (from: string, to: string) =>
+        ms.some(
+          (m) =>
+            dateOf(m.start) >= from &&
+            dateOf(m.start) < to &&
+            (m.attendance ?? []).some((a) => a.userId && centralIds.has(a.userId) && a.state === 'present'),
+        );
+      const lastPack =
+        mins
+          .map((r) => r.d.pack as Record<string, PackLine[]> | undefined)
+          .filter(Boolean)
+          .at(-1) ?? {};
+      const red = Object.entries(lastPack)
+        .filter(([k]) => k !== 'sulit')
+        .reduce((n, [, v]) => n + v.filter((l) => l.red).length, 0);
       const maxStale = Math.max(0, ...[...stale.values()]);
       rows.push({
         scope: x.scope,
@@ -918,7 +1255,14 @@ export class ToolboxService {
         openLines: lines.length,
         oldestLineOn: oldest ? dateOf(oldest) : null,
         staleMax: maxStale,
-        tell: maxStale >= st.staleTell[1] ? 'Director Office' : maxStale >= st.staleTell[0] ? (x.scope.startsWith('co:') ? 'company manager' : 'department head') : null,
+        tell:
+          maxStale >= st.staleTell[1]
+            ? 'Director Office'
+            : maxStale >= st.staleTell[0]
+              ? x.scope.startsWith('co:')
+                ? 'company manager'
+                : 'department head'
+              : null,
         red,
         director: st.rotation[x.scope] ? (users.find((u) => u.id === st.rotation[x.scope])?.name ?? null) : null,
         directorVisit: present(periodStart, addDays(today, 1)) ? 'ada' : 'belum',
@@ -926,7 +1270,12 @@ export class ToolboxService {
         directorMissed: !present(prevStart, periodStart),
       });
     }
-    return { rows, staleTell: st.staleTell, directorEveryMonths: months, can: { rotation: this.doa(user) || isCorpAdminOwner(user), central: isCorpAdminOwner(user) } };
+    return {
+      rows,
+      staleTell: st.staleTell,
+      directorEveryMonths: months,
+      can: { rotation: this.doa(user) || isCorpAdminOwner(user), central: isCorpAdminOwner(user) },
+    };
   }
 
   async homeItems(user: User): Promise<HomeItem[]> {
@@ -936,14 +1285,44 @@ export class ToolboxService {
     const go = { view: 'meetings' as const };
     if (b) {
       const late = b.rows.filter((r) => r.late);
-      if (late.length && (this.wide(user) || b.rows.length === 1)) items.push({ tone: 'warn', tag: 'Toolbox', title: `${late.length} toolbox ${late.length === 1 ? 'meeting' : 'meetings'} not confirmed within 2 weeks`, detail: late.slice(0, 4).map((r) => r.name).join(', '), go });
+      if (late.length && (this.wide(user) || b.rows.length === 1))
+        items.push({
+          tone: 'warn',
+          tag: 'Toolbox',
+          title: `${late.length} toolbox ${late.length === 1 ? 'meeting' : 'meetings'} not confirmed within 2 weeks`,
+          detail: late
+            .slice(0, 4)
+            .map((r) => r.name)
+            .join(', '),
+          go,
+        });
       const dir = b.rows.filter((r) => r.directorMissed);
-      if (dir.length && (this.doa(user) || user.opsTier === 'ceo')) items.push({ tone: 'warn', tag: 'Toolbox', title: `Lawatan pengarah pusat: tiada (${dir.length})`, detail: dir.slice(0, 4).map((r) => r.name).join(', '), go });
+      if (dir.length && (this.doa(user) || user.opsTier === 'ceo'))
+        items.push({
+          tone: 'warn',
+          tag: 'Toolbox',
+          title: `Lawatan pengarah pusat: tiada (${dir.length})`,
+          detail: dir
+            .slice(0, 4)
+            .map((r) => r.name)
+            .join(', '),
+          go,
+        });
     }
     if (user.opsTier === 'om') {
       const t = await this.siteTalks(user).catch(() => null);
       const due = t?.rows.filter((r) => r.due) ?? [];
-      if (due.length) items.push({ tone: 'info', tag: 'Toolbox', title: `${due.length} tapak belum ada taklimat toolbox`, detail: due.slice(0, 4).map((r) => r.siteName).join(', '), go: { view: 'meetings' as const, tab: 'toolbox' } });
+      if (due.length)
+        items.push({
+          tone: 'info',
+          tag: 'Toolbox',
+          title: `${due.length} tapak belum ada taklimat toolbox`,
+          detail: due
+            .slice(0, 4)
+            .map((r) => r.siteName)
+            .join(', '),
+          go: { view: 'meetings' as const, tab: 'toolbox' },
+        });
     }
     return items;
   }

@@ -90,7 +90,8 @@ async function pdfWords(bytes: Uint8Array): Promise<{ words: string | null; lock
       const page = await doc.getPage(n);
       const content = await page.getTextContent();
       const items: KeyInPdfItem[] = [];
-      for (const it of content.items) if ('str' in it) items.push({ str: it.str, x: Number(it.transform[4]) || 0, y: Number(it.transform[5]) || 0, h: it.height });
+      for (const it of content.items)
+        if ('str' in it) items.push({ str: it.str, x: Number(it.transform[4]) || 0, y: Number(it.transform[5]) || 0, h: it.height });
       let text = keyInPdfLines(items);
       if (keyInPdfPageIsPicture(text) && pictures < KEY_IN_FILE_RULE.maxPdfPicturePages) {
         pictures++;
@@ -134,7 +135,8 @@ export async function readPdfItems(file: File, maxPages = 60): Promise<{ s: stri
     for (let n = 1; n <= Math.min(doc.numPages, maxPages); n++) {
       const page = await doc.getPage(n);
       const content = await page.getTextContent();
-      for (const it of content.items) if ('str' in it && it.str.trim()) out.push({ s: it.str, x: Number(it.transform[4]) || 0, y: Number(it.transform[5]) || 0, p: n });
+      for (const it of content.items)
+        if ('str' in it && it.str.trim()) out.push({ s: it.str, x: Number(it.transform[4]) || 0, y: Number(it.transform[5]) || 0, p: n });
       page.cleanup();
     }
     return out.length ? out : null;

@@ -8,7 +8,11 @@ const NOW = myt(TODAY, '09:00');
 let n = 0;
 const proof = () => {
   n += 1;
-  return { kind: 'document' as const, name: `Invoice ${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 proof ${n}`).toString('base64')}` };
+  return {
+    kind: 'document' as const,
+    name: `Invoice ${n}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 proof ${n}`).toString('base64')}`,
+  };
 };
 
 describe('client slip: a client starting late in the month', () => {
@@ -25,7 +29,9 @@ describe('client slip: a client starting late in the month', () => {
     const slips = async () => (await svc.home(cm)).todo.filter((t) => t.tag === 'Client slip');
     expect((await slips()).filter((t) => t.title.startsWith(`${acct.name}: 2026-11`))).toHaveLength(1);
     if (later) expect((await slips()).some((t) => t.title.startsWith(`${later.name}:`))).toBe(false);
-    await expect(svc.clientInvoice(cm, acct.id, '2026-11', 'email', 1500, [proof()])).rejects.toThrow(/signed slip for 2026-11 is not uploaded/);
+    await expect(svc.clientInvoice(cm, acct.id, '2026-11', 'email', 1500, [proof()])).rejects.toThrow(
+      /signed slip for 2026-11 is not uploaded/,
+    );
     // The COO lets it go with a reason: the invoice is recorded, and the slip is still owed.
     await svc.waiveClientSlip(await svc.user('u-coo'), acct.id, '2026-11', 'Client signs on their return next week');
     await svc.clientInvoice(cm, acct.id, '2026-11', 'email', 1500, [proof()]);
@@ -38,6 +44,8 @@ describe('client slip: a client starting late in the month', () => {
     const acct = ds.clientAccounts.find((a) => a.companyId === 'co-sasa' && a.stage === 'active')!;
     Object.assign(acct, { startedOn: '2026-11-28', workAcks: [], invoices: [] });
     const svc = new PrimaService(new MemoryStore(ds), () => myt(day, '09:00'));
-    expect((await svc.home(await svc.user('u-cm-sasa'))).todo.some((t) => t.tag === 'Client slip' && t.title.startsWith(acct.name))).toBe(false);
+    expect((await svc.home(await svc.user('u-cm-sasa'))).todo.some((t) => t.tag === 'Client slip' && t.title.startsWith(acct.name))).toBe(
+      false,
+    );
   });
 });

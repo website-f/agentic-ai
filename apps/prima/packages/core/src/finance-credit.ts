@@ -1,22 +1,21 @@
-import { AccessDenied } from "./access";
-import { isLead } from "./finance";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinCashCtx } from "./finance-cash";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { ClientAccount } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-
+import { AccessDenied } from './access';
+import { isLead } from './finance';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinCashCtx } from './finance-cash';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { ClientAccount } from './types';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
 
 type Out<T> = { patch: Partial<FinStatus>; action: string; summary: string; result: T };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -59,22 +58,43 @@ export function finCreditStatus(f: FinStatus | null, client: ClientAccount, toda
   const oldest = [
     c?.balance?.oldestUnpaidOn ?? null,
     ...(f?.arCases ?? [])
-      .filter((x) => x.outstanding > 0 && !['closed', 'written_off', 'recovered', 'reissued'].includes(x.status) && norm(x.customer) === norm(client.name))
+      .filter(
+        (x) =>
+          x.outstanding > 0 &&
+          !['closed', 'written_off', 'recovered', 'reissued'].includes(x.status) &&
+          norm(x.customer) === norm(client.name),
+      )
       .map((x) => x.invoiceDate),
-    client.billing && client.billing.overdueAmount > 0 && client.billing.overdueDays > 0 ? addDays(client.billing.asOf, -client.billing.overdueDays) : null,
+    client.billing && client.billing.overdueAmount > 0 && client.billing.overdueDays > 0
+      ? addDays(client.billing.asOf, -client.billing.overdueDays)
+      : null,
   ]
     .filter((x): x is IsoDate => !!x)
     .sort()[0];
   if (oldest && oldest < before) reasons.push(`has an invoice unpaid for ${daysBetween(oldest, today)} days`);
   const stale = !!c && (!c.balance || daysBetween(c.balance.asOf, today) > r.balanceStaleDays);
-  return { limit: c?.limit ?? null, owed, oldestUnpaidOn: oldest ?? null, asOf: c?.balance?.asOf ?? null, stale, warn: reasons.length > 0, reasons };
+  return {
+    limit: c?.limit ?? null,
+    owed,
+    oldestUnpaidOn: oldest ?? null,
+    asOf: c?.balance?.asOf ?? null,
+    stale,
+    warn: reasons.length > 0,
+    reasons,
+  };
 }
 
 export function finCreditWarning(client: ClientAccount, reasons: string[]) {
   return `Finance warning: ${client.name} ${reasons.join(' and ')}. Check with Finance before adding posts. To add it anyway, give the reason; Finance sees it.`;
 }
 
-export function finCreditAction(ctx: FinCashCtx, f: FinStatus, clients: ClientAccount[], action: string, input: Record<string, unknown>): Out<unknown> {
+export function finCreditAction(
+  ctx: FinCashCtx,
+  f: FinStatus,
+  clients: ClientAccount[],
+  action: string,
+  input: Record<string, unknown>,
+): Out<unknown> {
   if (!ctx.a || ctx.a.kind === 'viewer' || ctx.a.kind === 'coo') throw new AccessDenied('view', '(Finance staff)');
   const list = f.creditLimits ?? [];
   const client = clients.find((c) => c.id === input.clientAccountId && c.companyId === f.companyId);
@@ -83,7 +103,10 @@ export function finCreditAction(ctx: FinCashCtx, f: FinStatus, clients: ClientAc
     const o = (f.creditOverrides ?? []).find((x) => x.id === input.overrideId);
     if (!o) throw new NotFound('Post added after a warning');
     if (o.seen) throw new BadRequest('Already seen.');
-    const next = { ...o, seen: ctx.sign(text(input.comment, 'What Finance does about it (chase payment, agreed with the client)', 5, 300)) };
+    const next = {
+      ...o,
+      seen: ctx.sign(text(input.comment, 'What Finance does about it (chase payment, agreed with the client)', 5, 300)),
+    };
     return {
       patch: { creditOverrides: (f.creditOverrides ?? []).map((x) => (x.id === o.id ? next : x)) },
       action: 'finance.credit.seen',
@@ -94,7 +117,11 @@ export function finCreditAction(ctx: FinCashCtx, f: FinStatus, clients: ClientAc
   if (!client) throw new NotFound('Client');
   const old = list.find((x) => x.clientAccountId === client.id) ?? null;
   const save = (c: FinCreditLimit | null) => ({
-    creditLimits: c ? (old ? list.map((x) => (x.clientAccountId === client.id ? c : x)) : [...list, c]) : list.filter((x) => x.clientAccountId !== client.id),
+    creditLimits: c
+      ? old
+        ? list.map((x) => (x.clientAccountId === client.id ? c : x))
+        : [...list, c]
+      : list.filter((x) => x.clientAccountId !== client.id),
   });
   if (action === 'limit') {
     // Fauzan, 2 Nov 2026: "Fd or ceo" set credit limits.
@@ -102,7 +129,13 @@ export function finCreditAction(ctx: FinCashCtx, f: FinStatus, clients: ClientAc
     const limit = Number(input.limit);
     if (!Number.isFinite(limit) || limit <= 0 || limit > 1_000_000_000) throw new BadRequest('Credit limit: give an amount in RM.');
     const why = requireReason(input.comment, `set ${client.name}'s credit limit (e.g. two months' billing)`);
-    const c: FinCreditLimit = { clientAccountId: client.id, client: client.name, limit: r2(limit), set: ctx.sign(why), balance: old?.balance ?? null };
+    const c: FinCreditLimit = {
+      clientAccountId: client.id,
+      client: client.name,
+      limit: r2(limit),
+      set: ctx.sign(why),
+      balance: old?.balance ?? null,
+    };
     return {
       patch: save(c),
       action: 'finance.credit.limit',
@@ -153,7 +186,9 @@ export function finCreditView(f: FinStatus, clients: ClientAccount[], today: Iso
       .filter((c) => c.companyId === f.companyId && c.stage !== 'ended')
       .map((c) => ({ id: c.id, name: c.name, ...finCreditStatus(f, c, today) }))
       .sort((a, b) => Number(b.warn) - Number(a.warn) || Number(b.limit != null) - Number(a.limit != null) || a.name.localeCompare(b.name)),
-    overrides: (f.creditOverrides ?? []).filter((o) => !o.seen || daysBetween(o.at.slice(0, 10), today) <= 60).sort((a, b) => b.at.localeCompare(a.at)),
+    overrides: (f.creditOverrides ?? [])
+      .filter((o) => !o.seen || daysBetween(o.at.slice(0, 10), today) <= 60)
+      .sort((a, b) => b.at.localeCompare(a.at)),
     overdueDays: RULES.financeCredit.value.overdueDays,
   };
 }
@@ -163,7 +198,13 @@ export function finCreditHome(f: FinStatus, clients: ClientAccount[], today: Iso
   return {
     overridesToSee: reviewer ? (f.creditOverrides ?? []).filter((o) => !o.seen).length : 0,
     balanceStale: (f.creditLimits ?? []).filter(
-      (c) => mine.some((x) => x.id === c.clientAccountId) && finCreditStatus(f, mine.find((x) => x.id === c.clientAccountId)!, today).stale,
+      (c) =>
+        mine.some((x) => x.id === c.clientAccountId) &&
+        finCreditStatus(
+          f,
+          mine.find((x) => x.id === c.clientAccountId)!,
+          today,
+        ).stale,
     ).length,
   };
 }

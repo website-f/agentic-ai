@@ -11,7 +11,9 @@ describe('CMS readiness work KPI adapter', () => {
     const data = {
       sites: [
         {
-          id: 's1', companyId: 'co-a', name: 'Site 1',
+          id: 's1',
+          companyId: 'co-a',
+          name: 'Site 1',
           cmsReadiness: {
             devices: [{ id: 'd1', kind: 'CCTV_RECORDER', by: 'Site Sup (mock)', byId: 'u-s', at: at('09:00') }],
             answers: { survey: ans('Site Sup (mock)', at('09:30')), consent: ans('CM (mock)', at('10:00')) },
@@ -20,12 +22,31 @@ describe('CMS readiness work KPI adapter', () => {
           },
         },
         // Returned, not passed: nothing timed.
-        { id: 's2', companyId: 'co-a', name: 'Site 2', cmsReadiness: { devices: [], answers: { survey: ans('Site Sup (mock)', at('09:30')) }, check: null, returned: { fingerprint: 'f', by: 'Arms Officer (mock)', byId: 'u-a', at: at('10:00'), note: 'fix' } } },
+        {
+          id: 's2',
+          companyId: 'co-a',
+          name: 'Site 2',
+          cmsReadiness: {
+            devices: [],
+            answers: { survey: ans('Site Sup (mock)', at('09:30')) },
+            check: null,
+            returned: { fingerprint: 'f', by: 'Arms Officer (mock)', byId: 'u-a', at: at('10:00'), note: 'fix' },
+          },
+        },
         { id: 's3', companyId: 'co-a', name: 'Site 3', cmsReadiness: null },
       ],
     } as unknown as Partial<Dataset>;
     const arms = buildWorkKpi(data, SCOPE, '2026-11').departments[0];
-    expect(arms.checking).toEqual([expect.objectContaining({ workflow: 'cms_readiness', stage: 'check', count: 1, medianMinutes: 90, onTimePct: 100, target: expect.stringMatching(/960 office minutes \(proposed\)/) })]);
+    expect(arms.checking).toEqual([
+      expect.objectContaining({
+        workflow: 'cms_readiness',
+        stage: 'check',
+        count: 1,
+        medianMinutes: 90,
+        onTimePct: 100,
+        target: expect.stringMatching(/960 office minutes \(proposed\)/),
+      }),
+    ]);
     expect(arms.work).toEqual([]);
     expect(arms.quality[0]).toMatchObject({ workflow: 'cms_readiness', finished: 1, returns: null, firstPassPct: null });
     expect(arms.unknown.join(' ')).toMatch(/Recording a site’s devices/);

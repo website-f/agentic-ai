@@ -53,7 +53,8 @@ const PROMPT = [
 ].join(' ');
 
 export const clockWorstTokensIn = (input: ClockAiInput): number => Math.ceil((PROMPT.length + JSON.stringify(input).length) / 2) + 200;
-export const clockOutTokens = (input: ClockAiInput): number => Math.min(MAX_OUT_TOKENS, 60 + 45 * input.lines.length + 20 * input.unknown.length);
+export const clockOutTokens = (input: ClockAiInput): number =>
+  Math.min(MAX_OUT_TOKENS, 60 + 45 * input.lines.length + 20 * input.unknown.length);
 
 export interface ClockAiAnswer {
   raw: unknown;
@@ -67,7 +68,11 @@ export interface ClockAiModel {
 
 /** One Azure request per file. Never called by tests with live credentials. */
 export class AzureClockAiModel implements ClockAiModel {
-  constructor(private readonly cfg: ClockAiConfig, private readonly token: (signal?: AbortSignal) => Promise<string>, private readonly http: typeof fetch = fetch) {}
+  constructor(
+    private readonly cfg: ClockAiConfig,
+    private readonly token: (signal?: AbortSignal) => Promise<string>,
+    private readonly http: typeof fetch = fetch,
+  ) {}
   async read(input: ClockAiInput, signal: AbortSignal): Promise<ClockAiAnswer> {
     const endpoint = azureOpenAiEndpoint(this.cfg.endpoint);
     if (!endpoint) throw new Error('endpoint');
@@ -75,23 +80,42 @@ export class AzureClockAiModel implements ClockAiModel {
     checkArishaBudget(signal);
     const url = `${endpoint}/openai/deployments/${encodeURIComponent(this.cfg.deployment)}/chat/completions?api-version=${encodeURIComponent(this.cfg.apiVersion)}`;
     const res = await this.http(url, {
-      method: 'POST', redirect: 'error', signal,
+      method: 'POST',
+      redirect: 'error',
+      signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
-        messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: JSON.stringify(input) }],
+        messages: [
+          { role: 'system', content: PROMPT },
+          { role: 'user', content: JSON.stringify(input) },
+        ],
         response_format: { type: 'json_schema', json_schema: { name: 'clock_files', strict: true, schema: CLOCK_AI_SCHEMA } },
         max_completion_tokens: clockOutTokens(input),
       }),
     });
     checkArishaBudget(signal);
     if (!res.ok) throw new Error('provider');
-    const body = (await arishaJson(res, 256_000, signal)) as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } }; choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[] };
+    const body = (await arishaJson(res, 256_000, signal)) as {
+      usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } };
+      choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[];
+    };
     const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
     const tokensIn = n(body?.usage?.prompt_tokens);
     const tokensOut = n(body?.usage?.completion_tokens);
-    const used = { tokensIn: tokensIn ?? clockWorstTokensIn(input), tokensOut: tokensOut ?? clockOutTokens(input), cachedIn: tokensIn == null ? 0 : (n(body?.usage?.prompt_tokens_details?.cached_tokens) ?? 0) };
+    const used = {
+      tokensIn: tokensIn ?? clockWorstTokensIn(input),
+      tokensOut: tokensOut ?? clockOutTokens(input),
+      cachedIn: tokensIn == null ? 0 : (n(body?.usage?.prompt_tokens_details?.cached_tokens) ?? 0),
+    };
     const choice = body?.choices?.[0];
-    if (!choice || choice.finish_reason !== 'stop' || choice.message?.refusal || choice.message?.tool_calls || typeof choice.message?.content !== 'string') return { raw: null, ...used };
+    if (
+      !choice ||
+      choice.finish_reason !== 'stop' ||
+      choice.message?.refusal ||
+      choice.message?.tool_calls ||
+      typeof choice.message?.content !== 'string'
+    )
+      return { raw: null, ...used };
     try {
       return { raw: JSON.parse(choice.message.content), ...used };
     } catch {
@@ -125,7 +149,11 @@ export class ClockAiService {
   constructor(
     private readonly online: { model: ClockAiModel; price: AiPrice } | null,
     private readonly audit: ClockAiAudit,
-    private readonly opts: { timeoutMs: number; now: () => number; capUsd: number; memoryBudgetForTests?: boolean } = { timeoutMs: 60_000, now: Date.now, capUsd: RULES.aiAgentBudget.value.usdPerAgentPerMonth },
+    private readonly opts: { timeoutMs: number; now: () => number; capUsd: number; memoryBudgetForTests?: boolean } = {
+      timeoutMs: 60_000,
+      now: Date.now,
+      capUsd: RULES.aiAgentBudget.value.usdPerAgentPerMonth,
+    },
     budget?: AiBudget,
   ) {
     this.meter = budget ?? memoryAiBudget(this.opts.capUsd);
@@ -152,13 +180,25 @@ export class ClockAiService {
     } catch (e) {
       outcome = e instanceof ArishaTimeout ? 'timeout' : 'provider_failed';
     }
-    const costUsd = answer ? aiCostUsd(price, answer.tokensIn, answer.tokensOut, answer.cachedIn ?? 0) : outcome === 'timeout' ? reserved : 0;
+    const costUsd = answer
+      ? aiCostUsd(price, answer.tokensIn, answer.tokensOut, answer.cachedIn ?? 0)
+      : outcome === 'timeout'
+        ? reserved
+        : 0;
     await this.meter.settle(CLOCK_FILES_KIND, team, month, reserved, costUsd).catch(() => undefined);
     try {
       await this.audit.append({
-        readId: randomUUID(), actorId: user.id, at: new Date(this.opts.now()).toISOString(), team,
+        readId: randomUUID(),
+        actorId: user.id,
+        at: new Date(this.opts.now()).toISOString(),
+        team,
         inputSha256: createHash('sha256').update(JSON.stringify(input)).digest('hex'),
-        lines: input.lines.length, unknown: input.unknown.length, tokensIn: answer?.tokensIn ?? 0, tokensOut: answer?.tokensOut ?? 0, costUsd, outcome,
+        lines: input.lines.length,
+        unknown: input.unknown.length,
+        tokensIn: answer?.tokensIn ?? 0,
+        tokensOut: answer?.tokensOut ?? 0,
+        costUsd,
+        outcome,
       });
     } catch {
       return { outcome: 'failed', raw: null };

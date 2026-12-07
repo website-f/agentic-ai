@@ -36,7 +36,8 @@ export const SOCSO_TYPE_LABEL: Record<SocsoCaseType, string> = {
 
 export const SOCSO_TYPE_DETAIL: Record<SocsoCaseType, string> = {
   WORK_ACCIDENT: 'Injury arising out of and during work: hurt on patrol, assaulted on duty, a fall at the guardhouse.',
-  COMMUTING: 'Direct trip between home and site, travel for work, or to and from a permitted meal break. A detour or private stop breaks cover.',
+  COMMUTING:
+    'Direct trip between home and site, travel for work, or to and from a permitted meal break. A detour or private stop breaks cover.',
   EMERGENCY: 'Hurt at the workplace while rescuing or protecting people during an emergency.',
   OCCUPATIONAL_DISEASE: 'A disease listed in the Fifth Schedule of Act 4, such as noise-induced hearing loss.',
   NON_WORK_ACCIDENT:
@@ -72,15 +73,31 @@ export function socsoDocItems(type: SocsoCaseType, nationality: Nationality): So
   // the MC and their own bank statement; a police report if there is one. The company only confirms employment.
   if (type === 'NON_WORK_ACCIDENT')
     return [
-      { id: 'APPLICATION', label: "The worker's LINDUNG application: Portal LINDUNG Faedah slip, or Form 34 (non-work accident) from the counter", required: true, medical: false },
+      {
+        id: 'APPLICATION',
+        label: "The worker's LINDUNG application: Portal LINDUNG Faedah slip, or Form 34 (non-work accident) from the counter",
+        required: true,
+        medical: false,
+      },
       nationality === 'MY'
         ? { id: 'ID', label: 'IC copy, front and back', required: true, medical: false }
         : { id: 'ID', label: 'Passport and PLKS (work pass) copy', required: true, medical: false },
-      { id: 'ATTENDANCE', label: 'Roster and clock-in record, to show the worker was off duty', required: true, medical: false, fromApp: true },
+      {
+        id: 'ATTENDANCE',
+        label: 'Roster and clock-in record, to show the worker was off duty',
+        required: true,
+        medical: false,
+        fromApp: true,
+      },
       { id: 'MC', label: 'Every medical certificate', required: true, medical: true },
       { id: 'BANK', label: "Bank statement of the worker's own account", required: true, medical: false },
       { id: 'POLICE', label: 'Police report, where there is one', required: false, medical: false },
-      { id: 'IN_MALAYSIA', label: 'Proof the accident happened in Malaysia (police report, clinic or hospital letter)', required: true, medical: false },
+      {
+        id: 'IN_MALAYSIA',
+        label: 'Proof the accident happened in Malaysia (police report, clinic or hospital letter)',
+        required: true,
+        medical: false,
+      },
       { id: 'DOCTOR', label: "Doctor's medical report, if PERKESO asks", required: false, medical: true },
       { id: 'FITNESS', label: 'Fitness to work certificate, when the doctor clears the return', required: false, medical: false },
     ];
@@ -108,7 +125,9 @@ export function socsoDocItems(type: SocsoCaseType, nationality: Nationality): So
       { id: 'EXPOSURE', label: 'Work history showing the exposure (sites, posts, years)', required: true, medical: false, fromApp: true },
     ],
     NON_WORK_ACCIDENT: [],
-    INVALIDITY: [{ id: 'SPECIALIST', label: 'Specialist report: diagnosis, prognosis, treatment and ability to work', required: true, medical: true }],
+    INVALIDITY: [
+      { id: 'SPECIALIST', label: 'Specialist report: diagnosis, prognosis, treatment and ability to work', required: true, medical: true },
+    ],
     DEATH: [
       { id: 'DEATH_CERT', label: 'Death certificate', required: true, medical: false },
       { id: 'POLICE', label: 'Police or post-mortem report', required: true, medical: true },
@@ -131,7 +150,8 @@ export interface SocsoTriage {
 /** The "Not sure" questions: which case it is, or where to go when it is not a SOCSO claim. */
 export function socsoTriage(a: SocsoTriage, nationality: Nationality): { type: SocsoCaseType | null; advice: string } {
   if (a.illness) {
-    if (a.permanent) return { type: 'INVALIDITY', advice: 'An illness that leaves the person permanently unable to work is an Invalidity claim.' };
+    if (a.permanent)
+      return { type: 'INVALIDITY', advice: 'An illness that leaves the person permanently unable to work is an Invalidity claim.' };
     return {
       type: null,
       advice:
@@ -142,8 +162,12 @@ export function socsoTriage(a: SocsoTriage, nationality: Nationality): { type: S
   }
   if (a.onDuty) return { type: 'WORK_ACCIDENT', advice: 'Hurt while on duty: a work accident.' };
   if (a.commuting)
-    return { type: 'COMMUTING', advice: 'Hurt travelling directly between home and work: a commuting accident. A police report is needed within 24 hours.' };
-  if (a.outsideWorkInMalaysia) return { type: 'NON_WORK_ACCIDENT', advice: 'An accident in Malaysia outside work: LINDUNG 24 Jam, if the person is covered.' };
+    return {
+      type: 'COMMUTING',
+      advice: 'Hurt travelling directly between home and work: a commuting accident. A police report is needed within 24 hours.',
+    };
+  if (a.outsideWorkInMalaysia)
+    return { type: 'NON_WORK_ACCIDENT', advice: 'An accident in Malaysia outside work: LINDUNG 24 Jam, if the person is covered.' };
   return {
     type: null,
     advice: 'An accident outside Malaysia and outside work is not covered by SOCSO. Use sick leave, and the company insurance if any.',
@@ -206,9 +230,14 @@ export function socsoPayrollTreatment(c: Pick<SocsoClaim, 'mcs' | 'status' | 'de
 } {
   const days = socsoMcDays(c);
   if (!days) return { days, treatment: 'none', text: 'No MC days recorded yet.' };
-  if (days <= RULES.injuryMcPay.value) return { days, treatment: 'sick_leave', text: `${days} MC day(s): company sick leave at basic pay.` };
+  if (days <= RULES.injuryMcPay.value)
+    return { days, treatment: 'sick_leave', text: `${days} MC day(s): company sick leave at basic pay.` };
   if (c.decision?.outcome === 'APPROVED' || c.status === 'CLOSED')
-    return { days, treatment: 'perkeso', text: `${days} MC days: PERKESO pays temporary disablement; the company does not pay these days (EA s.60F(4)).` };
+    return {
+      days,
+      treatment: 'perkeso',
+      text: `${days} MC days: PERKESO pays temporary disablement; the company does not pay these days (EA s.60F(4)).`,
+    };
   if (c.decision?.outcome === 'REJECTED' && c.status !== 'APPEAL')
     return {
       days,
@@ -226,7 +255,16 @@ export const SOCSO_RESTRICTION_LABEL: Record<SocsoRestrictionKind, string> = {
 };
 
 export function emptyRehab(): SocsoRehab {
-  return { rtwRequestedOn: null, referralOn: null, caseManager: null, plan: '', targetReturn: null, appointments: [], restrictions: [], checkIns: [] };
+  return {
+    rtwRequestedOn: null,
+    referralOn: null,
+    caseManager: null,
+    plan: '',
+    targetReturn: null,
+    appointments: [],
+    restrictions: [],
+    checkIns: [],
+  };
 }
 
 /**
@@ -259,7 +297,10 @@ export function socsoDutyFindings(
     for (const r of c.rehab?.restrictions ?? []) {
       if (r.clearedAt || r.from > shift.date) continue;
       const hits =
-        r.kind === 'NO_DUTY' || (r.kind === 'NO_PATROL' && patrolSite) || (r.kind === 'NO_ARMED' && site.armed) || (r.kind === 'NO_NIGHT' && isNight(shift));
+        r.kind === 'NO_DUTY' ||
+        (r.kind === 'NO_PATROL' && patrolSite) ||
+        (r.kind === 'NO_ARMED' && site.armed) ||
+        (r.kind === 'NO_NIGHT' && isNight(shift));
       if (hits)
         out.push({
           level: 'block',
@@ -275,7 +316,10 @@ export function socsoDutyFindings(
  * The officer's weekly check-in: due while the person is off on MC and for the first month after the return.
  * Returns null when no check-in is needed now.
  */
-export function socsoCheckIn(c: Pick<SocsoClaim, 'mcs' | 'returnToWork' | 'rehab' | 'toldAt'>, today: IsoDate): { due: IsoDate; overdue: boolean } | null {
+export function socsoCheckIn(
+  c: Pick<SocsoClaim, 'mcs' | 'returnToWork' | 'rehab' | 'toldAt'>,
+  today: IsoDate,
+): { due: IsoDate; overdue: boolean } | null {
   const lastMc = c.mcs.length
     ? c.mcs
         .map((m) => m.to)
@@ -324,9 +368,13 @@ export function lindungChecks(input: {
   if (input.nationality === 'MY' && input.lindungOptOut === true)
     out.push({ level: 'block', text: 'Opted out of LINDUNG 24 Jam: an accident outside work is not covered.' });
   if (input.nationality !== 'MY') {
-    if (!input.plksExpiresOn) out.push({ level: 'warn', text: 'No work pass (PLKS) on file. PERKESO does not cover a foreign worker in breach of the pass.' });
+    if (!input.plksExpiresOn)
+      out.push({ level: 'warn', text: 'No work pass (PLKS) on file. PERKESO does not cover a foreign worker in breach of the pass.' });
     else if (input.plksExpiresOn < input.incidentOn)
-      out.push({ level: 'warn', text: `The work pass expired on ${input.plksExpiresOn}, before the accident. PERKESO may refuse the claim.` });
+      out.push({
+        level: 'warn',
+        text: `The work pass expired on ${input.plksExpiresOn}, before the accident. PERKESO may refuse the claim.`,
+      });
     else out.push({ level: 'ok', text: `Work pass valid on the day (expires ${input.plksExpiresOn}).` });
   }
   if (input.onDuty)
@@ -335,13 +383,17 @@ export function lindungChecks(input: {
       text: 'Rostered or clocked in at the time. If it happened at work, this is a work accident: Form 34 in ASSIST within 48 hours, not LINDUNG.',
     });
   else out.push({ level: 'ok', text: 'Not on duty at the time, from the roster and clock-in record.' });
-  if (input.unpaidLeave) out.push({ level: 'warn', text: 'On approved unpaid leave that day: PERKESO does not cover accidents during unpaid leave.' });
+  if (input.unpaidLeave)
+    out.push({ level: 'warn', text: 'On approved unpaid leave that day: PERKESO does not cover accidents during unpaid leave.' });
   if (input.status === 'left') out.push({ level: 'warn', text: 'The person has left the company.' });
   return out;
 }
 
 /** PERKESO emails the company to confirm employment; the company target to answer (rule HR-LINDUNG-VERIFY). */
-export function lindungVerifyClock(l: { verifyAskedAt: IsoDateTime | null; verify: unknown }, today: IsoDate): { due: IsoDate; overdue: boolean } | null {
+export function lindungVerifyClock(
+  l: { verifyAskedAt: IsoDateTime | null; verify: unknown },
+  today: IsoDate,
+): { due: IsoDate; overdue: boolean } | null {
   if (!l.verifyAskedAt || l.verify) return null;
   const due = addWorkingDays(dateOf(l.verifyAskedAt), RULES.lindungVerifyDays.value);
   return { due, overdue: today > due };
@@ -375,7 +427,9 @@ export const DEPENDANT_PAY_LABEL: Record<DependantPayKind, string> = {
  * PERKESO's published shares of the dependants' benefit, as a guide only (PERKESO foreign worker page, Nov 2026):
  * the husband or wife 3/5 and the children 2/5, each split equally. In any other family PERKESO works the shares out.
  */
-export function dependantShareGuide(people: Pick<SocsoDependant, 'id' | 'relation'>[]): { id: string; share: number | null }[] & { note: string } {
+export function dependantShareGuide(
+  people: Pick<SocsoDependant, 'id' | 'relation'>[],
+): { id: string; share: number | null }[] & { note: string } {
   const spouses = people.filter((p) => p.relation === 'SPOUSE');
   const children = people.filter((p) => p.relation === 'CHILD');
   const known = spouses.length > 0 && children.length > 0;
@@ -467,7 +521,15 @@ export function doshRaises(from: DoshKind, to: DoshKind): boolean {
 export function doshClock(
   n: Pick<DoshNotice, 'kind' | 'from' | 'immediate' | 'form'>,
   today: IsoDate,
-): { immediateNeeded: boolean; immediateDone: boolean; form: 'JKKP6' | 'JKKP7' | null; formDue: IsoDate | null; formDone: boolean; overdue: boolean; owed: string[] } {
+): {
+  immediateNeeded: boolean;
+  immediateDone: boolean;
+  form: 'JKKP6' | 'JKKP7' | null;
+  formDue: IsoDate | null;
+  formDone: boolean;
+  overdue: boolean;
+  owed: string[];
+} {
   const immediateNeeded = n.kind === 'DEATH' || n.kind === 'SERIOUS';
   const form = n.kind === 'MINOR' ? null : n.kind === 'DISEASE' ? 'JKKP7' : 'JKKP6';
   const formDue = form ? addWorkingDays(n.from, RULES.doshFormWorkingDays.value) : null;
@@ -476,7 +538,15 @@ export function doshClock(
   const owed: string[] = [];
   if (immediateNeeded && !immediateDone) owed.push('Tell DOSH now by the quickest means');
   if (form && !formDone) owed.push(`Send ${form === 'JKKP6' ? 'JKKP 6' : 'JKKP 7'}`);
-  return { immediateNeeded, immediateDone, form, formDue, formDone, overdue: (immediateNeeded && !immediateDone) || (!!formDue && !formDone && today > formDue), owed };
+  return {
+    immediateNeeded,
+    immediateDone,
+    form,
+    formDue,
+    formDone,
+    overdue: (immediateNeeded && !immediateDone) || (!!formDue && !formDone && today > formDue),
+    owed,
+  };
 }
 
 /** The JKKP 8 register goes to DOSH before 31 January of the next year and is kept for 5 years. */

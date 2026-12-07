@@ -60,7 +60,13 @@ export function latestYearEnd(fyeMonth: number, today: IsoDate): IsoDate {
 }
 
 /** B2: the yearly filings that should be open today and are not on record yet (by id). */
-export function dueYearlyFilings(p: CorpProfile, c: Company | undefined, today: IsoDate, have: Set<string>, rule: CorpYearRule): CorpFiling[] {
+export function dueYearlyFilings(
+  p: CorpProfile,
+  c: Company | undefined,
+  today: IsoDate,
+  have: Set<string>,
+  rule: CorpYearRule,
+): CorpFiling[] {
   const out: CorpFiling[] = [];
   const base = { companyId: p.companyId, status: 'open' as const, prepared: null, lodged: null, receipt: null, changeId: null };
   const inc = incorporationOf(p, c);
@@ -106,7 +112,13 @@ export function dueYearlyFilings(p: CorpProfile, c: Company | undefined, today: 
 }
 
 /** B3: the audit of the latest year end, when it is not on record yet. */
-export function dueYearlyAudit(p: CorpProfile, c: Company | undefined, today: IsoDate, have: Set<string>, rule: CorpYearRule): CorpAudit | null {
+export function dueYearlyAudit(
+  p: CorpProfile,
+  c: Company | undefined,
+  today: IsoDate,
+  have: Set<string>,
+  rule: CorpYearRule,
+): CorpAudit | null {
   const fyEnd = latestYearEnd(p.fyeMonth, today);
   const inc = incorporationOf(p, c);
   if (inc && fyEnd <= inc) return null;

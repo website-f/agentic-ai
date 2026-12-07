@@ -58,7 +58,9 @@ export class PgEmailLedger implements StaffEmailLedger {
       const rows = (await this.pool.query(READINESS_SQL)).rows;
       if (rows.length !== 1) return no('Ledger table is not migrated.');
       r = rows[0];
-    } catch { return no('Ledger readiness could not be checked.'); }
+    } catch {
+      return no('Ledger readiness could not be checked.');
+    }
     if (r.marker !== STAFF_EMAIL_LEDGER_MARKER) return no(`Ledger version marker is not '${STAFF_EMAIL_LEDGER_MARKER}'.`);
     if (r.columns !== COLUMNS) return no('Ledger columns do not match version 1.');
     if (r.rls !== true) return no('Ledger row-level security is not enabled and forced.');
@@ -82,30 +84,40 @@ export class PgEmailLedger implements StaffEmailLedger {
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
       throw error;
-    } finally { client.release(); }
+    } finally {
+      client.release();
+    }
   }
 
   async create(draft: EmailDraft) {
-    await this.as(draft.ownerUserId, c => c.query(
-      'INSERT INTO prima.staff_email_drafts (id, owner_user_id, state, version, updated_at, data) VALUES ($1, $2, $3, $4, $5, $6)',
-      [draft.id, draft.ownerUserId, draft.state, draft.version, draft.updatedAt, JSON.stringify(draft)]));
+    await this.as(draft.ownerUserId, (c) =>
+      c.query(
+        'INSERT INTO prima.staff_email_drafts (id, owner_user_id, state, version, updated_at, data) VALUES ($1, $2, $3, $4, $5, $6)',
+        [draft.id, draft.ownerUserId, draft.state, draft.version, draft.updatedAt, JSON.stringify(draft)],
+      ),
+    );
   }
 
   async get(owner: string, id: string) {
-    const r = await this.as(owner, c => c.query('SELECT data FROM prima.staff_email_drafts WHERE id = $1', [id]));
+    const r = await this.as(owner, (c) => c.query('SELECT data FROM prima.staff_email_drafts WHERE id = $1', [id]));
     return (r.rows[0]?.data as EmailDraft | undefined) ?? null;
   }
 
   async list(owner: string, limit: number) {
-    const r = await this.as(owner, c => c.query(`SELECT data FROM prima.staff_email_drafts WHERE state <> 'Discarded' ORDER BY updated_at DESC LIMIT $1`, [limit]));
-    return r.rows.map(row => row.data as EmailDraft);
+    const r = await this.as(owner, (c) =>
+      c.query(`SELECT data FROM prima.staff_email_drafts WHERE state <> 'Discarded' ORDER BY updated_at DESC LIMIT $1`, [limit]),
+    );
+    return r.rows.map((row) => row.data as EmailDraft);
   }
 
   async transition(owner: string, id: string, expectedVersion: number, next: EmailDraft) {
     if (next.ownerUserId !== owner || next.id !== id || next.version !== expectedVersion + 1) return null;
-    const r = await this.as(owner, c => c.query(
-      'UPDATE prima.staff_email_drafts SET state = $3, version = $4, updated_at = $5, data = $6 WHERE id = $1 AND version = $2 RETURNING data',
-      [id, expectedVersion, next.state, next.version, next.updatedAt, JSON.stringify(next)]));
+    const r = await this.as(owner, (c) =>
+      c.query(
+        'UPDATE prima.staff_email_drafts SET state = $3, version = $4, updated_at = $5, data = $6 WHERE id = $1 AND version = $2 RETURNING data',
+        [id, expectedVersion, next.state, next.version, next.updatedAt, JSON.stringify(next)],
+      ),
+    );
     return (r.rows[0]?.data as EmailDraft | undefined) ?? null;
   }
 
@@ -114,7 +126,10 @@ export class PgEmailLedger implements StaffEmailLedger {
    * Sending and Uncertain rows are never removed, so a lock cannot expire by deletion.
    */
   static async purge(adminPool: Pool, before: Date): Promise<number> {
-    const r = await adminPool.query(`DELETE FROM prima.staff_email_drafts WHERE state IN ('Draft', 'Accepted', 'Failed', 'Discarded') AND updated_at < $1`, [before.toISOString()]);
+    const r = await adminPool.query(
+      `DELETE FROM prima.staff_email_drafts WHERE state IN ('Draft', 'Accepted', 'Failed', 'Discarded') AND updated_at < $1`,
+      [before.toISOString()],
+    );
     return r.rowCount ?? 0;
   }
 }

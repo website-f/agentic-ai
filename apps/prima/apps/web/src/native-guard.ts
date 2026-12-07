@@ -22,7 +22,13 @@ interface WatcherLocation {
 }
 interface BackgroundGeolocationPlugin {
   addWatcher(
-    options: { backgroundMessage?: string; backgroundTitle?: string; requestPermissions?: boolean; stale?: boolean; distanceFilter?: number },
+    options: {
+      backgroundMessage?: string;
+      backgroundTitle?: string;
+      requestPermissions?: boolean;
+      stale?: boolean;
+      distanceFilter?: number;
+    },
     callback: (position?: WatcherLocation, error?: { code?: string; message: string }) => void,
   ): Promise<string>;
   removeWatcher(options: { id: string }): Promise<void>;
@@ -125,9 +131,17 @@ export async function watchOnDuty(
         distanceFilter: 0,
       },
       (position, error) => {
-        if (error) return onError(error.code === 'NOT_AUTHORIZED' ? 'Location is not allowed for Prima. Allow it in the phone settings.' : error.message);
+        if (error)
+          return onError(
+            error.code === 'NOT_AUTHORIZED' ? 'Location is not allowed for Prima. Allow it in the phone settings.' : error.message,
+          );
         if (position)
-          onFix({ lat: position.latitude, lng: position.longitude, accuracyM: Number.isFinite(position.accuracy) ? Math.round(position.accuracy) : null, atMs: position.time ?? Date.now() });
+          onFix({
+            lat: position.latitude,
+            lng: position.longitude,
+            accuracyM: Number.isFinite(position.accuracy) ? Math.round(position.accuracy) : null,
+            atMs: position.time ?? Date.now(),
+          });
       },
     );
   } catch (e) {

@@ -28,9 +28,19 @@ import {
   type User,
 } from '../src';
 
-const user = (over: Partial<User>): User => ({ id: 'u-x', name: 'Synthetic', title: 'T', role: 'pwvsb_officer', companyIds: ['pwvsb'], siteIds: [], ...over }) as User;
+const user = (over: Partial<User>): User =>
+  ({ id: 'u-x', name: 'Synthetic', title: 'T', role: 'pwvsb_officer', companyIds: ['pwvsb'], siteIds: [], ...over }) as User;
 
-const QUOTE = ['SYARIKAT CONTOH SDN BHD', 'SEBUT HARGA', 'No. Sebut Harga: SH-2026/0412', 'Tarikh: 18/11/2026', 'Sah sehingga: 18 Disember 2026', 'Sub-total RM 1,200.00', 'SST 8% RM 96.00', 'Jumlah Besar RM 1,296.00'].join('\n');
+const QUOTE = [
+  'SYARIKAT CONTOH SDN BHD',
+  'SEBUT HARGA',
+  'No. Sebut Harga: SH-2026/0412',
+  'Tarikh: 18/11/2026',
+  'Sah sehingga: 18 Disember 2026',
+  'Sub-total RM 1,200.00',
+  'SST 8% RM 96.00',
+  'Jumlah Besar RM 1,296.00',
+].join('\n');
 
 describe('who may use the key-in helper', () => {
   it('is for staff who fill forms, never guards, shared devices, system sign-ins or closed accounts', () => {
@@ -59,7 +69,9 @@ describe('step 3: fixed rules on the words the phone read', () => {
   });
   it('leaves a field empty when the paper gives two different answers', () => {
     expect(keyInRulesRead('permit', 'Tarikh tamat: 01/02/2027\nExpiry: 01/03/2027').find((f) => f.name === 'expiresOn')).toBeUndefined();
-    expect(keyInRulesRead('permit', 'Tarikh tamat: 01/02/2027\nExpiry date 2027-02-01').find((f) => f.name === 'expiresOn')?.value).toBe('2027-02-01');
+    expect(keyInRulesRead('permit', 'Tarikh tamat: 01/02/2027\nExpiry date 2027-02-01').find((f) => f.name === 'expiresOn')?.value).toBe(
+      '2027-02-01',
+    );
   });
   it('reads day first, refuses impossible dates, and does not read an expiry line as the paper date', () => {
     expect(keyInValuesIn('date', '03/04/2026')[0].value).toBe('2026-04-03');
@@ -74,10 +86,17 @@ describe('step 3: fixed rules on the words the phone read', () => {
 });
 
 describe('KDN renewal papers (AG21): months and years, read on the device only', () => {
-  const read = (paper: 'statement' | 'bank-statement', text: string) => Object.fromEntries(keyInRulesRead(paper, text).map((f) => [f.name, f.value]));
+  const read = (paper: 'statement' | 'bank-statement', text: string) =>
+    Object.fromEntries(keyInRulesRead(paper, text).map((f) => [f.name, f.value]));
   it('reads a contribution period written in words, in numbers, or as two dates', () => {
-    expect(read('statement', 'PENYATA CARUMAN MAJIKAN\nBulan Caruman: Januari 2026 hingga Julai 2026')).toMatchObject({ periodFrom: '2026-01', periodTo: '2026-07' });
-    expect(read('statement', 'Contribution statement\nPeriod: 01/2026 - 07/2026')).toMatchObject({ periodFrom: '2026-01', periodTo: '2026-07' });
+    expect(read('statement', 'PENYATA CARUMAN MAJIKAN\nBulan Caruman: Januari 2026 hingga Julai 2026')).toMatchObject({
+      periodFrom: '2026-01',
+      periodTo: '2026-07',
+    });
+    expect(read('statement', 'Contribution statement\nPeriod: 01/2026 - 07/2026')).toMatchObject({
+      periodFrom: '2026-01',
+      periodTo: '2026-07',
+    });
     expect(read('statement', 'Tempoh 01/01/2026 - 31/07/2026')).toMatchObject({ periodFrom: '2026-01', periodTo: '2026-07' });
   });
   it('reads the year of a tax or accounts paper, and leaves it empty when two years are given', () => {
@@ -111,10 +130,19 @@ describe('fill order: never overwrite, always check', () => {
     expect(keyInReadyToSave(filled)).toBe(false);
     expect(keyInReadyToSave(keyInConfirmAll(filled))).toBe(true);
   });
-  it('a corrected value becomes the person\'s own; a confirmed one keeps where it came from', () => {
+  it("a corrected value becomes the person's own; a confirmed one keeps where it came from", () => {
     const filled = keyInFill(keyInStart('receipt'), [{ name: 'amount', value: 12.5, raw: '12.50', origin: 'helper' }]);
-    expect(keyInConfirm(filled, 'amount').find((f) => f.name === 'amount')).toMatchObject({ value: 12.5, origin: 'helper', toCheck: false });
-    expect(keyInConfirm(filled, 'amount', 21.5).find((f) => f.name === 'amount')).toMatchObject({ value: 21.5, origin: 'typed', raw: null, toCheck: false });
+    expect(keyInConfirm(filled, 'amount').find((f) => f.name === 'amount')).toMatchObject({
+      value: 12.5,
+      origin: 'helper',
+      toCheck: false,
+    });
+    expect(keyInConfirm(filled, 'amount', 21.5).find((f) => f.name === 'amount')).toMatchObject({
+      value: 21.5,
+      origin: 'typed',
+      raw: null,
+      toCheck: false,
+    });
     expect(keyInMissing(keyInConfirm(filled, 'amount', null))).toContain('amount');
   });
 });
@@ -131,7 +159,9 @@ describe('step 4: what may be sent', () => {
     expect(keyInOnlineInput('quote', QUOTE, ['validUntil'])?.fields.map((f) => f.name)).toEqual(['validUntil']);
   });
   it('removes IC, passport, bank account, card and phone numbers and emails first, and keeps dates and amounts', () => {
-    const red = keyInRedact('IC 900101-14-5678 Passport A12345678 Akaun 5123-4567-8901 Tel 012-345 6789 a@b.com\nTarikh 18/11/2026 Jumlah RM 1,296.00 2026-11-30');
+    const red = keyInRedact(
+      'IC 900101-14-5678 Passport A12345678 Akaun 5123-4567-8901 Tel 012-345 6789 a@b.com\nTarikh 18/11/2026 Jumlah RM 1,296.00 2026-11-30',
+    );
     for (const secret of ['900101-14-5678', 'A12345678', '5123-4567-8901', '012-345 6789', 'a@b.com']) expect(red).not.toContain(secret);
     for (const kept of ['18/11/2026', '1,296.00', '2026-11-30']) expect(red).toContain(kept);
   });
@@ -144,9 +174,18 @@ describe('step 4: what may be sent', () => {
 });
 
 describe('step 4: what may come back', () => {
-  const input = keyInOnlineInput('quote', 'Harga keseluruhan kerja ialah RM 4,500.00 dan tawaran ini sah hingga hujung bulan iaitu 30/11/2026.', ['amount', 'validUntil'])!;
+  const input = keyInOnlineInput(
+    'quote',
+    'Harga keseluruhan kerja ialah RM 4,500.00 dan tawaran ini sah hingga hujung bulan iaitu 30/11/2026.',
+    ['amount', 'validUntil'],
+  )!;
   it('keeps a value only when its words are on the paper and hold exactly one value of the right type', () => {
-    const got = checkKeyInOnlineOutput(input, { values: [{ name: 'amount', raw: 'RM 4,500.00' }, { name: 'validUntil', raw: '30/11/2026' }] });
+    const got = checkKeyInOnlineOutput(input, {
+      values: [
+        { name: 'amount', raw: 'RM 4,500.00' },
+        { name: 'validUntil', raw: '30/11/2026' },
+      ],
+    });
     expect(got).toEqual([
       { name: 'amount', value: 4500, raw: 'RM 4,500.00', origin: 'helper' },
       { name: 'validUntil', value: '2026-11-30', raw: '30/11/2026', origin: 'helper' },
@@ -162,7 +201,14 @@ describe('step 4: what may come back', () => {
   });
   it('does not trust a field answered twice with different values', () => {
     const two = keyInOnlineInput('quote', 'Harga RM 100.00 atau RM 200.00 bergantung pada pilihan pelanggan.', ['amount'])!;
-    expect(checkKeyInOnlineOutput(two, { values: [{ name: 'amount', raw: 'RM 100.00' }, { name: 'amount', raw: 'RM 200.00' }] })).toEqual([]);
+    expect(
+      checkKeyInOnlineOutput(two, {
+        values: [
+          { name: 'amount', raw: 'RM 100.00' },
+          { name: 'amount', raw: 'RM 200.00' },
+        ],
+      }),
+    ).toEqual([]);
   });
 });
 
@@ -199,8 +245,18 @@ describe('budget and switches (AI-AGENT-BUDGET)', () => {
 // Fauzan, 23 Nov 2026: "Usd 25 for each agent or helper. Make sure it use all the new technology to decrease the amount
 // of token needed to work." Synthetic papers only.
 describe('Fewer tokens for each online read', () => {
-  const filler = Array.from({ length: 110 }, (_, i) => `Terma dan syarat perkara ${i + 1}: perkhidmatan diberikan seperti dipersetujui oleh kedua-dua pihak.`);
-  const LONG = ['SEBUT HARGA (mock)', ...filler.slice(0, 55), 'Sah sehingga', '30/11/2026', ...filler.slice(55), 'Jumlah besar RM 4,500.00'].join('\n');
+  const filler = Array.from(
+    { length: 110 },
+    (_, i) => `Terma dan syarat perkara ${i + 1}: perkhidmatan diberikan seperti dipersetujui oleh kedua-dua pihak.`,
+  );
+  const LONG = [
+    'SEBUT HARGA (mock)',
+    ...filler.slice(0, 55),
+    'Sah sehingga',
+    '30/11/2026',
+    ...filler.slice(55),
+    'Jumlah besar RM 4,500.00',
+  ].join('\n');
 
   it('sends only the lines near the empty fields, not the whole paper', () => {
     const s = keyInSnippet('quote', LONG, ['validUntil']);

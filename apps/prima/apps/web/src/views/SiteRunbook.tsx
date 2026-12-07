@@ -8,7 +8,12 @@ import { Chip, ErrorNotice, Loading, dateLabel, hhmm, useAction, useLoad } from 
  * police or fire brigade itself. The company manager approves it with a comment (never their own writing). Only the
  * approved version counts for CMS.
  */
-type Entry = SiteRunbookView['events'][number] & { on: boolean; steps: string; maxLevel: 'none' | 'instruction' | 'alert' | 'urgent'; calls: boolean };
+type Entry = SiteRunbookView['events'][number] & {
+  on: boolean;
+  steps: string;
+  maxLevel: 'none' | 'instruction' | 'alert' | 'urgent';
+  calls: boolean;
+};
 type Saved = NonNullable<NonNullable<SiteRunbookView['runbook']>['approved']>['entries'][number];
 
 const LEVEL: Record<Entry['maxLevel'], string> = {
@@ -55,18 +60,43 @@ function RunbookBody({ data }: { data: SiteRunbookView }) {
   const [rows, setRows] = useState<Entry[]>(() =>
     data.events.map((e) => {
       const had = start.find((x) => x.event === e.id);
-      return { ...e, on: !!had, steps: had ? had.steps.join('\n') : '', maxLevel: had?.maxLevel ?? 'instruction', calls: had?.cmsCallsAuthorities ?? false };
+      return {
+        ...e,
+        on: !!had,
+        steps: had ? had.steps.join('\n') : '',
+        maxLevel: had?.maxLevel ?? 'instruction',
+        calls: had?.cmsCallsAuthorities ?? false,
+      };
     }),
   );
   if (!data.installed)
     return <p className="muted small">Site runbooks are not switched on yet. CMS may ask the site to check and the company decides.</p>;
   const set = (id: string, patch: Partial<Entry>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const entries = () =>
-    rows.filter((r) => r.on).map((r) => ({ event: r.id, steps: r.steps.split('\n').map((x) => x.trim()).filter(Boolean), maxLevel: r.maxLevel, cmsCallsAuthorities: r.calls }));
+    rows
+      .filter((r) => r.on)
+      .map((r) => ({
+        event: r.id,
+        steps: r.steps
+          .split('\n')
+          .map((x) => x.trim())
+          .filter(Boolean),
+        maxLevel: r.maxLevel,
+        cmsCallsAuthorities: r.calls,
+      }));
   const act = (op: 'save' | 'send' | 'approve' | 'return') =>
     run(
-      () => api.siteRunbookAct(data.siteId, op === 'save' || op === 'send' ? { op, entries: entries() } : { op, comment, writtenAt: rb?.draft?.writtenAt }),
-      { save: 'Runbook saved', send: 'Runbook sent to the company manager', approve: 'Runbook approved: CMS follows it now', return: 'Runbook sent back' }[op],
+      () =>
+        api.siteRunbookAct(
+          data.siteId,
+          op === 'save' || op === 'send' ? { op, entries: entries() } : { op, comment, writtenAt: rb?.draft?.writtenAt },
+        ),
+      {
+        save: 'Runbook saved',
+        send: 'Runbook sent to the company manager',
+        approve: 'Runbook approved: CMS follows it now',
+        return: 'Runbook sent back',
+      }[op],
     ).then((r) => {
       if (r !== undefined) {
         setEditing(false);
@@ -77,15 +107,16 @@ function RunbookBody({ data }: { data: SiteRunbookView }) {
   return (
     <div data-site-runbook>
       <p className="muted small">
-        What CMS does for each kind of alarm at {data.siteName}. The OM writes it, the company manager approves it, and
-        only the approved version counts. A CMS message to the site device above it is refused; the company decides.
+        What CMS does for each kind of alarm at {data.siteName}. The OM writes it, the company manager approves it, and only the approved
+        version counts. A CMS message to the site device above it is refused; the company decides.
       </p>
       {error && <ErrorNotice error={error} />}
       <h4>In force</h4>
       {rb?.approved ? (
         <>
           <p className="small">
-            Version {rb.approved.version}, approved by {rb.approved.approvedBy.name} on {dateLabel(rb.approved.approvedAt.slice(0, 10))} {hhmm(rb.approved.approvedAt)}: “{rb.approved.comment}”
+            Version {rb.approved.version}, approved by {rb.approved.approvedBy.name} on {dateLabel(rb.approved.approvedAt.slice(0, 10))}{' '}
+            {hhmm(rb.approved.approvedAt)}: “{rb.approved.comment}”
           </p>
           <EntryList entries={rb.approved.entries} events={data.events} />
         </>
@@ -111,7 +142,12 @@ function RunbookBody({ data }: { data: SiteRunbookView }) {
         <div className="form-row" style={{ marginTop: 8 }}>
           <label>
             Comment
-            <input value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Why you approve or send it back" aria-label="Runbook comment" />
+            <input
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Why you approve or send it back"
+              aria-label="Runbook comment"
+            />
           </label>
           <button className="btn btn-primary" disabled={busy || comment.trim().length < 5} onClick={() => act('approve')}>
             Approve runbook
@@ -139,11 +175,20 @@ function RunbookBody({ data }: { data: SiteRunbookView }) {
                 <>
                   <label className="small">
                     Steps, one per line (at most {data.rule.value.maxSteps})
-                    <textarea rows={3} value={r.steps} onChange={(e) => set(r.id, { steps: e.target.value })} aria-label={`${r.label}: steps`} />
+                    <textarea
+                      rows={3}
+                      value={r.steps}
+                      onChange={(e) => set(r.id, { steps: e.target.value })}
+                      aria-label={`${r.label}: steps`}
+                    />
                   </label>
                   <label className="small">
                     CMS may send to the site device
-                    <select value={r.maxLevel} onChange={(e) => set(r.id, { maxLevel: e.target.value as Entry['maxLevel'] })} aria-label={`${r.label}: most CMS may send`}>
+                    <select
+                      value={r.maxLevel}
+                      onChange={(e) => set(r.id, { maxLevel: e.target.value as Entry['maxLevel'] })}
+                      aria-label={`${r.label}: most CMS may send`}
+                    >
                       {(Object.keys(LEVEL) as Entry['maxLevel'][]).map((k) => (
                         <option key={k} value={k}>
                           {LEVEL[k]}
@@ -152,7 +197,8 @@ function RunbookBody({ data }: { data: SiteRunbookView }) {
                     </select>
                   </label>
                   <label className="small">
-                    <input type="checkbox" checked={r.calls} onChange={(e) => set(r.id, { calls: e.target.checked })} /> CMS may call the police (or Bomba for fire) itself
+                    <input type="checkbox" checked={r.calls} onChange={(e) => set(r.id, { calls: e.target.checked })} /> CMS may call the
+                    police (or Bomba for fire) itself
                   </label>
                 </>
               )}

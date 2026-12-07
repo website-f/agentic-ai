@@ -35,15 +35,26 @@ describe('N18 paper consent gate', () => {
 
   it('gate on: refused without a record, works after the paper consent, stops after a recorded withdrawal', async () => {
     const f = await setup();
-    await expect(f.svc.paperConsent.setGate(await f.svc.user('u-cm-sasa'), true, 'Synthetic')).rejects.toThrow(/PDPA officer|Chief of Staff/);
+    await expect(f.svc.paperConsent.setGate(await f.svc.user('u-cm-sasa'), true, 'Synthetic')).rejects.toThrow(
+      /PDPA officer|Chief of Staff/,
+    );
     await f.svc.paperConsent.setGate(f.cos, true, 'Paper round started (synthetic)');
     const no = await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: face() });
     expect(no).toMatchObject({ ok: false, reason: 'no_consent' });
     expect(no.ok ? '' : no.message).toMatch(/signed PDPA consent on paper/);
     // Only the PDPA officer records; no scan is needed; the IC number is never asked.
-    await expect(f.svc.paperConsent.record(f.cos, { personId: f.person.id, scope: 'face', signedOn: TODAY, paperRef: 'PDPA/SYN/001' })).rejects.toThrow(/PDPA officer/);
-    await expect(f.svc.paperConsent.record(f.pdpa, { personId: f.person.id, scope: 'face', signedOn: '2099-01-01', paperRef: 'PDPA/SYN/001' })).rejects.toThrow(/future/);
-    const [c] = await f.svc.paperConsent.record(f.pdpa, { staffNo: f.person.staffNo, scope: 'face', signedOn: TODAY, paperRef: 'PDPA/SYN/001' });
+    await expect(
+      f.svc.paperConsent.record(f.cos, { personId: f.person.id, scope: 'face', signedOn: TODAY, paperRef: 'PDPA/SYN/001' }),
+    ).rejects.toThrow(/PDPA officer/);
+    await expect(
+      f.svc.paperConsent.record(f.pdpa, { personId: f.person.id, scope: 'face', signedOn: '2099-01-01', paperRef: 'PDPA/SYN/001' }),
+    ).rejects.toThrow(/future/);
+    const [c] = await f.svc.paperConsent.record(f.pdpa, {
+      staffNo: f.person.staffNo,
+      scope: 'face',
+      signedOn: TODAY,
+      paperRef: 'PDPA/SYN/001',
+    });
     expect(c).toMatchObject({ scope: 'face', paperRef: 'PDPA/SYN/001', docId: null, personId: f.person.id });
     const ok = await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: face() });
     expect(ok.ok).toBe(true);
@@ -64,7 +75,14 @@ describe('N18 paper consent gate', () => {
     const f = await setup();
     await f.svc.paperConsent.setGate(f.pdpa, true, 'Paper round started (synthetic)');
     const staff = await f.svc.user('u-pwvsb-hr');
-    const clock = await f.svc.staffClockIn(staff, { image: pic('clock'), capturedAt: NOW, lat: 3.1, lng: 101.6, accuracyM: 10, face: null });
+    const clock = await f.svc.staffClockIn(staff, {
+      image: pic('clock'),
+      capturedAt: NOW,
+      lat: 3.1,
+      lng: 101.6,
+      accuracyM: 10,
+      face: null,
+    });
     expect(clock.in.lat).toBeNull();
     await expect(f.svc.staffPing(staff, { lat: 3.1, lng: 101.6, accuracyM: 10 })).rejects.toThrow(/signed PDPA consent on paper/);
     await f.svc.paperConsent.record(f.pdpa, { personId: staff.personId, scope: 'both', signedOn: TODAY, paperRef: 'PDPA/SYN/002' });

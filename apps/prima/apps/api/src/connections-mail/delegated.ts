@@ -19,14 +19,23 @@ export interface DelegatedActor {
   visibleCompanyIds: string[];
   assertion: VerifiedEntraAssertion | null;
 }
-export interface DelegatedApp { tenantId: string; clientId: string; clientSecret: string }
+export interface DelegatedApp {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
+}
 
 export function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 export function idList(value: unknown, allowEmpty = false): value is string[] {
-  return Array.isArray(value) && (allowEmpty || value.length > 0) && value.length <= 50 &&
-    value.every(v => typeof v === 'string' && LOCAL_ID.test(v)) && new Set(value).size === value.length;
+  return (
+    Array.isArray(value) &&
+    (allowEmpty || value.length > 0) &&
+    value.length <= 50 &&
+    value.every((v) => typeof v === 'string' && LOCAL_ID.test(v)) &&
+    new Set(value).size === value.length
+  );
 }
 export function label(value: unknown, max = 200): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
@@ -44,8 +53,15 @@ export function delegatedApp(env: NodeJS.ProcessEnv, secretVar: string): Delegat
 /** Request-local, signature-verified Entra evidence for exactly this Prima user and their current object-ID link. */
 export function linkedIdentity(actor: DelegatedActor, app: DelegatedApp, message: string): VerifiedEntraAssertion {
   const identity = actor.assertion;
-  if (actor.user.integration || !identity || identity.userId !== actor.user.id || identity.tenantId.toLowerCase() !== app.tenantId ||
-      !actor.user.entraOid || actor.user.entraOid.toLowerCase() !== identity.oid.toLowerCase() || !identity.accessToken) {
+  if (
+    actor.user.integration ||
+    !identity ||
+    identity.userId !== actor.user.id ||
+    identity.tenantId.toLowerCase() !== app.tenantId ||
+    !actor.user.entraOid ||
+    actor.user.entraOid.toLowerCase() !== identity.oid.toLowerCase() ||
+    !identity.accessToken
+  ) {
     throw new ForbiddenException(message);
   }
   return identity;
@@ -66,44 +82,81 @@ export async function boundedJson(response: Response, maximum: number, unavailab
       const { value, done } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > maximum) { await reader.cancel(); unavailable(); }
+      if (total > maximum) {
+        await reader.cancel();
+        unavailable();
+      }
       chunks.push(value);
     }
     const data: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (!record(data)) unavailable();
     return data as Record<string, unknown>;
-  } catch { return unavailable(); }
+  } catch {
+    return unavailable();
+  }
 }
 
 /**
  * On-behalf-of exchange for ONE explicit delegated scope. The returned scope list must be exactly that scope
  * (short or resource-qualified); a broader or extra scope fails closed rather than silently widening access.
  */
-export async function onBehalfOf(http: typeof fetch, app: DelegatedApp, identity: VerifiedEntraAssertion, scope: string, unavailable: () => never): Promise<string> {
+export async function onBehalfOf(
+  http: typeof fetch,
+  app: DelegatedApp,
+  identity: VerifiedEntraAssertion,
+  scope: string,
+  unavailable: () => never,
+): Promise<string> {
   const short = scope.slice(scope.lastIndexOf('/') + 1);
   try {
     const response = await http(`https://login.microsoftonline.com/${app.tenantId}/oauth2/v2.0/token`, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS),
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', requested_token_use: 'on_behalf_of', assertion: identity.accessToken, scope }),
+      body: new URLSearchParams({
+        client_id: app.clientId,
+        client_secret: app.clientSecret,
+        grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+        requested_token_use: 'on_behalf_of',
+        assertion: identity.accessToken,
+        scope,
+      }),
     });
     if (!response.ok) unavailable();
     const body = await boundedJson(response, 32 * 1024, unavailable);
-    const scopes = typeof body.scope === 'string' ? body.scope.split(/\s+/).filter(Boolean).map(s => s === scope ? short : s) : [];
-    if (body.token_type !== 'Bearer' || typeof body.access_token !== 'string' || !body.access_token || body.access_token.length > 16_000 ||
-        !/^[\x21-\x7e]+$/.test(body.access_token) || !scopes.length || scopes.some(s => s !== short)) unavailable();
+    const scopes =
+      typeof body.scope === 'string'
+        ? body.scope
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((s) => (s === scope ? short : s))
+        : [];
+    if (
+      body.token_type !== 'Bearer' ||
+      typeof body.access_token !== 'string' ||
+      !body.access_token ||
+      body.access_token.length > 16_000 ||
+      !/^[\x21-\x7e]+$/.test(body.access_token) ||
+      !scopes.length ||
+      scopes.some((s) => s !== short)
+    )
+      unavailable();
     return body.access_token as string;
-  } catch { return unavailable(); }
+  } catch {
+    return unavailable();
+  }
 }
 
 /** Fresh scoped user and company visibility for every request (offboarded accounts are refused by Db.asUser). */
 export function delegatedActor(db: Db, uid: string, request: object): Promise<DelegatedActor> {
   const assertion = verifiedEntraAssertion(request);
-  return db.asUser(uid, async (svc, user) => ({ user, visibleCompanyIds: (await svc.visibleCompanies(user)).map(c => c.id), assertion }));
+  return db.asUser(uid, async (svc, user) => ({ user, visibleCompanyIds: (await svc.visibleCompanies(user)).map((c) => c.id), assertion }));
 }
 export function noQuery(query: Record<string, unknown>): void {
   if (Object.keys(query ?? {}).length) throw new BadRequestException('Query parameters are not supported.');
 }
 export function noBody(body?: unknown): void {
-  if (body != null && (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length)) throw new BadRequestException('This action takes no input.');
+  if (body != null && (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length))
+    throw new BadRequestException('This action takes no input.');
 }

@@ -25,7 +25,13 @@ import type { Id, IsoDate, User } from './types';
 /** One row of the agent's memory table: a skill, or one person's style (module assistant-v1). */
 export type AssistantMemoryRow = (AssistantSkill & { kind: 'skill' }) | (AssistantStyle & { kind: 'style'; owner: Id });
 
-const text = (x: unknown, max: number) => (typeof x === 'string' ? x.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').trim().slice(0, max) : '');
+const text = (x: unknown, max: number) =>
+  typeof x === 'string'
+    ? x
+        .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+        .trim()
+        .slice(0, max)
+    : '';
 
 /** A guide card the instruction may be about, with the steps and the screen. Only the person's own cards. */
 export interface AssistantGuideHit {
@@ -41,7 +47,10 @@ export interface AssistantGuideHit {
 
 export function assistantGuideSearch(instruction: string, cards: GuideCardView[], lang: 'bm' | 'en', max = 3): AssistantGuideHit[] {
   const t = assistantNorm(instruction);
-  const words = t.trim().split(' ').filter((w) => w.length > 3);
+  const words = t
+    .trim()
+    .split(' ')
+    .filter((w) => w.length > 3);
   if (!words.length) return [];
   const scored = cards
     .filter((c) => c.status !== 'not_built')
@@ -70,7 +79,11 @@ export function assistantGuideSearch(instruction: string, cards: GuideCardView[]
  * own style, and returns a filled form. It never sends anything: the screen sends through the usual action.
  */
 export class AssistantService {
-  constructor(private store: Store, private now: () => string, private svc: PrimaService) {}
+  constructor(
+    private store: Store,
+    private now: () => string,
+    private svc: PrimaService,
+  ) {}
 
   private must(user: User) {
     if (!assistantAllowed(user)) throw new AccessDenied('view', '(the Prima agent is for staff who fill forms)');
@@ -83,7 +96,8 @@ export class AssistantService {
   }
 
   async style(user: User): Promise<AssistantStyle> {
-    const row = (await this.rows()).find((r) => r.kind === 'style' && r.owner === user.id) as (AssistantStyle & { kind: 'style' }) | undefined;
+    const row = (await this.rows()).find((r) => r.kind === 'style' && r.owner === user.id) as
+      (AssistantStyle & { kind: 'style' }) | undefined;
     if (!row) return emptyStyle(user.id, this.now());
     const { kind: _k, owner: _o, ...style } = row as AssistantStyle & { kind: 'style'; owner: Id };
     return { ...style, id: user.id };
@@ -92,7 +106,10 @@ export class AssistantService {
   /** The skills the person's agent uses: their own and their teams'. */
   async skills(user: User): Promise<AssistantSkill[]> {
     const teams = assistantTeams(user);
-    return (await this.rows()).filter((r): r is AssistantSkill & { kind: 'skill' } => r.kind === 'skill' && !r.retired && ((r.scope === 'me' && r.owner === user.id) || (r.scope === 'team' && teams.includes(r.owner))));
+    return (await this.rows()).filter(
+      (r): r is AssistantSkill & { kind: 'skill' } =>
+        r.kind === 'skill' && !r.retired && ((r.scope === 'me' && r.owner === user.id) || (r.scope === 'team' && teams.includes(r.owner))),
+    );
   }
 
   /** What the agent shows: the actions it can fill for this person, their skills and their own style. */
@@ -115,7 +132,10 @@ export class AssistantService {
     const out = [];
     for (const a of assistantActionsFor(user)) {
       if (a.id === 'uniform-guard') {
-        const ok = await this.svc.uniformRequests(user).then((r) => !!(r as { canRequest?: boolean }).canRequest).catch(() => false);
+        const ok = await this.svc
+          .uniformRequests(user)
+          .then((r) => !!(r as { canRequest?: boolean }).canRequest)
+          .catch(() => false);
         if (!ok) continue;
       }
       out.push(a);
@@ -134,7 +154,8 @@ export class AssistantService {
       case 'people': {
         const companyId = typeof v.companyId === 'string' ? v.companyId : null;
         if (!companyId) return [];
-        if (name === 'companySites') return (await safe(svc.sites(user, companyId), [])).map(({ site: x }) => ({ id: x.id, name: x.name, code: x.code }));
+        if (name === 'companySites')
+          return (await safe(svc.sites(user, companyId), [])).map(({ site: x }) => ({ id: x.id, name: x.name, code: x.code }));
         return (await safe(svc.people(user, companyId), []))
           .map(({ person: p }) => p)
           .filter((p) => p.status === 'active')
@@ -142,26 +163,45 @@ export class AssistantService {
           .map((p) => ({ id: p.id, name: p.staffNo ? `${p.name} (${p.staffNo})` : p.name, code: p.staffNo ?? undefined }));
       }
       case 'clients':
-        return ((await safe(svc.clientBoard(user), { accounts: [] } as never)) as { accounts: { id: Id; name: string }[] }).accounts.map((a) => ({ id: a.id, name: a.name }));
+        return ((await safe(svc.clientBoard(user), { accounts: [] } as never)) as { accounts: { id: Id; name: string }[] }).accounts.map(
+          (a) => ({ id: a.id, name: a.name }),
+        );
       case 'uniforms':
-        return ((await safe(svc.uniformRequests(user), { uniforms: [] } as never)) as { uniforms: { id: Id; name: string }[] }).uniforms.map((x) => ({ id: x.id, name: x.name }));
+        return (
+          (await safe(svc.uniformRequests(user), { uniforms: [] } as never)) as { uniforms: { id: Id; name: string }[] }
+        ).uniforms.map((x) => ({ id: x.id, name: x.name }));
       case 'fwWorkers':
-        return ((await safe(svc.fwmBoard(user), { workers: [] } as never)) as { workers: { id: Id; name: string; staffNo?: string }[] }).workers.map((w) => ({ id: w.id, name: w.staffNo ? `${w.name} (${w.staffNo})` : w.name, code: w.staffNo }));
+        return (
+          (await safe(svc.fwmBoard(user), { workers: [] } as never)) as { workers: { id: Id; name: string; staffNo?: string }[] }
+        ).workers.map((w) => ({ id: w.id, name: w.staffNo ? `${w.name} (${w.staffNo})` : w.name, code: w.staffNo }));
       case 'vehicles':
-        return ((await safe(svc.fleetBoard(user), { board: [] } as never)) as { board: { id: Id; plate: string; model?: string }[] }).board.map((x) => ({ id: x.id, name: `${x.plate}${x.model ? ` ${x.model}` : ''}`, code: x.plate.replace(/\s+/g, '') }));
+        return (
+          (await safe(svc.fleetBoard(user), { board: [] } as never)) as { board: { id: Id; plate: string; model?: string }[] }
+        ).board.map((x) => ({ id: x.id, name: `${x.plate}${x.model ? ` ${x.model}` : ''}`, code: x.plate.replace(/\s+/g, '') }));
       case 'fuelCards': {
         // The chosen vehicle's live cards of the kind it was paid with; Transport only (the job is theirs).
         const kind = v.paidWith === 'FUEL_CARD' ? 'FUEL' : v.paidWith === 'SUBSIDY_CARD' ? 'SUBSIDY' : null;
         if (!kind || typeof v.vehicleId !== 'string' || !(await this.jobsFor(user)).some((a) => a.id === 'fuel')) return [];
-        const veh = (await this.store.get('vehicles', v.vehicleId)) as { cards?: { id: Id; kind: string; issuer: string; last4: string; endedOn: string | null }[] } | null;
-        return (veh?.cards ?? []).filter((c) => c.kind === kind && c.endedOn == null).map((c) => ({ id: c.id, name: `${c.issuer} ****${c.last4}`, code: c.last4 }));
+        const veh = (await this.store.get('vehicles', v.vehicleId)) as {
+          cards?: { id: Id; kind: string; issuer: string; last4: string; endedOn: string | null }[];
+        } | null;
+        return (veh?.cards ?? [])
+          .filter((c) => c.kind === kind && c.endedOn == null)
+          .map((c) => ({ id: c.id, name: `${c.issuer} ****${c.last4}`, code: c.last4 }));
       }
       case 'units':
-        return ((await safe(svc.amBoard(user), { units: [] } as never)) as { units: { id: Id; code: string; name: string; tenant?: string | null }[] }).units.map((x) => ({ id: x.id, name: `${x.code} ${x.name}${x.tenant ? `, ${x.tenant}` : ''}`, code: x.code }));
+        return (
+          (await safe(svc.amBoard(user), { units: [] } as never)) as {
+            units: { id: Id; code: string; name: string; tenant?: string | null }[];
+          }
+        ).units.map((x) => ({ id: x.id, name: `${x.code} ${x.name}${x.tenant ? `, ${x.tenant}` : ''}`, code: x.code }));
       case 'owners': {
         // ACT names who will fix a finding: someone in a company it covers, or a central owner; never ACT itself.
         const users = (await this.store.list('users', {})) as User[];
-        return users.filter((u) => !u.integration && u.department !== 'audit' && u.role !== 'guard' && u.role !== 'site_device').slice(0, 1000).map((u) => ({ id: u.id, name: u.name }));
+        return users
+          .filter((u) => !u.integration && u.department !== 'audit' && u.role !== 'guard' && u.role !== 'site_device')
+          .slice(0, 1000)
+          .map((u) => ({ id: u.id, name: u.name }));
       }
       default:
         return [];
@@ -175,10 +215,17 @@ export class AssistantService {
     if (!action) return {};
     const out: AssistantLists & { siteName?: string } = {};
     if (actionId === 'site-supplies') {
-      out.sites = ((await this.svc.siteSuppliesAct(user, 'sites', {}).catch(() => [])) as { id: Id; name: string }[]).map((x) => ({ id: x.id, name: x.name }));
+      out.sites = ((await this.svc.siteSuppliesAct(user, 'sites', {}).catch(() => [])) as { id: Id; name: string }[]).map((x) => ({
+        id: x.id,
+        name: x.name,
+      }));
       const siteId = typeof v.siteId === 'string' ? v.siteId : null;
       if (siteId) {
-        const opt = (await this.svc.siteSuppliesAct(user, 'options', { siteId }).catch(() => null)) as { items: { id: Id; name: string; size?: string | null }[]; receivers: { id: Id; name: string }[]; site: { name: string } } | null;
+        const opt = (await this.svc.siteSuppliesAct(user, 'options', { siteId }).catch(() => null)) as {
+          items: { id: Id; name: string; size?: string | null }[];
+          receivers: { id: Id; name: string }[];
+          site: { name: string };
+        } | null;
         out.items = opt?.items.map((i) => ({ id: i.id, name: i.size ? `${i.name} (${i.size})` : i.name, size: i.size ?? null })) ?? [];
         out.receivers = opt?.receivers ?? [];
         out.siteName = opt?.site.name;
@@ -225,7 +272,13 @@ export class AssistantService {
     const first = await this.understand(user, input);
     const actions = await this.jobsFor(user);
     const chosen = typeof input.actionId === 'string' && actions.some((a) => a.id === input.actionId);
-    const ask = assistantAiInput({ text: text(input.text, ASSISTANT_RULE.maxTextChars), today: this.now().slice(0, 10), actions, draft: first.draft, actionChosen: chosen });
+    const ask = assistantAiInput({
+      text: text(input.text, ASSISTANT_RULE.maxTextChars),
+      today: this.now().slice(0, 10),
+      actions,
+      draft: first.draft,
+      actionChosen: chosen,
+    });
     return ask ? { input: ask } : null;
   }
 
@@ -261,8 +314,19 @@ export class AssistantService {
     this.must(user);
     const action = (await this.jobsFor(user)).find((a) => a.id === input.actionId);
     if (!action) throw new AccessDenied('view', '(this job is not one the agent fills for you; open its screen)');
-    const v = (input.values && typeof input.values === 'object' && !Array.isArray(input.values) ? input.values : {}) as Record<string, unknown>;
-    for (const f of action.fields) if (f.required && (v[f.name] === undefined || v[f.name] === '' || v[f.name] === null || (Array.isArray(v[f.name]) && !(v[f.name] as unknown[]).length))) throw new BadRequest(`Fill in ${f.label.en.toLowerCase()} first.`);
+    const v = (input.values && typeof input.values === 'object' && !Array.isArray(input.values) ? input.values : {}) as Record<
+      string,
+      unknown
+    >;
+    for (const f of action.fields)
+      if (
+        f.required &&
+        (v[f.name] === undefined ||
+          v[f.name] === '' ||
+          v[f.name] === null ||
+          (Array.isArray(v[f.name]) && !(v[f.name] as unknown[]).length))
+      )
+        throw new BadRequest(`Fill in ${f.label.en.toLowerCase()} first.`);
     const str = (k: string, max = 2000) => text(v[k], max);
     const opt = (k: string, max = 2000) => str(k, max) || null;
     const num = (k: string) => (v[k] === undefined || v[k] === null || v[k] === '' ? null : Number(v[k]));
@@ -282,23 +346,61 @@ export class AssistantService {
     let ref = '';
     switch (action.id) {
       case 'site-supplies': {
-        const lines = (Array.isArray(v.lines) ? v.lines : []).slice(0, 60).map((l) => ({ stockItemId: text((l as Record<string, unknown>)?.stockItemId, 160), qty: Number((l as Record<string, unknown>)?.qty) }));
-        const made = (await svc.siteSuppliesAct(user, 'request', { siteId: str('siteId', 160), receiverUserId: str('receiverUserId', 160) || undefined, lines, forNewSite: v.forNewSite === true, notes: str('notes'), startedByRole: 'om' })) as { id: Id; ref?: string; status?: string };
+        const lines = (Array.isArray(v.lines) ? v.lines : []).slice(0, 60).map((l) => ({
+          stockItemId: text((l as Record<string, unknown>)?.stockItemId, 160),
+          qty: Number((l as Record<string, unknown>)?.qty),
+        }));
+        const made = (await svc.siteSuppliesAct(user, 'request', {
+          siteId: str('siteId', 160),
+          receiverUserId: str('receiverUserId', 160) || undefined,
+          lines,
+          forNewSite: v.forNewSite === true,
+          notes: str('notes'),
+          startedByRole: 'om',
+        })) as { id: Id; ref?: string; status?: string };
         // An OM's request starts as a draft and is submitted at once; an office request is already on its way.
-        result = made.status === 'baharu' ? await svc.siteSuppliesAct(user, 'submit', { id: made.id, note: 'Sent from the Prima agent after checking.' }) : made;
+        result =
+          made.status === 'baharu'
+            ? await svc.siteSuppliesAct(user, 'submit', { id: made.id, note: 'Sent from the Prima agent after checking.' })
+            : made;
         ref = made.ref ?? made.id;
         break;
       }
       case 'leave': {
         if (!user.personId) throw new BadRequest('Your login is not linked to your staff record yet. Ask HR, or use the Leave screen.');
-        result = await svc.requestLeave(user, { personId: user.personId, kind: str('kind', 20) as never, from: date('from'), to: date('to'), reason: str('reason', 500), illness: opt('illness', 120), clinic: opt('clinic', 120), mcNo: opt('mcNo', 40), proof });
+        result = await svc.requestLeave(user, {
+          personId: user.personId,
+          kind: str('kind', 20) as never,
+          from: date('from'),
+          to: date('to'),
+          reason: str('reason', 500),
+          illness: opt('illness', 120),
+          clinic: opt('clinic', 120),
+          mcNo: opt('mcNo', 40),
+          proof,
+        });
         break;
       }
       case 'leave-for':
-        result = await svc.requestLeave(user, { personId: str('personId', 160), kind: str('kind', 20) as never, from: date('from'), to: date('to'), reason: str('reason', 500), illness: opt('illness', 120), clinic: opt('clinic', 120), mcNo: opt('mcNo', 40), proof });
+        result = await svc.requestLeave(user, {
+          personId: str('personId', 160),
+          kind: str('kind', 20) as never,
+          from: date('from'),
+          to: date('to'),
+          reason: str('reason', 500),
+          illness: opt('illness', 120),
+          clinic: opt('clinic', 120),
+          mcNo: opt('mcNo', 40),
+          proof,
+        });
         break;
       case 'it-help':
-        result = await svc.raiseItTicket(user, { category: str('category', 20) as never, priority: str('priority', 4) as never, title: str('title', 120), detail: str('detail') });
+        result = await svc.raiseItTicket(user, {
+          category: str('category', 20) as never,
+          priority: str('priority', 4) as never,
+          title: str('title', 120),
+          detail: str('detail'),
+        });
         break;
       case 'problem':
         result = await svc.problems.report(user, { what: str('what'), screen: 'Prima agent' });
@@ -307,13 +409,33 @@ export class AssistantService {
         result = await svc.requestTimeSlip(user, { date: date('date'), from: time('from'), to: time('to'), reason: str('reason', 500) });
         break;
       case 'ot-claim':
-        result = await svc.requestOtClaim(user, { date: date('date'), hours: Number(v.hours), kind: (str('kind', 20) || 'normal') as never, reason: str('reason', 500) });
+        result = await svc.requestOtClaim(user, {
+          date: date('date'),
+          hours: Number(v.hours),
+          kind: (str('kind', 20) || 'normal') as never,
+          reason: str('reason', 500),
+        });
         break;
       case 'meeting': {
         const d = date('date');
         const start = time('start');
-        const end = str('end', 5) ? time('end') : `${String(Math.min(23, Number(start.slice(0, 2)) + 1)).padStart(2, '0')}${start.slice(2)}`;
-        result = await svc.scheduleMeeting(user, { companyId: null, kind: 'department', title: str('title', 160), start: myt(d, start), end: myt(d, end), location: str('location', 160), attendees: str('attendees', 600).split(/[,;\n]/).map((x) => x.trim()).filter(Boolean).slice(0, 40), agenda: str('agenda') });
+        const end = str('end', 5)
+          ? time('end')
+          : `${String(Math.min(23, Number(start.slice(0, 2)) + 1)).padStart(2, '0')}${start.slice(2)}`;
+        result = await svc.scheduleMeeting(user, {
+          companyId: null,
+          kind: 'department',
+          title: str('title', 160),
+          start: myt(d, start),
+          end: myt(d, end),
+          location: str('location', 160),
+          attendees: str('attendees', 600)
+            .split(/[,;\n]/)
+            .map((x) => x.trim())
+            .filter(Boolean)
+            .slice(0, 40),
+          agenda: str('agenda'),
+        });
         break;
       }
       case 'help-ask':
@@ -321,51 +443,129 @@ export class AssistantService {
         break;
       case 'my-task': {
         const title = str('title', 160);
-        result = await svc.workTaskAdd(user, { userId: user.id, title, doneMeans: title, dueAt: myt(date('date'), time('time', '17:30')), priority: 'normal' });
+        result = await svc.workTaskAdd(user, {
+          userId: user.id,
+          title,
+          doneMeans: title,
+          dueAt: myt(date('date'), time('time', '17:30')),
+          priority: 'normal',
+        });
         break;
       }
       case 'staff-claim':
-        result = await svc.submitStaffClaim(user, { kind: str('kind', 20) as never, date: date('date'), amount: Number(v.amount), note: str('note', 500) }, proof);
+        result = await svc.submitStaffClaim(
+          user,
+          { kind: str('kind', 20) as never, date: date('date'), amount: Number(v.amount), note: str('note', 500) },
+          proof,
+        );
         break;
       case 'office-request': {
         const period = str('period', 7);
         if (!/^\d{4}-\d{2}$/.test(period)) throw new BadRequest('Give the month.');
-        const saved = (await svc.saveExpense(user, { kind: 'OFFICE', companyId: str('companyId', 120), period, category: str('category', 20) as never, lines: [{ item: str('item', 200), amount: Number(v.amount) }] }, proof)) as { id: Id };
+        const saved = (await svc.saveExpense(
+          user,
+          {
+            kind: 'OFFICE',
+            companyId: str('companyId', 120),
+            period,
+            category: str('category', 20) as never,
+            lines: [{ item: str('item', 200), amount: Number(v.amount) }],
+          },
+          proof,
+        )) as { id: Id };
         // With its bill or receipt attached it goes to the CoS at once; without, it waits as a draft on the Office screen.
         result = proof.length ? await svc.submitExpense(user, saved.id) : saved;
         ref = proof.length ? saved.id : `${saved.id} (draft: attach the bill on the Office screen, then submit)`;
         break;
       }
       case 'client-request':
-        result = await svc.addClientRequest(user, str('accountId', 160), { kind: str('kind', 20) as never, what: str('what', 500), from: str('from', 120), neededBy: opt('neededBy', 10) as IsoDate | null });
+        result = await svc.addClientRequest(user, str('accountId', 160), {
+          kind: str('kind', 20) as never,
+          what: str('what', 500),
+          from: str('from', 120),
+          neededBy: opt('neededBy', 10) as IsoDate | null,
+        });
         break;
       case 'vacancy': {
         const category = str('category', 10) as 'guard' | 'officer' | 'staff';
-        result = await svc.raiseVacancy(user, { companyId: str('companyId', 120), title: str('title', 80), department: str('department', 80) || (category === 'staff' ? 'Office' : 'Operations'), headcount: Number(v.headcount), reason: str('reason', 500), payFrom: num('payFrom'), payTo: num('payTo'), category, state: str('state', 40) });
+        result = await svc.raiseVacancy(user, {
+          companyId: str('companyId', 120),
+          title: str('title', 80),
+          department: str('department', 80) || (category === 'staff' ? 'Office' : 'Operations'),
+          headcount: Number(v.headcount),
+          reason: str('reason', 500),
+          payFrom: num('payFrom'),
+          payTo: num('payTo'),
+          category,
+          state: str('state', 40),
+        });
         break;
       }
       case 'payment-request':
         result = await svc.financeRequests.create(user, str('companyId', 120), {
-          subject: str('subject', 20), sector: opt('sector', 20), title: str('title', 160), purpose: str('purpose', 1000), amount: Number(v.amount), payee: str('payee', 160), dueOn: date('dueOn'), calc: str('calc', 2000),
-          evidence: str('evidence', 2000).split(/[,;\n]/).map((x) => x.trim()).filter((x) => x.length >= 2).slice(0, 10),
+          subject: str('subject', 20),
+          sector: opt('sector', 20),
+          title: str('title', 160),
+          purpose: str('purpose', 1000),
+          amount: Number(v.amount),
+          payee: str('payee', 160),
+          dueOn: date('dueOn'),
+          calc: str('calc', 2000),
+          evidence: str('evidence', 2000)
+            .split(/[,;\n]/)
+            .map((x) => x.trim())
+            .filter((x) => x.length >= 2)
+            .slice(0, 10),
         });
         break;
       case 'police-help': {
         const booked = str('kind', 20) === 'VISIT_BOOKED';
-        result = await svc.askPoliceHelp(user, { companyId: str('companyId', 120), kind: str('kind', 20) as never, reason: str('reason', 30) as never, expectedAt: booked ? myt(date('date'), time('time', '10:00')) : null, policeUnit: str('policeUnit', 120), officer: str('officer', 120), asked: str('asked', 500), contactName: str('contactName', 120), contactPhone: str('contactPhone', 30) });
+        result = await svc.askPoliceHelp(user, {
+          companyId: str('companyId', 120),
+          kind: str('kind', 20) as never,
+          reason: str('reason', 30) as never,
+          expectedAt: booked ? myt(date('date'), time('time', '10:00')) : null,
+          policeUnit: str('policeUnit', 120),
+          officer: str('officer', 120),
+          asked: str('asked', 500),
+          contactName: str('contactName', 120),
+          contactPhone: str('contactPhone', 30),
+        });
         break;
       }
       case 'case-report':
-        result = await svc.raiseCase(user, { companyId: str('companyId', 120), siteId: opt('siteId', 160), type: str('type', 20) as never, severity: str('severity', 2) as never, title: str('title', 160), description: str('description'), proof });
+        result = await svc.raiseCase(user, {
+          companyId: str('companyId', 120),
+          siteId: opt('siteId', 160),
+          type: str('type', 20) as never,
+          severity: str('severity', 2) as never,
+          title: str('title', 160),
+          description: str('description'),
+          proof,
+        });
         break;
       case 'uniform-guard':
-        result = await svc.requestUniform(user, { staffNo: str('staffNo', 40), stockItemId: str('stockItemId', 160), qty: Number(v.qty), reason: str('reason', 300) });
+        result = await svc.requestUniform(user, {
+          staffNo: str('staffNo', 40),
+          stockItemId: str('stockItemId', 160),
+          qty: Number(v.qty),
+          reason: str('reason', 300),
+        });
         break;
       case 'purchase-request':
-        result = await svc.raisePurRequest(user, str('companyId', 120), { title: str('title', 120), category: str('category', 20) as never, lines: [{ item: str('item', 120), stockItemId: null, qty: Number(v.qty), unitPrice: Number(v.unitPrice) }] });
+        result = await svc.raisePurRequest(user, str('companyId', 120), {
+          title: str('title', 120),
+          category: str('category', 20) as never,
+          lines: [{ item: str('item', 120), stockItemId: null, qty: Number(v.qty), unitPrice: Number(v.unitPrice) }],
+        });
         break;
       case 'fwm-task':
-        result = await svc.createFwmTask(user, str('personId', 160), { kind: str('kind', 20) as never, what: str('what', 300), place: str('place', 160), dueOn: date('dueOn') });
+        result = await svc.createFwmTask(user, str('personId', 160), {
+          kind: str('kind', 20) as never,
+          what: str('what', 300),
+          place: str('place', 160),
+          dueOn: date('dueOn'),
+        });
         break;
       case 'vehicle-request': {
         const d = date('date');
@@ -373,22 +573,74 @@ export class AssistantService {
         break;
       }
       case 'fuel':
-        result = await svc.recordFuel(user, str('vehicleId', 160), { at: myt(date('date'), time('time')), paidWith: str('paidWith', 20) as never, fuel: str('fuel', 10) as never, litres: Number(v.litres), amountRm: Number(v.amountRm), odometerKm: Number(v.odometerKm), station: str('station', 120), driver: str('driver', 120), ...(v.cardId ? { cardId: str('cardId', 160) } : {}) }, proof);
+        result = await svc.recordFuel(
+          user,
+          str('vehicleId', 160),
+          {
+            at: myt(date('date'), time('time')),
+            paidWith: str('paidWith', 20) as never,
+            fuel: str('fuel', 10) as never,
+            litres: Number(v.litres),
+            amountRm: Number(v.amountRm),
+            odometerKm: Number(v.odometerKm),
+            station: str('station', 120),
+            driver: str('driver', 120),
+            ...(v.cardId ? { cardId: str('cardId', 160) } : {}),
+          },
+          proof,
+        );
         break;
       case 'rent-payment':
-        result = await svc.amRecordPayment(user, str('unitId', 160), { amount: Number(v.amount), method: str('method', 10) as never, on: date('on'), receiptNo: str('receiptNo', 60), ref: str('ref', 60) });
+        result = await svc.amRecordPayment(user, str('unitId', 160), {
+          amount: Number(v.amount),
+          method: str('method', 10) as never,
+          on: date('on'),
+          receiptNo: str('receiptNo', 60),
+          ref: str('ref', 60),
+        });
         break;
       case 'act-finding':
-        result = await svc.raiseActFinding(user, { companyId: opt('companyId', 120), area: str('area', 40), source: 'manual', title: str('title', 160), detail: str('detail', 1000), severity: str('severity', 10) as never, evidence: str('evidence', 500), ownerUserId: str('ownerUserId', 160) });
+        result = await svc.raiseActFinding(user, {
+          companyId: opt('companyId', 120),
+          area: str('area', 40),
+          source: 'manual',
+          title: str('title', 160),
+          detail: str('detail', 1000),
+          severity: str('severity', 10) as never,
+          evidence: str('evidence', 500),
+          ownerUserId: str('ownerUserId', 160),
+        });
         break;
       case 'it-purchase':
-        result = await svc.raiseItPurchase(user, { ownerId: '', reason: str('reason', 300), items: [{ kind: str('kind', 10) as never, description: str('description', 80), qty: Number(v.qty), unitPrice: Number(v.unitPrice) }] });
+        result = await svc.raiseItPurchase(user, {
+          ownerId: '',
+          reason: str('reason', 300),
+          items: [
+            { kind: str('kind', 10) as never, description: str('description', 80), qty: Number(v.qty), unitPrice: Number(v.unitPrice) },
+          ],
+        });
         break;
       case 'pdpa-request':
-        result = await svc.addPdpaRequest(user, { companyId: str('companyId', 120), kind: str('kind', 20) as never, subjectName: str('subjectName', 100), subjectKind: str('subjectKind', 10) as never, detail: str('detail', 500), receivedOn: date('receivedOn') });
+        result = await svc.addPdpaRequest(user, {
+          companyId: str('companyId', 120),
+          kind: str('kind', 20) as never,
+          subjectName: str('subjectName', 100),
+          subjectKind: str('subjectKind', 10) as never,
+          detail: str('detail', 500),
+          receivedOn: date('receivedOn'),
+        });
         break;
       case 'legal-matter':
-        result = await svc.addLegalMatter(user, str('companyId', 120), { title: str('title', 160), kind: str('kind', 20) as never, counterparty: str('counterparty', 160), side: str('side', 12) as never, exposure: num('exposure'), lawyer: str('lawyer', 160), nextOn: opt('nextOn', 10) as IsoDate | null, nextWhat: str('nextWhat', 300) });
+        result = await svc.addLegalMatter(user, str('companyId', 120), {
+          title: str('title', 160),
+          kind: str('kind', 20) as never,
+          counterparty: str('counterparty', 160),
+          side: str('side', 12) as never,
+          exposure: num('exposure'),
+          lawyer: str('lawyer', 160),
+          nextOn: opt('nextOn', 10) as IsoDate | null,
+          nextWhat: str('nextWhat', 300),
+        });
         break;
       default:
         throw new BadRequest('Open this job on its own screen.');
@@ -398,7 +650,15 @@ export class AssistantService {
       const inner = (r.fill ?? null) as { id?: unknown } | null;
       ref = String(r.ref ?? r.id ?? inner?.id ?? '');
     }
-    await this.store.audit({ at: this.now(), actor: user.name, companyId: typeof v.companyId === 'string' ? v.companyId : null, action: 'assistant.sent', entity: 'assistant', entityId: action.id, summary: `${user.name} sent "${action.label.en}" filled by the Prima agent and checked by them${ref ? ` (${ref})` : ''}.` });
+    await this.store.audit({
+      at: this.now(),
+      actor: user.name,
+      companyId: typeof v.companyId === 'string' ? v.companyId : null,
+      action: 'assistant.sent',
+      entity: 'assistant',
+      entityId: action.id,
+      summary: `${user.name} sent "${action.label.en}" filled by the Prima agent and checked by them${ref ? ` (${ref})` : ''}.`,
+    });
     // The agent remembers the person's usual choices and words; a database without the module simply does not learn.
     let learned = false;
     if (await this.installed()) {
@@ -412,7 +672,7 @@ export class AssistantService {
   // ---------- memory ----------
 
   private async ready() {
-    if (!(await this.installed())) throw new BadRequest('The agent\'s skill library is not switched on yet. Ask IT (module assistant-v1).');
+    if (!(await this.installed())) throw new BadRequest("The agent's skill library is not switched on yet. Ask IT (module assistant-v1).");
   }
 
   /** After the person sent a form: their usual values and their own words for things are kept. */
@@ -423,7 +683,14 @@ export class AssistantService {
     if (!actionId || !input.sent || typeof input.sent !== 'object') throw new BadRequest('Nothing to learn from.');
     const draft = (input.draft && typeof input.draft === 'object' ? input.draft : { values: {} }) as AssistantDraft;
     const labels = (input.labels && typeof input.labels === 'object' ? input.labels : {}) as Record<string, string>;
-    const next = assistantLearn(await this.style(user), { actionId, text: text(input.text, ASSISTANT_RULE.maxTextChars), sent: input.sent as Record<string, unknown>, draft: { ...draft, values: draft.values ?? {} }, labels, at: this.now() });
+    const next = assistantLearn(await this.style(user), {
+      actionId,
+      text: text(input.text, ASSISTANT_RULE.maxTextChars),
+      sent: input.sent as Record<string, unknown>,
+      draft: { ...draft, values: draft.values ?? {} },
+      labels,
+      at: this.now(),
+    });
     return this.putStyle(user, next);
   }
 
@@ -434,8 +701,7 @@ export class AssistantService {
     if (had) {
       const { id: _id, ...patch } = row as unknown as Record<string, unknown>;
       await this.store.update('assistantMemory', id, patch as never);
-    }
-    else await this.store.insert('assistantMemory', row as never);
+    } else await this.store.insert('assistantMemory', row as never);
     return { ...style, id: user.id };
   }
 
@@ -461,28 +727,62 @@ export class AssistantService {
   }
 
   /** Saves a skill: the person's own, or for their team when they head it. */
-  async saveSkill(user: User, input: { scope?: unknown; owner?: unknown; name?: unknown; words?: unknown; actionId?: unknown; values?: unknown; note?: unknown }) {
+  async saveSkill(
+    user: User,
+    input: { scope?: unknown; owner?: unknown; name?: unknown; words?: unknown; actionId?: unknown; values?: unknown; note?: unknown },
+  ) {
     this.must(user);
     await this.ready();
     const scope = input.scope === 'team' ? 'team' : 'me';
     const owner = scope === 'me' ? user.id : text(input.owner, 80);
-    if (scope === 'team' && !assistantMayPublish(user, owner)) throw new AccessDenied('view', '(a team skill is saved by the head or manager of that team)');
+    if (scope === 'team' && !assistantMayPublish(user, owner))
+      throw new AccessDenied('view', '(a team skill is saved by the head or manager of that team)');
     const name = text(input.name, 80);
     if (name.length < 3) throw new BadRequest('Give the skill a short name.');
-    const actionId = typeof input.actionId === 'string' && assistantActionsFor(user).some((a) => a.id === input.actionId) ? input.actionId : null;
+    const actionId =
+      typeof input.actionId === 'string' && assistantActionsFor(user).some((a) => a.id === input.actionId) ? input.actionId : null;
     if (!actionId) throw new BadRequest('Choose the job this skill fills.');
-    const words = (Array.isArray(input.words) ? input.words : [name]).map((w) => text(w, 60).toLowerCase()).filter((w) => w.length >= 3).slice(0, 10);
+    const words = (Array.isArray(input.words) ? input.words : [name])
+      .map((w) => text(w, 60).toLowerCase())
+      .filter((w) => w.length >= 3)
+      .slice(0, 10);
     if (!words.length) throw new BadRequest('Give at least one word that calls this skill up.');
     const action = ASSISTANT_ACTIONS.find((a) => a.id === actionId)!;
     const given = input.values && typeof input.values === 'object' ? (input.values as Record<string, unknown>) : {};
     // A skill keeps choices and usual values, never dates, times, quantities or the items of one request.
-    const values = Object.fromEntries(action.fields.filter((f) => !['date', 'time', 'number', 'items'].includes(f.type) && given[f.name] !== undefined && given[f.name] !== '').map((f) => [f.name, given[f.name]]));
+    const values = Object.fromEntries(
+      action.fields
+        .filter((f) => !['date', 'time', 'number', 'items'].includes(f.type) && given[f.name] !== undefined && given[f.name] !== '')
+        .map((f) => [f.name, given[f.name]]),
+    );
     const mine = (await this.rows()).filter((r) => r.kind === 'skill' && r.owner === owner && !(r as AssistantSkill).retired);
     if (mine.length >= ASSISTANT_RULE.maxSkillsPerOwner) throw new BadRequest('This library is full. Retire a skill no longer used first.');
     const at = this.now();
-    const row: AssistantSkill & { kind: 'skill' } = { kind: 'skill', id: `skl-${Date.parse(at).toString(36)}-${Math.random().toString(36).slice(2, 8)}`, scope, owner, name, words, actionId, values, note: text(input.note, 600), by: user.name, byId: user.id, at, retired: null };
+    const row: AssistantSkill & { kind: 'skill' } = {
+      kind: 'skill',
+      id: `skl-${Date.parse(at).toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      scope,
+      owner,
+      name,
+      words,
+      actionId,
+      values,
+      note: text(input.note, 600),
+      by: user.name,
+      byId: user.id,
+      at,
+      retired: null,
+    };
     await this.store.insert('assistantMemory', row as never);
-    await this.store.audit({ at, actor: user.name, companyId: owner.startsWith('company:') ? owner.slice(8) : null, action: 'assistant.skill', entity: 'assistant_skill', entityId: row.id, summary: `${scope === 'team' ? `Team skill for ${owner}` : 'Own skill'} "${name}" for ${actionId}.` });
+    await this.store.audit({
+      at,
+      actor: user.name,
+      companyId: owner.startsWith('company:') ? owner.slice(8) : null,
+      action: 'assistant.skill',
+      entity: 'assistant_skill',
+      entityId: row.id,
+      summary: `${scope === 'team' ? `Team skill for ${owner}` : 'Own skill'} "${name}" for ${actionId}.`,
+    });
     return row;
   }
 
@@ -499,7 +799,15 @@ export class AssistantService {
     if (reason.length < 5) throw new BadRequest('Say why this skill is no longer used.');
     const at = this.now();
     await this.store.update('assistantMemory', id, { retired: { by: user.name, at, reason } } as never);
-    await this.store.audit({ at, actor: user.name, companyId: row.owner.startsWith('company:') ? row.owner.slice(8) : null, action: 'assistant.skill_retired', entity: 'assistant_skill', entityId: id, summary: `Skill "${row.name}" retired: ${reason}` });
+    await this.store.audit({
+      at,
+      actor: user.name,
+      companyId: row.owner.startsWith('company:') ? row.owner.slice(8) : null,
+      action: 'assistant.skill_retired',
+      entity: 'assistant_skill',
+      entityId: id,
+      summary: `Skill "${row.name}" retired: ${reason}`,
+    });
     return { ok: true };
   }
 }

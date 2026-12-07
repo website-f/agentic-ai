@@ -36,7 +36,9 @@ function GuideCard({ kind, ctx }: { kind: ActGuideKind | null; ctx: ActGuideCtx 
   const L = (bm: string, en: string) => (lang === 'en' ? en : lang === 'ms' ? bm : `${bm} / ${en}`);
   return (
     <details className="gv-details small" data-testid={`act-guide-${kind}`}>
-      <summary>{L('Panduan', 'Guide')}: {g.title}</summary>
+      <summary>
+        {L('Panduan', 'Guide')}: {g.title}
+      </summary>
       <div className="gv-details-body">
         <div>{L('Masukkan', 'Enter')}:</div>
         <ul>
@@ -50,8 +52,12 @@ function GuideCard({ kind, ctx }: { kind: ActGuideKind | null; ctx: ActGuideCtx 
             <li key={x}>{x}</li>
           ))}
         </ul>
-        <div>{L('Di mana', 'Where')}: {g.where}</div>
-        <div>{L('Tanya', 'Ask')}: {g.ask}</div>
+        <div>
+          {L('Di mana', 'Where')}: {g.where}
+        </div>
+        <div>
+          {L('Tanya', 'Ask')}: {g.ask}
+        </div>
       </div>
     </details>
   );
@@ -208,8 +214,8 @@ export function ActView() {
         }
       >
         <p className="notice" data-tone="info">
-          Test data. Due dates, escalation steps and audit frequency confirmed by the CEO. Both teams cover every workflow. Follow-up timing is a
-          proposal.
+          Test data. Due dates, escalation steps and audit frequency confirmed by the CEO. Both teams cover every workflow. Follow-up timing
+          is a proposal.
         </p>
       </PageHead>
       <Stats>
@@ -221,8 +227,20 @@ export function ActView() {
           icon={<FlagIcon size={16} />}
           onClick={() => setTab('findings')}
         />
-        <Stat label="Overdue" value={k.overdue} tone={k.overdue ? 'crit' : 'ok'} icon={<ClockCountdownIcon size={16} />} onClick={() => setTab('findings')} />
-        <Stat label="Fixes to check" value={k.toVerify} tone={k.toVerify ? 'warn' : 'ok'} icon={<SealCheckIcon size={16} />} onClick={() => setTab('findings')} />
+        <Stat
+          label="Overdue"
+          value={k.overdue}
+          tone={k.overdue ? 'crit' : 'ok'}
+          icon={<ClockCountdownIcon size={16} />}
+          onClick={() => setTab('findings')}
+        />
+        <Stat
+          label="Fixes to check"
+          value={k.toVerify}
+          tone={k.toVerify ? 'warn' : 'ok'}
+          icon={<SealCheckIcon size={16} />}
+          onClick={() => setTab('findings')}
+        />
         {watch && (
           <Stat
             label="Workflows due or never audited"
@@ -251,7 +269,9 @@ export function ActView() {
             onClick={() => setTab('work')}
           />
         )}
-        {data.canAssign && <Stat label="Findings to give a team" value={k.toAssign} tone={k.toAssign ? 'warn' : 'ok'} icon={<UsersThreeIcon size={16} />} />}
+        {data.canAssign && (
+          <Stat label="Findings to give a team" value={k.toAssign} tone={k.toAssign ? 'warn' : 'ok'} icon={<UsersThreeIcon size={16} />} />
+        )}
         {watch && (
           <Stat
             label="Monthly reports not in"
@@ -261,7 +281,9 @@ export function ActView() {
             onClick={() => setTab('reports')}
           />
         )}
-        {act && <Stat label="Follow-ups due" value={k.followUpsDue} tone={k.followUpsDue ? 'warn' : 'ok'} icon={<PhoneCallIcon size={16} />} />}
+        {act && (
+          <Stat label="Follow-ups due" value={k.followUpsDue} tone={k.followUpsDue ? 'warn' : 'ok'} icon={<PhoneCallIcon size={16} />} />
+        )}
         {act && data.job && (
           <Stat
             label="Patterns not yet checked"
@@ -308,12 +330,20 @@ export function ActView() {
       {current === 'summary' && <MonthSummary />}
       {data.structure && <Structure data={data} />}
       {drawer === 'finding' && (
-        <Drawer title="Raise a finding" sub="ACT gives it to a team, the owner fixes it, and ACT checks the fix." onClose={() => setDrawer('')}>
+        <Drawer
+          title="Raise a finding"
+          sub="ACT gives it to a team, the owner fixes it, and ACT checks the fix."
+          onClose={() => setDrawer('')}
+        >
           <NewFinding data={data} prefill={null} onDone={() => setDrawer('')} />
         </Drawer>
       )}
       {drawer === 'audit' && (
-        <Drawer title="Record an audit done" sub="A workflow audit already carried out, with what was checked." onClose={() => setDrawer('')}>
+        <Drawer
+          title="Record an audit done"
+          sub="A workflow audit already carried out, with what was checked."
+          onClose={() => setDrawer('')}
+        >
           <AuditForm data={data} onDone={() => setDrawer('')} />
         </Drawer>
       )}
@@ -348,7 +378,13 @@ function MonthSummary() {
       actions={
         <label className="field" style={{ margin: 0 }}>
           <span className="label">Month</span>
-          <input className="input" type="month" value={month || data.month} max={data.madeOn.slice(0, 7)} onChange={(e) => setMonth(e.target.value)} />
+          <input
+            className="input"
+            type="month"
+            value={month || data.month}
+            max={data.madeOn.slice(0, 7)}
+            onChange={(e) => setMonth(e.target.value)}
+          />
         </label>
       }
     >
@@ -378,7 +414,12 @@ function MonthSummary() {
         {line('Overdue now', f.overdueNow)}
       </div>
       <p className="small muted">
-        Opened from: {f.bySource.filter((x) => x.opened).map((x) => `${SOURCE_SHORT[x.source]} ${x.opened}`).join(', ') || 'none'}.
+        Opened from:{' '}
+        {f.bySource
+          .filter((x) => x.opened)
+          .map((x) => `${SOURCE_SHORT[x.source]} ${x.opened}`)
+          .join(', ') || 'none'}
+        .
       </p>
       <h4>Escalated now</h4>
       <div className="list">
@@ -428,7 +469,11 @@ function Structure({ data }: { data: ActBoard }) {
           <div key={t.id} className="gv-team-card">
             <h3>{t.name}</h3>
             {t.auditor ? <Person name={t.auditor.name} sub="Auditor" /> : <span className="muted small">Auditor: not assigned</span>}
-            {t.enforcement ? <Person name={t.enforcement.name} sub="Enforcement" /> : <span className="muted small">Enforcement: not assigned</span>}
+            {t.enforcement ? (
+              <Person name={t.enforcement.name} sub="Enforcement" />
+            ) : (
+              <span className="muted small">Enforcement: not assigned</span>
+            )}
             <p>Covers every workflow; keeps each finding it raises until it closes.</p>
           </div>
         ))}
@@ -463,7 +508,10 @@ function Monitor({ data, onRaise }: { data: ActBoard; onRaise: (p: Prefill) => v
                       Open
                     </a>
                     {data.canRaise && !s.coveredBy.length && (
-                      <button className="btn btn-sm" onClick={() => onRaise({ area: s.area, source: 'monitor', title: s.label, evidence: '', signalKey: s.key })}>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => onRaise({ area: s.area, source: 'monitor', title: s.label, evidence: '', signalKey: s.key })}
+                      >
                         Raise a finding
                       </button>
                     )}
@@ -483,7 +531,9 @@ function Findings({ data, prefill, clearPrefill }: { data: ActBoard; prefill: Pr
   const [all, setAll] = useState(false);
   const [form, setForm] = useState(false);
   const [teamOnly, setTeamOnly] = useState(!!data.myTeam);
-  const rows = data.findings.filter((r) => (all || r.finding.status !== 'closed') && (!teamOnly || !data.myTeam || !r.team || r.team === data.myTeam));
+  const rows = data.findings.filter(
+    (r) => (all || r.finding.status !== 'closed') && (!teamOnly || !data.myTeam || !r.team || r.team === data.myTeam),
+  );
   const showForm = data.canRaise && (form || !!prefill);
   return (
     <Card
@@ -516,8 +566,8 @@ function Findings({ data, prefill, clearPrefill }: { data: ActBoard; prefill: Pr
       }
     >
       <Help>
-        Fix within {data.rule.dueDays.high} days for high, {data.rule.dueDays.medium} for medium and {data.rule.dueDays.low} for low. The Auditor checks every
-        fix; a high finding is closed only by the ACT Director. Enforcement follows up owners who are late.
+        Fix within {data.rule.dueDays.high} days for high, {data.rule.dueDays.medium} for medium and {data.rule.dueDays.low} for low. The
+        Auditor checks every fix; a high finding is closed only by the ACT Director. Enforcement follows up owners who are late.
       </Help>
       <div className="gv-card-intro">
         {showForm && (
@@ -550,13 +600,28 @@ function Findings({ data, prefill, clearPrefill }: { data: ActBoard; prefill: Pr
   );
 }
 
-const findingLabel = (r: FindingRow) => (r.finding.status === 'closed' ? 'Closed' : r.overdueDays ? `${r.overdueDays} days overdue` : STATUS[r.finding.status]);
+const findingLabel = (r: FindingRow) =>
+  r.finding.status === 'closed' ? 'Closed' : r.overdueDays ? `${r.overdueDays} days overdue` : STATUS[r.finding.status];
 const FINDING_COLUMNS: DtColumn<FindingRow>[] = [
-  { id: 'ref', label: 'Reference', value: (r) => r.finding.ref, render: (r) => <span className="mono">{r.finding.ref}</span>, phone: 'sub', width: '7rem' },
+  {
+    id: 'ref',
+    label: 'Reference',
+    value: (r) => r.finding.ref,
+    render: (r) => <span className="mono">{r.finding.ref}</span>,
+    phone: 'sub',
+    width: '7rem',
+  },
   { id: 'title', label: 'Finding', value: (r) => r.finding.title, render: (r) => <strong>{r.finding.title}</strong>, phone: 'title' },
   { id: 'company', label: 'Company', value: (r) => r.companyName, hideBelow: 1200 },
   { id: 'area', label: 'Area', value: (r) => r.areaName, hideBelow: 1000 },
-  { id: 'severity', label: 'Severity', value: (r) => ({ high: 3, medium: 2, low: 1 })[r.finding.severity], sort: 'number', search: false, render: (r) => <Chip tone={SEVERITY_TONE[r.finding.severity]}>{SEVERITY[r.finding.severity]}</Chip> },
+  {
+    id: 'severity',
+    label: 'Severity',
+    value: (r) => ({ high: 3, medium: 2, low: 1 })[r.finding.severity],
+    sort: 'number',
+    search: false,
+    render: (r) => <Chip tone={SEVERITY_TONE[r.finding.severity]}>{SEVERITY[r.finding.severity]}</Chip>,
+  },
   { id: 'owner', label: 'Owner', value: (r) => r.finding.ownerName, hideBelow: 1100 },
   { id: 'due', label: 'Due', value: (r) => r.finding.dueOn, sort: 'date' },
   {
@@ -573,18 +638,50 @@ const FINDING_COLUMNS: DtColumn<FindingRow>[] = [
   },
 ];
 const FINDING_FILTERS: DtFilter<FindingRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => (r.overdueDays && r.finding.status !== 'closed' ? [r.finding.status, 'overdue'] : r.finding.status), options: [...Object.entries(STATUS).map(([value, label]) => ({ value, label })), { value: 'overdue', label: 'Overdue' }] },
-  { id: 'severity', label: 'Severity', value: (r) => r.finding.severity, options: Object.entries(SEVERITY).map(([value, label]) => ({ value, label })) },
-  { id: 'team', label: 'Team', value: (r) => (r.team ? String(r.team) : 'none'), optionLabel: (v) => (v === 'none' ? 'No team yet' : `Team ${v}`) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => (r.overdueDays && r.finding.status !== 'closed' ? [r.finding.status, 'overdue'] : r.finding.status),
+    options: [...Object.entries(STATUS).map(([value, label]) => ({ value, label })), { value: 'overdue', label: 'Overdue' }],
+  },
+  {
+    id: 'severity',
+    label: 'Severity',
+    value: (r) => r.finding.severity,
+    options: Object.entries(SEVERITY).map(([value, label]) => ({ value, label })),
+  },
+  {
+    id: 'team',
+    label: 'Team',
+    value: (r) => (r.team ? String(r.team) : 'none'),
+    optionLabel: (v) => (v === 'none' ? 'No team yet' : `Team ${v}`),
+  },
   { id: 'area', label: 'Area', value: (r) => r.areaName },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
-  { id: 'source', label: 'Source', value: (r) => r.finding.source, options: Object.entries(SOURCE).map(([value, label]) => ({ value, label })) },
+  {
+    id: 'source',
+    label: 'Source',
+    value: (r) => r.finding.source,
+    options: Object.entries(SOURCE).map(([value, label]) => ({ value, label })),
+  },
 ];
 
 function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
   const act = useAction();
   const f = r.finding;
-  const [g, setG] = useState({ rootCause: '', solution: '', targetOn: '', containment: '', similarWhere: '', effectiveWhen: '', proof: '', note: '', method: 'call', followNote: '', nextOn: '' });
+  const [g, setG] = useState({
+    rootCause: '',
+    solution: '',
+    targetOn: '',
+    containment: '',
+    similarWhere: '',
+    effectiveWhen: '',
+    proof: '',
+    note: '',
+    method: 'call',
+    followNote: '',
+    nextOn: '',
+  });
   const follows = f.followUps ?? [];
   // Auditors and Enforcement act only on their own team's findings; the Director on any (server enforces the same).
   const onTeam = data.job === 'director' || data.job === 'manager' || (!!r.team && r.team === data.myTeam);
@@ -617,7 +714,11 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
   const st = (i: number): StepState => (at > i ? 'done' : at === i ? (r.overdueDays ? 'stopped' : 'now') : 'todo');
   const lastFollow = follows[follows.length - 1];
   return (
-    <div className="gv-item" data-tone={r.overdueDays ? 'crit' : f.severity === 'high' && f.status !== 'closed' ? 'warn' : undefined} data-mine={r.mine && live ? 'true' : undefined}>
+    <div
+      className="gv-item"
+      data-tone={r.overdueDays ? 'crit' : f.severity === 'high' && f.status !== 'closed' ? 'warn' : undefined}
+      data-mine={r.mine && live ? 'true' : undefined}
+    >
       <div className="gv-item-head">
         <div className="gv-item-main">
           <div className="gv-item-title">
@@ -625,7 +726,8 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
           </div>
           <div className="gv-item-meta">
             {r.companyName} · {r.areaName}
-            {r.team ? ` · Team ${r.team}` : ''} · {SEVERITY[f.severity]} · {SOURCE[f.source]} · raised by {f.raisedBy} {dateLabel(f.raisedAt.slice(0, 10))}
+            {r.team ? ` · Team ${r.team}` : ''} · {SEVERITY[f.severity]} · {SOURCE[f.source]} · raised by {f.raisedBy}{' '}
+            {dateLabel(f.raisedAt.slice(0, 10))}
           </div>
         </div>
         <div className="gv-item-state">
@@ -635,7 +737,11 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
         </div>
       </div>
       <div className="gv-inline">
-        <Person name={f.ownerName} sub={`Owner · due ${dateLabel(f.dueOn)}${r.escalatedTo ? ` · shown to the ${r.escalatedTo}` : ''}`} size={32} />
+        <Person
+          name={f.ownerName}
+          sub={`Owner · due ${dateLabel(f.dueOn)}${r.escalatedTo ? ` · shown to the ${r.escalatedTo}` : ''}`}
+          size={32}
+        />
       </div>
       <Steps
         steps={[
@@ -697,8 +803,8 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
         {lastFollow && (
           <div>
             <span className="gv-k">Follow-up</span>
-            {follows.length} follow-up{follows.length > 1 ? 's' : ''}; last {METHOD[lastFollow.method].toLowerCase()} by {lastFollow.by} {dateTimeLabel(lastFollow.at)}:{' '}
-            {lastFollow.note}
+            {follows.length} follow-up{follows.length > 1 ? 's' : ''}; last {METHOD[lastFollow.method].toLowerCase()} by {lastFollow.by}{' '}
+            {dateTimeLabel(lastFollow.at)}: {lastFollow.note}
             {lastFollow.nextOn ? ` · next ${dateLabel(lastFollow.nextOn)}` : ''}
           </div>
         )}
@@ -712,11 +818,23 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
               <div className="gv-form">
                 <label className="field gv-span">
                   <span className="label">Why it happened</span>
-                  <input className="input" aria-label="Cause" placeholder="Why it happened" value={g.rootCause} onChange={(e) => setG({ ...g, rootCause: e.target.value })} />
+                  <input
+                    className="input"
+                    aria-label="Cause"
+                    placeholder="Why it happened"
+                    value={g.rootCause}
+                    onChange={(e) => setG({ ...g, rootCause: e.target.value })}
+                  />
                 </label>
                 <label className="field gv-span">
                   <span className="label">What you will change</span>
-                  <input className="input" aria-label="Fix" placeholder="What you will change" value={g.solution} onChange={(e) => setG({ ...g, solution: e.target.value })} />
+                  <input
+                    className="input"
+                    aria-label="Fix"
+                    placeholder="What you will change"
+                    value={g.solution}
+                    onChange={(e) => setG({ ...g, solution: e.target.value })}
+                  />
                 </label>
                 <label className="field gv-span">
                   <span className="label">Meanwhile{full ? '' : ' (optional)'}</span>
@@ -780,13 +898,15 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
             <>
               <div className="gv-box-title">Mark it fixed</div>
               <div className="gv-inline">
-                <Named label="Proof"><input
-                  className="input"
-                  aria-label="Proof"
-                  placeholder="Proof it is fixed (records, photos, new procedure)"
-                  value={g.proof}
-                  onChange={(e) => setG({ ...g, proof: e.target.value })}
-                /></Named>
+                <Named label="Proof">
+                  <input
+                    className="input"
+                    aria-label="Proof"
+                    placeholder="Proof it is fixed (records, photos, new procedure)"
+                    value={g.proof}
+                    onChange={(e) => setG({ ...g, proof: e.target.value })}
+                  />
+                </Named>
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy}
@@ -822,7 +942,12 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
           <div className="gv-form">
             <label className="field">
               <span className="label">How you followed up</span>
-              <Select className="select" aria-label="How you followed up" value={g.method} onChange={(e) => setG({ ...g, method: e.target.value })}>
+              <Select
+                className="select"
+                aria-label="How you followed up"
+                value={g.method}
+                onChange={(e) => setG({ ...g, method: e.target.value })}
+              >
                 {Object.entries(METHOD).map(([k, v]) => (
                   <option key={k} value={k}>
                     {v}
@@ -865,7 +990,9 @@ function FindingLine({ r, data }: { r: FindingRow; data: ActBoard }) {
         <div className="gv-box">
           <div className="gv-box-title">Check the fix</div>
           {highForDirector && <span className="small">High finding: you can send it back, but only the ACT Director closes it.</span>}
-          <Named label="What you checked"><input className="input" aria-label="What you checked" value={g.note} onChange={(e) => setG({ ...g, note: e.target.value })} /></Named>
+          <Named label="What you checked">
+            <input className="input" aria-label="What you checked" value={g.note} onChange={(e) => setG({ ...g, note: e.target.value })} />
+          </Named>
           <div className="gv-btns">
             {!highForDirector && (
               <button
@@ -908,7 +1035,9 @@ function NewFinding({ data, prefill, onDone }: { data: ActBoard; prefill: Prefil
   return (
     <div className="gv-box" aria-label="Raise a finding">
       <div className="gv-box-title">Raise a finding</div>
-      {f.signalKey && <p className="small muted">From the compliance monitor: the workflow, today's count and date are added by the system.</p>}
+      {f.signalKey && (
+        <p className="small muted">From the compliance monitor: the workflow, today's count and date are added by the system.</p>
+      )}
       <div className="gv-form">
         <label className="field">
           <span className="label">Company</span>
@@ -932,7 +1061,13 @@ function NewFinding({ data, prefill, onDone }: { data: ActBoard; prefill: Prefil
         </label>
         <label className="field">
           <span className="label">Workflow</span>
-          <Select className="select" aria-label="Workflow" value={f.area} disabled={!!f.signalKey} onChange={(e) => setF({ ...f, area: e.target.value })}>
+          <Select
+            className="select"
+            aria-label="Workflow"
+            value={f.area}
+            disabled={!!f.signalKey}
+            onChange={(e) => setF({ ...f, area: e.target.value })}
+          >
             {data.rule.areas.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -942,7 +1077,13 @@ function NewFinding({ data, prefill, onDone }: { data: ActBoard; prefill: Prefil
         </label>
         <label className="field gv-span">
           <span className="label">What is wrong</span>
-          <input className="input" aria-label="What is wrong" placeholder="What is wrong" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <input
+            className="input"
+            aria-label="What is wrong"
+            placeholder="What is wrong"
+            value={f.title}
+            onChange={(e) => setF({ ...f, title: e.target.value })}
+          />
         </label>
         <label className="field gv-span">
           <span className="label">Evidence</span>
@@ -956,7 +1097,13 @@ function NewFinding({ data, prefill, onDone }: { data: ActBoard; prefill: Prefil
         </label>
         <label className="field gv-span">
           <span className="label">Detail</span>
-          <input className="input" aria-label="Detail" placeholder="More detail (optional)" value={f.detail} onChange={(e) => setF({ ...f, detail: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Detail"
+            placeholder="More detail (optional)"
+            value={f.detail}
+            onChange={(e) => setF({ ...f, detail: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Severity</span>
@@ -1006,7 +1153,12 @@ function NewFinding({ data, prefill, onDone }: { data: ActBoard; prefill: Prefil
 }
 
 function Plan({ data }: { data: ActBoard }) {
-  const STATE = { never: ['warn', 'Never audited'], overdue: ['crit', 'Audit overdue'], due_soon: ['warn', 'Due soon'], ok: ['ok', 'Audited'] } as const;
+  const STATE = {
+    never: ['warn', 'Never audited'],
+    overdue: ['crit', 'Audit overdue'],
+    due_soon: ['warn', 'Due soon'],
+    ok: ['ok', 'Audited'],
+  } as const;
   return (
     <div className="gv-stack">
       <Card
@@ -1021,7 +1173,8 @@ function Plan({ data }: { data: ActBoard }) {
                 <div className="gv-item-main">
                   <div className="gv-item-title">{p.area.name}</div>
                   <div className="gv-item-meta">
-                    Every {p.area.months} months · {p.last ? `last ${dateLabel(p.last.doneOn)} by ${p.last.by} (${p.last.result})` : 'no audit yet'}
+                    Every {p.area.months} months ·{' '}
+                    {p.last ? `last ${dateLabel(p.last.doneOn)} by ${p.last.by} (${p.last.result})` : 'no audit yet'}
                     {p.dueOn ? ` · next by ${dateLabel(p.dueOn)}` : ''}
                     {p.open ? ` · ${p.open} findings open` : ''}
                     {p.assignedTo ? ` · given to Team ${p.assignedTo.team}, due ${dateLabel(p.assignedTo.dueOn ?? '')}` : ''}
@@ -1063,7 +1216,12 @@ function AuditForm({ data, onDone }: { data: ActBoard; onDone?: () => void }) {
         </label>
         <label className="field">
           <span className="label">Company audited</span>
-          <Select className="select" aria-label="Company audited" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
+          <Select
+            className="select"
+            aria-label="Company audited"
+            value={f.companyId}
+            onChange={(e) => setF({ ...f, companyId: e.target.value })}
+          >
             <option value="">PWVSB or group-wide</option>
             {data.companies.map((c) => (
               <option key={c.id} value={c.id}>
@@ -1078,7 +1236,12 @@ function AuditForm({ data, onDone }: { data: ActBoard; onDone?: () => void }) {
         </label>
         <label className="field">
           <span className="label">Result</span>
-          <select className="select" aria-label="Result" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value as 'clean' | 'findings' })}>
+          <select
+            className="select"
+            aria-label="Result"
+            value={f.result}
+            onChange={(e) => setF({ ...f, result: e.target.value as 'clean' | 'findings' })}
+          >
             <option value="clean">Clean</option>
             <option value="findings">Findings raised</option>
           </select>
@@ -1100,9 +1263,11 @@ function AuditForm({ data, onDone }: { data: ActBoard; onDone?: () => void }) {
           className="btn btn-sm btn-primary"
           disabled={act.busy || !f.doneOn || !f.note.trim()}
           onClick={() =>
-            act.run(() => api.recordActAudit({ ...f, companyId: f.companyId || null }), 'Audit recorded.').then((x) => {
-              if (x) onDone?.();
-            })
+            act
+              .run(() => api.recordActAudit({ ...f, companyId: f.companyId || null }), 'Audit recorded.')
+              .then((x) => {
+                if (x) onDone?.();
+              })
           }
         >
           {act.busy ? 'Saving...' : 'Save audit'}
@@ -1127,10 +1292,11 @@ function Improvements({ data }: { data: ActBoard }) {
         )
       }
     >
-      <Help>ACT finds the cause and leads the change. The COO or CEO approves, the owner carries out each step, and ACT records whether the benefit came.</Help>
-      <div className="gv-card-intro">
-        {form && <NewImprovement data={data} onDone={() => setForm(false)} />}
-      </div>
+      <Help>
+        ACT finds the cause and leads the change. The COO or CEO approves, the owner carries out each step, and ACT records whether the
+        benefit came.
+      </Help>
+      <div className="gv-card-intro">{form && <NewImprovement data={data} onDone={() => setForm(false)} />}</div>
       <ActTable
         label="Improvements"
         stateKey="gov.act.improvements"
@@ -1163,13 +1329,32 @@ const IMPROVEMENT_STATES = [
   { value: 'done', label: 'Done' },
 ];
 const IMPROVEMENT_COLUMNS: DtColumn<ImprovementRow>[] = [
-  { id: 'ref', label: 'Reference', value: (r) => r.improvement.ref, render: (r) => <span className="mono">{r.improvement.ref}</span>, phone: 'sub', width: '7rem' },
-  { id: 'title', label: 'Improvement', value: (r) => r.improvement.title, render: (r) => <strong>{r.improvement.title}</strong>, phone: 'title' },
+  {
+    id: 'ref',
+    label: 'Reference',
+    value: (r) => r.improvement.ref,
+    render: (r) => <span className="mono">{r.improvement.ref}</span>,
+    phone: 'sub',
+    width: '7rem',
+  },
+  {
+    id: 'title',
+    label: 'Improvement',
+    value: (r) => r.improvement.title,
+    render: (r) => <strong>{r.improvement.title}</strong>,
+    phone: 'title',
+  },
   { id: 'benefit', label: 'Benefit', value: (r) => r.improvement.benefit, sort: false, hideBelow: 1200 },
   { id: 'owner', label: 'Owner', value: (r) => r.improvement.ownerName },
   { id: 'led', label: 'Led by', value: (r) => r.improvement.ledBy, hideBelow: 1100 },
   { id: 'target', label: 'Target', value: (r) => r.improvement.targetOn, sort: 'date' },
-  { id: 'state', label: 'Status', value: (r) => improvementState(r)[1], translate: true, render: (r) => <Chip tone={improvementState(r)[0]}>{improvementState(r)[1]}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => improvementState(r)[1],
+    translate: true,
+    render: (r) => <Chip tone={improvementState(r)[0]}>{improvementState(r)[1]}</Chip>,
+  },
 ];
 
 function ImprovementLine({ r, data }: { r: ActBoard['improvements'][number]; data: ActBoard }) {
@@ -1204,7 +1389,11 @@ function ImprovementLine({ r, data }: { r: ActBoard['improvements'][number]; dat
                 <span className="gv-ol-sub">{s.doneOn ? `done ${dateLabel(s.doneOn)} by ${s.by}` : 'to do'}</span>
               </span>
               {!s.doneOn && canTick && (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.actImprovementStep(i.id, 'step', { index: n }), 'Step done.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.actImprovementStep(i.id, 'step', { index: n }), 'Step done.')}
+                >
                   Done
                 </button>
               )}
@@ -1223,7 +1412,15 @@ function ImprovementLine({ r, data }: { r: ActBoard['improvements'][number]; dat
       {!i.approved && r.canApprove && (
         <div className="gv-box">
           <div className="gv-inline">
-            <Named label="Approval comment"><input className="input" aria-label="Approval comment" placeholder="Comment (needed to approve; a short one is fine)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Approval comment">
+              <input
+                className="input"
+                aria-label="Approval comment"
+                placeholder="Comment (needed to approve; a short one is fine)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-sm btn-primary btn-decide-yes"
               disabled={act.busy || !note.trim()}
@@ -1237,7 +1434,15 @@ function ImprovementLine({ r, data }: { r: ActBoard['improvements'][number]; dat
       {data.role === 'act' && !i.result && r.done === i.steps.length && (
         <div className="gv-box">
           <div className="gv-inline">
-            <Named label="Result"><input className="input" aria-label="Result" placeholder="What changed and the benefit seen" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Result">
+              <input
+                className="input"
+                aria-label="Result"
+                placeholder="What changed and the benefit seen"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy}
@@ -1255,18 +1460,37 @@ function ImprovementLine({ r, data }: { r: ActBoard['improvements'][number]; dat
 
 function NewImprovement({ data, onDone }: { data: ActBoard; onDone: () => void }) {
   const act = useAction();
-  const [f, setF] = useState({ title: '', benefit: '', ownerUserId: data.owners[0]?.id ?? '', targetOn: '', steps: '', findingIds: [] as string[] });
+  const [f, setF] = useState({
+    title: '',
+    benefit: '',
+    ownerUserId: data.owners[0]?.id ?? '',
+    targetOn: '',
+    steps: '',
+    findingIds: [] as string[],
+  });
   const open = data.findings.filter((r) => r.finding.status !== 'closed');
   return (
     <div className="gv-box" aria-label="Propose an improvement">
       <div className="gv-form">
         <label className="field gv-span">
           <span className="label">The improvement</span>
-          <input className="input" aria-label="Improvement" placeholder="The improvement" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Improvement"
+            placeholder="The improvement"
+            value={f.title}
+            onChange={(e) => setF({ ...f, title: e.target.value })}
+          />
         </label>
         <label className="field gv-span">
           <span className="label">Benefit expected</span>
-          <input className="input" aria-label="Benefit" placeholder="Benefit expected" value={f.benefit} onChange={(e) => setF({ ...f, benefit: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Benefit"
+            placeholder="Benefit expected"
+            value={f.benefit}
+            onChange={(e) => setF({ ...f, benefit: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Owner</span>
@@ -1364,12 +1588,10 @@ function Work({ data }: { data: ActBoard }) {
       }
     >
       <Help>
-        Both teams cover every workflow. The ACT Director decides who does what: workflow audits, monthly report reviews and findings. The team&apos;s Auditor
-        records the work done; anything wrong becomes a finding.
+        Both teams cover every workflow. The ACT Director decides who does what: workflow audits, monthly report reviews and findings. The
+        team&apos;s Auditor records the work done; anything wrong becomes a finding.
       </Help>
-      <div className="gv-card-intro">
-        {data.canAssign && <AssignWork data={data} />}
-      </div>
+      <div className="gv-card-intro">{data.canAssign && <AssignWork data={data} />}</div>
       <ActTable
         label="Work given to the teams"
         stateKey="gov.act.work"
@@ -1389,16 +1611,44 @@ function Work({ data }: { data: ActBoard }) {
 
 const WORK_COLUMNS: DtColumn<WorkRow>[] = [
   { id: 'label', label: 'Work', value: (w) => w.label, render: (w) => <strong>{w.label}</strong>, phone: 'title' },
-  { id: 'kind', label: 'Kind', value: (w) => (w.audit.kind === 'report_review' ? 'Report review' : 'Workflow audit'), translate: true, phone: 'sub' },
+  {
+    id: 'kind',
+    label: 'Kind',
+    value: (w) => (w.audit.kind === 'report_review' ? 'Report review' : 'Workflow audit'),
+    translate: true,
+    phone: 'sub',
+  },
   { id: 'team', label: 'Team', value: (w) => (w.audit.team ? `Team ${w.audit.team}` : '') },
   { id: 'due', label: 'Due', value: (w) => w.audit.dueOn, sort: 'date' },
   { id: 'by', label: 'Given by', value: (w) => w.audit.assigned?.by, hideBelow: 1000 },
-  { id: 'state', label: 'Status', value: (w) => (w.overdue ? 'Overdue' : 'Open'), translate: true, render: (w) => <Chip tone={w.overdue ? 'crit' : 'info'}>{w.overdue ? 'Overdue' : 'Open'}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (w) => (w.overdue ? 'Overdue' : 'Open'),
+    translate: true,
+    render: (w) => <Chip tone={w.overdue ? 'crit' : 'info'}>{w.overdue ? 'Overdue' : 'Open'}</Chip>,
+  },
 ];
 const WORK_FILTERS: DtFilter<WorkRow>[] = [
   { id: 'team', label: 'Team', value: (w) => (w.audit.team ? String(w.audit.team) : ''), optionLabel: (v) => `Team ${v}` },
-  { id: 'kind', label: 'Kind', value: (w) => (w.audit.kind === 'report_review' ? 'report_review' : 'audit'), options: [{ value: 'audit', label: 'Workflow audit' }, { value: 'report_review', label: 'Report review' }] },
-  { id: 'state', label: 'Status', value: (w) => (w.overdue ? 'overdue' : 'open'), options: [{ value: 'overdue', label: 'Overdue' }, { value: 'open', label: 'Open' }] },
+  {
+    id: 'kind',
+    label: 'Kind',
+    value: (w) => (w.audit.kind === 'report_review' ? 'report_review' : 'audit'),
+    options: [
+      { value: 'audit', label: 'Workflow audit' },
+      { value: 'report_review', label: 'Report review' },
+    ],
+  },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (w) => (w.overdue ? 'overdue' : 'open'),
+    options: [
+      { value: 'overdue', label: 'Overdue' },
+      { value: 'open', label: 'Open' },
+    ],
+  },
 ];
 
 function WorkLine({ w, data }: { w: WorkRow; data: ActBoard }) {
@@ -1432,7 +1682,12 @@ function WorkLine({ w, data }: { w: WorkRow; data: ActBoard }) {
             </label>
             <label className="field">
               <span className="label">Result</span>
-              <select className="select" aria-label="Result" value={g.result} onChange={(e) => setG({ ...g, result: e.target.value as 'clean' | 'findings' })}>
+              <select
+                className="select"
+                aria-label="Result"
+                value={g.result}
+                onChange={(e) => setG({ ...g, result: e.target.value as 'clean' | 'findings' })}
+              >
                 <option value="clean">Clean</option>
                 <option value="findings">Findings raised</option>
               </select>
@@ -1455,7 +1710,14 @@ function WorkLine({ w, data }: { w: WorkRow; data: ActBoard }) {
               onClick={() =>
                 act.run(
                   () =>
-                    api.recordActAudit({ area: w.audit.area, companyId: w.audit.companyId, doneOn: g.doneOn, result: g.result, note: g.note, assignmentId: w.audit.id }),
+                    api.recordActAudit({
+                      area: w.audit.area,
+                      companyId: w.audit.companyId,
+                      doneOn: g.doneOn,
+                      result: g.result,
+                      note: g.note,
+                      assignmentId: w.audit.id,
+                    }),
                   'Recorded.',
                 )
               }
@@ -1470,7 +1732,15 @@ function WorkLine({ w, data }: { w: WorkRow; data: ActBoard }) {
   );
 }
 
-function AssignWork({ data, preset, onDone }: { data: ActBoard; preset?: Partial<Parameters<typeof api.assignActWork>[0]>; onDone?: () => void }) {
+function AssignWork({
+  data,
+  preset,
+  onDone,
+}: {
+  data: ActBoard;
+  preset?: Partial<Parameters<typeof api.assignActWork>[0]>;
+  onDone?: () => void;
+}) {
   const act = useAction();
   const reports = data.reports.filter((r) => r.defId && r.period);
   const [f, setF] = useState({
@@ -1489,7 +1759,12 @@ function AssignWork({ data, preset, onDone }: { data: ActBoard; preset?: Partial
       <div className="gv-form">
         <label className="field">
           <span className="label">Kind of work</span>
-          <select className="select" aria-label="Kind of work" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as typeof f.kind })}>
+          <select
+            className="select"
+            aria-label="Kind of work"
+            value={f.kind}
+            onChange={(e) => setF({ ...f, kind: e.target.value as typeof f.kind })}
+          >
             <option value="workflow">Workflow audit</option>
             <option value="report_review">Monthly report review</option>
           </select>
@@ -1508,7 +1783,12 @@ function AssignWork({ data, preset, onDone }: { data: ActBoard; preset?: Partial
             </label>
             <label className="field">
               <span className="label">Company</span>
-              <Select className="select" aria-label="Company" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
+              <Select
+                className="select"
+                aria-label="Company"
+                value={f.companyId}
+                onChange={(e) => setF({ ...f, companyId: e.target.value })}
+              >
                 <option value="">PWVSB or group-wide</option>
                 {data.companies.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -1563,7 +1843,14 @@ function AssignWork({ data, preset, onDone }: { data: ActBoard; preset?: Partial
                 () =>
                   api.assignActWork(
                     f.kind === 'workflow'
-                      ? { kind: 'workflow', team: f.team, area: f.area, companyId: f.companyId || null, dueOn: f.dueOn || null, note: f.note }
+                      ? {
+                          kind: 'workflow',
+                          team: f.team,
+                          area: f.area,
+                          companyId: f.companyId || null,
+                          dueOn: f.dueOn || null,
+                          note: f.note,
+                        }
                       : {
                           kind: 'report_review',
                           team: f.team,
@@ -1608,13 +1895,11 @@ function Reports({ data }: { data: ActBoard }) {
       }
     >
       <Help>
-        Each department sends its monthly report once, through the Director Office report list; ACT reads it here, nothing is sent twice. ACT checks it is on
-        time, complete and true against the records in Prima. A department with no monthly report set is not green. Due on the {data.standardForm.dueDay}th of
-        the next month.
+        Each department sends its monthly report once, through the Director Office report list; ACT reads it here, nothing is sent twice.
+        ACT checks it is on time, complete and true against the records in Prima. A department with no monthly report set is not green. Due
+        on the {data.standardForm.dueDay}th of the next month.
       </Help>
-      <div className="gv-card-intro">
-        {kind === 'department' && <Forms data={data} />}
-      </div>
+      <div className="gv-card-intro">{kind === 'department' && <Forms data={data} />}</div>
       {/* P107: the senders as a table (search, status and review filters); the review buttons stay on each row. */}
       <div className="gv-card-intro">
         <DataTable
@@ -1650,22 +1935,53 @@ const reviewText = (r: ReportRow) =>
 const REPORT_COLUMNS: DtColumn<ReportRow>[] = [
   { id: 'sender', label: 'Sender', value: (r) => r.sender, render: (r) => <strong>{r.sender}</strong>, phone: 'title' },
   { id: 'report', label: 'Report', value: (r) => r.report, phone: 'sub' },
-  { id: 'due', label: 'Due', value: (r) => r.due, sort: 'date', render: (r) => (r.period ? `${r.period}, ${dateLabel(r.due ?? '')}` : '–') },
-  { id: 'sent', label: 'Sent', value: (r) => r.sent?.at, sort: 'date', render: (r) => (r.sent ? `${r.sent.by} ${dateTimeLabel(r.sent.at)}` : '–'), hideBelow: 1100 },
+  {
+    id: 'due',
+    label: 'Due',
+    value: (r) => r.due,
+    sort: 'date',
+    render: (r) => (r.period ? `${r.period}, ${dateLabel(r.due ?? '')}` : '–'),
+  },
+  {
+    id: 'sent',
+    label: 'Sent',
+    value: (r) => r.sent?.at,
+    sort: 'date',
+    render: (r) => (r.sent ? `${r.sent.by} ${dateTimeLabel(r.sent.at)}` : '–'),
+    hideBelow: 1100,
+  },
   {
     id: 'form',
     label: 'Form',
     value: (r) => (r.form ? r.form.covered / Math.max(1, r.form.total) : null),
     sort: 'number',
     search: false,
-    render: (r) => (r.form ? <span title={r.form.missing.length ? `missing: ${r.form.missing.join('; ')}` : undefined}>{r.form.covered} of {r.form.total} sections</span> : '–'),
+    render: (r) =>
+      r.form ? (
+        <span title={r.form.missing.length ? `missing: ${r.form.missing.join('; ')}` : undefined}>
+          {r.form.covered} of {r.form.total} sections
+        </span>
+      ) : (
+        '–'
+      ),
     hideBelow: 1200,
   },
   { id: 'review', label: 'ACT review', value: (r) => reviewText(r), sort: false, hideBelow: 1000 },
-  { id: 'status', label: 'Status', value: (r) => REPORT_STATUS[r.status][1], translate: true, render: (r) => <Chip tone={REPORT_STATUS[r.status][0]}>{REPORT_STATUS[r.status][1]}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => REPORT_STATUS[r.status][1],
+    translate: true,
+    render: (r) => <Chip tone={REPORT_STATUS[r.status][0]}>{REPORT_STATUS[r.status][1]}</Chip>,
+  },
 ];
 const REPORT_FILTERS: DtFilter<ReportRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.status, options: Object.entries(REPORT_STATUS).map(([value, [, label]]) => ({ value, label })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => r.status,
+    options: Object.entries(REPORT_STATUS).map(([value, [, label]]) => ({ value, label })),
+  },
   {
     id: 'review',
     label: 'ACT review',
@@ -1688,7 +2004,16 @@ function QuickAssign({ team, r }: { team: 1 | 2; r: ReportRow }) {
         disabled={act.busy}
         onClick={() =>
           act.run(
-            () => api.assignActWork({ kind: 'report_review', team, defId: r.defId, period: r.period, companyId: r.companyId, dueOn: null, note: '' }),
+            () =>
+              api.assignActWork({
+                kind: 'report_review',
+                team,
+                defId: r.defId,
+                period: r.period,
+                companyId: r.companyId,
+                dueOn: null,
+                note: '',
+              }),
             `Review given to Team ${team}.`,
           )
         }
@@ -1719,7 +2044,9 @@ function Forms({ data }: { data: ActBoard }) {
                 <div className="gv-item-main">
                   <div className="gv-item-title">{name}</div>
                   <div className="gv-item-meta">
-                    {f ? `${f.sections.length} sections, ${f.checks.length} ACT checks${f.formBy ? ` · set by ${f.formBy.by}` : ' · proposed form'}` : 'No monthly report set'}
+                    {f
+                      ? `${f.sections.length} sections, ${f.checks.length} ACT checks${f.formBy ? ` · set by ${f.formBy.by}` : ' · proposed form'}`
+                      : 'No monthly report set'}
                   </div>
                 </div>
                 {data.canAssign && (
@@ -1746,7 +2073,17 @@ function Forms({ data }: { data: ActBoard }) {
   );
 }
 
-function FormEditor({ department, sections, checks, onDone }: { department: string; sections: string[]; checks: string[]; onDone: () => void }) {
+function FormEditor({
+  department,
+  sections,
+  checks,
+  onDone,
+}: {
+  department: string;
+  sections: string[];
+  checks: string[];
+  onDone: () => void;
+}) {
   const act = useAction();
   const [f, setF] = useState({ sections: sections.join('\n'), checks: checks.join('\n'), note: '' });
   const lines = (x: string) =>
@@ -1767,7 +2104,13 @@ function FormEditor({ department, sections, checks, onDone }: { department: stri
         </label>
         <label className="field gv-span">
           <span className="label">Why</span>
-          <input className="input" aria-label="Why" placeholder="Why the form is set or changed" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Why"
+            placeholder="Why the form is set or changed"
+            value={f.note}
+            onChange={(e) => setF({ ...f, note: e.target.value })}
+          />
         </label>
       </div>
       <ErrorNotice error={act.error} />
@@ -1777,7 +2120,10 @@ function FormEditor({ department, sections, checks, onDone }: { department: stri
           disabled={act.busy}
           onClick={() =>
             act
-              .run(() => api.setActReportForm({ department, sections: lines(f.sections), checks: lines(f.checks), note: f.note }), 'Form saved.')
+              .run(
+                () => api.setActReportForm({ department, sections: lines(f.sections), checks: lines(f.checks), note: f.note }),
+                'Form saved.',
+              )
               .then((x) => {
                 if (x) onDone();
               })
@@ -1800,7 +2146,8 @@ const FIELD_STATE = {
   due_soon: ['warn', 'Field check due soon'],
   ok: ['ok', 'Field checked'],
 } as const;
-const unitLabel = (n: number, u: 'hours' | 'days') => `${n} ${u === 'hours' ? (n === 1 ? 'hour' : 'hours') : n === 1 ? 'working day' : 'working days'}`;
+const unitLabel = (n: number, u: 'hours' | 'days') =>
+  `${n} ${u === 'hours' ? (n === 1 ? 'hour' : 'hours') : n === 1 ? 'working day' : 'working days'}`;
 
 /**
  * Workflow timing (Fauzan, 2 Nov 2026): after reviewing a workflow, the ACT Director sets the time each step may take;
@@ -1810,9 +2157,10 @@ function Timing({ data }: { data: ActBoard }) {
   return (
     <Card title="Workflow timing" flush>
       <Help>
-        After ACT reviews a workflow, the ACT Director sets how often it is audited and the time each step may take, timed from when the work reaches the person.
-        The walk-through shows when each step falls due on a working day ({data.rule.workDay.start} to {data.rule.workDay.end}, Monday to Friday). Every{' '}
-        {data.rule.fieldCheckMonths} months ACT checks in the field what actually happens. A workflow with no timing or no field check is not green.
+        After ACT reviews a workflow, the ACT Director sets how often it is audited and the time each step may take, timed from when the
+        work reaches the person. The walk-through shows when each step falls due on a working day ({data.rule.workDay.start} to{' '}
+        {data.rule.workDay.end}, Monday to Friday). Every {data.rule.fieldCheckMonths} months ACT checks in the field what actually happens.
+        A workflow with no timing or no field check is not green.
       </Help>
       <ul className="gv-list">
         {data.plan.map((p) => (
@@ -1867,7 +2215,10 @@ function TimingLine({ p, data }: { p: PlanRow; data: ActBoard }) {
             <span className="gv-k">Field check</span>
             {dateLabel(last.doneOn)} at {last.where} by {last.by} ({last.result === 'clean' ? 'clean' : 'findings raised'}):{' '}
             {last.observed
-              .map((o) => `${o.step} ${unitLabel(o.actual, o.unit)}${o.target != null ? (o.actual > o.target ? ` (slower than ${o.target})` : ' (within time)') : ' (no timing)'}`)
+              .map(
+                (o) =>
+                  `${o.step} ${unitLabel(o.actual, o.unit)}${o.target != null ? (o.actual > o.target ? ` (slower than ${o.target})` : ' (within time)') : ' (no timing)'}`,
+              )
               .join('; ')}
             {f.dueOn ? ` · next by ${dateLabel(f.dueOn)}` : ''}
           </div>
@@ -1887,7 +2238,12 @@ function TimingLine({ p, data }: { p: PlanRow; data: ActBoard }) {
           )}
         </div>
       )}
-      {open && <GuideCard kind={open === 'edit' ? 'timing' : 'field_check'} ctx={{ ref: p.area.name, director: data.structure?.director?.name ?? null }} />}
+      {open && (
+        <GuideCard
+          kind={open === 'edit' ? 'timing' : 'field_check'}
+          ctx={{ ref: p.area.name, director: data.structure?.director?.name ?? null }}
+        />
+      )}
       {open === 'edit' && <TimingEditor p={p} data={data} onDone={() => setOpen(null)} />}
       {open === 'field' && <FieldCheckForm p={p} onDone={() => setOpen(null)} />}
     </div>
@@ -1903,7 +2259,9 @@ function TimingEditor({ p, data, onDone }: { p: PlanRow; data: ActBoard; onDone:
   const [reviewId, setReviewId] = useState(reviews[0]?.id ?? '');
   const [reason, setReason] = useState('');
   const [segs, setSegs] = useState<Seg[]>(
-    p.timing?.segments.map((x) => ({ step: x.step, target: String(x.target), unit: x.unit, key: x.key ?? '' })) ?? [{ step: '', target: '', unit: 'hours', key: '' }],
+    p.timing?.segments.map((x) => ({ step: x.step, target: String(x.target), unit: x.unit, key: x.key ?? '' })) ?? [
+      { step: '', target: '', unit: 'hours', key: '' },
+    ],
   );
   const put = (i: number, patch: Partial<Seg>) => setSegs(segs.map((x, n) => (n === i ? { ...x, ...patch } : x)));
   if (!reviews.length)
@@ -1933,13 +2291,36 @@ function TimingEditor({ p, data, onDone }: { p: PlanRow; data: ActBoard; onDone:
       <div className="gv-box-title">Steps and the time each may take</div>
       {segs.map((x, i) => (
         <div key={i} className="gv-form">
-          <Named label={`Step ${i + 1}`}><input className="input" aria-label={`Step ${i + 1}`} placeholder={`Step ${i + 1}`} value={x.step} onChange={(e) => put(i, { step: e.target.value })} /></Named>
-          <Named label="Time"><input className="input" aria-label="Time" type="number" min={0.1} step={0.5} placeholder="Time" value={x.target} onChange={(e) => put(i, { target: e.target.value })} /></Named>
-          <Named label="Unit"><select className="select" aria-label="Unit" value={x.unit} onChange={(e) => put(i, { unit: e.target.value as Seg['unit'] })}>
-            <option value="hours">hours</option>
-            <option value="days">working days</option>
-          </select></Named>
-          <Named label="Work key (optional)"><input className="input" aria-label="Work key (optional)" value={x.key} onChange={(e) => put(i, { key: e.target.value })} /></Named>
+          <Named label={`Step ${i + 1}`}>
+            <input
+              className="input"
+              aria-label={`Step ${i + 1}`}
+              placeholder={`Step ${i + 1}`}
+              value={x.step}
+              onChange={(e) => put(i, { step: e.target.value })}
+            />
+          </Named>
+          <Named label="Time">
+            <input
+              className="input"
+              aria-label="Time"
+              type="number"
+              min={0.1}
+              step={0.5}
+              placeholder="Time"
+              value={x.target}
+              onChange={(e) => put(i, { target: e.target.value })}
+            />
+          </Named>
+          <Named label="Unit">
+            <select className="select" aria-label="Unit" value={x.unit} onChange={(e) => put(i, { unit: e.target.value as Seg['unit'] })}>
+              <option value="hours">hours</option>
+              <option value="days">working days</option>
+            </select>
+          </Named>
+          <Named label="Work key (optional)">
+            <input className="input" aria-label="Work key (optional)" value={x.key} onChange={(e) => put(i, { key: e.target.value })} />
+          </Named>
           <button className="btn btn-sm btn-ghost" onClick={() => setSegs(segs.filter((_, n) => n !== i))}>
             Remove
           </button>
@@ -1952,7 +2333,13 @@ function TimingEditor({ p, data, onDone }: { p: PlanRow; data: ActBoard; onDone:
       </div>
       <label className="field">
         <span className="label">Why this timing</span>
-        <input className="input" aria-label="Why" placeholder="Why this timing (what the review showed)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Why"
+          placeholder="Why this timing (what the review showed)"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </label>
       <ErrorNotice error={act.error} />
       <div className="gv-form-foot">
@@ -1968,7 +2355,9 @@ function TimingEditor({ p, data, onDone }: { p: PlanRow; data: ActBoard; onDone:
                     auditMonths: Number(months),
                     reviewId,
                     reason,
-                    segments: segs.filter((x) => x.step.trim()).map((x) => ({ step: x.step, target: Number(x.target), unit: x.unit, key: x.key.trim() || null })),
+                    segments: segs
+                      .filter((x) => x.step.trim())
+                      .map((x) => ({ step: x.step, target: Number(x.target), unit: x.unit, key: x.key.trim() || null })),
                   }),
                 'Timing saved.',
               )
@@ -1992,7 +2381,12 @@ function FieldCheckForm({ p, onDone }: { p: PlanRow; onDone: () => void }) {
   const steps = p.timing?.segments ?? [];
   const [g, setG] = useState({ doneOn: '', where: '', note: '', result: 'clean' as 'clean' | 'findings' });
   const [obs, setObs] = useState(
-    (steps.length ? steps : [{ step: '', unit: 'hours' as const }]).map((x) => ({ step: x.step, actual: '', unit: x.unit as 'hours' | 'days', note: '' })),
+    (steps.length ? steps : [{ step: '', unit: 'hours' as const }]).map((x) => ({
+      step: x.step,
+      actual: '',
+      unit: x.unit as 'hours' | 'days',
+      note: '',
+    })),
   );
   const put = (i: number, patch: Partial<(typeof obs)[number]>) => setObs(obs.map((x, n) => (n === i ? { ...x, ...patch } : x)));
   return (
@@ -2004,28 +2398,53 @@ function FieldCheckForm({ p, onDone }: { p: PlanRow; onDone: () => void }) {
         </label>
         <label className="field">
           <span className="label">Where</span>
-          <input className="input" aria-label="Where" placeholder="Where (site, branch or office)" value={g.where} onChange={(e) => setG({ ...g, where: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Where"
+            placeholder="Where (site, branch or office)"
+            value={g.where}
+            onChange={(e) => setG({ ...g, where: e.target.value })}
+          />
         </label>
       </div>
       <div className="gv-box-title">What each step really took</div>
       {obs.map((o, i) => (
         <div key={i} className="gv-form">
-          <Named label={`Step ${i + 1}`}><input className="input" aria-label={`Step ${i + 1}`} placeholder="Step" value={o.step} onChange={(e) => put(i, { step: e.target.value })} /></Named>
-          <Named label="Time seen"><input
-            className="input"
-            aria-label="Time seen"
-            type="number"
-            min={0}
-            step={0.5}
-            placeholder="Seen"
-            value={o.actual}
-            onChange={(e) => put(i, { actual: e.target.value })}
-          /></Named>
-          <Named label="Unit"><select className="select" aria-label="Unit" value={o.unit} onChange={(e) => put(i, { unit: e.target.value as 'hours' | 'days' })}>
-            <option value="hours">hours</option>
-            <option value="days">working days</option>
-          </select></Named>
-          <Named label="What you saw"><input className="input" aria-label="What you saw" value={o.note} onChange={(e) => put(i, { note: e.target.value })} /></Named>
+          <Named label={`Step ${i + 1}`}>
+            <input
+              className="input"
+              aria-label={`Step ${i + 1}`}
+              placeholder="Step"
+              value={o.step}
+              onChange={(e) => put(i, { step: e.target.value })}
+            />
+          </Named>
+          <Named label="Time seen">
+            <input
+              className="input"
+              aria-label="Time seen"
+              type="number"
+              min={0}
+              step={0.5}
+              placeholder="Seen"
+              value={o.actual}
+              onChange={(e) => put(i, { actual: e.target.value })}
+            />
+          </Named>
+          <Named label="Unit">
+            <select
+              className="select"
+              aria-label="Unit"
+              value={o.unit}
+              onChange={(e) => put(i, { unit: e.target.value as 'hours' | 'days' })}
+            >
+              <option value="hours">hours</option>
+              <option value="days">working days</option>
+            </select>
+          </Named>
+          <Named label="What you saw">
+            <input className="input" aria-label="What you saw" value={o.note} onChange={(e) => put(i, { note: e.target.value })} />
+          </Named>
         </div>
       ))}
       <div className="gv-btns">
@@ -2036,14 +2455,25 @@ function FieldCheckForm({ p, onDone }: { p: PlanRow; onDone: () => void }) {
       <div className="gv-form">
         <label className="field">
           <span className="label">Result</span>
-          <select className="select" aria-label="Result" value={g.result} onChange={(e) => setG({ ...g, result: e.target.value as 'clean' | 'findings' })}>
+          <select
+            className="select"
+            aria-label="Result"
+            value={g.result}
+            onChange={(e) => setG({ ...g, result: e.target.value as 'clean' | 'findings' })}
+          >
             <option value="clean">Works as timed</option>
             <option value="findings">Findings raised</option>
           </select>
         </label>
         <label className="field">
           <span className="label">Summary</span>
-          <input className="input" aria-label="Summary" placeholder="What actually happens, in short" value={g.note} onChange={(e) => setG({ ...g, note: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Summary"
+            placeholder="What actually happens, in short"
+            value={g.note}
+            onChange={(e) => setG({ ...g, note: e.target.value })}
+          />
         </label>
       </div>
       <ErrorNotice error={act.error} />
@@ -2061,7 +2491,9 @@ function FieldCheckForm({ p, onDone }: { p: PlanRow; onDone: () => void }) {
                     where: g.where,
                     note: g.note,
                     result: g.result,
-                    observed: obs.filter((o) => o.step.trim() && o.actual !== '').map((o) => ({ step: o.step, actual: Number(o.actual), unit: o.unit, note: o.note })),
+                    observed: obs
+                      .filter((o) => o.step.trim() && o.actual !== '')
+                      .map((o) => ({ step: o.step, actual: Number(o.actual), unit: o.unit, note: o.note })),
                   }),
                 'Field check recorded.',
               )
@@ -2108,7 +2540,12 @@ function Fraud({ data }: { data: ActBoard }) {
           data.job === 'director' && (
             <label className="gv-check">
               <span className="small">New investigations go to</span>
-              <select className="select" aria-label="Team for new investigations" value={team} onChange={(e) => setTeam(Number(e.target.value) as 1 | 2)}>
+              <select
+                className="select"
+                aria-label="Team for new investigations"
+                value={team}
+                onChange={(e) => setTeam(Number(e.target.value) as 1 | 2)}
+              >
                 <option value={1}>Team 1</option>
                 <option value={2}>Team 2</option>
               </select>
@@ -2117,8 +2554,8 @@ function Fraud({ data }: { data: ActBoard }) {
         }
       >
         <p className="gv-card-intro">
-          Fixed checks on records Prima already keeps; dated checks look back {data.fraudRule.value.lookBackDays} days. A match is for ACT to check, not proof.
-          Only ACT sees this tab.
+          Fixed checks on records Prima already keeps; dated checks look back {data.fraudRule.value.lookBackDays} days. A match is for ACT
+          to check, not proof. Only ACT sees this tab.
         </p>
         {!data.anomalies.length && <Empty title="No checks set." />}
         <ul className="gv-list">
@@ -2151,7 +2588,13 @@ function Fraud({ data }: { data: ActBoard }) {
                             disabled={act.busy}
                             onClick={() =>
                               act.run(
-                                () => api.openActInvestigation({ title: r.title, note: i.text, anomalyKey: i.key, team: data.job === 'director' ? team : undefined }),
+                                () =>
+                                  api.openActInvestigation({
+                                    title: r.title,
+                                    note: i.text,
+                                    anomalyKey: i.key,
+                                    team: data.job === 'director' ? team : undefined,
+                                  }),
                                 'Investigation opened.',
                               )
                             }
@@ -2175,12 +2618,11 @@ function Fraud({ data }: { data: ActBoard }) {
       </Card>
       <Card title="Investigations" flush>
         <Help>
-          Seen only by the ACT Director and the team it is given to. Evidence is kept with its SHA-256 and checked again each time it is opened; every open, add,
-          view and close is in the custody log. Only the Director closes, with a reason; a referral goes to HR or Legal, who decide any action.
+          Seen only by the ACT Director and the team it is given to. Evidence is kept with its SHA-256 and checked again each time it is
+          opened; every open, add, view and close is in the custody log. Only the Director closes, with a reason; a referral goes to HR or
+          Legal, who decide any action.
         </Help>
-        <div className="gv-card-intro">
-          {canOpen && <NewInvestigation team={data.job === 'director' ? team : undefined} />}
-        </div>
+        <div className="gv-card-intro">{canOpen && <NewInvestigation team={data.job === 'director' ? team : undefined} />}</div>
         <ActTable
           label="Investigations"
           stateKey="gov.act.investigations"
@@ -2205,12 +2647,36 @@ const INVESTIGATION_COLUMNS: DtColumn<Inv>[] = [
   { id: 'title', label: 'Investigation', value: (v) => v.title, render: (v) => <strong>{v.title}</strong>, phone: 'title' },
   { id: 'team', label: 'Team', value: (v) => (v.team ? `Team ${v.team}` : 'Not yet given to a team') },
   { id: 'basis', label: 'What started it', value: (v) => v.basis.note, sort: false, hideBelow: 1000 },
-  { id: 'state', label: 'Status', value: (v) => invState(v), translate: true, render: (v) => <Chip tone={v.state === 'open' ? 'warn' : 'ok'}>{invState(v)}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (v) => invState(v),
+    translate: true,
+    render: (v) => <Chip tone={v.state === 'open' ? 'warn' : 'ok'}>{invState(v)}</Chip>,
+  },
 ];
 const INVESTIGATION_FILTERS: DtFilter<Inv>[] = [
-  { id: 'state', label: 'Status', value: (v) => (v.state === 'open' ? 'open' : 'closed'), options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }] },
-  { id: 'team', label: 'Team', value: (v) => (v.team ? String(v.team) : 'none'), optionLabel: (x) => (x === 'none' ? 'Not yet given to a team' : `Team ${x}`) },
-  { id: 'outcome', label: 'Outcome', value: (v) => v.conclusion?.outcome ?? null, options: Object.entries(OUTCOME).map(([value, label]) => ({ value, label })) },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (v) => (v.state === 'open' ? 'open' : 'closed'),
+    options: [
+      { value: 'open', label: 'Open' },
+      { value: 'closed', label: 'Closed' },
+    ],
+  },
+  {
+    id: 'team',
+    label: 'Team',
+    value: (v) => (v.team ? String(v.team) : 'none'),
+    optionLabel: (x) => (x === 'none' ? 'Not yet given to a team' : `Team ${x}`),
+  },
+  {
+    id: 'outcome',
+    label: 'Outcome',
+    value: (v) => v.conclusion?.outcome ?? null,
+    options: Object.entries(OUTCOME).map(([value, label]) => ({ value, label })),
+  },
 ];
 
 function NewInvestigation({ team }: { team?: 1 | 2 }) {
@@ -2221,13 +2687,29 @@ function NewInvestigation({ team }: { team?: 1 | 2 }) {
       <div className="gv-form">
         <label className="field">
           <span className="label">Title</span>
-          <input className="input" aria-label="Investigation title" placeholder="Title (no names needed)" value={g.title} onChange={(e) => setG({ ...g, title: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Investigation title"
+            placeholder="Title (no names needed)"
+            value={g.title}
+            onChange={(e) => setG({ ...g, title: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">What started it</span>
-          <input className="input" aria-label="What started it" placeholder="What started it" value={g.note} onChange={(e) => setG({ ...g, note: e.target.value })} />
+          <input
+            className="input"
+            aria-label="What started it"
+            placeholder="What started it"
+            value={g.note}
+            onChange={(e) => setG({ ...g, note: e.target.value })}
+          />
         </label>
-        <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.openActInvestigation({ title: g.title, note: g.note, team }), 'Investigation opened.')}>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy}
+          onClick={() => act.run(() => api.openActInvestigation({ title: g.title, note: g.note, team }), 'Investigation opened.')}
+        >
           Open investigation
         </button>
       </div>
@@ -2238,7 +2720,13 @@ function NewInvestigation({ team }: { team?: 1 | 2 }) {
 
 function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
   const act = useAction();
-  const [g, setG] = useState({ note: '', source: '', outcome: 'not_substantiated' as 'substantiated' | 'not_substantiated' | 'referred', conclusion: '', referredTo: '' });
+  const [g, setG] = useState({
+    note: '',
+    source: '',
+    outcome: 'not_substantiated' as 'substantiated' | 'not_substantiated' | 'referred',
+    conclusion: '',
+    referredTo: '',
+  });
   const [file, setFile] = useState<{ name: string; data: string } | null>(null);
   const [shown, setShown] = useState<{ name: string; intact: boolean } | null>(null);
   const open = v.state === 'open';
@@ -2257,7 +2745,10 @@ function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
           <Chip tone={open ? 'warn' : 'ok'}>{open ? 'Open' : `Closed: ${OUTCOME[v.conclusion!.outcome]}`}</Chip>
         </div>
       </div>
-      <GuideCard kind={open ? 'investigation' : null} ctx={{ ref: v.ref, team: v.team, director: data.structure?.director?.name ?? null, evidence: v.basis.note }} />
+      <GuideCard
+        kind={open ? 'investigation' : null}
+        ctx={{ ref: v.ref, team: v.team, director: data.structure?.director?.name ?? null, evidence: v.basis.note }}
+      />
       {v.conclusion && (
         <div className="gv-lines">
           <div>
@@ -2272,7 +2763,8 @@ function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
           {v.evidence.map((e) => (
             <div key={e.id} className="gv-ev-file">
               <span>
-                {e.name} · {Math.round(e.bytes / 1024)} KB · SHA-256 <span className="mono">{e.sha256.slice(0, 16)}…</span> · from {e.source} · added by {e.addedBy}
+                {e.name} · {Math.round(e.bytes / 1024)} KB · SHA-256 <span className="mono">{e.sha256.slice(0, 16)}…</span> · from{' '}
+                {e.source} · added by {e.addedBy}
               </span>
               <button
                 className="btn btn-sm"
@@ -2296,7 +2788,9 @@ function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
       )}
       {shown && (
         <div className="gv-chips">
-          <Chip tone={shown.intact ? 'ok' : 'crit'}>{shown.intact ? `${shown.name}: hash matches` : `${shown.name}: HASH DOES NOT MATCH`}</Chip>
+          <Chip tone={shown.intact ? 'ok' : 'crit'}>
+            {shown.intact ? `${shown.name}: hash matches` : `${shown.name}: HASH DOES NOT MATCH`}
+          </Chip>
         </div>
       )}
       {v.notes.length > 0 && (
@@ -2336,19 +2830,38 @@ function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
                 if (f) setFile({ name: f.name, data: await readFile(f) });
               }}
             />
-            <Named label="Where it came from"><input className="input" aria-label="Where it came from" value={g.source} onChange={(e) => setG({ ...g, source: e.target.value })} /></Named>
+            <Named label="Where it came from">
+              <input
+                className="input"
+                aria-label="Where it came from"
+                value={g.source}
+                onChange={(e) => setG({ ...g, source: e.target.value })}
+              />
+            </Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || !file}
-              onClick={() => act.run(() => api.addActEvidence(v.id, { name: file!.name, data: file!.data, source: g.source }), 'Evidence added.')}
+              onClick={() =>
+                act.run(() => api.addActEvidence(v.id, { name: file!.name, data: file!.data, source: g.source }), 'Evidence added.')
+              }
             >
               Add evidence
             </button>
           </div>
           <div className="gv-box-title">Working note</div>
           <div className="gv-inline">
-            <input className="input" aria-label="Note" placeholder="Working note" value={g.note} onChange={(e) => setG({ ...g, note: e.target.value })} />
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.actInvestigationStep(v.id, { action: 'note', text: g.note }), 'Note added.')}>
+            <input
+              className="input"
+              aria-label="Note"
+              placeholder="Working note"
+              value={g.note}
+              onChange={(e) => setG({ ...g, note: e.target.value })}
+            />
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.actInvestigationStep(v.id, { action: 'note', text: g.note }), 'Note added.')}
+            >
               Add note
             </button>
           </div>
@@ -2372,7 +2885,12 @@ function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
               <div className="gv-form">
                 <label className="field">
                   <span className="label">Outcome</span>
-                  <Select className="select" aria-label="Outcome" value={g.outcome} onChange={(e) => setG({ ...g, outcome: e.target.value as typeof g.outcome })}>
+                  <Select
+                    className="select"
+                    aria-label="Outcome"
+                    value={g.outcome}
+                    onChange={(e) => setG({ ...g, outcome: e.target.value as typeof g.outcome })}
+                  >
                     {Object.entries(OUTCOME).map(([k, l]) => (
                       <option key={k} value={k}>
                         {l}
@@ -2409,7 +2927,13 @@ function InvestigationLine({ v, data }: { v: Inv; data: ActBoard }) {
                   disabled={act.busy}
                   onClick={() =>
                     act.run(
-                      () => api.actInvestigationStep(v.id, { action: 'close', outcome: g.outcome, text: g.conclusion, referredTo: g.referredTo || null }),
+                      () =>
+                        api.actInvestigationStep(v.id, {
+                          action: 'close',
+                          outcome: g.outcome,
+                          text: g.conclusion,
+                          referredTo: g.referredTo || null,
+                        }),
                       'Investigation closed.',
                     )
                   }

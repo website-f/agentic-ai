@@ -7,7 +7,6 @@ const withShortcuts = () => {
   onTestFinished(() => void ((RULES.pilot.value as { shortcuts: boolean }).shortcuts = false));
 };
 
-
 const TODAY = '2026-11-03';
 const NOW = '2026-11-03T02:00:00.000Z';
 
@@ -41,9 +40,34 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
   it('promotion: HR prepares, the HR Director, the CEO and the Vice Chairman approve with comments, then title and pay apply once', async () => {
     (RULES.pilot.value as { on: boolean }).on = false;
     const { svc, store, hr, ceo, cm, cos, vc, staff, person } = fresh();
-    await expect(svc.prepareStaffMovement(cm, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn: TODAY, reason: 'Naik pangkat (synthetic)', jobTitle: 'Senior IT Executive' })).rejects.toThrow();
-    await expect(svc.prepareStaffMovement(hr, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn: TODAY, reason: 'Naik pangkat (synthetic)' })).rejects.toBeInstanceOf(BadRequest);
-    const m = await svc.prepareStaffMovement(hr, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn: TODAY, reason: 'Naik pangkat (synthetic)', jobTitle: 'Senior IT Executive', basicPay: 5123 });
+    await expect(
+      svc.prepareStaffMovement(cm, {
+        personId: person.id,
+        kind: 'promotion',
+        toCompanyId: null,
+        effectiveOn: TODAY,
+        reason: 'Naik pangkat (synthetic)',
+        jobTitle: 'Senior IT Executive',
+      }),
+    ).rejects.toThrow();
+    await expect(
+      svc.prepareStaffMovement(hr, {
+        personId: person.id,
+        kind: 'promotion',
+        toCompanyId: null,
+        effectiveOn: TODAY,
+        reason: 'Naik pangkat (synthetic)',
+      }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    const m = await svc.prepareStaffMovement(hr, {
+      personId: person.id,
+      kind: 'promotion',
+      toCompanyId: null,
+      effectiveOn: TODAY,
+      reason: 'Naik pangkat (synthetic)',
+      jobTitle: 'Senior IT Executive',
+      basicPay: 5123,
+    });
     expect((await store.get('people', person.id))!.jobTitle).not.toBe('Senior IT Executive');
     // Order and people: the CEO cannot jump ahead; the preparer and the person moved never approve; a comment is needed.
     await expect(svc.staffMovementStep(ceo, m.id, true, 'Setuju (synthetic)')).rejects.toThrow(/not yours/);
@@ -66,7 +90,16 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
     (RULES.pilot.value as { on: boolean }).on = false;
     const { svc, store, hr, cm, cos, person, sasaBranch, ds, setDay } = fresh();
     const taken = ds.people.find((p) => p.companyId === 'co-sasa')!.staffNo;
-    const input = { personId: person.id, kind: 'transfer' as const, toCompanyId: 'co-sasa', effectiveOn: '2026-12-01', reason: 'Diminta oleh syarikat penerima (synthetic)', branchId: sasaBranch.id, staffNo: 'SASA-T-900', jobTitle: 'Admin Executive' };
+    const input = {
+      personId: person.id,
+      kind: 'transfer' as const,
+      toCompanyId: 'co-sasa',
+      effectiveOn: '2026-12-01',
+      reason: 'Diminta oleh syarikat penerima (synthetic)',
+      branchId: sasaBranch.id,
+      staffNo: 'SASA-T-900',
+      jobTitle: 'Admin Executive',
+    };
     await expect(svc.prepareStaffMovement(hr, { ...input, staffNo: taken })).rejects.toThrow(/already used/);
     const m = await svc.prepareStaffMovement(hr, input);
     await expect(svc.staffMovementStep(cos, m.id, true, 'Lulus (synthetic)')).rejects.toThrow(/not yours/);
@@ -92,7 +125,14 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
     expect(old.leaving).toMatchObject({ kind: 'transferred', lastDayOn: '2026-11-30' });
     expect(old.status).toBe('left');
     expect(old.movedTo?.personId).toBe(moved.id);
-    expect([moved.companyId, moved.staffNo, moved.hiredOn, moved.groupJoinedOn, moved.jobTitle, moved.status]).toEqual(['co-sasa', 'SASA-T-900', '2026-12-01', old.hiredOn, 'Admin Executive', 'active']);
+    expect([moved.companyId, moved.staffNo, moved.hiredOn, moved.groupJoinedOn, moved.jobTitle, moved.status]).toEqual([
+      'co-sasa',
+      'SASA-T-900',
+      '2026-12-01',
+      old.hiredOn,
+      'Admin Executive',
+      'active',
+    ]);
     expect(moved.leaving ?? null).toBeNull();
     expect(old.leaving!.lastDayOn < moved.hiredOn).toBe(true);
   });
@@ -101,7 +141,15 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
     (RULES.pilot.value as { on: boolean }).on = false;
     const { svc, store, hr, ceo, cos, vc, person, setDay } = fresh();
     const promo = async (effectiveOn: string, jobTitle: string) => {
-      const m = await svc.prepareStaffMovement(hr, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn, reason: 'Naik pangkat (synthetic)', jobTitle, basicPay: 6222 });
+      const m = await svc.prepareStaffMovement(hr, {
+        personId: person.id,
+        kind: 'promotion',
+        toCompanyId: null,
+        effectiveOn,
+        reason: 'Naik pangkat (synthetic)',
+        jobTitle,
+        basicPay: 6222,
+      });
       await svc.staffMovementStep(cos, m.id, true, 'Setuju (synthetic)');
       await svc.staffMovementStep(ceo, m.id, true, 'Setuju (synthetic)');
       return svc.staffMovementStep(vc, m.id, true, 'Setuju gaji (synthetic)');
@@ -114,7 +162,23 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
     expect((await store.get('people', person.id))!.jobTitle).toBe(person.jobTitle);
     expect((await store.list('payChanges', {})).some((c) => c.id === `pay-${m.id}`)).toBe(false);
     // Failure: a basic pay change keyed meanwhile blocks it; it stays approved with the reason, then applies after.
-    await store.insert('payChanges', { id: 'pay-block-test', companyId: person.companyId, personId: person.id, from: person.basicPay ?? null, to: 9999, reason: 'synthetic', effectiveOn: '2027-01-01', requestedBy: 'x', requestedById: 'x', requestedAt: '2026-12-01T00:00:00Z', status: 'pending', decidedBy: null, decidedAt: null, note: null, kind: 'PAY' });
+    await store.insert('payChanges', {
+      id: 'pay-block-test',
+      companyId: person.companyId,
+      personId: person.id,
+      from: person.basicPay ?? null,
+      to: 9999,
+      reason: 'synthetic',
+      effectiveOn: '2027-01-01',
+      requestedBy: 'x',
+      requestedById: 'x',
+      requestedAt: '2026-12-01T00:00:00Z',
+      status: 'pending',
+      decidedBy: null,
+      decidedAt: null,
+      note: null,
+      kind: 'PAY',
+    });
     setDay('2027-01-01');
     const r1 = await svc.applyDueStaffMovements(hr);
     expect(r1.failed.map((f) => f.id)).toEqual([m.id]);
@@ -132,8 +196,24 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
   it('secondment needs the host head, the HR Director and the CEO; the employer does not change', async () => {
     (RULES.pilot.value as { on: boolean }).on = false;
     const { svc, store, hr, ceo, cm, cos, person } = fresh();
-    await expect(svc.prepareStaffMovement(hr, { personId: person.id, kind: 'secondment', toCompanyId: 'co-sasa', effectiveOn: TODAY, reason: 'Bantu projek (synthetic)', until: '2026-10-01' })).rejects.toThrow(/last day/);
-    const m = await svc.prepareStaffMovement(hr, { personId: person.id, kind: 'secondment', toCompanyId: 'co-sasa', effectiveOn: TODAY, reason: 'Bantu projek (synthetic)', until: '2027-01-31' });
+    await expect(
+      svc.prepareStaffMovement(hr, {
+        personId: person.id,
+        kind: 'secondment',
+        toCompanyId: 'co-sasa',
+        effectiveOn: TODAY,
+        reason: 'Bantu projek (synthetic)',
+        until: '2026-10-01',
+      }),
+    ).rejects.toThrow(/last day/);
+    const m = await svc.prepareStaffMovement(hr, {
+      personId: person.id,
+      kind: 'secondment',
+      toCompanyId: 'co-sasa',
+      effectiveOn: TODAY,
+      reason: 'Bantu projek (synthetic)',
+      until: '2027-01-31',
+    });
     await svc.staffMovementStep(cm, m.id, true, 'Setuju (synthetic)');
     await svc.staffMovementStep(cos, m.id, true, 'Setuju (synthetic)');
     await svc.staffMovementStep(ceo, m.id, true, 'Setuju (synthetic)');
@@ -144,7 +224,14 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
   it('a refusal ends it with the reason; nothing on the record changes', async () => {
     (RULES.pilot.value as { on: boolean }).on = false;
     const { svc, store, hr, cos, person } = fresh();
-    const m = await svc.prepareStaffMovement(hr, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn: TODAY, reason: 'Naik pangkat (synthetic)', jobTitle: 'IT Lead' });
+    const m = await svc.prepareStaffMovement(hr, {
+      personId: person.id,
+      kind: 'promotion',
+      toCompanyId: null,
+      effectiveOn: TODAY,
+      reason: 'Naik pangkat (synthetic)',
+      jobTitle: 'IT Lead',
+    });
     const r = await svc.staffMovementStep(cos, m.id, false, 'Belum cukup tempoh (synthetic)');
     expect([r.status, r.steps[0].note]).toEqual(['refused', 'Belum cukup tempoh (synthetic)']);
     expect((await store.get('people', person.id))!.jobTitle).toBe(person.jobTitle);
@@ -154,12 +241,23 @@ describe('staff movement (Fauzan, 3 Nov 2026)', () => {
     withShortcuts();
     (RULES.pilot.value as { on: boolean }).on = true;
     const { svc, hr, ceo, person } = fresh();
-    const m = await svc.prepareStaffMovement(hr, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn: TODAY, reason: 'Naik pangkat (synthetic)', jobTitle: 'Senior IT Executive' });
+    const m = await svc.prepareStaffMovement(hr, {
+      personId: person.id,
+      kind: 'promotion',
+      toCompanyId: null,
+      effectiveOn: TODAY,
+      reason: 'Naik pangkat (synthetic)',
+      jobTitle: 'Senior IT Executive',
+    });
     await svc.staffMovementStep(ceo, m.id, true, 'Untuk Pengarah HR (synthetic)');
     await svc.staffMovementStep(ceo, m.id, true, 'Sebagai CEO (synthetic)');
     const done = await svc.staffMovementStep(ceo, m.id, true, 'Untuk Naib Pengerusi (synthetic)');
     expect(done.status).toBe('done');
-    expect(done.steps.map((x) => [x.role, !!x.standIn])).toEqual([['hr_director', true], ['ceo', false], ['vice_chairman', true]]);
+    expect(done.steps.map((x) => [x.role, !!x.standIn])).toEqual([
+      ['hr_director', true],
+      ['ceo', false],
+      ['vice_chairman', true],
+    ]);
   });
 });
 
@@ -171,7 +269,15 @@ describe('login handover and stale payroll drafts', () => {
     const { svc, store, ds, hr, cm, cos, staff, person, sasaBranch, setDay } = fresh();
     const it2 = ds.users.find((x) => x.department === 'it' && x.id !== staff.id && x.itRole !== 'manager' && x.itRole !== 'lead')!;
     const m = await svc.prepareStaffMovement(hr, {
-      personId: person.id, kind: 'transfer', toCompanyId: 'co-sasa', effectiveOn: '2026-12-01', reason: 'Private reason (synthetic)', branchId: sasaBranch.id, staffNo: 'SASA-T-950', jobTitle: 'Admin Executive', basicPay: 7777,
+      personId: person.id,
+      kind: 'transfer',
+      toCompanyId: 'co-sasa',
+      effectiveOn: '2026-12-01',
+      reason: 'Private reason (synthetic)',
+      branchId: sasaBranch.id,
+      staffNo: 'SASA-T-950',
+      jobTitle: 'Admin Executive',
+      basicPay: 7777,
     });
     await svc.staffMovementStep(cm, m.id, true, 'Kami terima (synthetic)');
     await svc.staffMovementStep(cos, m.id, true, 'Lulus (synthetic)');
@@ -183,7 +289,12 @@ describe('login handover and stale payroll drafts', () => {
     expect(view.rows).toHaveLength(1);
     const text = JSON.stringify(view);
     for (const secret of ['7777', 'Private reason', 'basicPay', 'reason', 'steps']) expect(text).not.toContain(secret);
-    expect(view.rows[0]).toMatchObject({ personName: person.name, toCompanyName: expect.any(String), status: 'to_authorise', canConfirm: false });
+    expect(view.rows[0]).toMatchObject({
+      personName: person.name,
+      toCompanyName: expect.any(String),
+      status: 'to_authorise',
+      canConfirm: false,
+    });
     // Ordinary staff outside IT and HR see no handovers.
     await expect(svc.loginHandovers(ds.users.find((x) => x.id === 'u-pdpa')!)).rejects.toBeInstanceOf(AccessDenied);
     // HR applied it, so the HR Director may authorise the login move; IT may not.
@@ -199,13 +310,18 @@ describe('login handover and stale payroll drafts', () => {
     const ok = await svc.confirmMovementLogin(it2, m.id, 'Akaun dipindah (synthetic)');
     expect(ok.status).toBe('done');
     await expect(svc.confirmMovementLogin(it2, m.id, 'Lagi (synthetic)')).rejects.toThrow(/already done/);
-    expect((await store.list('audit', {})).filter((a) => a.action.startsWith('user.login_move')).map((a) => a.action)).toEqual(['user.login_move.authorise', 'user.login_move.confirm']);
+    expect((await store.list('audit', {})).filter((a) => a.action.startsWith('user.login_move')).map((a) => a.action)).toEqual([
+      'user.login_move.authorise',
+      'user.login_move.confirm',
+    ]);
   });
 
   it('a draft calculated before a promotion or an allowance consent cannot be submitted; a retry after recalculation goes', async () => {
     (RULES.pilot.value as { on: boolean }).on = false;
     const { svc, store, ds, hr, ceo, cos, vc, person } = fresh();
-    for (const p of ds.people) if (p.companyId === person.companyId && p.role === 'office' && !p.bank) p.bank = { bank: 'Test Bank', accountMasked: '****0000' } as never;
+    for (const p of ds.people)
+      if (p.companyId === person.companyId && p.role === 'office' && !p.bank)
+        p.bank = { bank: 'Test Bank', accountMasked: '****0000' } as never;
     const period = TODAY.slice(0, 7);
     const runId = `sp-${person.companyId}-${period}`;
     const run0 = await store.get('staffPayRuns', runId);
@@ -214,7 +330,14 @@ describe('login handover and stale payroll drafts', () => {
     const submit = () => svc.staffPayStep(hr, runId, 'submit', { note: 'Hantar (synthetic)' });
     await prepare();
     // A promotion with new basic pay, applied today after the draft.
-    const m = await svc.prepareStaffMovement(hr, { personId: person.id, kind: 'promotion', toCompanyId: null, effectiveOn: TODAY, reason: 'Naik pangkat (synthetic)', basicPay: 6321 });
+    const m = await svc.prepareStaffMovement(hr, {
+      personId: person.id,
+      kind: 'promotion',
+      toCompanyId: null,
+      effectiveOn: TODAY,
+      reason: 'Naik pangkat (synthetic)',
+      basicPay: 6321,
+    });
     await svc.staffMovementStep(cos, m.id, true, 'OK (synthetic)');
     await svc.staffMovementStep(ceo, m.id, true, 'OK (synthetic)');
     expect((await svc.staffMovementStep(vc, m.id, true, 'Setuju (synthetic)')).status).toBe('done');
@@ -224,7 +347,11 @@ describe('login handover and stale payroll drafts', () => {
     await prepare();
     expect((await store.get('staffPayRuns', runId))!.lines.find((l) => l.personId === person.id)!.basic).toBe(6321);
     // An allowance consented after the recalculation makes it stale again.
-    const c = await svc.requestAllowanceChange(hr, person.id, { allowances: [{ typeId: 'alw-phone', amount: 120 }], effectiveOn: TODAY, reason: 'Telefon (synthetic)' });
+    const c = await svc.requestAllowanceChange(hr, person.id, {
+      allowances: [{ typeId: 'alw-phone', amount: 120 }],
+      effectiveOn: TODAY,
+      reason: 'Telefon (synthetic)',
+    });
     await svc.decidePayChange(cos, c.id, true, 'Semak (synthetic)');
     await svc.decidePayChange(vc, c.id, true, 'Setuju (synthetic)');
     await expect(submit()).rejects.toThrow(/Pay, allowances or unpaid leave changed/);

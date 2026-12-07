@@ -12,7 +12,17 @@ export const emptyWitness: WitnessValue = { staffNo: '', pin: '' };
  * The witness types their own staff number and PIN on this screen, so a name can no longer be typed for someone who was
  * not there (insider abuse audit, 27 Oct 2026). The test link shows a few staff who can witness, with their test PINs.
  */
-export function WitnessField({ id, companyId, value, onChange }: { id: string; companyId: string; value: WitnessValue; onChange: (v: WitnessValue) => void }) {
+export function WitnessField({
+  id,
+  companyId,
+  value,
+  onChange,
+}: {
+  id: string;
+  companyId: string;
+  value: WitnessValue;
+  onChange: (v: WitnessValue) => void;
+}) {
   const [demo, setDemo] = useState<{ name: string; staffNo: string; pin: string }[]>([]);
   useEffect(() => {
     let live = true;
@@ -46,7 +56,9 @@ export function WitnessField({ id, companyId, value, onChange }: { id: string; c
           onChange={(e) => onChange({ ...value, pin: e.target.value })}
         />
       </div>
-      <span className="muted small">The second person present enters their own staff number and PIN. It cannot be the person doing it or receiving it.</span>
+      <span className="muted small">
+        The second person present enters their own staff number and PIN. It cannot be the person doing it or receiving it.
+      </span>
       {demo.length > 0 && (
         <span className="muted small">
           Test link only:{' '}

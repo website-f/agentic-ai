@@ -56,7 +56,8 @@ async function savePayments(store: Store, companyId: Id, next: FinPayment[]) {
     keep.add(p.id);
     const r = byId.get(p.id);
     if (!r) await store.insert('finPayments', { id: rowId(companyId, p.id), companyId, seq: i, payment: p });
-    else if (r.removed || r.seq !== i || !same(r.payment, p)) await store.update('finPayments', r.id, { seq: i, payment: p, removed: false });
+    else if (r.removed || r.seq !== i || !same(r.payment, p))
+      await store.update('finPayments', r.id, { seq: i, payment: p, removed: false });
   }
   for (const r of have) if (!keep.has(r.payment.id) && !r.removed) await store.update('finPayments', r.id, { removed: true });
 }
@@ -95,7 +96,9 @@ export function withFinPayments<S extends Store>(store: S): S {
           const upd = target.update as (t: string, i: Id, p: unknown) => Promise<unknown>;
           if (table !== 'finStatus' || !('payments' in patch)) {
             const out = await upd.call(proxy, table, id, patch);
-            return table === 'finStatus' ? withPayments(out as FinStatus, (await rowsOf(proxy, [(out as FinStatus).companyId])).get((out as FinStatus).companyId)) : out;
+            return table === 'finStatus'
+              ? withPayments(out as FinStatus, (await rowsOf(proxy, [(out as FinStatus).companyId])).get((out as FinStatus).companyId))
+              : out;
           }
           const { payments, ...rest } = patch;
           const out = (await upd.call(proxy, table, id, { ...rest, payments: [] })) as FinStatus;

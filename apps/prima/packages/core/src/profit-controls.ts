@@ -1,4 +1,5 @@
 import { quotationCostCheck, type QuotationCostCheck } from './quotation-cost';
+import { minimumWageIn } from './minimum-wage';
 import type { FinSiteCostKind } from './finance-site-checks';
 import type { FinBillingLine } from './finance-billing';
 import { RULES } from './rules';
@@ -78,12 +79,30 @@ export function contractCostRow(
   rates: Partial<Record<FinSiteCostKind, number>>,
   st: StatutorySettings,
   foreignShare = 0,
+  /** The company's yearly sales, for the minimum wage in force (none recorded: below the line). */
+  sales?: number | null,
 ): ContractCostRow {
   const v = versionOn(c, day);
-  const base = { contractId: c.id, companyId: c.companyId, ref: c.ref, client: c.clientName, clientAccountId: c.clientAccountId, endOn: c.endOn };
+  const base = {
+    contractId: c.id,
+    companyId: c.companyId,
+    ref: c.ref,
+    client: c.clientName,
+    clientAccountId: c.clientAccountId,
+    endOn: c.endOn,
+  };
   const posts = (v?.posts ?? []).filter((p) => p.guards > 0 && p.hoursPerDay > 0);
   const guards = posts.reduce((n, p) => n + p.guards, 0);
-  const none = { monthlyPrice: null, monthlyCost: null, marginPct: null, below: null, shortfall: null, suggestedPct: null, missing: [], check: null };
+  const none = {
+    monthlyPrice: null,
+    monthlyCost: null,
+    marginPct: null,
+    below: null,
+    shortfall: null,
+    suggestedPct: null,
+    missing: [],
+    check: null,
+  };
   if (!v || !guards) return { ...base, guards, ...none, reasons: ['The contract names no posts, so its cost cannot be checked.'] };
   const share = Math.min(1, Math.max(0, foreignShare));
   let price = v.billingMethod === 'FIXED' ? (v.fixedFee ?? 0) : 0;
@@ -93,16 +112,34 @@ export function contractCostRow(
   for (const p of posts) {
     const shifts = Math.max(1, Math.ceil(p.hoursPerDay / SHIFT_MAX));
     const people = p.guards * shifts * (MONTH_DAYS / R().days);
-    const q = quotationCostCheck({ guards: 1, nepaliGuards: share > 0 ? 1 : 0, hoursPerDay: p.hoursPerDay / shifts, ratePerGuard: 0 }, rates, st);
+    const q = quotationCostCheck(
+      { guards: 1, nepaliGuards: share > 0 ? 1 : 0, hoursPerDay: p.hoursPerDay / shifts, ratePerGuard: 0 },
+      rates,
+      st,
+      { monthly: minimumWageIn(day, sales) },
+    );
     check ??= q;
     q.missing.forEach((x) => missing.add(x));
     const per = (1 - share) * q.perGuard.local + share * (q.perGuard.nepali ?? q.perGuard.local);
     cost += people * per;
-    if (v.billingMethod !== 'FIXED') price += v.billingMethod === 'M2' && p.contractedHours ? p.guards * p.contractedHours * p.rate : p.rate * p.guards * p.hoursPerDay * MONTH_DAYS;
+    if (v.billingMethod !== 'FIXED')
+      price +=
+        v.billingMethod === 'M2' && p.contractedHours
+          ? p.guards * p.contractedHours * p.rate
+          : p.rate * p.guards * p.hoursPerDay * MONTH_DAYS;
   }
   price = r2(price);
   cost = r2(cost);
-  if (missing.size) return { ...base, guards, ...none, monthlyPrice: price, reasons: [`Rate not set: ${[...missing].join(', ')}. The Finance Director enters it.`], missing: [...missing], check };
+  if (missing.size)
+    return {
+      ...base,
+      guards,
+      ...none,
+      monthlyPrice: price,
+      reasons: [`Rate not set: ${[...missing].join(', ')}. The Finance Director enters it.`],
+      missing: [...missing],
+      check,
+    };
   const floor = R().contractFloorPct;
   const marginPct = price > 0 ? r2(((price - cost) / price) * 100) : null;
   const need = r2(cost / (1 - floor / 100));
@@ -250,7 +287,12 @@ export interface ExtraWorkOrder {
 export const orderHours = (o: ExtraWorkOrder) => (o.cancelled || !o.set ? 0 : Math.min(o.hours, o.set.hours));
 
 /** Hours the contract gives a site in a month: posts x hours a day x the contract's days in the month (Method 2: its hours). */
-export function siteContractHours(contracts: Contract[], siteId: Id, month: string, postSite: (postId: Id) => Id | null = () => null): number {
+export function siteContractHours(
+  contracts: Contract[],
+  siteId: Id,
+  month: string,
+  postSite: (postId: Id) => Id | null = () => null,
+): number {
   const start = `${month}-01`;
   const end = monthEnd(month);
   let hours = 0;
@@ -265,7 +307,10 @@ export function siteContractHours(contracts: Contract[], siteId: Id, month: stri
     for (const p of v.posts) {
       const at = p.postId ? postSite(p.postId) : null;
       const share = at ? (at === siteId ? 1 : 0) : 1 / Math.max(1, c.siteIds.length);
-      const h = v.billingMethod === 'M2' && p.contractedHours ? p.guards * p.contractedHours * (days / (daysBetween(start, end) + 1)) : p.guards * p.hoursPerDay * days;
+      const h =
+        v.billingMethod === 'M2' && p.contractedHours
+          ? p.guards * p.contractedHours * (days / (daysBetween(start, end) + 1))
+          : p.guards * p.hoursPerDay * days;
       hours += h * share;
     }
   }
@@ -347,7 +392,8 @@ export function invoicePaidOn(f: FinStatus, invoiceNo: string): IsoDate | null {
   if (!no) return null;
   for (const st of f.statements ?? [])
     for (const l of st.lines)
-      if (l.amount > 0 && l.match?.kind === 'allocated' && l.match.to === 'invoice' && l.match.checked && norm(l.match.ref).includes(no)) return l.date;
+      if (l.amount > 0 && l.match?.kind === 'allocated' && l.match.to === 'invoice' && l.match.checked && norm(l.match.ref).includes(no))
+        return l.date;
   return null;
 }
 
@@ -372,7 +418,13 @@ export interface AgedInvoice {
  * Unpaid private invoices, aged from the due date (invoice date + credit term). The steps follow the days overdue:
  * a reminder, a statement of account, a final letter, then the CEO decides at 90 days.
  */
-export function agedInvoices(f: FinStatus, contracts: Contract[], clients: ClientAccount[], isPrivate: (c: Contract) => boolean, today: IsoDate): AgedInvoice[] {
+export function agedInvoices(
+  f: FinStatus,
+  contracts: Contract[],
+  clients: ClientAccount[],
+  isPrivate: (c: Contract) => boolean,
+  today: IsoDate,
+): AgedInvoice[] {
   const term = R().creditTermDays;
   const [rem, stmt, fin] = R().reminderDays;
   const stop = R().stopServiceDays;
@@ -387,7 +439,8 @@ export function agedInvoices(f: FinStatus, contracts: Contract[], clients: Clien
     const acct = clients.find((a) => a.id === c.clientAccountId) ?? null;
     const logs = (acct?.collections ?? []).filter((l) => norm(l.invoiceNo) === norm(line.invoice!.no));
     const last = logs[logs.length - 1] ?? null;
-    const stepDue: AgedInvoice['stepDue'] = days >= stop ? 'ceo' : days >= fin ? 'final' : days >= stmt ? 'statement' : days >= rem ? 'reminder' : null;
+    const stepDue: AgedInvoice['stepDue'] =
+      days >= stop ? 'ceo' : days >= fin ? 'final' : days >= stmt ? 'statement' : days >= rem ? 'reminder' : null;
     const order: CollectionStep[] = ['reminder', 'statement', 'final'];
     const stepDone =
       stepDue == null ||

@@ -8,7 +8,15 @@ const NOW = myt(TODAY, '08:40');
 const img = 'data:image/jpeg;base64,' + btoa('face');
 const me = Array.from({ length: FACE_DESCRIPTOR_LEN }, (_, i) => Math.sin(i + 1) / 10);
 const other = me.map((x, i) => x + (i % 2 ? 0.12 : -0.12));
-const shot = (descriptor: number[] | null, live = true) => ({ image: img, capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: { score: 1, live }, descriptor });
+const shot = (descriptor: number[] | null, live = true) => ({
+  image: img,
+  capturedAt: NOW,
+  lat: null,
+  lng: null,
+  accuracyM: null,
+  face: { score: 1, live },
+  descriptor,
+});
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -35,7 +43,8 @@ describe('Face recognition for staff clock in', () => {
     const list = await svc.faceReviews(hr);
     expect(list.pending.find((r) => r.personId === u.personId)?.photo).toBe(img);
     await expect(svc.decideFace(hr, u.personId!, true, '')).rejects.toThrow(/comment/);
-    for (const id of ['u-cm-sasa', 'u-coo', 'u-fd', 'u-ae-arsh']) await expect(svc.faceReviews(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
+    for (const id of ['u-cm-sasa', 'u-coo', 'u-fd', 'u-ae-arsh'])
+      await expect(svc.faceReviews(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
     await svc.decideFace(hr, u.personId!, true, 'Matches the staff photo');
     expect(ds.people.find((p) => p.id === u.personId)!.faceEnrolledOn).toBe(TODAY);
     // HR's own face goes to someone else in HR.

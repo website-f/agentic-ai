@@ -81,7 +81,10 @@ function page(title: string, body: string): string {
 
 /** The same answer for a forged, revoked, expired or unknown link, so the page never says which. */
 export function shareGonePage(): string {
-  return page('Report link', `<h1>This report link is not available</h1><p class="muted">It may have expired or been withdrawn. Please ask your security company for a new link.</p>`);
+  return page(
+    'Report link',
+    `<h1>This report link is not available</h1><p class="muted">It may have expired or been withdrawn. Please ask your security company for a new link.</p>`,
+  );
 }
 
 const REQUEST_LABEL: Record<string, string> = {
@@ -101,7 +104,9 @@ function sendForms(token: string): string {
 <p><label>Comment<br><textarea name="comment" maxlength="500" rows="3"></textarea></label></p><p><button type="submit">Send feedback</button></p></form>
 <h2>Make a request</h2>
 <form method="post" action="${t}/request"><p><label>Your name and position<br><input name="from" maxlength="120" required></label></p>
-<p><label>What do you need<br><select name="requestKind" required><option value="">Choose</option>${Object.entries(REQUEST_LABEL).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label></p>
+<p><label>What do you need<br><select name="requestKind" required><option value="">Choose</option>${Object.entries(REQUEST_LABEL)
+    .map(([k, v]) => `<option value="${k}">${esc(v)}</option>`)
+    .join('')}</select></label></p>
 <p><label>Details<br><textarea name="what" maxlength="500" rows="3" required></textarea></label></p>
 <p><label>Needed by (optional)<br><input type="date" name="neededBy"></label></p><p><button type="submit">Send request</button></p></form>
 <p class="muted">Your Operations Manager handles what you send here. For anything urgent, please call your security company.</p>`;
@@ -125,13 +130,18 @@ export function shareReportPage(r: ClientShareReport, token: string | null = nul
     : `<p class="muted">No sites are listed for this account.</p>`;
   const incidents = r.incidents.length
     ? `<div class="wrap"><table><thead><tr><th>Ref</th><th>Date</th><th>Site</th><th>Kind</th><th>Severity</th><th>Status</th></tr></thead><tbody>${r.incidents
-        .map((c) => `<tr><td>${esc(c.ref)}</td><td>${esc(c.on)}</td><td>${esc(c.site)}</td><td>${esc(c.kind)}</td><td>${esc(c.severity)}</td><td>${esc(c.status)}</td></tr>`)
+        .map(
+          (c) =>
+            `<tr><td>${esc(c.ref)}</td><td>${esc(c.on)}</td><td>${esc(c.site)}</td><td>${esc(c.kind)}</td><td>${esc(c.severity)}</td><td>${esc(c.status)}</td></tr>`,
+        )
         .join('')}</tbody></table></div>`
     : `<p class="muted">No incidents, emergency alerts or complaints were recorded at your sites in this period.</p>`;
   const invoices = r.invoices.length
     ? `<div class="wrap"><table><thead><tr><th>Month</th><th>Amount</th><th>Sent on</th></tr></thead><tbody>${r.invoices
         .map((x) => `<tr><td>${esc(x.period)}</td><td>${esc(money(x.amount))}</td><td>${esc(x.sentOn ?? 'Not yet sent')}</td></tr>`)
-        .join('')}</tbody></table></div><p class="muted">This lists invoices sent for months wholly inside this period. It is not a statement of account and does not show payments.</p>`
+        .join(
+          '',
+        )}</tbody></table></div><p class="muted">This lists invoices sent for months wholly inside this period. It is not a statement of account and does not show payments.</p>`
     : `<p class="muted">No invoices are recorded for this period.</p>`;
   const files = new Set(token ? (r.reportFiles ?? []) : []);
   const reports = r.reports.length

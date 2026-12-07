@@ -24,13 +24,18 @@ describe('Microsoft sign-in admits each started rollout and nobody else (databas
   let users: User[] = [];
   const saved: Record<string, string | undefined> = {};
   before(async () => {
-    for (const k of ENV_KEYS) { saved[k] = process.env[k]; delete process.env[k]; }
+    for (const k of ENV_KEYS) {
+      saved[k] = process.env[k];
+      delete process.env[k];
+    }
     await resetDb(URL);
     db = new Db();
     users = (await db.pool.query<{ data: User }>('SELECT data FROM prima.users ORDER BY id')).rows.map((r) => r.data);
   });
   after(async () => {
-    for (const k of ENV_KEYS) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+    for (const k of ENV_KEYS)
+      if (saved[k] === undefined) delete process.env[k];
+      else process.env[k] = saved[k];
     await db.onModuleDestroy();
   });
 
@@ -40,7 +45,11 @@ describe('Microsoft sign-in admits each started rollout and nobody else (databas
   const link = async (u: User): Promise<string> => {
     const oid = `0e0e0e0e-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     const c = await db.pool.connect();
-    try { await linkEntra(c, u.id, oid, 'Test'); } finally { c.release(); }
+    try {
+      await linkEntra(c, u.id, oid, 'Test');
+    } finally {
+      c.release();
+    }
     return oid;
   };
 

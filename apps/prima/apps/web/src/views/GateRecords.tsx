@@ -77,7 +77,11 @@ export function GateRecordsSection({ siteId }: { siteId: string }) {
               {r.omSeenAt ? (
                 <Chip tone="neutral">Seen by {r.omSeenBy}</Chip>
               ) : d.can.markSeen && ['id_face_mismatch', 'id_name_mismatch'].includes(r.reason) ? (
-                <button className="btn btn-sm" disabled={act.busy} onClick={async () => (await act.run(() => api.gateRefusalSeen(r.id), 'Marked seen')) && board.reload()}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={async () => (await act.run(() => api.gateRefusalSeen(r.id), 'Marked seen')) && board.reload()}
+                >
                   Seen
                 </button>
               ) : null}
@@ -90,7 +94,9 @@ export function GateRecordsSection({ siteId }: { siteId: string }) {
           <h3>Still-inside checks (30 days)</h3>
         </div>
         <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <span className="muted small">Nobody saw these visitors leave, so their gate record has no exit. The patrol's check is kept on its own.</span>
+          <span className="muted small">
+            Nobody saw these visitors leave, so their gate record has no exit. The patrol's check is kept on its own.
+          </span>
           {d.insideChecks.length === 0 && <div className="empty">No checks in the last 30 days.</div>}
           {d.insideChecks.map((c) => (
             <div key={c.id} className="list-item">
@@ -124,7 +130,17 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
   const d = board.data;
   if (!d.installed) return <span className="muted small">Prima Home gate settings and checks need module gate-home-v1. Ask IT.</span>;
   const s = d.settings;
-  const e = edit ?? { noIdRule: s.noIdRule, primaryGateDeviceId: s.primaryGateDeviceId, walkinExpiryMin: s.walkinExpiryMin, riderMinutes: s.riderMinutes, cutOffHour: s.cutOffHour, noAnswerRule: s.noAnswerRule, callbacks: s.callbacks, homePanicToCms: s.homePanicToCms === true, homeFeeds: s.homeFeeds ?? { dutyCoverage: false, patrolRounds: false, incidentSummary: false, hardwareStatus: false, cmsEvents: false } };
+  const e = edit ?? {
+    noIdRule: s.noIdRule,
+    primaryGateDeviceId: s.primaryGateDeviceId,
+    walkinExpiryMin: s.walkinExpiryMin,
+    riderMinutes: s.riderMinutes,
+    cutOffHour: s.cutOffHour,
+    noAnswerRule: s.noAnswerRule,
+    callbacks: s.callbacks,
+    homePanicToCms: s.homePanicToCms === true,
+    homeFeeds: s.homeFeeds ?? { dutyCoverage: false, patrolRounds: false, incidentSummary: false, hardwareStatus: false, cmsEvents: false },
+  };
   const set = (p: Partial<typeof e>) => setEdit({ ...e, ...p });
   const cbs = e.callbacks ?? [];
   return (
@@ -140,14 +156,24 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
         <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label className="field">
             <span className="label">Visitor with no ID</span>
-            <select className="select" disabled={!d.can.set} value={e.noIdRule} onChange={(x) => set({ noIdRule: x.target.value as typeof s.noIdRule })}>
+            <select
+              className="select"
+              disabled={!d.can.set}
+              value={e.noIdRule}
+              onChange={(x) => set({ noIdRule: x.target.value as typeof s.noIdRule })}
+            >
               <option value="resident_at_gate">Resident comes to the gate and signs (condos)</option>
               <option value="household_answer">The household's yes is enough</option>
             </select>
           </label>
           <label className="field">
             <span className="label">Main gate device</span>
-            <select className="select" disabled={!d.can.set} value={e.primaryGateDeviceId ?? ''} onChange={(x) => set({ primaryGateDeviceId: x.target.value || null })}>
+            <select
+              className="select"
+              disabled={!d.can.set}
+              value={e.primaryGateDeviceId ?? ''}
+              onChange={(x) => set({ primaryGateDeviceId: x.target.value || null })}
+            >
               <option value="">Any of the site's devices</option>
               {d.devices.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -159,27 +185,59 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <label className="field">
               <span className="label">Walk-in wait (minutes)</span>
-              <input className="input" type="number" disabled={!d.can.set} value={e.walkinExpiryMin} onChange={(x) => set({ walkinExpiryMin: Number(x.target.value) })} style={{ maxWidth: 90 }} />
+              <input
+                className="input"
+                type="number"
+                disabled={!d.can.set}
+                value={e.walkinExpiryMin}
+                onChange={(x) => set({ walkinExpiryMin: Number(x.target.value) })}
+                style={{ maxWidth: 90 }}
+              />
             </label>
             <label className="field">
               <span className="label">Rider time inside (minutes)</span>
-              <input className="input" type="number" disabled={!d.can.set} value={e.riderMinutes} onChange={(x) => set({ riderMinutes: Number(x.target.value) })} style={{ maxWidth: 90 }} />
+              <input
+                className="input"
+                type="number"
+                disabled={!d.can.set}
+                value={e.riderMinutes}
+                onChange={(x) => set({ riderMinutes: Number(x.target.value) })}
+                style={{ maxWidth: 90 }}
+              />
             </label>
             <label className="field">
               <span className="label">Still-inside cut-off (hour)</span>
-              <input className="input" type="number" disabled={!d.can.set} value={e.cutOffHour} onChange={(x) => set({ cutOffHour: Number(x.target.value) })} style={{ maxWidth: 90 }} />
+              <input
+                className="input"
+                type="number"
+                disabled={!d.can.set}
+                value={e.cutOffHour}
+                onChange={(x) => set({ cutOffHour: Number(x.target.value) })}
+                style={{ maxWidth: 90 }}
+              />
             </label>
           </div>
           <label className="field">
             <span className="label">When nobody answers</span>
-            <select className="select" disabled={!d.can.set} value={e.noAnswerRule} onChange={(x) => set({ noAnswerRule: x.target.value as typeof s.noAnswerRule })}>
+            <select
+              className="select"
+              disabled={!d.can.set}
+              value={e.noAnswerRule}
+              onChange={(x) => set({ noAnswerRule: x.target.value as typeof s.noAnswerRule })}
+            >
               <option value="wait">Visitor waits at the gate</option>
               <option value="turn_back">Turn back</option>
               <option value="lobby">Wait in the lobby</option>
             </select>
           </label>
           <label className="row small" style={{ gap: 6 }}>
-            <input type="checkbox" data-panic-cms disabled={!d.can.set} checked={e.homePanicToCms === true} onChange={(x) => set({ homePanicToCms: x.target.checked })} />
+            <input
+              type="checkbox"
+              data-panic-cms
+              disabled={!d.can.set}
+              checked={e.homePanicToCms === true}
+              onChange={(x) => set({ homePanicToCms: x.target.checked })}
+            />
             Residents' panics, guard duress and a gate device going silent also go to CMS (only once CMS has agreed to take them)
           </label>
           <span className="label">Daily feeds to Prima Home (each off until you switch it on; no guard names)</span>
@@ -189,20 +247,60 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
               ['patrolRounds', 'Patrol rounds by area, two days late so they are never live'],
               ['incidentSummary', 'Incident summaries when a case closes (reference, kind, severity, status)'],
               ['hardwareStatus', 'Gate hardware every 5 minutes: cameras and alarm panel as CMS sees them, and the site device'],
-              ['cmsEvents', 'CMS alarms once a CMS operator acknowledged them (kind, place, times, roles only; Prima Home sends back a signed summary)'],
+              [
+                'cmsEvents',
+                'CMS alarms once a CMS operator acknowledged them (kind, place, times, roles only; Prima Home sends back a signed summary)',
+              ],
             ] as const
           ).map(([k, l]) => (
             <label key={k} className="row small" style={{ gap: 6 }}>
-              <input type="checkbox" data-feed={k} disabled={!d.can.set} checked={e.homeFeeds?.[k] === true} onChange={(x) => set({ homeFeeds: { ...(e.homeFeeds ?? { dutyCoverage: false, patrolRounds: false, incidentSummary: false, hardwareStatus: false, cmsEvents: false }), [k]: x.target.checked } })} />
+              <input
+                type="checkbox"
+                data-feed={k}
+                disabled={!d.can.set}
+                checked={e.homeFeeds?.[k] === true}
+                onChange={(x) =>
+                  set({
+                    homeFeeds: {
+                      ...(e.homeFeeds ?? {
+                        dutyCoverage: false,
+                        patrolRounds: false,
+                        incidentSummary: false,
+                        hardwareStatus: false,
+                        cmsEvents: false,
+                      }),
+                      [k]: x.target.checked,
+                    },
+                  })
+                }
+              />
               {l}
             </label>
           ))}
           <span className="label">Call-back list for contractors, utilities and officials</span>
           {cbs.map((c, i) => (
             <div key={c.id || i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <input className="input" disabled={!d.can.set} placeholder="Name" value={c.name} onChange={(x) => set({ callbacks: cbs.map((y, j) => (j === i ? { ...y, name: x.target.value } : y)) })} />
-              <input className="input" disabled={!d.can.set} placeholder="Organisation" value={c.org} onChange={(x) => set({ callbacks: cbs.map((y, j) => (j === i ? { ...y, org: x.target.value } : y)) })} />
-              <input className="input mono" disabled={!d.can.set} placeholder="Phone" value={c.phone} onChange={(x) => set({ callbacks: cbs.map((y, j) => (j === i ? { ...y, phone: x.target.value } : y)) })} />
+              <input
+                className="input"
+                disabled={!d.can.set}
+                placeholder="Name"
+                value={c.name}
+                onChange={(x) => set({ callbacks: cbs.map((y, j) => (j === i ? { ...y, name: x.target.value } : y)) })}
+              />
+              <input
+                className="input"
+                disabled={!d.can.set}
+                placeholder="Organisation"
+                value={c.org}
+                onChange={(x) => set({ callbacks: cbs.map((y, j) => (j === i ? { ...y, org: x.target.value } : y)) })}
+              />
+              <input
+                className="input mono"
+                disabled={!d.can.set}
+                placeholder="Phone"
+                value={c.phone}
+                onChange={(x) => set({ callbacks: cbs.map((y, j) => (j === i ? { ...y, phone: x.target.value } : y)) })}
+              />
               {d.can.set && (
                 <button className="btn btn-sm btn-ghost" onClick={() => set({ callbacks: cbs.filter((_, j) => j !== i) })}>
                   Remove
@@ -218,7 +316,9 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
               <button
                 className="btn btn-sm btn-primary"
                 disabled={act.busy || !edit}
-                onClick={() => act.run(() => api.gateSettingsSet(siteId, e), 'Gate settings saved').then((r) => r && (setEdit(null), board.reload()))}
+                onClick={() =>
+                  act.run(() => api.gateSettingsSet(siteId, e), 'Gate settings saved').then((r) => r && (setEdit(null), board.reload()))
+                }
               >
                 Save settings
               </button>
@@ -245,12 +345,31 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
             </span>
             {d.can.check && !d.yesterday.checked && (
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <input className="input" type="number" placeholder="Barrier openings (camera)" value={openings} onChange={(x) => setOpenings(x.target.value)} style={{ maxWidth: 200 }} />
+                <input
+                  className="input"
+                  type="number"
+                  placeholder="Barrier openings (camera)"
+                  value={openings}
+                  onChange={(x) => setOpenings(x.target.value)}
+                  style={{ maxWidth: 200 }}
+                />
                 <input className="input" placeholder="Note" value={dayNote} onChange={(x) => setDayNote(x.target.value)} />
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy}
-                  onClick={() => act.run(() => api.gateDayCheck(siteId, { date: d.yesterday!.date, barrierOpenings: openings === '' ? null : Number(openings), note: dayNote }), 'Day check recorded').then((r) => r && board.reload())}
+                  onClick={() =>
+                    act
+                      .run(
+                        () =>
+                          api.gateDayCheck(siteId, {
+                            date: d.yesterday!.date,
+                            barrierOpenings: openings === '' ? null : Number(openings),
+                            note: dayNote,
+                          }),
+                        'Day check recorded',
+                      )
+                      .then((r) => r && board.reload())
+                  }
                 >
                   Record day check
                 </button>
@@ -263,7 +382,11 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
         <section className="panel">
           <div className="panel-head">
             <h3>Weekly spot check</h3>
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.gateSpotSample(siteId)).then((r) => r && (setSpot(r), setRows({})))}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.gateSpotSample(siteId)).then((r) => r && (setSpot(r), setRows({})))}
+            >
               Last week's sample
             </button>
           </div>
@@ -293,7 +416,14 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
                             {{ photoOk: 'Photo fits name', idOk: 'ID recorded', answerOk: 'Answer fits', timeOutOk: 'Time out' }[k]}
                           </label>
                         ))}
-                        {!(r.photoOk && r.idOk && r.answerOk && r.timeOutOk) && <input className="input" placeholder="What is wrong" value={r.note} onChange={(x) => put({ note: x.target.value })} />}
+                        {!(r.photoOk && r.idOk && r.answerOk && r.timeOutOk) && (
+                          <input
+                            className="input"
+                            placeholder="What is wrong"
+                            value={r.note}
+                            onChange={(x) => put({ note: x.target.value })}
+                          />
+                        )}
                       </div>
                     </div>
                   );
@@ -306,7 +436,15 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
                   onClick={() =>
                     act
                       .run(
-                        () => api.gateSpotCheck(siteId, { week: spot.week, results: spot.entries.map((g) => ({ gateEntryId: g.id, ref: g.ref, ...(rows[g.id] ?? { photoOk: true, idOk: true, answerOk: true, timeOutOk: true, note: '' }) })) }),
+                        () =>
+                          api.gateSpotCheck(siteId, {
+                            week: spot.week,
+                            results: spot.entries.map((g) => ({
+                              gateEntryId: g.id,
+                              ref: g.ref,
+                              ...(rows[g.id] ?? { photoOk: true, idOk: true, answerOk: true, timeOutOk: true, note: '' }),
+                            })),
+                          }),
                         'Spot check recorded',
                       )
                       .then((r) => r && (setSpot(null), board.reload()))
@@ -322,7 +460,9 @@ export function GateScreensSection({ siteId }: { siteId: string }) {
               {d.checks.slice(0, 8).map((c) => (
                 <div key={c.id} className="list-item">
                   <span className="small">
-                    {c.kind === 'day' ? `Day ${c.date}: ${c.counts?.entries ?? 0} in, ${c.counts?.exits ?? 0} out, barrier ${c.counts?.barrierOpenings ?? '-'}` : `Spot week ${c.date}: ${c.sample.length} checked, ${c.sample.filter((x) => !(x.photoOk && x.idOk && x.answerOk && x.timeOutOk)).length} with a problem`}
+                    {c.kind === 'day'
+                      ? `Day ${c.date}: ${c.counts?.entries ?? 0} in, ${c.counts?.exits ?? 0} out, barrier ${c.counts?.barrierOpenings ?? '-'}`
+                      : `Spot week ${c.date}: ${c.sample.length} checked, ${c.sample.filter((x) => !(x.photoOk && x.idOk && x.answerOk && x.timeOutOk)).length} with a problem`}
                   </span>
                   <span className="muted small">{c.by}</span>
                 </div>
@@ -375,7 +515,8 @@ export function HomePanicsSection({ siteId }: { siteId: string }) {
                   {p.silent ? ' · silent' : ''}
                 </div>
                 <div className="muted small mono">
-                  received {t(p.times.received)} · taken {t(p.times.acknowledged)} · moved up {t(p.times.escalated)} · arrived {t(p.times.arrived)} · resolved {t(p.times.resolved)}
+                  received {t(p.times.received)} · taken {t(p.times.acknowledged)} · moved up {t(p.times.escalated)} · arrived{' '}
+                  {t(p.times.arrived)} · resolved {t(p.times.resolved)}
                 </div>
                 {p.outcome && (
                   <div className="small">
@@ -387,12 +528,22 @@ export function HomePanicsSection({ siteId }: { siteId: string }) {
                 <Chip tone={st.tone}>{st.label}</Chip>
                 {d.canCheck && p.status === 'resolved' && (
                   <>
-                    <input className="input" placeholder="What you checked" data-panic-check-note value={notes[p.id] ?? ''} onChange={(x) => setNotes((n) => ({ ...n, [p.id]: x.target.value }))} />
+                    <input
+                      className="input"
+                      placeholder="What you checked"
+                      data-panic-check-note
+                      value={notes[p.id] ?? ''}
+                      onChange={(x) => setNotes((n) => ({ ...n, [p.id]: x.target.value }))}
+                    />
                     <button
                       className="btn btn-sm btn-primary"
                       data-panic-check
                       disabled={act.busy || (notes[p.id] ?? '').trim().length < 5}
-                      onClick={() => act.run(() => api.homePanicCheck(p.id, notes[p.id] ?? ''), 'Panic checked; the resident sees it').then((r) => r && board.reload())}
+                      onClick={() =>
+                        act
+                          .run(() => api.homePanicCheck(p.id, notes[p.id] ?? ''), 'Panic checked; the resident sees it')
+                          .then((r) => r && board.reload())
+                      }
                     >
                       Checked
                     </button>
@@ -410,8 +561,20 @@ export function HomePanicsSection({ siteId }: { siteId: string }) {
 
 type FigureRow = { key: string; name: FigureName; shift: 'D' | 'N' | null; value: string };
 const ROWS: FigureRow[] = [
-  ...(['D', 'N'] as const).flatMap((sh) => (['guards_contracted', 'guards_present', 'shortfall_action'] as const).map((n) => ({ key: `${n}:${sh}`, name: n, shift: sh, value: '' }))),
-  ...(['patrol_rounds_done', 'patrol_rounds_missed', 'incidents_closed'] as const).map((n) => ({ key: `${n}:`, name: n, shift: null, value: '' })),
+  ...(['D', 'N'] as const).flatMap((sh) =>
+    (['guards_contracted', 'guards_present', 'shortfall_action'] as const).map((n) => ({
+      key: `${n}:${sh}`,
+      name: n,
+      shift: sh,
+      value: '',
+    })),
+  ),
+  ...(['patrol_rounds_done', 'patrol_rounds_missed', 'incidents_closed'] as const).map((n) => ({
+    key: `${n}:`,
+    name: n,
+    shift: null,
+    value: '',
+  })),
 ];
 
 /**
@@ -435,7 +598,11 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
   for (const f of d.suggestion.figures) suggested[`${f.name}:${f.shift ?? ''}`] = f.text ?? (f.value != null ? String(f.value) : '');
   const vals = rows ?? suggested;
   const already = d.sent.some((f) => f.period.kind === d.period.kind && f.period.from === d.period.from);
-  const figures: HomeFigure[] = ROWS.filter((r) => (vals[r.key] ?? '').trim() !== '').map((r) => ({ name: r.name, ...(SHIFT_FIGURES.includes(r.name) ? { shift: r.shift } : {}), ...(r.name === 'shortfall_action' ? { text: vals[r.key].trim() } : { value: Number(vals[r.key]) }) }));
+  const figures: HomeFigure[] = ROWS.filter((r) => (vals[r.key] ?? '').trim() !== '').map((r) => ({
+    name: r.name,
+    ...(SHIFT_FIGURES.includes(r.name) ? { shift: r.shift } : {}),
+    ...(r.name === 'shortfall_action' ? { text: vals[r.key].trim() } : { value: Number(vals[r.key]) }),
+  }));
   return (
     <section className="panel" data-anchor="home-figures" data-home-figures>
       <div className="panel-head">
@@ -450,7 +617,9 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
         </div>
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {!d.tied && <span className="muted small">This site is not tied to a Prima Home estate with its screens on, so nothing is sent.</span>}
+        {!d.tied && (
+          <span className="muted small">This site is not tied to a Prima Home estate with its screens on, so nothing is sent.</span>
+        )}
         <label className="field">
           <span className="label">{q.kind === 'day' ? 'Day' : 'Month starting'}</span>
           <input
@@ -464,7 +633,8 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
         </label>
         <span className="muted small">
           {d.period.from}
-          {d.period.to !== d.period.from ? ` to ${d.period.to}` : ''}. Prima filled what its records show. Leave a figure blank if it was not recorded: Prima Home then shows Unknown, never 0.
+          {d.period.to !== d.period.from ? ` to ${d.period.to}` : ''}. Prima filled what its records show. Leave a figure blank if it was
+          not recorded: Prima Home then shows Unknown, never 0.
         </span>
         {d.suggestion.notes.map((n) => (
           <span key={n} className="muted small">
@@ -484,7 +654,12 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
                 disabled={!d.canSend}
                 inputMode={r.name === 'shortfall_action' ? 'text' : 'numeric'}
                 value={vals[r.key] ?? ''}
-                onChange={(x) => setRows({ ...vals, [r.key]: r.name === 'shortfall_action' ? x.target.value : x.target.value.replace(/\D/g, '').slice(0, 3) })}
+                onChange={(x) =>
+                  setRows({
+                    ...vals,
+                    [r.key]: r.name === 'shortfall_action' ? x.target.value : x.target.value.replace(/\D/g, '').slice(0, 3),
+                  })
+                }
                 style={{ maxWidth: r.name === 'shortfall_action' ? 280 : 80 }}
               />
             </div>
@@ -499,13 +674,24 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
                 </option>
               ))}
             </select>
-            <input className="input" data-figures-note placeholder={already ? 'Why you are correcting (needed)' : 'Note (optional)'} value={note} onChange={(x) => setNote(x.target.value)} />
+            <input
+              className="input"
+              data-figures-note
+              placeholder={already ? 'Why you are correcting (needed)' : 'Note (optional)'}
+              value={note}
+              onChange={(x) => setNote(x.target.value)}
+            />
             <button
               className="btn btn-sm btn-primary"
               data-figures-send
               disabled={act.busy || figures.length === 0 || (already && note.trim().length < 5)}
               onClick={() =>
-                act.run(() => api.homeFiguresSend(siteId, { period: d.period, figures, source, note }), already ? 'Correction sent to Prima Home' : 'Figures sent to Prima Home').then((r) => r && (setRows(null), setNote(''), board.reload()))
+                act
+                  .run(
+                    () => api.homeFiguresSend(siteId, { period: d.period, figures, source, note }),
+                    already ? 'Correction sent to Prima Home' : 'Figures sent to Prima Home',
+                  )
+                  .then((r) => r && (setRows(null), setNote(''), board.reload()))
               }
             >
               {already ? 'Send correction' : 'Checked, send'}
@@ -517,7 +703,8 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
             {d.sent.slice(0, 8).map((f) => (
               <div key={f.id} className="list-item" data-figures-sent={f.period.from}>
                 <span className="small">
-                  {f.period.kind === 'day' ? f.period.from : `${f.period.from.slice(0, 7)} month`} · {f.figures.length} figures · from {f.source}
+                  {f.period.kind === 'day' ? f.period.from : `${f.period.from.slice(0, 7)} month`} · {f.figures.length} figures · from{' '}
+                  {f.source}
                   {f.revision > 1 ? ` · correction ${f.revision}` : ''}
                 </span>
                 <span className="muted small">{f.by}</span>
@@ -540,8 +727,22 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
             </ul>
             {r.status === 'draft' && d.canSend && (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <input className="input" placeholder="Your note for the estate office (optional)" value={reportNote[r.id] ?? ''} onChange={(x) => setReportNote((n) => ({ ...n, [r.id]: x.target.value }))} />
-                <button className="btn btn-sm btn-primary" data-report-send disabled={act.busy} onClick={() => act.run(() => api.homeReportSend(r.id, reportNote[r.id] ?? ''), 'Report sent to Prima Home').then((x) => x && board.reload())}>
+                <input
+                  className="input"
+                  placeholder="Your note for the estate office (optional)"
+                  value={reportNote[r.id] ?? ''}
+                  onChange={(x) => setReportNote((n) => ({ ...n, [r.id]: x.target.value }))}
+                />
+                <button
+                  className="btn btn-sm btn-primary"
+                  data-report-send
+                  disabled={act.busy}
+                  onClick={() =>
+                    act
+                      .run(() => api.homeReportSend(r.id, reportNote[r.id] ?? ''), 'Report sent to Prima Home')
+                      .then((x) => x && board.reload())
+                  }
+                >
                   Checked, send
                 </button>
               </div>
@@ -555,16 +756,34 @@ export function HomeFiguresSection({ siteId }: { siteId: string }) {
 }
 
 const DRILLS: { kind: 'offline_1h' | 'offline_24h' | 'spare_swap'; label: string; how: string }[] = [
-  { kind: 'offline_1h', label: 'Offline drill, 1 hour', how: 'Turn off the post phone\'s data for an hour; guards keep working; check every entry reaches Prima after.' },
+  {
+    kind: 'offline_1h',
+    label: 'Offline drill, 1 hour',
+    how: "Turn off the post phone's data for an hour; guards keep working; check every entry reaches Prima after.",
+  },
   { kind: 'offline_24h', label: 'Offline drill, 24 hours', how: 'The same for a whole day; check the queue is kept and nothing is lost.' },
-  { kind: 'spare_swap', label: 'Spare phone swapped in', how: 'Take the working phone away; a guard signs in on the spare, syncs and opens a pass and the still-inside list.' },
+  {
+    kind: 'spare_swap',
+    label: 'Spare phone swapped in',
+    how: 'Take the working phone away; a guard signs in on the spare, syncs and opens a pass and the still-inside list.',
+  },
 ];
 
 /**
  * Sites > site > Prima Home gate > Go-live drills (docs/prima-home/08; W2.13, M6): the OM covering the site records each
  * drill with what was done and seen. infra/check-golive.sh --site reads the last record of each.
  */
-export function GoLiveDrillsSection({ siteId, drills, canRecord, onSaved }: { siteId: string; drills: Partial<Record<string, { at: string; by: string; passed: boolean; note: string }>>; canRecord: boolean; onSaved: () => void }) {
+export function GoLiveDrillsSection({
+  siteId,
+  drills,
+  canRecord,
+  onSaved,
+}: {
+  siteId: string;
+  drills: Partial<Record<string, { at: string; by: string; passed: boolean; note: string }>>;
+  canRecord: boolean;
+  onSaved: () => void;
+}) {
   const act = useAction();
   const [note, setNote] = useState<Record<string, string>>({});
   return (
@@ -586,14 +805,24 @@ export function GoLiveDrillsSection({ siteId, drills, canRecord, onSaved }: { si
               </span>
               {canRecord && (
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <input className="input" data-drill-note placeholder="What was done and what was seen" value={note[x.kind] ?? ''} onChange={(e) => setNote({ ...note, [x.kind]: e.target.value })} />
+                  <input
+                    className="input"
+                    data-drill-note
+                    placeholder="What was done and what was seen"
+                    value={note[x.kind] ?? ''}
+                    onChange={(e) => setNote({ ...note, [x.kind]: e.target.value })}
+                  />
                   {[true, false].map((passed) => (
                     <button
                       key={String(passed)}
                       className={`btn btn-sm${passed ? ' btn-primary' : ''}`}
                       data-drill-record={passed ? 'pass' : 'fail'}
                       disabled={act.busy || (note[x.kind] ?? '').trim().length < 5}
-                      onClick={() => act.run(() => api.gateDrillRecord(siteId, { kind: x.kind, passed, note: note[x.kind] ?? '' }), 'Drill recorded').then((r) => r && (setNote({ ...note, [x.kind]: '' }), onSaved()))}
+                      onClick={() =>
+                        act
+                          .run(() => api.gateDrillRecord(siteId, { kind: x.kind, passed, note: note[x.kind] ?? '' }), 'Drill recorded')
+                          .then((r) => r && (setNote({ ...note, [x.kind]: '' }), onSaved()))
+                      }
                     >
                       {passed ? 'Passed' : 'Failed'}
                     </button>
@@ -627,7 +856,9 @@ export function HomeCmsSummariesSection({ siteId }: { siteId: string }) {
                 {c.alarmKind ?? 'CMS event'} {c.alarmAt ? `· ${c.alarmAt.slice(0, 16).replace('T', ' ')}` : ''}
               </div>
               <div className="small">{c.summary}</div>
-              <div className="muted small">Drafted by Arisha, checked and signed by the OM in Prima Home {c.signedAt.slice(0, 16).replace('T', ' ')}. A record only.</div>
+              <div className="muted small">
+                Drafted by Arisha, checked and signed by the OM in Prima Home {c.signedAt.slice(0, 16).replace('T', ' ')}. A record only.
+              </div>
             </div>
           </div>
         ))}
@@ -636,7 +867,13 @@ export function HomeCmsSummariesSection({ siteId }: { siteId: string }) {
   );
 }
 
-const CLIP_STATUS: Record<string, string> = { arriving: 'Arriving from CMS', sent: 'Sent, waiting for Prima Home to store it', stored: 'Stored by Prima Home', none: 'Answered: no clip', refused: 'Refused (did not check out)' };
+const CLIP_STATUS: Record<string, string> = {
+  arriving: 'Arriving from CMS',
+  sent: 'Sent, waiting for Prima Home to store it',
+  stored: 'Stored by Prima Home',
+  none: 'Answered: no clip',
+  refused: 'Refused (did not check out)',
+};
 
 /** Piece 11: camera clips CMS exported for Prima Home, and open requests. Prima Secure keeps the record, not the video. */
 export function HomeClipsSection({ siteId }: { siteId: string }) {
@@ -650,7 +887,10 @@ export function HomeClipsSection({ siteId }: { siteId: string }) {
         <h3>Camera clips for Prima Home</h3>
         <span className="muted small">{d.requests ? `${d.requests} request(s) waiting at CMS` : ''}</span>
       </div>
-      <p className="muted small">Full recordings stay on the site recorder. CMS exports a short clip for an incident or a Prima Home request; Prima Home keeps it 6 months. Prima Secure keeps this record for 6 months, not the video.</p>
+      <p className="muted small">
+        Full recordings stay on the site recorder. CMS exports a short clip for an incident or a Prima Home request; Prima Home keeps it 6
+        months. Prima Secure keeps this record for 6 months, not the video.
+      </p>
       <div className="list">
         {d.clips.map((c) => (
           <div key={c.id} className="list-item" data-clip-status={c.status}>
@@ -660,8 +900,16 @@ export function HomeClipsSection({ siteId }: { siteId: string }) {
                 {c.requestId ? ` · request ${c.requestId}` : ''}
                 {c.from ? ` · ${c.from.slice(0, 19).replace('T', ' ')}` : ''}
               </div>
-              <div className="small">{CLIP_STATUS[c.status] ?? c.status}{c.refusedReason ? `: ${c.refusedReason}` : ''}{c.noneReason ? ` (${c.noneReason.replace(/_/g, ' ')})` : ''}{c.homeKeepUntil ? `, kept by Prima Home to ${c.homeKeepUntil}` : ''}</div>
-              <div className="muted small">{c.reason} · {c.exportedBy}{c.sizeBytes ? ` · ${Math.round(c.sizeBytes / 1000)} kB from ${c.deviceId}` : ''}</div>
+              <div className="small">
+                {CLIP_STATUS[c.status] ?? c.status}
+                {c.refusedReason ? `: ${c.refusedReason}` : ''}
+                {c.noneReason ? ` (${c.noneReason.replace(/_/g, ' ')})` : ''}
+                {c.homeKeepUntil ? `, kept by Prima Home to ${c.homeKeepUntil}` : ''}
+              </div>
+              <div className="muted small">
+                {c.reason} · {c.exportedBy}
+                {c.sizeBytes ? ` · ${Math.round(c.sizeBytes / 1000)} kB from ${c.deviceId}` : ''}
+              </div>
             </div>
           </div>
         ))}

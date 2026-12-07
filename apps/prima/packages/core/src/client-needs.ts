@@ -38,7 +38,15 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Is anyone inside after hours, at weekends or in holidays?',
         ],
         canDo: ['Match guard posts and hours to busy times.', 'Put an extra guard on the gate at peak times.'],
-        tasks: [{ title: 'Gate post at peak time: keep the gate clear and watch who comes in', forRole: 'guard', days: 'weekdays', byTime: null, proof: 'none' }],
+        tasks: [
+          {
+            title: 'Gate post at peak time: keep the gate clear and watch who comes in',
+            forRole: 'guard',
+            days: 'weekdays',
+            byTime: null,
+            proof: 'none',
+          },
+        ],
       },
       {
         key: 'site.contacts',
@@ -66,8 +74,20 @@ export const CLIENT_NEEDS: NeedSection[] = [
         ],
         canDo: ['Lock unused gates at set times and check them on rounds.', 'Record each gate opening and closing in the post log.'],
         tasks: [
-          { title: 'Lock the side and back gates and photograph them locked', forRole: 'guard', days: 'daily', byTime: '19:00', proof: 'photo' },
-          { title: 'Open the gates for the day and check nothing was tampered with overnight', forRole: 'guard', days: 'daily', byTime: '07:00', proof: 'photo' },
+          {
+            title: 'Lock the side and back gates and photograph them locked',
+            forRole: 'guard',
+            days: 'daily',
+            byTime: '19:00',
+            proof: 'photo',
+          },
+          {
+            title: 'Open the gates for the day and check nothing was tampered with overnight',
+            forRole: 'guard',
+            days: 'daily',
+            byTime: '07:00',
+            proof: 'photo',
+          },
         ],
       },
       {
@@ -81,7 +101,7 @@ export const CLIENT_NEEDS: NeedSection[] = [
         canDo: [
           'Record every visitor on the shared device with IC photo, face check and photo (full record kept for police).',
           'Call the host before letting a visitor in.',
-          'Keep the client\'s list of approved adults for child pick-up.',
+          "Keep the client's list of approved adults for child pick-up.",
         ],
         tasks: [],
       },
@@ -93,7 +113,7 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Where do deliveries go? Who signs for them?',
           'Do contractors need a permit to work or an escort?',
         ],
-        canDo: ['Check contractors against the client\'s booking list.', 'Record deliveries and who received them.'],
+        canDo: ["Check contractors against the client's booking list.", 'Record deliveries and who received them.'],
         tasks: [],
       },
       {
@@ -105,12 +125,23 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Is there a barrier, plate camera or parking system to link with?',
         ],
         canDo: ['Keep the site vehicle list; a plate on watch alerts CMS at once.', 'Check vehicles parked overnight.'],
-        tasks: [{ title: 'Note vehicles still parked overnight (plate and spot)', forRole: 'guard', days: 'daily', byTime: '23:00', proof: 'photo' }],
+        tasks: [
+          {
+            title: 'Note vehicles still parked overnight (plate and spot)',
+            forRole: 'guard',
+            days: 'daily',
+            byTime: '23:00',
+            proof: 'photo',
+          },
+        ],
       },
       {
         key: 'access.barred',
         title: 'People who must not enter',
-        ask: ['Is there anyone barred from the site (court order, dismissed staff, trespasser, custody dispute)?', 'Who keeps that list and who updates it?'],
+        ask: [
+          'Is there anyone barred from the site (court order, dismissed staff, trespasser, custody dispute)?',
+          'Who keeps that list and who updates it?',
+        ],
         canDo: ['Keep the barred list at the gate and tell CMS if one appears.'],
         tasks: [],
       },
@@ -135,7 +166,15 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Any dangerous areas: gas, chemicals, generator, rooftop, water tank, construction?',
         ],
         canDo: ['Add patrol checkpoints at these spots.', 'Check them at lock-up with a photo.'],
-        tasks: [{ title: 'Check the high-risk rooms are locked (IT room, store, office)', forRole: 'guard', days: 'daily', byTime: '20:00', proof: 'photo' }],
+        tasks: [
+          {
+            title: 'Check the high-risk rooms are locked (IT room, store, office)',
+            forRole: 'guard',
+            days: 'daily',
+            byTime: '20:00',
+            proof: 'photo',
+          },
+        ],
       },
       {
         key: 'risk.history',
@@ -146,7 +185,9 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'What is the area like at night (crime, drug use, loitering)?',
         ],
         canDo: ['Put rounds where and when incidents happened.', 'Ask the patrolling officer to visit at those times.'],
-        tasks: [{ title: 'Extra round of the trouble spot the client named', forRole: 'guard', days: 'daily', byTime: '02:00', proof: 'photo' }],
+        tasks: [
+          { title: 'Extra round of the trouble spot the client named', forRole: 'guard', days: 'daily', byTime: '02:00', proof: 'photo' },
+        ],
       },
     ],
   },
@@ -162,8 +203,19 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Any intruder alarm, sensors or panic buttons? Who responds?',
           'May our CMS view the cameras or receive the alarms?',
         ],
-        canDo: ['Link CCTV and sensor alerts to CMS so the guard is sent to check with photo or video.', 'Check daily that cameras and recording work.'],
-        tasks: [{ title: 'Check the CCTV screen: all cameras showing and recording', forRole: 'guard', days: 'daily', byTime: '09:00', proof: 'photo' }],
+        canDo: [
+          'Link CCTV and sensor alerts to CMS so the guard is sent to check with photo or video.',
+          'Check daily that cameras and recording work.',
+        ],
+        tasks: [
+          {
+            title: 'Check the CCTV screen: all cameras showing and recording',
+            forRole: 'guard',
+            days: 'daily',
+            byTime: '09:00',
+            proof: 'photo',
+          },
+        ],
       },
       {
         key: 'systems.physical',
@@ -183,7 +235,10 @@ export const CLIENT_NEEDS: NeedSection[] = [
         key: 'systems.signal',
         title: 'Phone signal and internet',
         ask: ['Is there mobile signal at the guardhouse? Wi-Fi the guard may use?'],
-        canDo: ['The shared device keeps entries encrypted when offline and sends them later.', 'Agree a landline or radio to reach CMS if there is no signal.'],
+        canDo: [
+          'The shared device keeps entries encrypted when offline and sends them later.',
+          'Agree a landline or radio to reach CMS if there is no signal.',
+        ],
         tasks: [],
       },
     ],
@@ -206,11 +261,26 @@ export const CLIENT_NEEDS: NeedSection[] = [
       {
         key: 'guarding.supervision',
         title: 'Supervision',
-        ask: ['How often should an officer or patrolling officer visit? Day, night, or both?', 'Does the client want to meet the OM regularly?'],
+        ask: [
+          'How often should an officer or patrolling officer visit? Day, night, or both?',
+          'Does the client want to meet the OM regularly?',
+        ],
         canDo: ['Set officer and patrolling officer visit tasks with a photo.', 'Monthly meeting with the client.'],
         tasks: [
-          { title: 'Officer site check: guards awake, in uniform, post log written', forRole: 'officer', days: 'daily', byTime: null, proof: 'photo' },
-          { title: 'Patrolling officer visit: check the post, the guards and the post log', forRole: 'patrol_officer', days: 'weekly', byTime: null, proof: 'photo' },
+          {
+            title: 'Officer site check: guards awake, in uniform, post log written',
+            forRole: 'officer',
+            days: 'daily',
+            byTime: null,
+            proof: 'photo',
+          },
+          {
+            title: 'Patrolling officer visit: check the post, the guards and the post log',
+            forRole: 'patrol_officer',
+            days: 'weekly',
+            byTime: null,
+            proof: 'photo',
+          },
         ],
       },
       {
@@ -219,8 +289,20 @@ export const CLIENT_NEEDS: NeedSection[] = [
         ask: ['Does the guard open and close the premises? Which doors, lights, air-conditioners, gas, water?'],
         canDo: ['Opening and lock-up checklists with a photo, so the client knows the site was left safe.'],
         tasks: [
-          { title: 'Lock-up round: doors, windows, lights, air-cond and gas off', forRole: 'guard', days: 'weekdays', byTime: '19:30', proof: 'photo' },
-          { title: 'Opening round: all doors found locked, nothing damaged', forRole: 'guard', days: 'weekdays', byTime: '07:00', proof: 'photo' },
+          {
+            title: 'Lock-up round: doors, windows, lights, air-cond and gas off',
+            forRole: 'guard',
+            days: 'weekdays',
+            byTime: '19:30',
+            proof: 'photo',
+          },
+          {
+            title: 'Opening round: all doors found locked, nothing damaged',
+            forRole: 'guard',
+            days: 'weekdays',
+            byTime: '07:00',
+            proof: 'photo',
+          },
         ],
       },
     ],
@@ -238,7 +320,9 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Nearest police station, fire station and hospital? First aid kit and fire extinguishers?',
         ],
         canDo: ['Keep the emergency numbers on the shared device.', 'Guard SOS goes to CMS at once.', 'Check fire extinguishers monthly.'],
-        tasks: [{ title: 'Check fire extinguishers and the first aid kit', forRole: 'officer', days: 'weekly', byTime: null, proof: 'photo' }],
+        tasks: [
+          { title: 'Check fire extinguishers and the first aid kit', forRole: 'officer', days: 'weekly', byTime: null, proof: 'photo' },
+        ],
       },
       {
         key: 'emergency.drills',
@@ -260,8 +344,10 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Which reports, how often, and to whom: daily, weekly, monthly?',
           'Do they want the visitor log, incident list, patrol rounds, or photos?',
         ],
-        canDo: ['Monthly report with the client\'s acknowledgement and comment.', 'Incident report with photo or video proof.'],
-        tasks: [{ title: 'Send the daily report to the client contact', forRole: 'officer', days: 'weekdays', byTime: '09:00', proof: 'none' }],
+        canDo: ["Monthly report with the client's acknowledgement and comment.", 'Incident report with photo or video proof.'],
+        tasks: [
+          { title: 'Send the daily report to the client contact', forRole: 'officer', days: 'weekdays', byTime: '09:00', proof: 'none' },
+        ],
       },
     ],
   },
@@ -283,7 +369,7 @@ export const CLIENT_NEEDS: NeedSection[] = [
           'Is there a notice at the gate that visitors are recorded and that records may be given to the police?',
           'Is there a CCTV notice? Who at the client may see visitor records?',
         ],
-        canDo: ['Put up the gate notice.', 'Visitor details are sealed for the company\'s in-house server; police get them on request.'],
+        canDo: ['Put up the gate notice.', "Visitor details are sealed for the company's in-house server; police get them on request."],
         tasks: [],
       },
     ],
@@ -293,4 +379,8 @@ export const CLIENT_NEEDS: NeedSection[] = [
 export const NEED_TOPICS: NeedTopic[] = CLIENT_NEEDS.flatMap((s) => s.topics);
 export const NEED_TOPIC_KEYS = new Set(NEED_TOPICS.map((t) => t.key));
 
-export const SITE_TASK_FOR_LABEL: Record<SiteTaskFor, string> = { guard: 'Guard', officer: 'Officer', patrol_officer: 'Patrolling officer' };
+export const SITE_TASK_FOR_LABEL: Record<SiteTaskFor, string> = {
+  guard: 'Guard',
+  officer: 'Officer',
+  patrol_officer: 'Patrolling officer',
+};

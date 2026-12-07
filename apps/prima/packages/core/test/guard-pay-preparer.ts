@@ -6,7 +6,11 @@ export const PREP_ID = 'u-test-gp-prep';
 
 // B1b: the synthetic attendance has late arrivals and early leaves; a test about something else first puts each
 // locked shift on its shift times (the same as the company excusing it), so hours recorded match hours paid.
-export async function guardPayPrep(svc: PrimaService, companyIds: string[] = ['co-sasa', 'co-arsh', 'co-inas'], alignAttendance = true): Promise<User> {
+export async function guardPayPrep(
+  svc: PrimaService,
+  companyIds: string[] = ['co-sasa', 'co-arsh', 'co-inas'],
+  alignAttendance = true,
+): Promise<User> {
   type S = {
     get(t: 'users', id: string): Promise<User | null>;
     insert(t: 'users', row: User): Promise<unknown>;
@@ -26,7 +30,9 @@ export async function guardPayPrep(svc: PrimaService, companyIds: string[] = ['c
       const usual = new Map<string, number>();
       for (const pid of new Set(atts.map((a) => a.personId))) {
         const counts = new Map<number, number>();
-        for (const a of atts) if (a.personId === pid && a.shiftId && shifts.get(a.shiftId)) counts.set(len(shifts.get(a.shiftId)!), (counts.get(len(shifts.get(a.shiftId)!)) ?? 0) + 1);
+        for (const a of atts)
+          if (a.personId === pid && a.shiftId && shifts.get(a.shiftId))
+            counts.set(len(shifts.get(a.shiftId)!), (counts.get(len(shifts.get(a.shiftId)!)) ?? 0) + 1);
         const top = [...counts.entries()].sort((x, y) => y[1] - x[1])[0];
         if (top) usual.set(pid, top[0]);
       }
@@ -35,14 +41,26 @@ export async function guardPayPrep(svc: PrimaService, companyIds: string[] = ['c
         if (!sh || !a.clockIn || !a.clockOut) continue;
         const want = usual.get(a.personId) ?? len(sh);
         if (len(sh) !== want) {
-          await store.update('attendance', a.id, { shiftId: null, clockIn: sh.start, clockOut: new Date(Date.parse(sh.start) + want).toISOString() });
+          await store.update('attendance', a.id, {
+            shiftId: null,
+            clockIn: sh.start,
+            clockOut: new Date(Date.parse(sh.start) + want).toISOString(),
+          });
           continue;
         }
-        if (a.clockIn !== sh.start || a.clockOut !== sh.end) await store.update('attendance', a.id, { clockIn: sh.start, clockOut: sh.end });
+        if (a.clockIn !== sh.start || a.clockOut !== sh.end)
+          await store.update('attendance', a.id, { clockIn: sh.start, clockOut: sh.end });
       }
     }
   if (!(await store.get('users', PREP_ID)))
-    await store.insert('users', { id: PREP_ID, name: 'Synthetic Pay Preparer', title: 'Admin Executive (synthetic test)', role: 'admin_exec', companyIds, siteIds: [] } as User);
+    await store.insert('users', {
+      id: PREP_ID,
+      name: 'Synthetic Pay Preparer',
+      title: 'Admin Executive (synthetic test)',
+      role: 'admin_exec',
+      companyIds,
+      siteIds: [],
+    } as User);
   const users = await store.list('users');
   for (const co of companyIds) {
     const cm = users.find((u) => u.role === 'company_manager' && u.companyIds.includes(co) && !u.integration);

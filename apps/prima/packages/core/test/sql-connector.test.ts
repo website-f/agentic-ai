@@ -34,17 +34,46 @@ const setUp = (f: FinStatusT) => {
     recorded: sign('u-fin-t1-de1'),
     confirmed: sign('u-fd'),
   };
-  f.coaMaps = [{ version: 1, from: '2026-01', accounts: [], na: [], banks: f.banks.map((b, i) => ({ bankId: b.id, code: `310-00${i}` })), projects: [], note: '', proposed: sign('u-fin-t1-de1'), approved: sign('u-fd'), returned: null }];
+  f.coaMaps = [
+    {
+      version: 1,
+      from: '2026-01',
+      accounts: [],
+      na: [],
+      banks: f.banks.map((b, i) => ({ bankId: b.id, code: `310-00${i}` })),
+      projects: [],
+      note: '',
+      proposed: sign('u-fin-t1-de1'),
+      approved: sign('u-fd'),
+      returned: null,
+    },
+  ];
 };
 let seq = 0;
 async function release(svc: PrimaService, F: () => FinStatusT, amount: number) {
   const [de, de2, dep, fd] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-de2', 'u-fin-t1-dep', 'u-fd');
   seq += 1;
-  const p = await svc.finance.createPayment(de, T1, { payeeId: PAYEE, purpose: `Synthetic connector ${seq}`, amount, dueOn: '2026-09-20', bankId: F().banks[0].id, sqlRef: `PI-CON-${seq}`, evidence: ['i.pdf'], invoiceNo: `CON-${seq}` });
+  const p = await svc.finance.createPayment(de, T1, {
+    payeeId: PAYEE,
+    purpose: `Synthetic connector ${seq}`,
+    amount,
+    dueOn: '2026-09-20',
+    bankId: F().banks[0].id,
+    sqlRef: `PI-CON-${seq}`,
+    evidence: ['i.pdf'],
+    invoiceNo: `CON-${seq}`,
+  });
   await svc.finance.paymentStep(dep, T1, p.id, 'review', { comment: 'ok' });
   await svc.finance.paymentStep(fd, T1, p.id, 'approve', { comment: 'Synthetic supplies approved.' });
-  F().payments!.find((x) => x.id === p.id)!.steps.find((x) => x.step === 'approved')!.at = myt('2026-09-18', '09:00');
-  await svc.finance.paymentStep(de2, T1, p.id, 'release', { bankRef: `M2U-C${seq}`, releasedOn: '2026-09-18', accountLast4: '1000', accountName: NAME });
+  F()
+    .payments!.find((x) => x.id === p.id)!
+    .steps.find((x) => x.step === 'approved')!.at = myt('2026-09-18', '09:00');
+  await svc.finance.paymentStep(de2, T1, p.id, 'release', {
+    bankRef: `M2U-C${seq}`,
+    releasedOn: '2026-09-18',
+    accountLast4: '1000',
+    accountName: NAME,
+  });
   return p.id;
 }
 /** Posting on, through the office connector only (no adapter in the API). */
@@ -53,7 +82,11 @@ async function switchOn(svc: PrimaService, F: () => FinStatusT) {
   setUp(F());
   svc.sqlPostingEnabled = true;
   svc.sqlConnector = true;
-  await svc.financeSqlPosting.setSwitch(fd, T1, { on: true, docTypes: { GL_PV: true }, reason: 'Parallel month on the copy book (synthetic).' });
+  await svc.financeSqlPosting.setSwitch(fd, T1, {
+    on: true,
+    docTypes: { GL_PV: true },
+    reason: 'Parallel month on the copy book (synthetic).',
+  });
   await svc.financeSqlPosting.codeAction(de, T1, 'payeeCode', { payeeId: PAYEE, code: '400-S001' });
   await svc.financeSqlPosting.codeAction(dep, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'Matches the SQL supplier list' });
 }
@@ -65,7 +98,9 @@ describe('SQL Account office connector', () => {
     expect((await svc.financeSqlPosting.connectorNext()).off).toMatch(/switched off/);
     svc.sqlPostingEnabled = true;
     expect((await svc.financeSqlPosting.connectorNext()).off).toMatch(/not (set up|switched on)/);
-    await expect(svc.financeSqlPosting.connectorReport({ jobId: 'x', kind: 'post', ok: true, docNo: 'PV-1' })).rejects.toThrow(/not switched on/);
+    await expect(svc.financeSqlPosting.connectorReport({ jobId: 'x', kind: 'post', ok: true, docNo: 'PV-1' })).rejects.toThrow(
+      /not switched on/,
+    );
   });
 
   it('hands a ready payment voucher out once, then records the document number the connector reports', async () => {
@@ -78,10 +113,14 @@ describe('SQL Account office connector', () => {
     expect(job(id).status).toBe('sending');
     // Asked again straight away: the same job is not handed out a second time.
     expect((await svc.financeSqlPosting.connectorNext()).tasks.some((x) => x.jobId === t.jobId)).toBe(false);
-    expect(await svc.financeSqlPosting.connectorReport({ jobId: t.jobId, kind: 'post', ok: true, docNo: 'PV-00012', docKey: '991' })).toEqual({ result: 'posted' });
+    expect(
+      await svc.financeSqlPosting.connectorReport({ jobId: t.jobId, kind: 'post', ok: true, docNo: 'PV-00012', docKey: '991' }),
+    ).toEqual({ result: 'posted' });
     expect(job(id)).toMatchObject({ status: 'posted', sqlDocNo: 'PV-00012' });
     expect(F().payments!.find((p) => p.id === id)!.sqlPost?.docNo).toBe('PV-00012');
-    await expect(svc.financeSqlPosting.connectorReport({ jobId: t.jobId, kind: 'post', ok: true, docNo: 'PV-00013' })).rejects.toThrow(/not waiting/);
+    await expect(svc.financeSqlPosting.connectorReport({ jobId: t.jobId, kind: 'post', ok: true, docNo: 'PV-00013' })).rejects.toThrow(
+      /not waiting/,
+    );
   });
 
   it('never posts an unanswered or unconfirmed job again: after 10 minutes it is looked up by our reference', async () => {
@@ -90,12 +129,19 @@ describe('SQL Account office connector', () => {
     const id = await release(svc, F, 310);
     const t = posts((await svc.financeSqlPosting.connectorNext()).tasks).find((x) => x.jobId === job(id).id)!;
     // The connector said it timed out after sending.
-    expect(await svc.financeSqlPosting.connectorReport({ jobId: t.jobId, kind: 'post', ok: false, error: 'timeout', message: 'No answer' })).toEqual({ result: 'unknown' });
+    expect(
+      await svc.financeSqlPosting.connectorReport({ jobId: t.jobId, kind: 'post', ok: false, error: 'timeout', message: 'No answer' }),
+    ).toEqual({ result: 'unknown' });
     expect(job(id).status).toBe('outcome_unknown');
     at(TODAY, '10:11');
     const next = (await svc.financeSqlPosting.connectorNext()).tasks.filter((x) => x.jobId === t.jobId);
     expect(next).toEqual([{ kind: 'find', jobId: t.jobId, book: COPY, docType: 'GL_PV', ourRef: t.ourRef }]);
-    await svc.financeSqlPosting.connectorReport({ jobId: t.jobId, kind: 'find', docs: [{ docNo: 'PV-00020', docKey: '20', amount: 310, date: job(id).payload.date, ourRef: t.ourRef, book: COPY }], count: 1 });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: t.jobId,
+      kind: 'find',
+      docs: [{ docNo: 'PV-00020', docKey: '20', amount: 310, date: job(id).payload.date, ourRef: t.ourRef, book: COPY }],
+      count: 1,
+    });
     expect(job(id)).toMatchObject({ status: 'posted', sqlDocNo: 'PV-00020' });
 
     // A second job the connector never answers comes back as a look-up, never as a second post.
@@ -121,28 +167,54 @@ describe('SQL Account office connector', () => {
       expect(f.kind).toBe('find');
       return { id, t };
     };
-    const doc = (docNo: string, ourRef: string | null, book = COPY) => ({ docNo, docKey: docNo, amount: 1, date: '2026-11-30', ourRef, book });
+    const doc = (docNo: string, ourRef: string | null, book = COPY) => ({
+      docNo,
+      docKey: docNo,
+      amount: 1,
+      date: '2026-11-30',
+      ourRef,
+      book,
+    });
 
     // Someone else's document (another reference, or none): not ours, Finance reviews, nothing is sent again.
     const a = await unknownJob(21, '10:20');
-    await svc.financeSqlPosting.connectorReport({ jobId: a.t.jobId, kind: 'find', docs: [doc('PV-1', 'OTHER-REF'), doc('PV-2', null)], count: 2 });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: a.t.jobId,
+      kind: 'find',
+      docs: [doc('PV-1', 'OTHER-REF'), doc('PV-2', null)],
+      count: 2,
+    });
     expect(job(a.id).status).toBe('manual_review');
     expect(job(a.id).sqlDocNo ?? null).toBeNull();
 
     // An older connector sending one document without our reference: also not posted.
     const b = await unknownJob(22, '10:40');
-    await svc.financeSqlPosting.connectorReport({ jobId: b.t.jobId, kind: 'find', doc: { docNo: 'PV-3', docKey: '3', amount: 22, date: '2026-11-30' } });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: b.t.jobId,
+      kind: 'find',
+      doc: { docNo: 'PV-3', docKey: '3', amount: 22, date: '2026-11-30' },
+    });
     expect(job(b.id).status).toBe('manual_review');
 
     // Two documents carry our reference: Finance picks, nothing is posted again.
     const c = await unknownJob(23, '11:00');
-    await svc.financeSqlPosting.connectorReport({ jobId: c.t.jobId, kind: 'find', docs: [doc('PV-5', c.t.ourRef), doc('PV-6', c.t.ourRef)], count: 2 });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: c.t.jobId,
+      kind: 'find',
+      docs: [doc('PV-5', c.t.ourRef), doc('PV-6', c.t.ourRef)],
+      count: 2,
+    });
     expect(job(c.id).status).toBe('manual_review');
     expect(job(c.id).reasons.join(' ')).toMatch(/2 documents in SQL Account carry our reference .* \(PV-5, PV-6\)/);
 
     // Our reference but in another company's book: not ours.
     const d = await unknownJob(24, '11:20');
-    await svc.financeSqlPosting.connectorReport({ jobId: d.t.jobId, kind: 'find', docs: [doc('PV-8', d.t.ourRef, 'OTHER-BOOK')], count: 1 });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: d.t.jobId,
+      kind: 'find',
+      docs: [doc('PV-8', d.t.ourRef, 'OTHER-BOOK')],
+      count: 1,
+    });
     expect(job(d.id).status).toBe('manual_review');
 
     // Exactly one, with our reference, in our book: posted with that number.
@@ -159,9 +231,21 @@ describe('SQL Account office connector', () => {
     const tasks = posts((await svc.financeSqlPosting.connectorNext()).tasks);
     const ta = tasks.find((x) => x.jobId === job(a).id)!;
     const tb = tasks.find((x) => x.jobId === job(b).id)!;
-    await svc.financeSqlPosting.connectorReport({ jobId: ta.jobId, kind: 'post', ok: false, error: 'rejected', message: 'Supplier code not found' });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: ta.jobId,
+      kind: 'post',
+      ok: false,
+      error: 'rejected',
+      message: 'Supplier code not found',
+    });
     expect(job(a)).toMatchObject({ status: 'rejected', reasons: ['Supplier code not found'] });
-    await svc.financeSqlPosting.connectorReport({ jobId: tb.jobId, kind: 'post', ok: false, error: 'network', message: 'SQL API Service not running' });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: tb.jobId,
+      kind: 'post',
+      ok: false,
+      error: 'network',
+      message: 'SQL API Service not running',
+    });
     expect(job(b).status).toBe('retryable_error');
     expect((await svc.financeSqlPosting.connectorNext()).tasks.some((x) => x.jobId === tb.jobId)).toBe(false);
     at(TODAY, '10:20');
@@ -179,10 +263,24 @@ describe('SQL Account office connector', () => {
     const reads = (await svc.financeSqlPosting.connectorNext()).tasks.filter((x) => x.kind === 'fetch');
     expect(reads.map((x) => x.jobId).sort()).toEqual([job(a).id, job(b).id].sort());
     const ja = job(a);
-    await svc.financeSqlPosting.connectorReport({ jobId: ja.id, kind: 'fetch', doc: { docNo: ja.sqlDocNo, book: COPY, amount: 500, date: ja.payload.date, codes: [ja.payload.docType === 'GL_PV' ? ja.payload.payeeCode : '', ja.payload.bankCode] } });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: ja.id,
+      kind: 'fetch',
+      doc: {
+        docNo: ja.sqlDocNo,
+        book: COPY,
+        amount: 500,
+        date: ja.payload.date,
+        codes: [ja.payload.docType === 'GL_PV' ? ja.payload.payeeCode : '', ja.payload.bankCode],
+      },
+    });
     expect(job(a).status).toBe('checked_ok');
     const jb = job(b);
-    await svc.financeSqlPosting.connectorReport({ jobId: jb.id, kind: 'fetch', doc: { docNo: jb.sqlDocNo, book: COPY, amount: 650, date: jb.payload.date, codes: [] } });
+    await svc.financeSqlPosting.connectorReport({
+      jobId: jb.id,
+      kind: 'fetch',
+      doc: { docNo: jb.sqlDocNo, book: COPY, amount: 650, date: jb.payload.date, codes: [] },
+    });
     expect(job(b).status).toBe('check_failed');
     expect(ds.sqlPostingExceptions.some((e) => e.jobId === jb.id && e.kind === 'differs')).toBe(true);
     // Read once a day only.

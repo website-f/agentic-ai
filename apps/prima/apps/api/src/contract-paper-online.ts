@@ -14,7 +14,10 @@ export function sharedContractReaderOnline(): ((text: string) => Promise<unknown
   return shared;
 }
 
-export function contractReaderOnline(env: NodeJS.ProcessEnv = process.env, http: typeof fetch = fetch): ((text: string) => Promise<unknown>) | null {
+export function contractReaderOnline(
+  env: NodeJS.ProcessEnv = process.env,
+  http: typeof fetch = fetch,
+): ((text: string) => Promise<unknown>) | null {
   if (env.CONTRACT_READER_ONLINE_ENABLED?.trim() !== 'true') return null;
   const cfg = arishaConfig(env);
   if (!cfg) return null;
@@ -30,7 +33,16 @@ const SYSTEM =
 
 export async function readOnline(cfg: ArishaConfig, token: () => Promise<string>, http: typeof fetch, text: string): Promise<unknown> {
   const endpoint = new URL(cfg.endpoint);
-  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.port || endpoint.pathname !== '/' || endpoint.search || endpoint.hash || !endpoint.hostname.endsWith('.openai.azure.com'))
+  if (
+    endpoint.protocol !== 'https:' ||
+    endpoint.username ||
+    endpoint.password ||
+    endpoint.port ||
+    endpoint.pathname !== '/' ||
+    endpoint.search ||
+    endpoint.hash ||
+    !endpoint.hostname.endsWith('.openai.azure.com')
+  )
     throw new Error('MODEL_UNAVAILABLE');
   const schema = {
     type: 'object',
@@ -43,7 +55,13 @@ export async function readOnline(cfg: ArishaConfig, token: () => Promise<string>
           type: 'object',
           additionalProperties: false,
           required: ['field', 'value', 'quote', 'start', 'end'],
-          properties: { field: { type: 'string', enum: PAPER_FIELDS }, value: { type: 'string' }, quote: { type: 'string' }, start: { type: 'integer' }, end: { type: 'integer' } },
+          properties: {
+            field: { type: 'string', enum: PAPER_FIELDS },
+            value: { type: 'string' },
+            quote: { type: 'string' },
+            start: { type: 'integer' },
+            end: { type: 'integer' },
+          },
         },
       },
     },
@@ -74,7 +92,14 @@ export async function readOnline(cfg: ArishaConfig, token: () => Promise<string>
     const raw = await res.text();
     if (raw.length > 64_000) throw new Error('INVALID_MODEL_OUTPUT');
     const choice = JSON.parse(raw).choices?.[0];
-    if (!choice || choice.finish_reason !== 'stop' || choice.message?.refusal || choice.message?.tool_calls || typeof choice.message?.content !== 'string') throw new Error('INVALID_MODEL_OUTPUT');
+    if (
+      !choice ||
+      choice.finish_reason !== 'stop' ||
+      choice.message?.refusal ||
+      choice.message?.tool_calls ||
+      typeof choice.message?.content !== 'string'
+    )
+      throw new Error('INVALID_MODEL_OUTPUT');
     return JSON.parse(choice.message.content);
   } finally {
     clearTimeout(timer);

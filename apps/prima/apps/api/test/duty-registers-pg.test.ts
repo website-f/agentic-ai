@@ -38,23 +38,35 @@ describe('Part Z duty registers (PostgreSQL)', () => {
   });
   const as = <T>(uid: string, fn: (svc: any, u: any) => Promise<T>) => db.asUser(uid, fn, () => NOW);
   const reg = (uid: string, op: string, i: Record<string, unknown> = {}) => as(uid, (svc, u) => svc.registerAct(u, op, i));
-  const rows = async (uid: string) => (await as(uid, (svc) => svc.store.list('dutyRegisterRecs', {}))) as { id: string; kind: string; companyId: string | null }[];
+  const rows = async (uid: string) =>
+    (await as(uid, (svc) => svc.store.list('dutyRegisterRecs', {}))) as { id: string; kind: string; companyId: string | null }[];
 
   it('refuses with a clear message before the module is installed', async () => {
-    await assert.rejects(reg('u-ae-sasa', 'put', { kind: 'smeCorp', companyId: 'co-sasa', ref: 'SME-T', status: 'applied' }), /duty-registers-v1/);
+    await assert.rejects(
+      reg('u-ae-sasa', 'put', { kind: 'smeCorp', companyId: 'co-sasa', ref: 'SME-T', status: 'applied' }),
+      /duty-registers-v1/,
+    );
   });
 
   it('company wall, manager check, confidential lists, settings row, append-only history and no delete', async () => {
     await admin(mod('duty-registers-v1.sql'));
-    const r = (await reg('u-ae-sasa', 'put', { kind: 'smeCorp', companyId: 'co-sasa', ref: 'SME-T-1', status: 'applied' })) as { id: string };
+    const r = (await reg('u-ae-sasa', 'put', { kind: 'smeCorp', companyId: 'co-sasa', ref: 'SME-T-1', status: 'applied' })) as {
+      id: string;
+    };
     await assert.rejects(reg('u-ae-arsh', 'put', { kind: 'smeCorp', companyId: 'co-sasa', ref: 'SME-T-2', status: 'applied' }));
     await assert.rejects(reg('u-ae-sasa', 'check', { id: r.id, verdict: 'check', comment: 'ok' }));
     await reg('u-cm-sasa', 'check', { id: r.id, verdict: 'check', comment: 'Disemak (test)' });
     assert.equal((await rows('u-ae-arsh')).filter((x) => x.companyId === 'co-sasa').length, 0, 'another company reads none of Sasa');
-    assert.ok((await rows('u-audit')).some((x) => x.id === r.id), 'Internal Audit reads');
+    assert.ok(
+      (await rows('u-audit')).some((x) => x.id === r.id),
+      'Internal Audit reads',
+    );
 
     await reg('u-ae-sasa', 'put', { kind: 'ptptn', companyId: 'co-sasa', staffNo: 'S-PG-1', monthly: 50, from: '2026-01-01' });
-    assert.ok((await rows('u-pwvsb-hr')).some((x) => x.kind === 'ptptn'), 'HR reads PTPTN');
+    assert.ok(
+      (await rows('u-pwvsb-hr')).some((x) => x.kind === 'ptptn'),
+      'HR reads PTPTN',
+    );
     assert.ok(!(await rows('u-fd')).some((x) => x.kind === 'ptptn'), 'Finance does not read PTPTN');
     await reg('u-fwm-ex1', 'put', { kind: 'fwBlacklist', workerRef: 'FW-PG-1', reportedOn: '2026-11-10' });
     assert.ok(!(await rows('u-pwvsb-hr')).some((x) => x.kind === 'fwBlacklist'), 'HR does not read the absconder list');
@@ -62,9 +74,22 @@ describe('Part Z duty registers (PostgreSQL)', () => {
 
     await assert.rejects(reg('u-pwvsb-hr', 'setApprover', { userId: 'u-dcos', reason: 'test' }));
     await reg('u-cos', 'setApprover', { userId: 'u-dcos', reason: 'Pelulus (test)' });
-    await assert.rejects(admin(`INSERT INTO prima.duty_register_recs (id, data) VALUES ('reg-fake', '{"id":"reg-fake","kind":"settings","status":"settings","history":[]}')`), /check/i);
+    await assert.rejects(
+      admin(
+        `INSERT INTO prima.duty_register_recs (id, data) VALUES ('reg-fake', '{"id":"reg-fake","kind":"settings","status":"settings","history":[]}')`,
+      ),
+      /check/i,
+    );
     await assert.rejects(admin(`DELETE FROM prima.duty_register_recs WHERE data->>'kind' = 'smeCorp'`), /never deleted/);
-    await assert.rejects(admin(`UPDATE prima.duty_register_recs SET data = jsonb_set(data, '{history}', '[]'::jsonb) WHERE data->>'kind' = 'smeCorp'`), /append-only/);
-    await assert.rejects(admin(`UPDATE prima.duty_register_recs SET data = jsonb_set(jsonb_set(data, '{companyId}', '"co-arsh"'), '{history}', data->'history' || '[{"note":"x"}]'::jsonb) WHERE data->>'kind' = 'smeCorp'`), /immutable/);
+    await assert.rejects(
+      admin(`UPDATE prima.duty_register_recs SET data = jsonb_set(data, '{history}', '[]'::jsonb) WHERE data->>'kind' = 'smeCorp'`),
+      /append-only/,
+    );
+    await assert.rejects(
+      admin(
+        `UPDATE prima.duty_register_recs SET data = jsonb_set(jsonb_set(data, '{companyId}', '"co-arsh"'), '{history}', data->'history' || '[{"note":"x"}]'::jsonb) WHERE data->>'kind' = 'smeCorp'`,
+      ),
+      /immutable/,
+    );
   });
 });

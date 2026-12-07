@@ -15,14 +15,22 @@ const p = (x: number | null) => (x == null ? '–' : `${x}%`);
 type KpiData = Awaited<ReturnType<typeof api.finKpi>>;
 type PersonStage = { x: KpiData['people'][number]; s: KpiData['people'][number]['stages'][number] };
 const PEOPLE_COLUMNS: DtColumn<PersonStage>[] = [
-  { id: 'person', label: 'Person', value: ({ x }) => x.name, render: ({ x }) => <span className="fin-strong">{x.name}</span>, phone: 'title' },
+  {
+    id: 'person',
+    label: 'Person',
+    value: ({ x }) => x.name,
+    render: ({ x }) => <span className="fin-strong">{x.name}</span>,
+    phone: 'title',
+  },
   { id: 'stage', label: 'Stage', value: ({ s }) => STAGE[s.stage] ?? s.stage, translate: true, phone: 'sub' },
   { id: 'count', label: 'Count', value: ({ s }) => s.count, sort: false, align: 'right' },
   { id: 'median', label: 'Median', value: ({ s }) => h(s.medianMinutes), sort: false, search: false, align: 'right' },
   { id: 'target', label: 'Target', value: ({ s }) => h(s.targetMinutes), sort: false, search: false, align: 'right' },
   { id: 'ontime', label: 'On time', value: ({ s }) => p(s.onTimePct), sort: false, search: false, align: 'right' },
 ];
-const PEOPLE_FILTERS: DtFilter<PersonStage>[] = [{ id: 'stage', label: 'Stage', value: ({ s }) => s.stage, optionLabel: (v) => STAGE[v] ?? v }];
+const PEOPLE_FILTERS: DtFilter<PersonStage>[] = [
+  { id: 'stage', label: 'Stage', value: ({ s }) => s.stage, optionLabel: (v) => STAGE[v] ?? v },
+];
 
 /**
  * Finance KPIs (Fauzan, 1 Nov 2026): speed from when the work reaches each person, and quality. Provisional targets;
@@ -73,7 +81,8 @@ export function FinanceKpiTab() {
           <div className="fin-kv">
             <span>Payments released: {q.payments.finished}</span>
             <span className="muted small fin-right-text">
-              first time {p(q.payments.firstPassPct)} (target {data.targets.kpiFirstPassPct}%) · returns {q.payments.returnCycles} · lapsed {q.payments.lapses}
+              first time {p(q.payments.firstPassPct)} (target {data.targets.kpiFirstPassPct}%) · returns {q.payments.returnCycles} · lapsed{' '}
+              {q.payments.lapses}
             </span>
           </div>
           <div className="fin-kv">

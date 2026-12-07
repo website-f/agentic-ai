@@ -72,7 +72,10 @@ const nextMonth = (ym: string) => {
   const [y, m] = ym.split('-').map(Number);
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
 };
-const str = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+const str = (v: unknown, max: number) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 
 interface Target {
   defId: string;
@@ -108,7 +111,8 @@ export class AutoReportService {
     return !this.store.hasTable || (await this.store.hasTable('autoReports'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Monthly reports made by Prima are not switched on yet. Ask IT (module auto-reports-v1).');
+    if (!(await this.installed()))
+      throw new BadRequest('Monthly reports made by Prima are not switched on yet. Ask IT (module auto-reports-v1).');
   }
   /** The month the reports are for: the month just ended, once the make day has come. */
   month(): string | null {
@@ -197,7 +201,9 @@ export class AutoReportService {
     return { period: p.period, prev: ps[k + 1]?.period ?? '', due: p.due, span: { from: addDays(p.due, -days), to: addDays(p.due, -1) } };
   }
   private dueOf(def: ReportDef, month: string): IsoDate {
-    const p = reportPeriods(def, `${nextMonth(month)}-${String(Math.min(def.dueDay, 28)).padStart(2, '0')}`, 3).find((x) => x.period === month);
+    const p = reportPeriods(def, `${nextMonth(month)}-${String(Math.min(def.dueDay, 28)).padStart(2, '0')}`, 3).find(
+      (x) => x.period === month,
+    );
     return p?.due ?? dayOf(nextMonth(month), def.dueDay);
   }
   /** The reports this sign-in makes: its own, or for a maker every one it can see. */
@@ -210,18 +216,69 @@ export class AutoReportService {
     const onApp = companies.filter((c) => c.isPilot && visible.has(c.id));
     const mineCo = isMaker ? onApp : onApp.filter((c) => this.office(u, c.id));
     for (const def of defs.filter((d) => d.from === 'company'))
-      for (const c of mineCo) out.push({ defId: def.id, name: def.name, kind: 'company', companyId: c.id, department: null, client: null, scopeName: c.name, due: this.dueOf(def, month), def, period: month, prev: reportMonthBefore(month) });
+      for (const c of mineCo)
+        out.push({
+          defId: def.id,
+          name: def.name,
+          kind: 'company',
+          companyId: c.id,
+          department: null,
+          client: null,
+          scopeName: c.name,
+          due: this.dueOf(def, month),
+          def,
+          period: month,
+          prev: reportMonthBefore(month),
+        });
     for (const def of defs.filter((d) => d.from === 'department' && d.department))
       if (isMaker || (this.staff(u) && u.department === def.department))
-        out.push({ defId: def.id, name: def.name, kind: 'department', companyId: null, department: def.department!, client: null, scopeName: DEPT_LABEL[def.department!] ?? def.department!, due: this.dueOf(def, month), def, period: month, prev: reportMonthBefore(month) });
+        out.push({
+          defId: def.id,
+          name: def.name,
+          kind: 'department',
+          companyId: null,
+          department: def.department!,
+          client: null,
+          scopeName: DEPT_LABEL[def.department!] ?? def.department!,
+          due: this.dueOf(def, month),
+          def,
+          period: month,
+          prev: reportMonthBefore(month),
+        });
     const clientDue = dayOf(nextMonth(month), RULES.autoReports.value.clientDueDay);
     const clients = isMaker
-      ? ((await this.store.list('clientAccounts', {})) as ClientAccount[]).filter((a) => onApp.some((c) => c.id === a.companyId) && a.stage !== 'ended' && a.stage !== 'onboarding')
+      ? ((await this.store.list('clientAccounts', {})) as ClientAccount[]).filter(
+          (a) => onApp.some((c) => c.id === a.companyId) && a.stage !== 'ended' && a.stage !== 'onboarding',
+        )
       : (await this.svc.autoReportClientsFor(u)).filter((a) => a.stage !== 'ended' && a.stage !== 'onboarding');
     for (const a of clients)
-      out.push({ defId: CLIENT_REPORT_ID, name: 'Monthly service report to the client', kind: 'client', companyId: a.companyId, department: null, client: a, scopeName: a.name, due: clientDue, def: null, period: month, prev: reportMonthBefore(month) });
+      out.push({
+        defId: CLIENT_REPORT_ID,
+        name: 'Monthly service report to the client',
+        kind: 'client',
+        companyId: a.companyId,
+        department: null,
+        client: a,
+        scopeName: a.name,
+        due: clientDue,
+        def: null,
+        period: month,
+        prev: reportMonthBefore(month),
+      });
     if (isMaker || this.doa(u))
-      out.push({ defId: GROUP_REPORT_ID, name: 'Group monthly report for the CEO', kind: 'group', companyId: null, department: null, client: null, scopeName: 'PWVSB Group', due: dayOf(nextMonth(month), RULES.autoReports.value.groupDueDay), def: null, period: month, prev: reportMonthBefore(month) });
+      out.push({
+        defId: GROUP_REPORT_ID,
+        name: 'Group monthly report for the CEO',
+        kind: 'group',
+        companyId: null,
+        department: null,
+        client: null,
+        scopeName: 'PWVSB Group',
+        due: dayOf(nextMonth(month), RULES.autoReports.value.groupDueDay),
+        def: null,
+        period: month,
+        prev: reportMonthBefore(month),
+      });
     return out;
   }
   /** The weekly reports this sign-in makes: the same owners as the monthly ones, and the weekly group report for the CEO. */
@@ -236,12 +293,43 @@ export class AutoReportService {
     const onApp = companies.filter((c) => c.isPilot && visible.has(c.id));
     const mineCo = isMaker ? onApp : onApp.filter((c) => this.office(u, c.id));
     for (const def of defs.filter((d) => d.from === 'company'))
-      for (const c of mineCo) out.push({ defId: def.id, name: def.name, kind: 'company', companyId: c.id, department: null, client: null, scopeName: c.name, def, ...this.weekOf(def) });
+      for (const c of mineCo)
+        out.push({
+          defId: def.id,
+          name: def.name,
+          kind: 'company',
+          companyId: c.id,
+          department: null,
+          client: null,
+          scopeName: c.name,
+          def,
+          ...this.weekOf(def),
+        });
     for (const def of defs.filter((d) => d.from === 'department' && d.department))
       if (isMaker || (this.staff(u) && u.department === def.department))
-        out.push({ defId: def.id, name: def.name, kind: 'department', companyId: null, department: def.department!, client: null, scopeName: DEPT_LABEL[def.department!] ?? def.department!, def, ...this.weekOf(def) });
+        out.push({
+          defId: def.id,
+          name: def.name,
+          kind: 'department',
+          companyId: null,
+          department: def.department!,
+          client: null,
+          scopeName: DEPT_LABEL[def.department!] ?? def.department!,
+          def,
+          ...this.weekOf(def),
+        });
     if (isMaker || this.doa(u))
-      out.push({ defId: GROUP_WEEKLY_ID, name: 'Group weekly report for the CEO', kind: 'group', companyId: null, department: null, client: null, scopeName: 'PWVSB Group', def: null, ...this.weekOf({ frequency: 'weekly', dueDay: RULES.autoReportsWeekly.value.groupDueWeekday }) });
+      out.push({
+        defId: GROUP_WEEKLY_ID,
+        name: 'Group weekly report for the CEO',
+        kind: 'group',
+        companyId: null,
+        department: null,
+        client: null,
+        scopeName: 'PWVSB Group',
+        def: null,
+        ...this.weekOf({ frequency: 'weekly', dueDay: RULES.autoReportsWeekly.value.groupDueWeekday }),
+      });
     return out;
   }
   private idOf(t: Pick<Target, 'defId' | 'companyId' | 'department' | 'client'>, month: string) {
@@ -253,7 +341,9 @@ export class AutoReportService {
   }
   private async raw(u: User, t: Target, read: ReadRows): Promise<AutoReportSection[]> {
     const visible = await this.svc.visibleCompanyIdsOf(u);
-    const companies = ((await this.store.list('companies', {})) as Company[]).filter((c) => visible.includes(c.id) && c.isPilot).map((c) => c.id);
+    const companies = ((await this.store.list('companies', {})) as Company[])
+      .filter((c) => visible.includes(c.id) && c.isPilot)
+      .map((c) => c.id);
     const month = t.period;
     if (t.span) {
       // A weekly report: the figures are counted over its 7 days.
@@ -262,7 +352,9 @@ export class AutoReportService {
         case 'company':
           return buildWeeklyCompanyReport(read, { month: days, companyIds: [t.companyId!] });
         case 'department': {
-          const staff = ((await this.store.list('users')) as User[]).filter((x) => !x.integration && x.role === 'pwvsb_officer' && x.department === t.department);
+          const staff = ((await this.store.list('users')) as User[]).filter(
+            (x) => !x.integration && x.role === 'pwvsb_officer' && x.department === t.department,
+          );
           return buildWeeklyDepartmentReport(read, { dept: t.department!, scope: { month: days, companyIds: companies }, staff });
         }
         case 'group':
@@ -277,11 +369,22 @@ export class AutoReportService {
       case 'client':
         return buildClientReport(read, t.client!, { month, companyIds: [t.client!.companyId] });
       case 'department': {
-        const staff = ((await this.store.list('users')) as User[]).filter((x) => !x.integration && x.role === 'pwvsb_officer' && x.department === t.department);
-        return buildDepartmentReport(read, { dept: t.department!, sections: t.def!.sections?.length ? t.def!.sections : RULES.monthlyReport.value.sections, scope: { month, companyIds: companies }, staff });
+        const staff = ((await this.store.list('users')) as User[]).filter(
+          (x) => !x.integration && x.role === 'pwvsb_officer' && x.department === t.department,
+        );
+        return buildDepartmentReport(read, {
+          dept: t.department!,
+          sections: t.def!.sections?.length ? t.def!.sections : RULES.monthlyReport.value.sections,
+          scope: { month, companyIds: companies },
+          staff,
+        });
       }
       case 'group':
-        return buildGroupReport(read, { month, companyIds: companies }, (await this.defs()).filter((d) => d.from === 'department').map((d) => d.department!));
+        return buildGroupReport(
+          read,
+          { month, companyIds: companies },
+          (await this.defs()).filter((d) => d.from === 'department').map((d) => d.department!),
+        );
     }
   }
   /** Make what is missing for the month or the week (never a second copy; a sent report is never made again). */
@@ -323,7 +426,15 @@ export class AutoReportService {
       try {
         await this.store.transaction(async (tx) => {
           await tx.insert('autoReports', r);
-          await tx.audit({ at, actor: by, companyId: r.companyId, action: 'autoReport.make', entity: 'auto_report', entityId: id, summary: `${r.name} for ${r.scopeName}, ${monthName(month)}, made by Prima.` });
+          await tx.audit({
+            at,
+            actor: by,
+            companyId: r.companyId,
+            action: 'autoReport.make',
+            entity: 'auto_report',
+            entityId: id,
+            summary: `${r.name} for ${r.scopeName}, ${monthName(month)}, made by Prima.`,
+          });
         });
         have.add(id);
         made.push(r);
@@ -363,14 +474,32 @@ export class AutoReportService {
     const late = (x: AutoReport) => (x.span ? addDays(x.due, RULES.autoReportsWeekly.value.sendAfterDays) <= today : x.due <= today);
     for (const r of (await this.all()).filter((x) => x.status === 'made' && late(x) && (x.kind === 'company' || x.kind === 'department'))) {
       const at = this.now();
-      const existing = subs.find((s) => s.defId === r.defId && s.period === r.period && (r.companyId ? s.companyId === r.companyId : s.department === r.department));
+      const existing = subs.find(
+        (s) => s.defId === r.defId && s.period === r.period && (r.companyId ? s.companyId === r.companyId : s.department === r.department),
+      );
       await this.store.transaction(async (tx) => {
         if (existing) {
           // The owner sent it the old way (own file): keep theirs and close this copy.
-          await tx.update('autoReports', r.id, { status: 'sent', sent: { by: existing.by, byId: '', at: existing.at, checked: true, note: 'Sent by the owner with their own file.' }, history: [...r.history, { at, by: PRIMA, note: 'The owner already sent this report.' }] });
+          await tx.update('autoReports', r.id, {
+            status: 'sent',
+            sent: { by: existing.by, byId: '', at: existing.at, checked: true, note: 'Sent by the owner with their own file.' },
+            history: [...r.history, { at, by: PRIMA, note: 'The owner already sent this report.' }],
+          });
           return;
         }
-        const final: AutoReport = { ...r, status: 'sent', sent: { by: PRIMA, byId: u.id, at, checked: false, note: r.span ? 'Sent by Prima after the due day; the owner did not check it.' : 'Sent by Prima on the due day; the owner did not check it.' } };
+        const final: AutoReport = {
+          ...r,
+          status: 'sent',
+          sent: {
+            by: PRIMA,
+            byId: u.id,
+            at,
+            checked: false,
+            note: r.span
+              ? 'Sent by Prima after the due day; the owner did not check it.'
+              : 'Sent by Prima on the due day; the owner did not check it.',
+          },
+        };
         const pdf = autoReportPdf(final);
         const docs = r.companyId ? [this.evidenceDoc(final, pdf, PRIMA)] : [];
         if (docs.length) await this.svc.ssSaveProof(tx, { photos: [], docs });
@@ -382,14 +511,38 @@ export class AutoReportService {
           department: r.companyId ? null : (r.department as ReportSubmission['department']),
           by: PRIMA,
           at,
-          note: `Made and sent by Prima on the due day. Not checked by the owner.${missingMust(r.sections).length ? ` Must-have parts empty: ${missingMust(r.sections).join(', ')}.` : ''}`.slice(0, 600),
+          note: `Made and sent by Prima on the due day. Not checked by the owner.${missingMust(r.sections).length ? ` Must-have parts empty: ${missingMust(r.sections).join(', ')}.` : ''}`.slice(
+            0,
+            600,
+          ),
           docIds: docs.map((d) => d.id),
           file: r.companyId ? null : { name: pdf.name, data: pdf.data },
-          ...(r.kind === 'department' ? { sectionsCovered: r.sections.filter((s) => !s.hidden && (s.lines.length || s.note)).map((s) => s.title) } : {}),
+          ...(r.kind === 'department'
+            ? { sectionsCovered: r.sections.filter((s) => !s.hidden && (s.lines.length || s.note)).map((s) => s.title) }
+            : {}),
         };
         await tx.insert('reportSubmissions', sub);
-        await tx.update('autoReports', r.id, { status: 'sent', sent: final.sent, history: [...r.history, { at, by: PRIMA, note: r.span ? 'Sent the day after the due day, not checked by the owner.' : 'Sent on the due day, not checked by the owner.' }] });
-        await tx.audit({ at, actor: PRIMA, companyId: r.companyId, action: 'report.submit', entity: 'report', entityId: sub.id, summary: `${r.name} for ${monthName(r.period)} sent by Prima on the due day, not checked.` });
+        await tx.update('autoReports', r.id, {
+          status: 'sent',
+          sent: final.sent,
+          history: [
+            ...r.history,
+            {
+              at,
+              by: PRIMA,
+              note: r.span ? 'Sent the day after the due day, not checked by the owner.' : 'Sent on the due day, not checked by the owner.',
+            },
+          ],
+        });
+        await tx.audit({
+          at,
+          actor: PRIMA,
+          companyId: r.companyId,
+          action: 'report.submit',
+          entity: 'report',
+          entityId: sub.id,
+          summary: `${r.name} for ${monthName(r.period)} sent by Prima on the due day, not checked.`,
+        });
       });
       sent.push(r);
     }
@@ -443,7 +596,9 @@ export class AutoReportService {
     if (!u.integration) await this.make(u, await this.weeklyTargets(u));
     const clients = await this.clientIds(u);
     const rows: ReturnType<AutoReportService['row']>[] = [];
-    for (const r of (await this.all()).sort((a, b) => b.period.localeCompare(a.period) || a.name.localeCompare(b.name) || a.scopeName.localeCompare(b.scopeName)))
+    for (const r of (await this.all()).sort(
+      (a, b) => b.period.localeCompare(a.period) || a.name.localeCompare(b.name) || a.scopeName.localeCompare(b.scopeName),
+    ))
       if (await this.reads(u, r, clients)) rows.push(this.row(r, await this.owns(u, r, clients)));
     return { installed, month, canRun: this.maker(u), canSet: await this.maySet(u), reports: rows.slice(0, 300) };
   }
@@ -458,13 +613,29 @@ export class AutoReportService {
   async view(u: User, i: Record<string, unknown>) {
     const r = await this.one(u, i.id);
     const layout = await this.layoutOf(r.defId);
-    return { ...this.row(r, await this.owns(u, r)), sectionsList: r.sections, ...partsToCheck(r.sections), history: r.history, noteMax: RULES.autoReports.value.noteMax, ownParts: !layout || layout.ownParts, maxOwn: RULES.autoReports.value.maxOwnParts };
+    return {
+      ...this.row(r, await this.owns(u, r)),
+      sectionsList: r.sections,
+      ...partsToCheck(r.sections),
+      history: r.history,
+      noteMax: RULES.autoReports.value.noteMax,
+      ownParts: !layout || layout.ownParts,
+      maxOwn: RULES.autoReports.value.maxOwnParts,
+    };
   }
   private async patch(u: User, r: AutoReport, p: Partial<AutoReport>, note: string) {
     const at = this.now();
     return this.store.transaction(async (tx) => {
       const out = await tx.update('autoReports', r.id, { ...p, history: [...r.history, { at, by: u.name, note }] });
-      await tx.audit({ at, actor: u.name, companyId: r.companyId, action: 'autoReport.change', entity: 'auto_report', entityId: r.id, summary: `${r.name} ${r.scopeName} ${r.period}: ${note}`.slice(0, 300) });
+      await tx.audit({
+        at,
+        actor: u.name,
+        companyId: r.companyId,
+        action: 'autoReport.change',
+        entity: 'auto_report',
+        entityId: r.id,
+        summary: `${r.name} ${r.scopeName} ${r.period}: ${note}`.slice(0, 300),
+      });
       return out;
     });
   }
@@ -494,35 +665,79 @@ export class AutoReportService {
     const r = await this.one(u, i.id, true);
     if (r.status === 'sent') throw new BadRequest('This report was already sent.');
     const defs = await this.allDefs();
-    const client = r.clientId ? (((await this.store.list('clientAccounts', {})) as ClientAccount[]).find((a) => a.id === r.clientId) ?? null) : null;
-    const t: Target = { defId: r.defId, name: r.name, kind: r.kind, companyId: r.companyId, department: r.department, client, scopeName: r.scopeName, due: r.due, def: defs.find((d) => d.id === r.defId) ?? null, period: r.period, prev: '', ...(r.span ? { span: r.span } : {}) };
+    const client = r.clientId
+      ? (((await this.store.list('clientAccounts', {})) as ClientAccount[]).find((a) => a.id === r.clientId) ?? null)
+      : null;
+    const t: Target = {
+      defId: r.defId,
+      name: r.name,
+      kind: r.kind,
+      companyId: r.companyId,
+      department: r.department,
+      client,
+      scopeName: r.scopeName,
+      due: r.due,
+      def: defs.find((d) => d.id === r.defId) ?? null,
+      period: r.period,
+      prev: '',
+      ...(r.span ? { span: r.span } : {}),
+    };
     if ((r.kind === 'company' || r.kind === 'department') && !t.def) throw new BadRequest('This report is no longer on the report list.');
     if (r.kind === 'client' && !client) throw new NotFound('Client');
     const fresh = await this.build(u, t, prefsOf(r.sections));
     const notes = new Map(r.sections.map((s) => [s.title, s.note]));
     const sections = fresh.map((s) => ({ ...s, note: notes.get(s.title) }));
-    return this.patch(u, r, { sections, version: r.version + 1, madeAt: this.now() }, `Made again from today's records (version ${r.version + 1}).`);
+    return this.patch(
+      u,
+      r,
+      { sections, version: r.version + 1, madeAt: this.now() },
+      `Made again from today's records (version ${r.version + 1}).`,
+    );
   }
   /** The owner sends it: to the Director Office, to the client's record, or to the CEO for the group report. */
   async send(u: User, i: Record<string, unknown>) {
     const r = await this.one(u, i.id, true);
     if (r.status === 'sent') throw new BadRequest('This report was already sent.');
     const missing = missingMust(r.sections);
-    if (missing.length) throw new BadRequest(`The Director Office wants these parts filled first: ${missing.join(', ')}. Key in a note for each.`);
+    if (missing.length)
+      throw new BadRequest(`The Director Office wants these parts filled first: ${missing.join(', ')}. Key in a note for each.`);
     const note = str(i.note, 300);
     const pdf = autoReportPdf({ ...r, sent: { by: u.name, byId: u.id, at: this.now(), checked: true, note } });
     const docs = [{ kind: 'document' as const, name: pdf.name, data: pdf.data }];
     const extras = r.extras.map((x) => ({ kind: 'document' as const, name: x.name, data: x.data }));
     if (r.kind === 'company') {
-      await this.svc.submitReport(u, { defId: r.defId, period: r.period, companyId: r.companyId, note, proof: [...docs, ...extras], sections: r.sections.filter((s) => !s.hidden).map((s) => s.title) });
+      await this.svc.submitReport(u, {
+        defId: r.defId,
+        period: r.period,
+        companyId: r.companyId,
+        note,
+        proof: [...docs, ...extras],
+        sections: r.sections.filter((s) => !s.hidden).map((s) => s.title),
+      });
     } else if (r.kind === 'department') {
       const def = (await this.allDefs()).find((d) => d.id === r.defId);
-      await this.svc.submitReport(u, { defId: r.defId, period: r.period, companyId: null, note, proof: docs, sections: def?.sections ?? [] });
+      await this.svc.submitReport(u, {
+        defId: r.defId,
+        period: r.period,
+        companyId: null,
+        note,
+        proof: docs,
+        sections: def?.sections ?? [],
+      });
     } else if (r.kind === 'client') {
       await this.svc.clientReport(u, r.clientId!, r.period, [...docs, ...extras]);
     }
     const fresh = (await this.store.get('autoReports', r.id)) as AutoReport;
-    return this.patch(u, fresh, { status: 'sent', sent: { by: u.name, byId: u.id, at: this.now(), checked: true, note } }, r.kind === 'group' ? 'Sent to the CEO.' : r.kind === 'client' ? 'Recorded as sent to the client.' : 'Checked and sent to the Director Office.');
+    return this.patch(
+      u,
+      fresh,
+      { status: 'sent', sent: { by: u.name, byId: u.id, at: this.now(), checked: true, note } },
+      r.kind === 'group'
+        ? 'Sent to the CEO.'
+        : r.kind === 'client'
+          ? 'Recorded as sent to the client.'
+          : 'Checked and sent to the Director Office.',
+    );
   }
   /** Download: the PDF or the spreadsheet. */
   async download(u: User, i: Record<string, unknown>) {
@@ -551,11 +766,17 @@ export class AutoReportService {
     if (layout && !layout.ownParts) throw new BadRequest('The Director Office has fixed the parts of this report.');
     const title = str(i.title, 80);
     if (title.length < 3) throw new BadRequest('Give the part a name.');
-    if (r.sections.some((s) => s.title.toLowerCase() === title.toLowerCase())) throw new BadRequest('The report already has a part with this name.');
+    if (r.sections.some((s) => s.title.toLowerCase() === title.toLowerCase()))
+      throw new BadRequest('The report already has a part with this name.');
     const max = RULES.autoReports.value.maxOwnParts;
     if (r.sections.filter((s) => s.source === 'own').length >= max) throw new BadRequest(`Up to ${max} parts of your own.`);
     const text = str(i.text, RULES.autoReports.value.noteMax);
-    return this.patch(u, r, { sections: [...r.sections, { title, lines: [], source: 'own', note: text || undefined }] }, `Own part added: "${title}" (kept for next month).`);
+    return this.patch(
+      u,
+      r,
+      { sections: [...r.sections, { title, lines: [], source: 'own', note: text || undefined }] },
+      `Own part added: "${title}" (kept for next month).`,
+    );
   }
   /** Take away a part the owner added. */
   async removePart(u: User, i: Record<string, unknown>) {
@@ -579,7 +800,9 @@ export class AutoReportService {
     if (!this.doa(u)) return false;
     if (unitHeadsOf(u).includes('d_director_office')) return true;
     const today = this.today();
-    return !((await this.store.list('users', {})) as User[]).some((x) => !accessClosed(x, today) && unitHeadsOf(x).includes('d_director_office'));
+    return !((await this.store.list('users', {})) as User[]).some(
+      (x) => !accessClosed(x, today) && unitHeadsOf(x).includes('d_director_office'),
+    );
   }
   private async layoutOf(id: string): Promise<AutoReportLayout | null> {
     if (this.store.hasTable && !(await this.store.hasTable('autoReportLayouts'))) return null;
@@ -596,7 +819,13 @@ export class AutoReportService {
     const span = { from: this.today(), to: this.today() };
     const sample = (kind: AutoReport['kind'], def: ReportDef | null, every: 'monthly' | 'weekly' = 'monthly'): Target => ({
       defId: def?.id ?? (kind === 'client' ? CLIENT_REPORT_ID : every === 'weekly' ? GROUP_WEEKLY_ID : GROUP_REPORT_ID),
-      name: def?.name ?? (kind === 'client' ? 'Monthly service report to the client' : every === 'weekly' ? 'Group weekly report for the CEO' : 'Group monthly report for the CEO'),
+      name:
+        def?.name ??
+        (kind === 'client'
+          ? 'Monthly service report to the client'
+          : every === 'weekly'
+            ? 'Group weekly report for the CEO'
+            : 'Group monthly report for the CEO'),
       kind,
       companyId: null,
       department: def?.department ?? null,
@@ -620,7 +849,21 @@ export class AutoReportService {
     const out = [];
     for (const t of list) {
       const titles = (await this.raw(u, t, none)).map((s) => s.title);
-      out.push({ id: t.defId, name: t.name, kind: t.kind, every: t.span ? 'weekly' : 'monthly', from: t.def?.department ? (DEPT_LABEL[t.def.department] ?? t.def.department) : t.kind === 'company' ? 'Each company office' : t.kind === 'client' ? 'Operations, per client' : 'Director Office', primaParts: titles, layout: await this.layoutOf(t.defId) });
+      out.push({
+        id: t.defId,
+        name: t.name,
+        kind: t.kind,
+        every: t.span ? 'weekly' : 'monthly',
+        from: t.def?.department
+          ? (DEPT_LABEL[t.def.department] ?? t.def.department)
+          : t.kind === 'company'
+            ? 'Each company office'
+            : t.kind === 'client'
+              ? 'Operations, per client'
+              : 'Director Office',
+        primaParts: titles,
+        layout: await this.layoutOf(t.defId),
+      });
     }
     return { canSet: await this.maySet(u), reports: out, limits: { maxAdded: RULES.autoReports.value.maxAddedParts, hintMax: 200 } };
   }
@@ -658,7 +901,16 @@ export class AutoReportService {
     if (note.length < 3) throw new BadRequest('Say what changed.');
     const at = this.now();
     const prev = await this.layoutOf(rep.id);
-    const row: AutoReportLayout = { id: rep.id, parts, added, ownParts: i.ownParts !== false, by: u.name, at, note, history: [...(prev?.history ?? []), { at, by: u.name, note }].slice(-50) };
+    const row: AutoReportLayout = {
+      id: rep.id,
+      parts,
+      added,
+      ownParts: i.ownParts !== false,
+      by: u.name,
+      at,
+      note,
+      history: [...(prev?.history ?? []), { at, by: u.name, note }].slice(-50),
+    };
     await this.store.transaction(async (tx) => {
       if (prev) await tx.update('autoReportLayouts', rep.id, row);
       else await tx.insert('autoReportLayouts', row);
@@ -667,9 +919,24 @@ export class AutoReportService {
         const notes = new Map(r.sections.map((x) => [x.title, x.note]));
         const prima = r.sections.filter((x) => !x.source || x.source === 'prima').map((x) => ({ title: x.title, lines: x.lines }));
         const sections = applyLayout(prima, row, prefsOf(r.sections)).map((x) => ({ ...x, note: notes.get(x.title) }));
-        await tx.update('autoReports', r.id, { sections, history: [...r.history, { at, by: u.name, note: `Director Office changed what this report must have: ${note}`.slice(0, 300) }] });
+        await tx.update('autoReports', r.id, {
+          sections,
+          history: [...r.history, { at, by: u.name, note: `Director Office changed what this report must have: ${note}`.slice(0, 300) }],
+        });
       }
-      await tx.audit({ at, actor: u.name, companyId: null, action: 'autoReport.layout', entity: 'auto_report_layout', entityId: rep.id, summary: `${rep.name}: ${parts.filter((p) => p.use === 'must').length} must-have, ${parts.filter((p) => p.use === 'off').length} left out, ${added.length} added. ${note}`.slice(0, 300) });
+      await tx.audit({
+        at,
+        actor: u.name,
+        companyId: null,
+        action: 'autoReport.layout',
+        entity: 'auto_report_layout',
+        entityId: rep.id,
+        summary:
+          `${rep.name}: ${parts.filter((p) => p.use === 'must').length} must-have, ${parts.filter((p) => p.use === 'off').length} left out, ${added.length} added. ${note}`.slice(
+            0,
+            300,
+          ),
+      });
     });
     return row;
   }
@@ -683,8 +950,20 @@ export class AutoReportService {
     const items: HomeItem[] = [];
     for (const r of await this.all()) {
       if (r.status === 'sent') {
-        if (r.kind === 'group' && isGroupLeader(u) && r.sent && dateOf(r.sent.at) >= reportMonthBefore(today.slice(0, 7)) + '-01' && today <= (r.span ? addDays(r.due, 6) : r.due))
-          items.push({ tone: 'info', tag: 'Report', title: `${r.name} for ${monthName(r.period)} is ready`, detail: `Sent by ${r.sent.by}. Open Reports to read or download it.`, go: { view: 'reports' } });
+        if (
+          r.kind === 'group' &&
+          isGroupLeader(u) &&
+          r.sent &&
+          dateOf(r.sent.at) >= reportMonthBefore(today.slice(0, 7)) + '-01' &&
+          today <= (r.span ? addDays(r.due, 6) : r.due)
+        )
+          items.push({
+            tone: 'info',
+            tag: 'Report',
+            title: `${r.name} for ${monthName(r.period)} is ready`,
+            detail: `Sent by ${r.sent.by}. Open Reports to read or download it.`,
+            go: { view: 'reports' },
+          });
         continue;
       }
       if (!(await this.owns(u, r, clients))) continue;
@@ -704,9 +983,17 @@ export class AutoReportService {
     if (month && (u.role === 'company_manager' || u.role === 'admin_exec') && !u.integration) {
       const have = new Set((await this.all()).map((r) => r.id));
       const defs = (await this.defs()).filter((d) => d.from === 'company');
-      const missing = u.companyIds.filter((co) => defs.some((d) => !have.has(this.idOf({ defId: d.id, companyId: co, department: null, client: null }, month))));
+      const missing = u.companyIds.filter((co) =>
+        defs.some((d) => !have.has(this.idOf({ defId: d.id, companyId: co, department: null, client: null }, month))),
+      );
       if (missing.length && defs.length)
-        items.push({ tone: 'info', tag: 'Report', title: `Prima can make your ${monthName(month)} monthly reports now`, detail: 'Open Reports: Prima fills them from its records.', go: { view: 'reports' } });
+        items.push({
+          tone: 'info',
+          tag: 'Report',
+          title: `Prima can make your ${monthName(month)} monthly reports now`,
+          detail: 'Open Reports: Prima fills them from its records.',
+          go: { view: 'reports' },
+        });
     }
     return items;
   }
@@ -744,4 +1031,3 @@ export class AutoReportService {
     }
   }
 }
-

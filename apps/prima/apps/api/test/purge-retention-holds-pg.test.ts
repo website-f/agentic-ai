@@ -10,7 +10,8 @@ import { purgeRetention } from '../src/purge-retention';
 import { resetDb } from '../src/reset-db';
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
-if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(new globalThis.URL(URL).hostname)) throw Error('Disposable localhost database required');
+if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(new globalThis.URL(URL).hostname))
+  throw Error('Disposable localhost database required');
 const NOW = Date.parse('2026-11-15T00:00:00.000Z');
 const CO = 'co-sasa';
 
@@ -18,7 +19,21 @@ describe('retention clean-up and legal holds (audit P2)', () => {
   let c: Client;
   const sql = (f: string) => readFileSync(join(__dirname, '../../../../db/modules', f), 'utf8');
   const hold = (id: string, tbl: string, refId: string, released: boolean) =>
-    c.query('INSERT INTO prima.legal_holds (id, company_id, data) VALUES ($1, $2, $3)', [id, CO, { id, companyId: CO, tbl, refId, matterId: 'lm-synthetic', by: 'Legal (synthetic)', byId: 'u-legal-synthetic', at: '2026-01-01T00:00:00+08:00', released: released ? { by: 'Legal (synthetic)', byId: 'u-legal-synthetic', at: '2026-02-01T00:00:00+08:00' } : null }]);
+    c.query('INSERT INTO prima.legal_holds (id, company_id, data) VALUES ($1, $2, $3)', [
+      id,
+      CO,
+      {
+        id,
+        companyId: CO,
+        tbl,
+        refId,
+        matterId: 'lm-synthetic',
+        by: 'Legal (synthetic)',
+        byId: 'u-legal-synthetic',
+        at: '2026-01-01T00:00:00+08:00',
+        released: released ? { by: 'Legal (synthetic)', byId: 'u-legal-synthetic', at: '2026-02-01T00:00:00+08:00' } : null,
+      },
+    ]);
   before(async () => {
     await resetDb(URL);
     c = new Client({ connectionString: URL });
@@ -26,9 +41,17 @@ describe('retention clean-up and legal holds (audit P2)', () => {
     await c.query('DELETE FROM prima.gate_entries');
     await c.query('DELETE FROM prima.evidence_videos');
     for (const id of ['ge-syn-active', 'ge-syn-released', 'ge-syn-unrelated'])
-      await c.query('INSERT INTO prima.gate_entries (id, company_id, data) VALUES ($1, $2, $3)', [id, CO, { id, companyId: CO, inAt: '2015-01-01T08:00:00+08:00' }]);
+      await c.query('INSERT INTO prima.gate_entries (id, company_id, data) VALUES ($1, $2, $3)', [
+        id,
+        CO,
+        { id, companyId: CO, inAt: '2015-01-01T08:00:00+08:00' },
+      ]);
     for (const id of ['ev-syn-active', 'ev-syn-released', 'ev-syn-unrelated'])
-      await c.query('INSERT INTO prima.evidence_videos (id, company_id, data) VALUES ($1, $2, $3)', [id, CO, { id, companyId: CO, caseId: null, keepUntil: '2026-01-01' }]);
+      await c.query('INSERT INTO prima.evidence_videos (id, company_id, data) VALUES ($1, $2, $3)', [
+        id,
+        CO,
+        { id, companyId: CO, caseId: null, keepUntil: '2026-01-01' },
+      ]);
   });
   after(async () => {
     await c.end();
@@ -66,12 +89,32 @@ describe('retention clean-up and legal holds (audit P2)', () => {
     // Deleting needs the PDPA officer's weekly OK (module pdpa-officer-v1, 23 Nov 2026).
     await assert.rejects(purgeRetention(c as never, 'synthetic test', true, NOW), /not (installed|switched on) yet/);
     await c.query(sql('pdpa-officer-v1.sql'));
-    await c.query('INSERT INTO prima.pdpa_purge_oks (id, data) VALUES ($1, $2)', ['pok-syn', { id: 'pok-syn', okOn: '2026-11-15', validUntil: '2026-11-21', by: 'PDPA officer (synthetic)', at: '2026-11-15T08:00:00+08:00', reason: 'No open legal hold needs these (synthetic)', runs: [] }]);
+    await c.query('INSERT INTO prima.pdpa_purge_oks (id, data) VALUES ($1, $2)', [
+      'pok-syn',
+      {
+        id: 'pok-syn',
+        okOn: '2026-11-15',
+        validUntil: '2026-11-21',
+        by: 'PDPA officer (synthetic)',
+        at: '2026-11-15T08:00:00+08:00',
+        reason: 'No open legal hold needs these (synthetic)',
+        runs: [],
+      },
+    ]);
     const r = await purgeRetention(c as never, 'synthetic test', true, NOW);
-    assert.equal((await c.query(`SELECT jsonb_array_length(data->'runs') AS n FROM prima.pdpa_purge_oks WHERE id = 'pok-syn'`)).rows[0].n, 1);
+    assert.equal(
+      (await c.query(`SELECT jsonb_array_length(data->'runs') AS n FROM prima.pdpa_purge_oks WHERE id = 'pok-syn'`)).rows[0].n,
+      1,
+    );
     assert.equal(r.gate, 2);
     assert.equal(r.videos, 2);
-    assert.deepEqual((await c.query('SELECT id FROM prima.gate_entries ORDER BY id')).rows.map((x) => x.id), ['ge-syn-active']);
-    assert.deepEqual((await c.query('SELECT id FROM prima.evidence_videos ORDER BY id')).rows.map((x) => x.id), ['ev-syn-active']);
+    assert.deepEqual(
+      (await c.query('SELECT id FROM prima.gate_entries ORDER BY id')).rows.map((x) => x.id),
+      ['ge-syn-active'],
+    );
+    assert.deepEqual(
+      (await c.query('SELECT id FROM prima.evidence_videos ORDER BY id')).rows.map((x) => x.id),
+      ['ev-syn-active'],
+    );
   });
 });

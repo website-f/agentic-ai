@@ -27,7 +27,11 @@ function num(v: unknown): number | null {
 
 function device(v: unknown): GuardDevice {
   const d = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  return { userId: str(d.userId, 'device.userId', 120), phoneId: str(d.phoneId, 'device.phoneId', 80), secret: str(d.secret, 'device.secret', 200) };
+  return {
+    userId: str(d.userId, 'device.userId', 120),
+    phoneId: str(d.phoneId, 'device.phoneId', 80),
+    secret: str(d.secret, 'device.secret', 200),
+  };
 }
 
 /** The switch, checked on every route; a phone sees a plain answer when it is off. */
@@ -98,7 +102,11 @@ export class GuardPhoneOpenController {
       descriptor = found.descriptor;
       by = 'server';
     } else {
-      if (!Array.isArray(b.descriptor) || b.descriptor.length !== 128 || !b.descriptor.every((x) => typeof x === 'number' && Number.isFinite(x)))
+      if (
+        !Array.isArray(b.descriptor) ||
+        b.descriptor.length !== 128 ||
+        !b.descriptor.every((x) => typeof x === 'number' && Number.isFinite(x))
+      )
         throw new BadRequestException('descriptor must be 128 numbers');
       descriptor = b.descriptor as number[];
       by = 'phone';
@@ -131,7 +139,11 @@ export class GuardPhoneOpenController {
     const pin = str(b.pin, 'pin', 10);
     // Cheap credential/lock check first; signIn still repeats every check after face computation.
     const phone = await this.db.asUser(d.userId, (svc, u) => svc.guardPhone.status(u, d));
-    if (phone.lockedUntil) throw new HttpException({ message: 'This phone is locked. Try again after the lock expires.', reason: 'locked', lockedUntil: phone.lockedUntil }, 423);
+    if (phone.lockedUntil)
+      throw new HttpException(
+        { message: 'This phone is locked. Try again after the lock expires.', reason: 'locked', lockedUntil: phone.lockedUntil },
+        423,
+      );
     const { cfg, engine } = faceSetup();
     let face: Parameters<import('@prima/core').GuardPhoneService['signIn']>[2]['face'];
     let analyse: ((img: string) => ReturnType<FaceEngine['analyse']>) | undefined;
@@ -140,7 +152,8 @@ export class GuardPhoneOpenController {
       if (!ch) throw new BadRequestException('The face check timed out. Start it again.');
       if (!Array.isArray(b.frames) || b.frames.length !== ch.steps.length) throw new BadRequestException('Take one picture for each step.');
       const frames = b.frames.map((f) => str(f, 'frame', 700_000));
-      for (const f of frames) if (!/^data:image\/jpeg;base64,/.test(f)) throw new BadRequestException('Take the pictures with the app camera.');
+      for (const f of frames)
+        if (!/^data:image\/jpeg;base64,/.test(f)) throw new BadRequestException('Take the pictures with the app camera.');
       // The pictures are read before the database work starts, as for the staff clock (PR #76).
       const found: Awaited<ReturnType<FaceEngine['analyse']>>[] = [];
       for (const f of frames) found.push(await engine.analyse(f));
@@ -149,10 +162,16 @@ export class GuardPhoneOpenController {
     } else {
       const dsc = b.descriptor;
       const ok = Array.isArray(dsc) && dsc.length === 128 && dsc.every((x) => typeof x === 'number' && Number.isFinite(x));
-      face = { engine: 'phone', descriptor: ok ? (dsc as number[]) : null, live: b.live === true, photo: typeof b.photo === 'string' ? b.photo.slice(0, 700_000) : '' };
+      face = {
+        engine: 'phone',
+        descriptor: ok ? (dsc as number[]) : null,
+        live: b.live === true,
+        photo: typeof b.photo === 'string' ? b.photo.slice(0, 700_000) : '',
+      };
     }
     const r = await this.db.asUser(d.userId, (svc, u) => svc.guardPhone.signIn(u, d, { pin, face }, analyse));
-    if (!r.ok) throw new HttpException({ message: r.message, reason: r.reason, lockedUntil: r.lockedUntil }, r.reason === 'locked' ? 423 : 401);
+    if (!r.ok)
+      throw new HttpException({ message: r.message, reason: r.reason, lockedUntil: r.lockedUntil }, r.reason === 'locked' ? 423 : 401);
     const s = r.session;
     return { token: issueGuardToken(gp.secret, d.userId, s.id, Date.parse(s.expiresAt)), expiresAt: s.expiresAt, sessionId: s.id };
   }
@@ -186,14 +205,22 @@ export class GuardPhoneController {
   @Post('guard-phone/me/heartbeat')
   heartbeat(@UserId() uid: string, @GuardSession() sid: string, @Body() b: Record<string, unknown>) {
     on();
-    const input = { lat: num(b.lat), lng: num(b.lng), accuracyM: num(b.accuracyM), capturedAt: typeof b.capturedAt === 'string' ? b.capturedAt.slice(0, 40) : undefined, battery: num(b.battery) };
+    const input = {
+      lat: num(b.lat),
+      lng: num(b.lng),
+      accuracyM: num(b.accuracyM),
+      capturedAt: typeof b.capturedAt === 'string' ? b.capturedAt.slice(0, 40) : undefined,
+      battery: num(b.battery),
+    };
     return this.db.asUser(uid, (svc, u) => svc.guardPhone.heartbeat(u, sid, input));
   }
 
   @Post('guard-phone/me/sos')
   sos(@UserId() uid: string, @GuardSession() sid: string, @Body() b: Record<string, unknown>) {
     on();
-    return this.db.asUser(uid, (svc, u) => svc.guardPhone.sos(u, { sessionId: sid }, { lat: num(b.lat), lng: num(b.lng), accuracyM: num(b.accuracyM) }));
+    return this.db.asUser(uid, (svc, u) =>
+      svc.guardPhone.sos(u, { sessionId: sid }, { lat: num(b.lat), lng: num(b.lng), accuracyM: num(b.accuracyM) }),
+    );
   }
 
   // Leave on the guard's own phone (Fauzan, 2 Dec 2026): the signed-in session stands in for the face check.
@@ -221,7 +248,14 @@ export class GuardPhoneController {
   markDuty(@UserId() uid: string, @GuardSession() sid: string, @Body() b: Record<string, unknown>) {
     on();
     const str = (v: unknown, n: number) => (typeof v === 'string' ? v.slice(0, n) : undefined);
-    return this.db.asUser(uid, (svc, u) => svc.guardPhone.markDuty(u, sid, { planId: str(b?.planId, 200), taskId: str(b?.taskId, 200), result: str(b?.result, 20), note: str(b?.note, 600) }));
+    return this.db.asUser(uid, (svc, u) =>
+      svc.guardPhone.markDuty(u, sid, {
+        planId: str(b?.planId, 200),
+        taskId: str(b?.taskId, 200),
+        result: str(b?.result, 20),
+        note: str(b?.note, 600),
+      }),
+    );
   }
 
   @Post('guard-phone/me/sign-out')
@@ -240,7 +274,12 @@ export class GuardPhoneController {
   @Post('companies/:id/guard-phones/codes')
   issueCodes(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
     on();
-    const ids = Array.isArray(b?.personIds) ? (b.personIds as unknown[]).filter((x): x is string => typeof x === 'string').map((x) => x.slice(0, 120)).slice(0, 101) : [];
+    const ids = Array.isArray(b?.personIds)
+      ? (b.personIds as unknown[])
+          .filter((x): x is string => typeof x === 'string')
+          .map((x) => x.slice(0, 120))
+          .slice(0, 101)
+      : [];
     return this.db.asUser(uid, (svc, u) => svc.guardPhone.issueCodes(u, id.slice(0, 120), ids));
   }
 
@@ -271,9 +310,9 @@ export class GuardPhoneController {
  */
 export function cmsMapTiles(env: NodeJS.ProcessEnv = process.env): { url: string; credit: string } | null {
   const url = (env.CMS_MAP_TILE_URL ?? '').trim();
-  if (!url || url.length > 300 || !/^https:\/\/[^\s/]+\/\S*$/.test(url) || !['{z}', '{x}', '{y}'].every((k) => url.includes(k))) return null;
+  if (!url || url.length > 300 || !/^https:\/\/[^\s/]+\/\S*$/.test(url) || !['{z}', '{x}', '{y}'].every((k) => url.includes(k)))
+    return null;
   if (/(^|\.)tile\.openstreetmap\.org\//i.test(url.replace(/^https:\/\//, ''))) return null;
   const credit = (env.CMS_MAP_TILE_CREDIT ?? '').trim().slice(0, 120) || '© OpenStreetMap contributors';
   return { url, credit };
 }
-

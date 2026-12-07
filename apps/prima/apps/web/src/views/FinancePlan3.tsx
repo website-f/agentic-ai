@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { finOpenRevision } from '@prima/core';
 import { api, type FinControls } from '../api';
 import { Chip, ErrorNotice, useAction, type Tone } from '../ui';
+import { rmOr } from '../money';
+
+const rm = rmOr('–');
 
 /**
  * Budget revisions and three-statement forecasts (masterplan section 08, items 76 and 78; 3 Nov 2026). The service checks who
@@ -12,7 +15,6 @@ import { Chip, ErrorNotice, useAction, type Tone } from '../ui';
  */
 
 type PV = FinControls['plan'];
-const rm = (n: number | null | undefined) => (n == null ? '–' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const LINES = [
   'revenue',
   'guard_cost',
@@ -28,7 +30,17 @@ const LINES = [
   'tax',
   'capex',
 ] as const;
-const OPENING = ['cash', 'receivables', 'inventory', 'fixedAssets', 'otherAssets', 'payables', 'borrowings', 'otherLiabilities', 'equity'] as const;
+const OPENING = [
+  'cash',
+  'receivables',
+  'inventory',
+  'fixedAssets',
+  'otherAssets',
+  'payables',
+  'borrowings',
+  'otherLiabilities',
+  'equity',
+] as const;
 const PERIOD = [
   'revenue',
   'operatingCosts',
@@ -47,7 +59,8 @@ const PERIOD = [
   'dividends',
   'equityIn',
 ] as const;
-const tone = (s: string): Tone => (s === 'approved' ? 'ok' : s === 'returned' ? 'crit' : s === 'superseded' || s === 'withdrawn' ? 'info' : 'warn');
+const tone = (s: string): Tone =>
+  s === 'approved' ? 'ok' : s === 'returned' ? 'crit' : s === 'superseded' || s === 'withdrawn' ? 'info' : 'warn';
 
 /** "120000" spreads evenly over 12 months; 12 numbers give each month. */
 function twelve(s: string): number[] | null {
@@ -72,7 +85,10 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   // The input is built inside the action, so a typing mistake shows as an error instead of breaking the page.
   const go = (action: string, input: Record<string, unknown> | (() => Record<string, unknown>), msg: string) =>
-    act.run(async () => api.finControlAction(v.companyId, 'plan', action, { year: pv.year, ...(typeof input === 'function' ? input() : input) }), msg);
+    act.run(
+      async () => api.finControlAction(v.companyId, 'plan', action, { year: pv.year, ...(typeof input === 'function' ? input() : input) }),
+      msg,
+    );
   const revFigures = () => {
     const out: Record<string, number[]> = {};
     for (const l of LINES) {
@@ -121,8 +137,9 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
       <ErrorNotice error={act.error} />
       <h4 className="fin-my">Budget revisions</h4>
       <p className="muted small">
-        The approved budget is kept as it is. A revision applies from an open month onward once the Finance Director or the CEO approves it with a comment
-        (either is enough); whoever drafted or sent it does not approve it, and the FD and the CEO never both write the same revision.
+        The approved budget is kept as it is. A revision applies from an open month onward once the Finance Director or the CEO approves it
+        with a comment (either is enough); whoever drafted or sent it does not approve it, and the FD and the CEO never both write the same
+        revision.
       </p>
       {pv.revisions.map((r) => (
         <div key={r.no} className="list-item small">
@@ -136,14 +153,17 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
           </span>
           {canAct && ['draft', 'submitted', 'returned'].includes(r.status) && (r.authorIds.includes(me) || r.submitted?.byId === me) && (
             <span className="row">
-              <Named label="Withdraw reason"><input
-                className="input"
-                aria-label="Withdraw reason"
-                placeholder="Why withdraw (10+ characters)"
-                value={f[`rw-${r.no}`] ?? ''}
-                onChange={set(`rw-${r.no}`)}
-              /></Named>
+              <Named label="Withdraw reason">
+                <input
+                  className="input"
+                  aria-label="Withdraw reason"
+                  placeholder="Why withdraw (10+ characters)"
+                  value={f[`rw-${r.no}`] ?? ''}
+                  onChange={set(`rw-${r.no}`)}
+                />
+              </Named>
               <button
+                data-step="final"
                 className="btn btn-sm"
                 disabled={act.busy || (f[`rw-${r.no}`] ?? '').trim().length < 10}
                 onClick={() => go('withdrawRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rw-${r.no}`] }, 'Revision withdrawn.')}
@@ -152,31 +172,37 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
               </button>
             </span>
           )}
-          {canAct && approver && r.status === 'submitted' && !r.authorIds.includes(me) && !(role === 'director' ? r.fdApproved : r.ceoApproved) && (
-            <span className="row">
-              <Named label="Revision comment"><input
-                className="input"
-                aria-label="Revision comment"
-                placeholder="Comment (needed; 10+ to return)"
-                value={f[`rc-${r.no}`] ?? ''}
-                onChange={set(`rc-${r.no}`)}
-              /></Named>
-              <button
-                className="btn btn-sm btn-primary btn-decide-yes"
-                disabled={act.busy || !(f[`rc-${r.no}`] ?? '').trim()}
-                onClick={() => go('approveRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rc-${r.no}`] }, 'Revision approved.')}
-              >
-                Approve
-              </button>
-              <button
-                className="btn btn-sm btn-decide-no"
-                disabled={act.busy || (f[`rc-${r.no}`] ?? '').trim().length < 10}
-                onClick={() => go('returnRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rc-${r.no}`] }, 'Revision returned.')}
-              >
-                Send back
-              </button>
-            </span>
-          )}
+          {canAct &&
+            approver &&
+            r.status === 'submitted' &&
+            !r.authorIds.includes(me) &&
+            !(role === 'director' ? r.fdApproved : r.ceoApproved) && (
+              <span className="row">
+                <Named label="Revision comment">
+                  <input
+                    className="input"
+                    aria-label="Revision comment"
+                    placeholder="Comment (needed; 10+ to return)"
+                    value={f[`rc-${r.no}`] ?? ''}
+                    onChange={set(`rc-${r.no}`)}
+                  />
+                </Named>
+                <button
+                  className="btn btn-sm btn-primary btn-decide-yes"
+                  disabled={act.busy || !(f[`rc-${r.no}`] ?? '').trim()}
+                  onClick={() => go('approveRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rc-${r.no}`] }, 'Revision approved.')}
+                >
+                  Approve
+                </button>
+                <button
+                  className="btn btn-sm btn-decide-no"
+                  disabled={act.busy || (f[`rc-${r.no}`] ?? '').trim().length < 10}
+                  onClick={() => go('returnRevision', { no: r.no, seq: r.seq ?? 0, comment: f[`rc-${r.no}`] }, 'Revision returned.')}
+                >
+                  Send back
+                </button>
+              </span>
+            )}
         </div>
       ))}
       {canAct && drafter && open?.status === 'draft' && (
@@ -197,7 +223,10 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
           </label>
           {LINES.map((l) => (
             <label key={l} className="field">
-              <span>{l === 'misc_payroll' ? 'Miscellaneous payroll expenses' : l} (one yearly amount or 12 monthly amounts; earlier months keep the budget in force)</span>
+              <span>
+                {l === 'misc_payroll' ? 'Miscellaneous payroll expenses' : l} (one yearly amount or 12 monthly amounts; earlier months keep
+                the budget in force)
+              </span>
               <input className="input" value={f[`rev-${l}`] ?? ''} onChange={set(`rev-${l}`)} />
             </label>
           ))}
@@ -211,7 +240,12 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
             onClick={() =>
               go(
                 'revise',
-                () => ({ ...(open ? { no: open.no, seq: open.seq ?? 0 } : {}), fromMonth: f.revFrom, months: revFigures(), reason: f.revReason }),
+                () => ({
+                  ...(open ? { no: open.no, seq: open.seq ?? 0 } : {}),
+                  fromMonth: f.revFrom,
+                  months: revFigures(),
+                  reason: f.revReason,
+                }),
                 'Revision saved.',
               )
             }
@@ -223,14 +257,15 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
 
       <h4 className="fin-subhead">Three-statement forecasts</h4>
       <Help className="muted small">
-        Profit and loss, balance sheet and cash flow, linked: Prima works the cash flow out from the profit and the balance sheet movements, and the closing
-        cash ties to the balance sheet. The opening must balance and agree to the reviewed SQL Account figures for that month, including the cash, when there
-        are any. The FD or the CEO approves, never whoever prepared or sent it.
+        Profit and loss, balance sheet and cash flow, linked: Prima works the cash flow out from the profit and the balance sheet movements,
+        and the closing cash ties to the balance sheet. The opening must balance and agree to the reviewed SQL Account figures for that
+        month, including the cash, when there are any. The FD or the CEO approves, never whoever prepared or sent it.
       </Help>
       {pv.threeStatements.map((x) => (
         <details key={x.id} className="list-item small fin-block">
           <summary>
-            <Chip tone={tone(x.status)}>{x.status}</Chip> {x.kind} · {x.scenario} · from {x.asOf} · version {x.version} · prepared by {x.prepared.by}
+            <Chip tone={tone(x.status)}>{x.status}</Chip> {x.kind} · {x.scenario} · from {x.asOf} · version {x.version} · prepared by{' '}
+            {x.prepared.by}
             {x.approved ? ` · approved by ${x.approved.by}: "${x.approved.comment}"` : ''}
             {x.computed.shortfalls.length > 0 && <Chip tone="crit">Cash below zero {x.computed.shortfalls.join(', ')}</Chip>}
           </summary>
@@ -285,14 +320,17 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
           )}
           {canAct && ['draft', 'submitted', 'returned'].includes(x.status) && (x.authorIds.includes(me) || x.submitted?.byId === me) && (
             <span className="row">
-              <Named label="Forecast withdraw reason"><input
-                className="input"
-                aria-label="Forecast withdraw reason"
-                placeholder="Why withdraw (10+ characters)"
-                value={f[`fw-${x.id}`] ?? ''}
-                onChange={set(`fw-${x.id}`)}
-              /></Named>
+              <Named label="Forecast withdraw reason">
+                <input
+                  className="input"
+                  aria-label="Forecast withdraw reason"
+                  placeholder="Why withdraw (10+ characters)"
+                  value={f[`fw-${x.id}`] ?? ''}
+                  onChange={set(`fw-${x.id}`)}
+                />
+              </Named>
               <button
+                data-step="final"
                 className="btn btn-sm"
                 disabled={act.busy || (f[`fw-${x.id}`] ?? '').trim().length < 10}
                 onClick={() => go('fc3Withdraw', { id: x.id, seq: x.seq ?? 0, comment: f[`fw-${x.id}`] }, 'Forecast withdrawn.')}
@@ -302,19 +340,25 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
             </span>
           )}
           {canAct && preparer && x.status === 'draft' && (
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => go('fc3Submit', { id: x.id, seq: x.seq ?? 0 }, 'Forecast sent for approval.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => go('fc3Submit', { id: x.id, seq: x.seq ?? 0 }, 'Forecast sent for approval.')}
+            >
               Send for approval
             </button>
           )}
           {canAct && approver && x.status === 'submitted' && !x.authorIds.includes(me) && (
             <span className="row">
-              <Named label="Forecast comment"><input
-                className="input"
-                aria-label="Forecast comment"
-                placeholder="Comment (needed; 10+ to return)"
-                value={f[`fc-${x.id}`] ?? ''}
-                onChange={set(`fc-${x.id}`)}
-              /></Named>
+              <Named label="Forecast comment">
+                <input
+                  className="input"
+                  aria-label="Forecast comment"
+                  placeholder="Comment (needed; 10+ to return)"
+                  value={f[`fc-${x.id}`] ?? ''}
+                  onChange={set(`fc-${x.id}`)}
+                />
+              </Named>
               <button
                 className="btn btn-sm btn-primary btn-decide-yes"
                 disabled={act.busy || !(f[`fc-${x.id}`] ?? '').trim()}
@@ -337,22 +381,28 @@ export function Plan3({ v, pv, canAct, me }: { v: FinControls; pv: PV; canAct: b
         <details>
           <summary>Prepare a three-statement forecast</summary>
           <div className="row">
-            <Named label="Kind"><select className="input" aria-label="Kind" value={f.fcKind ?? 'quarterly'} onChange={set('fcKind')}>
-              <option value="quarterly">Quarterly (from a quarter end)</option>
-              <option value="yearly">Yearly</option>
-            </select></Named>
-            <Named label="Scenario"><select className="input" aria-label="Scenario" value={f.fcScenario ?? 'base'} onChange={set('fcScenario')}>
-              <option value="base">Base</option>
-              <option value="downside">Downside</option>
-              <option value="upside">Upside</option>
-            </select></Named>
-            <Named label="Starts from month"><input
-              className="input"
-              aria-label="Starts from month"
-              placeholder={`From month (closed), e.g. ${v.period}`}
-              value={f.fcAsOf ?? ''}
-              onChange={set('fcAsOf')}
-            /></Named>
+            <Named label="Kind">
+              <select className="input" aria-label="Kind" value={f.fcKind ?? 'quarterly'} onChange={set('fcKind')}>
+                <option value="quarterly">Quarterly (from a quarter end)</option>
+                <option value="yearly">Yearly</option>
+              </select>
+            </Named>
+            <Named label="Scenario">
+              <select className="input" aria-label="Scenario" value={f.fcScenario ?? 'base'} onChange={set('fcScenario')}>
+                <option value="base">Base</option>
+                <option value="downside">Downside</option>
+                <option value="upside">Upside</option>
+              </select>
+            </Named>
+            <Named label="Starts from month">
+              <input
+                className="input"
+                aria-label="Starts from month"
+                placeholder={`From month (closed), e.g. ${v.period}`}
+                value={f.fcAsOf ?? ''}
+                onChange={set('fcAsOf')}
+              />
+            </Named>
           </div>
           <label className="field">
             <span>Assumptions (guards and sites, rates, collection days, capital spending, loans)</span>

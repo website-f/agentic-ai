@@ -56,7 +56,17 @@ function readFile(f: Blob): Promise<string> {
  * the camera's own time inside the file and refuses another day or a photo used before. The file is sent as taken
  * (shrinking it would remove the camera time), so it must be under 700 KB.
  */
-export function TimeMarkedPhoto({ date, value, onChange, label = "Supervisor's time-marked photo" }: { date: string; value: CleaningProofInput | null; onChange: (p: CleaningProofInput | null) => void; label?: string }) {
+export function TimeMarkedPhoto({
+  date,
+  value,
+  onChange,
+  label = "Supervisor's time-marked photo",
+}: {
+  date: string;
+  value: CleaningProofInput | null;
+  onChange: (p: CleaningProofInput | null) => void;
+  label?: string;
+}) {
   const [image, setImage] = useState<string | null>(value?.image ?? null);
   const [time, setTime] = useState(value?.stampedAt?.slice(11, 16) ?? '');
   const [err, setErr] = useState<string | null>(null);
@@ -73,7 +83,8 @@ export function TimeMarkedPhoto({ date, value, onChange, label = "Supervisor's t
     had.current = !!value;
   }, [value]);
   // The proof is ready once both the photo and the printed time are in, whichever comes last.
-  const push = (img: string | null, t: string) => onChange(img && /^\d{2}:\d{2}$/.test(t) ? { image: img, stampedAt: `${date}T${t}` } : null);
+  const push = (img: string | null, t: string) =>
+    onChange(img && /^\d{2}:\d{2}$/.test(t) ? { image: img, stampedAt: `${date}T${t}` } : null);
   useEffect(() => {
     if (image && /^\d{2}:\d{2}$/.test(time) && (value?.image !== image || value?.stampedAt !== `${date}T${time}`)) push(image, time);
   }, [image, time]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,7 +102,9 @@ export function TimeMarkedPhoto({ date, value, onChange, label = "Supervisor's t
           const f = e.target.files?.[0];
           if (!f) return;
           if (f.size > MAX_PHOTO) {
-            setErr('This photo is over 700 KB. Ask the supervisor to send it at a smaller size from the time-mark camera app; shrinking it here would remove the camera time.');
+            setErr(
+              'This photo is over 700 KB. Ask the supervisor to send it at a smaller size from the time-mark camera app; shrinking it here would remove the camera time.',
+            );
             return;
           }
           const d = await readFile(f);
@@ -113,17 +126,39 @@ export function TimeMarkedPhoto({ date, value, onChange, label = "Supervisor's t
         />
       </label>
       {image && <img src={image} alt="Proof preview" style={{ maxWidth: 160, borderRadius: 6, border: '1px solid var(--line)' }} />}
-      {err && <div className="notice" data-tone="warn">{err}</div>}
+      {err && (
+        <div className="notice" data-tone="warn">
+          {err}
+        </div>
+      )}
       <div className="notice" data-tone="info">
-        Ask the supervisor to send time-stamp photos by <strong>email</strong>, not WhatsApp. WhatsApp removes the camera's own time from the file, so the photo can only be marked "camera time removed".
+        Ask the supervisor to send time-stamp photos by <strong>email</strong>, not WhatsApp. WhatsApp removes the camera's own time from
+        the file, so the photo can only be marked "camera time removed".
       </div>
-      <span className="small muted">An ordinary photo is not accepted: the photo must show the date and time printed on it. The app also reads the camera's time in the file and refuses a photo from another day or one used before.</span>
+      <span className="small muted">
+        An ordinary photo is not accepted: the photo must show the date and time printed on it. The app also reads the camera's time in the
+        file and refuses a photo from another day or one used before.
+      </span>
     </div>
   );
 }
 
-const STATUS_TONE: Record<CleaningTask['status'], Tone> = { planned: 'neutral', done: 'info', checked: 'ok', redo: 'warn', missed: 'crit', not_needed: 'neutral' };
-const STATUS_LABEL: Record<CleaningTask['status'], string> = { planned: 'Planned', done: 'Done', checked: 'Checked', redo: 'Redo', missed: 'Missed', not_needed: 'Not needed today' };
+const STATUS_TONE: Record<CleaningTask['status'], Tone> = {
+  planned: 'neutral',
+  done: 'info',
+  checked: 'ok',
+  redo: 'warn',
+  missed: 'crit',
+  not_needed: 'neutral',
+};
+const STATUS_LABEL: Record<CleaningTask['status'], string> = {
+  planned: 'Planned',
+  done: 'Done',
+  checked: 'Checked',
+  redo: 'Redo',
+  missed: 'Missed',
+  not_needed: 'Not needed today',
+};
 
 export function CleaningView() {
   const { me } = useApp();
@@ -138,7 +173,10 @@ export function CleaningView() {
       <div className="page-head">
         <div>
           <h1>Cleaning plans</h1>
-          <p>Each site's daily roster and minute-by-minute plan for cleaners and supervisors, from the client's scope and the size of each area.</p>
+          <p>
+            Each site's daily roster and minute-by-minute plan for cleaners and supervisors, from the client's scope and the size of each
+            area.
+          </p>
         </div>
         <div className="row">
           <SopHelp id="ops-cleaning-plan" />
@@ -148,7 +186,16 @@ export function CleaningView() {
               <PlusIcon size={16} weight="bold" aria-hidden="true" /> Set up cleaning at a site
             </button>
           )}
-          <Named label="Date"><input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} /></Named>
+          <Named label="Date">
+            <input
+              className="input"
+              type="date"
+              aria-label="Date"
+              value={date}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              style={{ maxWidth: 170 }}
+            />
+          </Named>
         </div>
       </div>
       <ErrorNotice error={board.error} />
@@ -186,7 +233,15 @@ export function CleaningView() {
                     value: (r) => cleaningPlanState(r),
                     translate: true,
                     render: (r) =>
-                      !r.working ? <Chip tone="neutral">Rest day</Chip> : !r.day ? <Chip tone="warn">No plan yet</Chip> : r.day.status === 'draft' ? <Chip tone="warn">Draft, not published</Chip> : <Chip tone="ok">Published</Chip>,
+                      !r.working ? (
+                        <Chip tone="neutral">Rest day</Chip>
+                      ) : !r.day ? (
+                        <Chip tone="warn">No plan yet</Chip>
+                      ) : r.day.status === 'draft' ? (
+                        <Chip tone="warn">Draft, not published</Chip>
+                      ) : (
+                        <Chip tone="ok">Published</Chip>
+                      ),
                   },
                   {
                     id: 'tasks',
@@ -209,7 +264,9 @@ export function CleaningView() {
                     sort: false,
                     render: (r) => (
                       <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                        {r.day && r.day.summary.headcountShort > 0 && <Chip tone="crit">{r.day.summary.headcountShort} short of contract</Chip>}
+                        {r.day && r.day.summary.headcountShort > 0 && (
+                          <Chip tone="crit">{r.day.summary.headcountShort} short of contract</Chip>
+                        )}
                         {r.day && r.day.uncovered > 0 && <Chip tone="warn">{r.day.uncovered} jobs not covered</Chip>}
                         {r.stockFlags > 0 && <Chip tone="warn">{r.stockFlags} stock flags</Chip>}
                         {r.noStockCheck && <Chip tone="unknown">No stock check</Chip>}
@@ -252,9 +309,27 @@ export function CleaningView() {
   );
 }
 
-function StartCleaning({ sites, today, onStarted }: { sites: { siteId: string; siteName: string; companyName: string }[]; today: string; onStarted: (id: string) => void }) {
+function StartCleaning({
+  sites,
+  today,
+  onStarted,
+}: {
+  sites: { siteId: string; siteName: string; companyName: string }[];
+  today: string;
+  onStarted: (id: string) => void;
+}) {
   const [siteId, setSiteId] = useState(sites[0].siteId);
-  const [f, setF] = useState({ contractRef: '', headcount: 5, acres: '', blocks: '', floors: '', toilets: '', twoSession: false, weekend: 'sat_sun' as 'sat_sun' | 'fri_sat', wage: '' });
+  const [f, setF] = useState({
+    contractRef: '',
+    headcount: 5,
+    acres: '',
+    blocks: '',
+    floors: '',
+    toilets: '',
+    twoSession: false,
+    weekend: 'sat_sun' as 'sat_sun' | 'fri_sat',
+    wage: '',
+  });
   const act = useAction();
   const num = (s: string) => (s.trim() === '' ? null : Number(s));
   const start = () =>
@@ -295,7 +370,9 @@ function StartCleaning({ sites, today, onStarted }: { sites: { siteId: string; s
         <h2>Start cleaning on a site</h2>
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 10 }}>
-        <Help className="small muted">Starts from the KPM school template (Jadual 1A scope, Lampiran A1 hours). You can change every area, size and time afterwards.</Help>
+        <Help className="small muted">
+          Starts from the KPM school template (Jadual 1A scope, Lampiran A1 hours). You can change every area, size and time afterwards.
+        </Help>
         <div className="grid-2">
           <label className="field">
             <span className="label">Site</span>
@@ -313,7 +390,13 @@ function StartCleaning({ sites, today, onStarted }: { sites: { siteId: string; s
           </label>
           <label className="field">
             <span className="label">Workers the contract requires each day</span>
-            <input className="input" type="number" min={1} value={f.headcount} onChange={(e) => setF({ ...f, headcount: Number(e.target.value) })} />
+            <input
+              className="input"
+              type="number"
+              min={1}
+              value={f.headcount}
+              onChange={(e) => setF({ ...f, headcount: Number(e.target.value) })}
+            />
           </label>
           <label className="field">
             <span className="label">Monthly wage per worker, RM (for the deduction estimate)</span>
@@ -321,7 +404,14 @@ function StartCleaning({ sites, today, onStarted }: { sites: { siteId: string; s
           </label>
           <label className="field">
             <span className="label">Acres (Lampiran A2)</span>
-            <input className="input" type="number" min={0} step="0.1" value={f.acres} onChange={(e) => setF({ ...f, acres: e.target.value })} />
+            <input
+              className="input"
+              type="number"
+              min={0}
+              step="0.1"
+              value={f.acres}
+              onChange={(e) => setF({ ...f, acres: e.target.value })}
+            />
           </label>
           <label className="field">
             <span className="label">Toilet cubicles</span>
@@ -360,7 +450,17 @@ function StartCleaning({ sites, today, onStarted }: { sites: { siteId: string; s
 
 type Tab = 'plan' | 'setup' | 'map' | 'stock' | 'slips' | 'month';
 
-function CleaningSite({ siteId, date, setDate, onBack }: { siteId: string; date: string; setDate: (d: string) => void; onBack: () => void }) {
+function CleaningSite({
+  siteId,
+  date,
+  setDate,
+  onBack,
+}: {
+  siteId: string;
+  date: string;
+  setDate: (d: string) => void;
+  onBack: () => void;
+}) {
   const [tab, setTab] = useState<Tab>('plan');
   const data = useLoad(() => api.cleaningSite(siteId, date), [siteId, date]);
   const d = data.data;
@@ -383,7 +483,16 @@ function CleaningSite({ siteId, date, setDate, onBack }: { siteId: string; date:
           <button className="btn btn-sm" onClick={() => setDate(addDays(date, -1))} aria-label="Previous day">
             ‹
           </button>
-          <Named label="Date"><input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} /></Named>
+          <Named label="Date">
+            <input
+              className="input"
+              type="date"
+              aria-label="Date"
+              value={date}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              style={{ maxWidth: 170 }}
+            />
+          </Named>
           <button className="btn btn-sm" onClick={() => setDate(addDays(date, 1))} aria-label="Next day">
             ›
           </button>
@@ -450,10 +559,29 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
       )}
       <section className="kpis">
         <Kpi label="Contract headcount" value={s.requiredHeadcount} />
-        <Kpi label="Present (cleaners + supervisors)" value={s.presentCleaners + s.supervisors} tone={s.headcountShort ? 'crit' : 'ok'} note={s.headcountShort ? `${s.headcountShort} short` : 'Full'} />
-        <Kpi label="Deduction estimate" value={s.deductionEstimate == null ? '–' : `RM ${s.deductionEstimate.toFixed(2)}`} note="wage ÷ 30.5 × missing" tone={s.deductionEstimate ? 'crit' : 'neutral'} />
-        <Kpi label="Planned work" value={`${Math.round(s.workMinutes / 60)} h`} note={`of ${Math.round(s.availableMinutes / 60)} h available`} />
-        <Kpi label="Not covered" value={`${s.uncoveredMinutes} min`} tone={s.uncoveredMinutes ? 'warn' : 'ok'} note={s.uncoveredMinutes ? `${s.cleanersNeeded} cleaners needed` : 'All due work fits'} />
+        <Kpi
+          label="Present (cleaners + supervisors)"
+          value={s.presentCleaners + s.supervisors}
+          tone={s.headcountShort ? 'crit' : 'ok'}
+          note={s.headcountShort ? `${s.headcountShort} short` : 'Full'}
+        />
+        <Kpi
+          label="Deduction estimate"
+          value={s.deductionEstimate == null ? '–' : `RM ${s.deductionEstimate.toFixed(2)}`}
+          note="wage ÷ 30.5 × missing"
+          tone={s.deductionEstimate ? 'crit' : 'neutral'}
+        />
+        <Kpi
+          label="Planned work"
+          value={`${Math.round(s.workMinutes / 60)} h`}
+          note={`of ${Math.round(s.availableMinutes / 60)} h available`}
+        />
+        <Kpi
+          label="Not covered"
+          value={`${s.uncoveredMinutes} min`}
+          tone={s.uncoveredMinutes ? 'warn' : 'ok'}
+          note={s.uncoveredMinutes ? `${s.cleanersNeeded} cleaners needed` : 'All due work fits'}
+        />
       </section>
 
       <section className="panel">
@@ -470,20 +598,34 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
         </div>
         {manage && d.date >= d.today && (
           <div className="panel-body" style={{ display: 'grid', gap: 8 }}>
-            <div className="small muted">Mark who is absent, then make the plan. On a published day the plan is made again from now, keeping what is already recorded.</div>
+            <div className="small muted">
+              Mark who is absent, then make the plan. On a published day the plan is made again from now, keeping what is already recorded.
+            </div>
             <div className="row" style={{ flexWrap: 'wrap' }}>
               {crew.map((c) => (
                 <label key={c.id} className="row small" style={{ gap: 4 }}>
-                  <input type="checkbox" checked={absent.includes(c.id)} onChange={(e) => setAbsent(e.target.checked ? [...absent, c.id] : absent.filter((x) => x !== c.id))} />
+                  <input
+                    type="checkbox"
+                    checked={absent.includes(c.id)}
+                    onChange={(e) => setAbsent(e.target.checked ? [...absent, c.id] : absent.filter((x) => x !== c.id))}
+                  />
                   Absent: {c.name}
                 </label>
               ))}
             </div>
             <div className="row">
-              <button className="btn" disabled={act.busy} onClick={() => act.run(() => api.cleaningPlan(d.site.id, d.date, absent), 'Plan made. Check it, then publish.')}>
+              <button
+                className="btn"
+                disabled={act.busy}
+                onClick={() => act.run(() => api.cleaningPlan(d.site.id, d.date, absent), 'Plan made. Check it, then publish.')}
+              >
                 {day ? 'Make the plan again' : 'Make the plan'}
               </button>
-              <button className="btn btn-primary" disabled={act.busy || !day || day.status === 'published'} onClick={() => act.run(() => api.cleaningPublish(d.site.id, d.date), 'Plan published for the supervisor.')}>
+              <button
+                className="btn btn-primary"
+                disabled={act.busy || !day || day.status === 'published'}
+                onClick={() => act.run(() => api.cleaningPublish(d.site.id, d.date), 'Plan published for the supervisor.')}
+              >
                 Publish
               </button>
             </div>
@@ -491,7 +633,14 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
         )}
         <ErrorNotice error={act.error} />
         <div className="table-wrap" tabIndex={0}>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${Math.max(1, crew.length)}, minmax(220px, 1fr))`, gap: 12, padding: 12 }}>
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(${Math.max(1, crew.length)}, minmax(220px, 1fr))`,
+              gap: 12,
+              padding: 12,
+            }}
+          >
             {crew.map((c) => {
               const out = plan.tasks.length && !(byCrew.get(c.id) ?? []).length;
               return (
@@ -507,7 +656,8 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
                     {(byCrew.get(c.id) ?? []).map((t) => {
                       const live = isToday && t.start <= nowHm && nowHm < t.end;
                       // Work already due can be recorded; later work today can also be marked not needed.
-                      const pickable = canRecord && t.type === 'work' && (t.start <= (isToday ? nowHm : '24:00') || (isToday && t.status === 'planned'));
+                      const pickable =
+                        canRecord && t.type === 'work' && (t.start <= (isToday ? nowHm : '24:00') || (isToday && t.status === 'planned'));
                       return (
                         <li key={t.id} style={live ? { background: 'var(--surface-2)', borderRadius: 6 } : undefined}>
                           <time>
@@ -518,15 +668,34 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
                           <div>
                             <label className="row" style={{ gap: 6, alignItems: 'flex-start' }}>
                               {pickable && (
-                                <input type="checkbox" aria-label={`Pick ${t.title}`} checked={picked.includes(t.id)} onChange={(e) => setPicked(e.target.checked ? [...picked, t.id] : picked.filter((x) => x !== t.id))} />
+                                <input
+                                  type="checkbox"
+                                  aria-label={`Pick ${t.title}`}
+                                  checked={picked.includes(t.id)}
+                                  onChange={(e) => setPicked(e.target.checked ? [...picked, t.id] : picked.filter((x) => x !== t.id))}
+                                />
                               )}
-                              <span style={{ fontWeight: t.type === 'work' ? 600 : 400, textDecoration: t.status === 'not_needed' ? 'line-through' : undefined, opacity: t.status === 'not_needed' ? 0.6 : 1 }}>{t.title}</span>
+                              <span
+                                style={{
+                                  fontWeight: t.type === 'work' ? 600 : 400,
+                                  textDecoration: t.status === 'not_needed' ? 'line-through' : undefined,
+                                  opacity: t.status === 'not_needed' ? 0.6 : 1,
+                                }}
+                              >
+                                {t.title}
+                              </span>
                             </label>
                             <div className="row small" style={{ gap: 4 }}>
                               <span className="muted">{t.minutes} min</span>
-                              {t.part && <span className="muted">part {t.part.n}/{t.part.of}</span>}
+                              {t.part && (
+                                <span className="muted">
+                                  part {t.part.n}/{t.part.of}
+                                </span>
+                              )}
                               {t.late && <Chip tone="warn">After client's time</Chip>}
-                              {(t.type === 'work' || t.type === 'inspect') && <Chip tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Chip>}
+                              {(t.type === 'work' || t.type === 'inspect') && (
+                                <Chip tone={STATUS_TONE[t.status]}>{STATUS_LABEL[t.status]}</Chip>
+                              )}
                               {live && <Chip tone="info">Now</Chip>}
                             </div>
                             {t.note && <div className="small muted">{t.note}</div>}
@@ -542,7 +711,15 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
         </div>
       </section>
 
-      {canRecord && <RecordBar siteId={d.site.id} date={d.date} today={d.today} picked={picked.map((id) => tasks.get(id)!).filter(Boolean)} onDone={() => setPicked([])} />}
+      {canRecord && (
+        <RecordBar
+          siteId={d.site.id}
+          date={d.date}
+          today={d.today}
+          picked={picked.map((id) => tasks.get(id)!).filter(Boolean)}
+          onDone={() => setPicked([])}
+        />
+      )}
 
       {plan.uncovered.length > 0 && (
         <section className="panel">
@@ -599,7 +776,11 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
                 </div>
               </div>
               <div className="row">
-                {p.timeMarkLabel && <Chip tone={p.timeMark?.check === 'matches' ? 'ok' : p.timeMark?.check === 'differs' ? 'crit' : 'unknown'}>{p.timeMarkLabel}</Chip>}
+                {p.timeMarkLabel && (
+                  <Chip tone={p.timeMark?.check === 'matches' ? 'ok' : p.timeMark?.check === 'differs' ? 'crit' : 'unknown'}>
+                    {p.timeMarkLabel}
+                  </Chip>
+                )}
                 <button className="btn btn-sm" onClick={() => setProofOf(p.id)}>
                   View
                 </button>
@@ -613,7 +794,19 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
   );
 }
 
-function RecordBar({ siteId, date, today, picked, onDone }: { siteId: string; date: string; today: string; picked: CleaningTask[]; onDone: () => void }) {
+function RecordBar({
+  siteId,
+  date,
+  today,
+  picked,
+  onDone,
+}: {
+  siteId: string;
+  date: string;
+  today: string;
+  picked: CleaningTask[];
+  onDone: () => void;
+}) {
   const [action, setAction] = useState<'done' | 'checked' | 'redo' | 'missed' | 'not_needed'>('done');
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<CleaningProofInput | null>(null);
@@ -656,10 +849,16 @@ function RecordBar({ siteId, date, today, picked, onDone }: { siteId: string; da
         </div>
         {action === 'not_needed' && (
           <div className="notice" data-tone="info">
-            Use this when the supervisor sees the area does not need the job today (for example the drains are already clean). Give the reason and a time-stamp photo of the area. The rest of today is planned again at once, so the freed time goes to other work that is due.
+            Use this when the supervisor sees the area does not need the job today (for example the drains are already clean). Give the
+            reason and a time-stamp photo of the area. The rest of today is planned again at once, so the freed time goes to other work that
+            is due.
           </div>
         )}
-        {needsPhoto && areas.size > 1 && <div className="notice" data-tone="warn">One photo covers one area. Pick tasks from one area at a time.</div>}
+        {needsPhoto && areas.size > 1 && (
+          <div className="notice" data-tone="warn">
+            One photo covers one area. Pick tasks from one area at a time.
+          </div>
+        )}
         {needsPhoto && <TimeMarkedPhoto date={date} value={proof} onChange={setProof} />}
         <label className="field">
           <span className="label">{needsReason ? 'Reason (required)' : 'Note'}</span>
@@ -667,7 +866,11 @@ function RecordBar({ siteId, date, today, picked, onDone }: { siteId: string; da
         </label>
         <ErrorNotice error={act.error} />
         <div>
-          <button className="btn btn-primary" disabled={act.busy || !picked.length || (needsPhoto && !proof) || (needsReason && !note.trim())} onClick={save}>
+          <button
+            className="btn btn-primary"
+            disabled={act.busy || !picked.length || (needsPhoto && !proof) || (needsReason && !note.trim())}
+            onClick={save}
+          >
             Record {picked.length || ''} as {STATUS_LABEL[action].toLowerCase()}
           </button>
         </div>
@@ -689,7 +892,8 @@ function ProofDrawer({ siteId, docId, onClose }: { siteId: string; docId: string
       )}
       {p.data?.timeMark && (
         <div className="small">
-          Printed time {p.data.timeMark.stampedAt.replace('T', ' ')} · camera time {p.data.timeMark.cameraAt?.replace('T', ' ') ?? 'not in the file'}
+          Printed time {p.data.timeMark.stampedAt.replace('T', ' ')} · camera time{' '}
+          {p.data.timeMark.cameraAt?.replace('T', ' ') ?? 'not in the file'}
         </div>
       )}
     </Drawer>
@@ -711,8 +915,10 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
   useEffect(() => setDraft(toInput()), [setup.version]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = useAction();
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(toInput()), [draft, setup.version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setArea = (i: number, patch: Partial<CleaningArea>) => setDraft({ ...draft, areas: draft.areas.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
-  const setCrew = (i: number, patch: Partial<CleaningCrewMember>) => setDraft({ ...draft, crew: draft.crew.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
+  const setArea = (i: number, patch: Partial<CleaningArea>) =>
+    setDraft({ ...draft, areas: draft.areas.map((a, j) => (j === i ? { ...a, ...patch } : a)) });
+  const setCrew = (i: number, patch: Partial<CleaningCrewMember>) =>
+    setDraft({ ...draft, crew: draft.crew.map((c, j) => (j === i ? { ...c, ...patch } : c)) });
   const nextId = (prefix: string, ids: string[]) => {
     let n = ids.length + 1;
     while (ids.includes(`${prefix}${n}`)) n++;
@@ -728,15 +934,32 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
         <div className="panel-body grid-2">
           <label className="field">
             <span className="label">Contract reference</span>
-            <input className="input" disabled={!manage} value={draft.contractRef} onChange={(e) => setDraft({ ...draft, contractRef: e.target.value })} />
+            <input
+              className="input"
+              disabled={!manage}
+              value={draft.contractRef}
+              onChange={(e) => setDraft({ ...draft, contractRef: e.target.value })}
+            />
           </label>
           <label className="field">
             <span className="label">Workers required each day</span>
-            <input className="input" type="number" disabled={!manage} value={draft.requiredHeadcount} onChange={(e) => setDraft({ ...draft, requiredHeadcount: Number(e.target.value) })} />
+            <input
+              className="input"
+              type="number"
+              disabled={!manage}
+              value={draft.requiredHeadcount}
+              onChange={(e) => setDraft({ ...draft, requiredHeadcount: Number(e.target.value) })}
+            />
           </label>
           <label className="field">
             <span className="label">Monthly wage per worker, RM</span>
-            <input className="input" type="number" disabled={!manage} value={draft.monthlyWage ?? ''} onChange={(e) => setDraft({ ...draft, monthlyWage: e.target.value === '' ? null : Number(e.target.value) })} />
+            <input
+              className="input"
+              type="number"
+              disabled={!manage}
+              value={draft.monthlyWage ?? ''}
+              onChange={(e) => setDraft({ ...draft, monthlyWage: e.target.value === '' ? null : Number(e.target.value) })}
+            />
           </label>
           <div className="field">
             <span className="label">Hours</span>
@@ -779,11 +1002,27 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
               {draft.areas.map((a, i) => (
                 <tr key={a.id}>
                   <td>
-                    <input className="input" disabled={!manage} value={a.name} onChange={(e) => setArea(i, { name: e.target.value })} aria-label="Area name" />
+                    <input
+                      className="input"
+                      disabled={!manage}
+                      value={a.name}
+                      onChange={(e) => setArea(i, { name: e.target.value })}
+                      aria-label="Area name"
+                    />
                     <div className="small muted">{a.scopeRef}</div>
                   </td>
                   <td>
-                    <Select className="select" disabled={!manage} value={a.work} onChange={(e) => setArea(i, { work: e.target.value as CleaningWorkKind, unit: CLEANING_DEFAULT_RATE[e.target.value as CleaningWorkKind].unit })}>
+                    <Select
+                      className="select"
+                      disabled={!manage}
+                      value={a.work}
+                      onChange={(e) =>
+                        setArea(i, {
+                          work: e.target.value as CleaningWorkKind,
+                          unit: CLEANING_DEFAULT_RATE[e.target.value as CleaningWorkKind].unit,
+                        })
+                      }
+                    >
                       {KINDS.map((k) => (
                         <option key={k} value={k}>
                           {CLEANING_WORK_LABEL[k].en}
@@ -793,7 +1032,16 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
                   </td>
                   <td>
                     <div className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-                      <input className="input" type="number" min={0} disabled={!manage} value={a.size} onChange={(e) => setArea(i, { size: Number(e.target.value) })} style={{ width: 90 }} aria-label={`Size of ${a.name}`} />
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        disabled={!manage}
+                        value={a.size}
+                        onChange={(e) => setArea(i, { size: Number(e.target.value) })}
+                        style={{ width: 90 }}
+                        aria-label={`Size of ${a.name}`}
+                      />
                       <span className="small">{CLEANING_UNIT_LABEL[a.unit]}</span>
                     </div>
                     {a.size === 0 && a.frequency.kind !== 'always' && a.frequency.kind !== 'as_needed' && <Chip tone="warn">Measure</Chip>}
@@ -816,7 +1064,13 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
                   <td className="small">{a.quality}</td>
                   <td>
                     <label className="row small" style={{ gap: 4, flexWrap: 'nowrap' }}>
-                      <input type="checkbox" disabled={!manage} checked={!!a.clientAck} onChange={(e) => setArea(i, { clientAck: e.target.checked })} aria-label={`Client slip needed for ${a.name}`} />
+                      <input
+                        type="checkbox"
+                        disabled={!manage}
+                        checked={!!a.clientAck}
+                        onChange={(e) => setArea(i, { clientAck: e.target.checked })}
+                        aria-label={`Client slip needed for ${a.name}`}
+                      />
                       Needed
                     </label>
                   </td>
@@ -834,7 +1088,24 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
                   ...draft,
                   areas: [
                     ...draft.areas,
-                    { id: nextId('area-', draft.areas.map((a) => a.id)), name: 'New area', work: 'sweep', size: 0, unit: 'm2', frequency: { kind: 'per_day', times: 1 }, ratePerHour: null, quality: 'Clean and tidy', scopeRef: '', pin: null, notBefore: null, notAfter: null, clientAck: false },
+                    {
+                      id: nextId(
+                        'area-',
+                        draft.areas.map((a) => a.id),
+                      ),
+                      name: 'New area',
+                      work: 'sweep',
+                      size: 0,
+                      unit: 'm2',
+                      frequency: { kind: 'per_day', times: 1 },
+                      ratePerHour: null,
+                      quality: 'Clean and tidy',
+                      scopeRef: '',
+                      pin: null,
+                      notBefore: null,
+                      notAfter: null,
+                      clientAck: false,
+                    },
                   ],
                 })
               }
@@ -850,17 +1121,39 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
           <h2>Crew</h2>
           <Chip tone="neutral">{draft.crew.length}</Chip>
         </div>
-        <div className="small muted panel-body">Cleaners and supervisors do not sign in yet. The OM keeps this list and records what the supervisor reports.</div>
+        <div className="small muted panel-body">
+          Cleaners and supervisors do not sign in yet. The OM keeps this list and records what the supervisor reports.
+        </div>
         <div className="list">
           {draft.crew.map((c, i) => (
             <div key={c.id} className="list-item">
-              <Named label="Crew name"><input className="input" disabled={!manage} value={c.name} onChange={(e) => setCrew(i, { name: e.target.value })} aria-label="Crew name" /></Named>
-              <select className="select" disabled={!manage} value={c.role} onChange={(e) => setCrew(i, { role: e.target.value as CleaningCrewMember['role'] })} style={{ maxWidth: 140 }}>
+              <Named label="Crew name">
+                <input
+                  className="input"
+                  disabled={!manage}
+                  value={c.name}
+                  onChange={(e) => setCrew(i, { name: e.target.value })}
+                  aria-label="Crew name"
+                />
+              </Named>
+              <select
+                className="select"
+                disabled={!manage}
+                value={c.role}
+                onChange={(e) => setCrew(i, { role: e.target.value as CleaningCrewMember['role'] })}
+                style={{ maxWidth: 140 }}
+              >
                 <option value="cleaner">Cleaner</option>
                 <option value="supervisor">Supervisor</option>
               </select>
               {draft.secondSession && (
-                <select className="select" disabled={!manage} value={c.session} onChange={(e) => setCrew(i, { session: Number(e.target.value) as 1 | 2 })} style={{ maxWidth: 120 }}>
+                <select
+                  className="select"
+                  disabled={!manage}
+                  value={c.session}
+                  onChange={(e) => setCrew(i, { session: Number(e.target.value) as 1 | 2 })}
+                  style={{ maxWidth: 120 }}
+                >
                   <option value={1}>Session 1</option>
                   <option value={2}>Session 2</option>
                 </select>
@@ -875,7 +1168,27 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
         </div>
         {manage && (
           <div className="panel-body">
-            <button className="btn btn-sm" onClick={() => setDraft({ ...draft, crew: [...draft.crew, { id: nextId('w', draft.crew.map((c) => c.id)), name: 'New cleaner', role: 'cleaner', session: 1, personId: null }] })}>
+            <button
+              className="btn btn-sm"
+              onClick={() =>
+                setDraft({
+                  ...draft,
+                  crew: [
+                    ...draft.crew,
+                    {
+                      id: nextId(
+                        'w',
+                        draft.crew.map((c) => c.id),
+                      ),
+                      name: 'New cleaner',
+                      role: 'cleaner',
+                      session: 1,
+                      personId: null,
+                    },
+                  ],
+                })
+              }
+            >
               Add a worker
             </button>
           </div>
@@ -921,17 +1234,24 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
             <div key={s.id} className="list-item">
               <div>{s.name}</div>
               <div className="row" style={{ flexWrap: 'nowrap' }}>
-                <Named label={`${s.name} per day`}><input
-                  className="input"
-                  type="number"
-                  min={0}
-                  step="0.1"
-                  disabled={!manage}
-                  value={s.perDay}
-                  onChange={(e) => setDraft({ ...draft, supplies: draft.supplies.map((x, j) => (j === i ? { ...x, perDay: Number(e.target.value) } : x)) })}
-                  style={{ width: 90 }}
-                  aria-label={`${s.name} per day`}
-                /></Named>
+                <Named label={`${s.name} per day`}>
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    step="0.1"
+                    disabled={!manage}
+                    value={s.perDay}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        supplies: draft.supplies.map((x, j) => (j === i ? { ...x, perDay: Number(e.target.value) } : x)),
+                      })
+                    }
+                    style={{ width: 90 }}
+                    aria-label={`${s.name} per day`}
+                  />
+                </Named>
                 <span className="small">{s.unit} a day</span>
               </div>
             </div>
@@ -943,7 +1263,13 @@ function SetupEditor({ d }: { d: CleaningSiteView }) {
         <section className="panel">
           <div className="panel-body row">
             <ErrorNotice error={act.error} />
-            <button className="btn btn-primary" disabled={!dirty || act.busy} onClick={() => act.run(() => api.cleaningSaveSetup(d.site.id, draft, setup.version), 'Set-up saved. Make the plan again to use it.')}>
+            <button
+              className="btn btn-primary"
+              disabled={!dirty || act.busy}
+              onClick={() =>
+                act.run(() => api.cleaningSaveSetup(d.site.id, draft, setup.version), 'Set-up saved. Make the plan again to use it.')
+              }
+            >
               Save scope and crew
             </button>
             {dirty && (
@@ -994,7 +1320,12 @@ function SiteMap({ d }: { d: CleaningSiteView }) {
         {manage && (
           <label className="field">
             <span className="label">{setup.map ? 'Replace the map' : 'Upload the site map'} (PDF, JPEG or PNG, under 2 MB)</span>
-            <input className="input" type="file" accept="application/pdf,image/jpeg,image/png" onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
+            <input
+              className="input"
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+            />
           </label>
         )}
         <ErrorNotice error={act.error} />
@@ -1020,13 +1351,31 @@ function SiteMap({ d }: { d: CleaningSiteView }) {
                 </Select>
               </label>
             )}
-            <div onClick={place} style={{ position: 'relative', cursor: placing ? 'crosshair' : 'default', maxWidth: 900 }} data-testid="site-map">
+            <div
+              onClick={place}
+              style={{ position: 'relative', cursor: placing ? 'crosshair' : 'default', maxWidth: 900 }}
+              data-testid="site-map"
+            >
               <img src={d.mapData} alt="Site map" style={{ width: '100%', display: 'block', borderRadius: 6 }} />
               {pinned.map((a, i) => (
                 <span
                   key={a.id}
                   title={`${a.name}: ${a.size} ${CLEANING_UNIT_LABEL[a.unit]}`}
-                  style={{ position: 'absolute', left: `${a.pin!.x}%`, top: `${a.pin!.y}%`, transform: 'translate(-50%, -50%)', background: 'var(--accent, #2563eb)', color: '#fff', borderRadius: 999, minWidth: 22, height: 22, fontSize: 12, display: 'grid', placeItems: 'center', padding: '0 4px' }}
+                  style={{
+                    position: 'absolute',
+                    left: `${a.pin!.x}%`,
+                    top: `${a.pin!.y}%`,
+                    transform: 'translate(-50%, -50%)',
+                    background: 'var(--accent, #2563eb)',
+                    color: '#fff',
+                    borderRadius: 999,
+                    minWidth: 22,
+                    height: 22,
+                    fontSize: 12,
+                    display: 'grid',
+                    placeItems: 'center',
+                    padding: '0 4px',
+                  }}
                 >
                   {i + 1}
                 </span>
@@ -1158,7 +1507,13 @@ function Stock({ d }: { d: CleaningSiteView }) {
             rowKey={(e) => e.id}
             searchPlaceholder="Find a supply or person"
             empty={<div className="empty">Nothing recorded yet.</div>}
-            actions={(e) => [{ label: 'Record receipt', onClick: () => setForm({ receive: e.id }), hidden: !(e.kind === 'delivery' && !e.received && manage) }]}
+            actions={(e) => [
+              {
+                label: 'Record receipt',
+                onClick: () => setForm({ receive: e.id }),
+                hidden: !(e.kind === 'delivery' && !e.received && manage),
+              },
+            ]}
             columns={[
               {
                 id: 'what',
@@ -1202,10 +1557,29 @@ function Stock({ d }: { d: CleaningSiteView }) {
                 label: 'Status',
                 value: (e) => (e.kind === 'delivery' ? (e.received ? 'Received' : 'Waiting for supervisor') : ''),
                 translate: true,
-                render: (e) => (e.kind === 'delivery' ? e.received ? <Chip tone="ok">Received</Chip> : <Chip tone="warn">Waiting for supervisor</Chip> : '–'),
+                render: (e) =>
+                  e.kind === 'delivery' ? (
+                    e.received ? (
+                      <Chip tone="ok">Received</Chip>
+                    ) : (
+                      <Chip tone="warn">Waiting for supervisor</Chip>
+                    )
+                  ) : (
+                    '–'
+                  ),
               },
             ]}
-            filters={[{ id: 'kind', label: 'Kind', value: (e) => e.kind, options: [{ value: 'delivery', label: 'Delivery' }, { value: 'check', label: 'Stock check' }] }]}
+            filters={[
+              {
+                id: 'kind',
+                label: 'Kind',
+                value: (e) => e.kind,
+                options: [
+                  { value: 'delivery', label: 'Delivery' },
+                  { value: 'check', label: 'Stock check' },
+                ],
+              },
+            ]}
           />
         </div>
       </section>
@@ -1233,14 +1607,21 @@ function StockForm({ d, mode, onClose }: { d: CleaningSiteView; mode: 'delivery'
   const supplies = receive ? setup.supplies.filter((s) => receive.supplies.some((x) => x.supplyId === s.id)) : setup.supplies;
   const equipment = receive ? setup.equipment.filter((e) => receive.equipment.some((x) => x.equipmentId === e.id)) : setup.equipment;
   const lines = () => {
-    const s: StockLineInput[] = supplies.filter((x) => qty[`s:${x.id}`]?.trim()).map((x) => ({ supplyId: x.id, qty: Number(qty[`s:${x.id}`]) }));
+    const s: StockLineInput[] = supplies
+      .filter((x) => qty[`s:${x.id}`]?.trim())
+      .map((x) => ({ supplyId: x.id, qty: Number(qty[`s:${x.id}`]) }));
     const e: StockLineInput[] = equipment
       .filter((x) => qty[`e:${x.id}`]?.trim())
-      .map((x) => ({ equipmentId: x.id, qty: Number(qty[`e:${x.id}`]), ...(mode === 'check' ? { broken: Number(broken[x.id] || 0) } : {}) }));
+      .map((x) => ({
+        equipmentId: x.id,
+        qty: Number(qty[`e:${x.id}`]),
+        ...(mode === 'check' ? { broken: Number(broken[x.id] || 0) } : {}),
+      }));
     return { supplies: s, equipment: e };
   };
   const needsProof = mode !== 'delivery';
-  const title = mode === 'delivery' ? 'Record a delivery to the site' : mode === 'check' ? 'Stock check at the site' : 'What arrived at the site';
+  const title =
+    mode === 'delivery' ? 'Record a delivery to the site' : mode === 'check' ? 'Stock check at the site' : 'What arrived at the site';
   const save = async () => {
     const l = lines();
     const r = await act.run(
@@ -1250,7 +1631,11 @@ function StockForm({ d, mode, onClose }: { d: CleaningSiteView; mode: 'delivery'
           : mode === 'check'
             ? api.cleaningStockCheck(d.site.id, { date, ...l, note, proof: proof! })
             : api.cleaningReceive(d.site.id, receive!.id, { ...l, note, proof: proof! }),
-      mode === 'delivery' ? 'Delivery recorded. The supervisor confirms what arrived.' : mode === 'check' ? 'Stock check recorded.' : 'Receipt recorded.',
+      mode === 'delivery'
+        ? 'Delivery recorded. The supervisor confirms what arrived.'
+        : mode === 'check'
+          ? 'Stock check recorded.'
+          : 'Receipt recorded.',
     );
     if (r) onClose();
   };
@@ -1264,21 +1649,52 @@ function StockForm({ d, mode, onClose }: { d: CleaningSiteView; mode: 'delivery'
             <input className="input" type="date" value={date} max={d.today} onChange={(e) => setDate(e.target.value)} />
           </label>
         )}
-        <div className="label">{mode === 'delivery' ? 'Sent' : mode === 'check' ? 'Counted on site' : 'Arrived (as counted by the supervisor)'}</div>
+        <div className="label">
+          {mode === 'delivery' ? 'Sent' : mode === 'check' ? 'Counted on site' : 'Arrived (as counted by the supervisor)'}
+        </div>
         {supplies.map((s) => (
           <label key={s.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
             <span>
               {s.name} <span className="small muted">({s.unit})</span>
             </span>
-            <input className="input" type="number" min={0} step="0.1" value={qty[`s:${s.id}`] ?? ''} onChange={(e) => setQty({ ...qty, [`s:${s.id}`]: e.target.value })} style={{ width: 100 }} aria-label={`${s.name} quantity`} />
+            <input
+              className="input"
+              type="number"
+              min={0}
+              step="0.1"
+              value={qty[`s:${s.id}`] ?? ''}
+              onChange={(e) => setQty({ ...qty, [`s:${s.id}`]: e.target.value })}
+              style={{ width: 100 }}
+              aria-label={`${s.name} quantity`}
+            />
           </label>
         ))}
         {equipment.map((x) => (
           <label key={x.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
             <span>{x.name}</span>
             <span className="row" style={{ flexWrap: 'nowrap' }}>
-              <input className="input" type="number" min={0} value={qty[`e:${x.id}`] ?? ''} placeholder={mode === 'check' ? 'working' : ''} onChange={(e) => setQty({ ...qty, [`e:${x.id}`]: e.target.value })} style={{ width: 80 }} aria-label={`${x.name} quantity`} />
-              {mode === 'check' && <input className="input" type="number" min={0} value={broken[x.id] ?? ''} placeholder="broken" onChange={(e) => setBroken({ ...broken, [x.id]: e.target.value })} style={{ width: 80 }} aria-label={`${x.name} broken`} />}
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={qty[`e:${x.id}`] ?? ''}
+                placeholder={mode === 'check' ? 'working' : ''}
+                onChange={(e) => setQty({ ...qty, [`e:${x.id}`]: e.target.value })}
+                style={{ width: 80 }}
+                aria-label={`${x.name} quantity`}
+              />
+              {mode === 'check' && (
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={broken[x.id] ?? ''}
+                  placeholder="broken"
+                  onChange={(e) => setBroken({ ...broken, [x.id]: e.target.value })}
+                  style={{ width: 80 }}
+                  aria-label={`${x.name} broken`}
+                />
+              )}
             </span>
           </label>
         ))}
@@ -1305,7 +1721,16 @@ function Monthly({ siteId, date }: { siteId: string; date: string }) {
   return (
     <>
       <div className="row">
-        <Named label="Month"><input className="input" type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ maxWidth: 180 }} /></Named>
+        <Named label="Month">
+          <input
+            className="input"
+            type="month"
+            aria-label="Month"
+            value={month}
+            onChange={(e) => e.target.value && setMonth(e.target.value)}
+            style={{ maxWidth: 180 }}
+          />
+        </Named>
       </div>
       <ErrorNotice error={m.error} />
       {!r && !m.error && <Loading what="monthly report" />}
@@ -1314,9 +1739,17 @@ function Monthly({ siteId, date }: { siteId: string; date: string }) {
           <section className="kpis">
             <Kpi label="Working days" value={r.totals.workingDays} note={`${r.totals.daysPublished} published`} />
             <Kpi label="Planned tasks" value={r.totals.planned} />
-            <Kpi label="Checked with photo" value={r.totals.checkedPct == null ? '–' : `${r.totals.checkedPct}%`} note={`${r.totals.checked} checked`} />
+            <Kpi
+              label="Checked with photo"
+              value={r.totals.checkedPct == null ? '–' : `${r.totals.checkedPct}%`}
+              note={`${r.totals.checked} checked`}
+            />
             <Kpi label="Not needed (with photo)" value={r.totals.notNeeded} />
-            <Kpi label="Redo / missed" value={`${r.totals.redo} / ${r.totals.missed}`} tone={r.totals.missed ? 'crit' : r.totals.redo ? 'warn' : 'ok'} />
+            <Kpi
+              label="Redo / missed"
+              value={`${r.totals.redo} / ${r.totals.missed}`}
+              tone={r.totals.missed ? 'crit' : r.totals.redo ? 'warn' : 'ok'}
+            />
             <Kpi label="Not recorded" value={r.totals.notRecorded} tone={r.totals.notRecorded ? 'warn' : 'ok'} />
             <Kpi
               label="Client slips"
@@ -1324,7 +1757,12 @@ function Monthly({ siteId, date }: { siteId: string; date: string }) {
               tone={r.totals.slipDaysOutstanding || r.totals.slipsNotAccepted ? 'warn' : 'ok'}
               note={`${r.totals.slipsNotAccepted} not accepted · ${r.totals.slipDaysOutstanding} work days waiting`}
             />
-            <Kpi label="Worker-days short" value={r.totals.workerDaysShort} tone={r.totals.workerDaysShort ? 'crit' : 'ok'} note={r.totals.deductionEstimate ? `≈ RM ${r.totals.deductionEstimate.toFixed(2)} deduction` : undefined} />
+            <Kpi
+              label="Worker-days short"
+              value={r.totals.workerDaysShort}
+              tone={r.totals.workerDaysShort ? 'crit' : 'ok'}
+              note={r.totals.deductionEstimate ? `≈ RM ${r.totals.deductionEstimate.toFixed(2)} deduction` : undefined}
+            />
           </section>
           <section className="panel">
             <div className="panel-head">
@@ -1352,7 +1790,13 @@ function Monthly({ siteId, date }: { siteId: string; date: string }) {
                       <td>{dateLabel(l.date)}</td>
                       <td>
                         <Chip tone={l.status === 'published' ? 'ok' : l.status === 'not_planned' ? 'crit' : 'neutral'}>
-                          {l.status === 'published' ? 'Published' : l.status === 'draft' ? 'Draft' : l.status === 'not_planned' ? 'No plan' : 'Later'}
+                          {l.status === 'published'
+                            ? 'Published'
+                            : l.status === 'draft'
+                              ? 'Draft'
+                              : l.status === 'not_planned'
+                                ? 'No plan'
+                                : 'Later'}
                         </Chip>
                       </td>
                       <td className="mono">{l.planned}</td>
@@ -1394,7 +1838,8 @@ function Monthly({ siteId, date }: { siteId: string; date: string }) {
               <div className="list">
                 {r.slips.map((x) => (
                   <div key={x.id} className="list-item" style={{ display: 'block' }}>
-                    <Chip tone={x.outcome === 'accepted' ? 'ok' : 'crit'}>{x.outcome === 'accepted' ? 'Accepted' : 'Not accepted'}</Chip> {dateLabel(x.signedOn)} · {x.signer} · {x.areas.join(', ')} ({dateLabel(x.from)} to {dateLabel(x.to)})
+                    <Chip tone={x.outcome === 'accepted' ? 'ok' : 'crit'}>{x.outcome === 'accepted' ? 'Accepted' : 'Not accepted'}</Chip>{' '}
+                    {dateLabel(x.signedOn)} · {x.signer} · {x.areas.join(', ')} ({dateLabel(x.from)} to {dateLabel(x.to)})
                     {x.comment && <div className="small">Comment: “{x.comment}”</div>}
                     {x.action && <div className="small muted">Action: {x.action}</div>}
                   </div>
@@ -1421,7 +1866,12 @@ function ClientSlips({ d }: { d: CleaningSiteView }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<string | null>(null);
   const areaName = (id: string) => d.setup!.areas.find((a) => a.id === id)?.name ?? id;
-  const range = (days: string[]) => (days.length ? (days.length === 1 ? dateLabel(days[0]) : `${dateLabel(days[0])} to ${dateLabel(days.at(-1)!)} (${days.length} days)`) : '');
+  const range = (days: string[]) =>
+    days.length
+      ? days.length === 1
+        ? dateLabel(days[0])
+        : `${dateLabel(days[0])} to ${dateLabel(days.at(-1)!)} (${days.length} days)`
+      : '';
   return (
     <>
       <section className="panel">
@@ -1434,7 +1884,10 @@ function ClientSlips({ d }: { d: CleaningSiteView }) {
           )}
         </div>
         {!d.slipStatus.length ? (
-          <div className="empty">No area needs a client slip. Tick “Client slip needed” on an area under Scope and crew (grass cutting and hedges are ticked on the KPM template).</div>
+          <div className="empty">
+            No area needs a client slip. Tick “Client slip needed” on an area under Scope and crew (grass cutting and hedges are ticked on
+            the KPM template).
+          </div>
         ) : (
           <div className="list">
             {d.slipStatus.map((x) => (
@@ -1485,11 +1938,27 @@ function ClientSlips({ d }: { d: CleaningSiteView }) {
                 value: (e) => (e.ack?.outcome === 'accepted' ? 'Accepted' : 'Not accepted'),
                 translate: true,
                 phone: 'title',
-                render: (e) => <Chip tone={e.ack?.outcome === 'accepted' ? 'ok' : 'crit'}>{e.ack?.outcome === 'accepted' ? 'Accepted' : 'Not accepted'}</Chip>,
+                render: (e) => (
+                  <Chip tone={e.ack?.outcome === 'accepted' ? 'ok' : 'crit'}>
+                    {e.ack?.outcome === 'accepted' ? 'Accepted' : 'Not accepted'}
+                  </Chip>
+                ),
               },
-              { id: 'date', label: 'Signed', value: (e) => e.date, sort: 'date', render: (e) => `${dateLabel(e.date)} by ${e.ack?.signer ?? '–'}` },
+              {
+                id: 'date',
+                label: 'Signed',
+                value: (e) => e.date,
+                sort: 'date',
+                render: (e) => `${dateLabel(e.date)} by ${e.ack?.signer ?? '–'}`,
+              },
               { id: 'areas', label: 'Areas', value: (e) => (e.ack?.areaIds ?? []).map(areaName).join(', '), phone: 'sub' },
-              { id: 'work', label: 'Work', value: (e) => e.ack?.from ?? e.date, sort: 'date', render: (e) => `${dateLabel(e.ack?.from ?? e.date)} to ${dateLabel(e.ack?.to ?? e.date)}` },
+              {
+                id: 'work',
+                label: 'Work',
+                value: (e) => e.ack?.from ?? e.date,
+                sort: 'date',
+                render: (e) => `${dateLabel(e.ack?.from ?? e.date)} to ${dateLabel(e.ack?.to ?? e.date)}`,
+              },
               {
                 id: 'comment',
                 label: "Client's comment",
@@ -1507,7 +1976,15 @@ function ClientSlips({ d }: { d: CleaningSiteView }) {
               { id: 'by', label: 'Uploaded by', value: (e) => e.by, hideBelow: 1200, phone: 'hidden' },
             ]}
             filters={[
-              { id: 'outcome', label: 'Outcome', value: (e) => (e.ack?.outcome === 'accepted' ? 'accepted' : 'rejected'), options: [{ value: 'accepted', label: 'Accepted' }, { value: 'rejected', label: 'Not accepted' }] },
+              {
+                id: 'outcome',
+                label: 'Outcome',
+                value: (e) => (e.ack?.outcome === 'accepted' ? 'accepted' : 'rejected'),
+                options: [
+                  { value: 'accepted', label: 'Accepted' },
+                  { value: 'rejected', label: 'Not accepted' },
+                ],
+              },
               { id: 'area', label: 'Area', value: (e) => e.ack?.areaIds ?? [], optionLabel: areaName },
             ]}
           />
@@ -1536,14 +2013,22 @@ function SlipForm({ d, onClose }: { d: CleaningSiteView; onClose: () => void }) 
   const act = useAction();
   const ready = !!slip && areaIds.length > 0 && signer.trim().length > 1 && (outcome === 'accepted' || (comment.trim() && action.trim()));
   return (
-    <Drawer title="Upload a client slip" sub={`${d.site.name}: the client's signed acknowledgement that the work was done properly`} onClose={onClose}>
+    <Drawer
+      title="Upload a client slip"
+      sub={`${d.site.name}: the client's signed acknowledgement that the work was done properly`}
+      onClose={onClose}
+    >
       <div style={{ display: 'grid', gap: 10 }}>
         <div className="label">Work the slip is for</div>
-        {d.setup!.areas
-          .filter((a) => a.frequency.kind !== 'always')
+        {d
+          .setup!.areas.filter((a) => a.frequency.kind !== 'always')
           .map((a) => (
             <label key={a.id} className="row small" style={{ gap: 6, flexWrap: 'nowrap' }}>
-              <input type="checkbox" checked={areaIds.includes(a.id)} onChange={(e) => setAreaIds(e.target.checked ? [...areaIds, a.id] : areaIds.filter((x) => x !== a.id))} />
+              <input
+                type="checkbox"
+                checked={areaIds.includes(a.id)}
+                onChange={(e) => setAreaIds(e.target.checked ? [...areaIds, a.id] : areaIds.filter((x) => x !== a.id))}
+              />
               {a.name} {a.clientAck && <Chip tone="info">Slip needed</Chip>}
             </label>
           ))}
@@ -1563,7 +2048,12 @@ function SlipForm({ d, onClose }: { d: CleaningSiteView; onClose: () => void }) 
         </div>
         <label className="field">
           <span className="label">Signed by (name and post)</span>
-          <input className="input" value={signer} onChange={(e) => setSigner(e.target.value)} placeholder="e.g. school clerk, Penolong Kanan HEM" />
+          <input
+            className="input"
+            value={signer}
+            onChange={(e) => setSigner(e.target.value)}
+            placeholder="e.g. school clerk, Penolong Kanan HEM"
+          />
         </label>
         <label className="field">
           <span className="label">Did the client accept the work?</span>
@@ -1598,13 +2088,20 @@ function SlipForm({ d, onClose }: { d: CleaningSiteView; onClose: () => void }) 
             }}
           />
         </label>
-        {fileError && <div className="notice" data-tone="crit">{fileError}</div>}
+        {fileError && (
+          <div className="notice" data-tone="crit">
+            {fileError}
+          </div>
+        )}
         <ErrorNotice error={act.error} />
         <button
           className="btn btn-primary"
           disabled={act.busy || !ready}
           onClick={async () => {
-            const r = await act.run(() => api.cleaningClientSlip(d.site.id, { signedOn, from, to, areaIds, signer, outcome, comment, action, slip: slip! }), 'Client slip recorded.');
+            const r = await act.run(
+              () => api.cleaningClientSlip(d.site.id, { signedOn, from, to, areaIds, signer, outcome, comment, action, slip: slip! }),
+              'Client slip recorded.',
+            );
             if (r) onClose();
           }}
         >
@@ -1627,7 +2124,21 @@ export function ReturnSpec({ spec, title }: { spec: Record<string, unknown>; tit
           .filter(([k]) => k !== 'version')
           .map(([k, v]) => (
             <div key={k} style={{ marginBottom: 8 }}>
-              <div className="label">{k === 'perSite' ? 'For each site' : k === 'perDay' ? 'For each day' : k === 'perMonth' ? 'For the month' : k === 'rules' ? 'Rules' : k === 'guards' ? 'Guards' : k === 'officers' ? 'Patrolling officers' : k}</div>
+              <div className="label">
+                {k === 'perSite'
+                  ? 'For each site'
+                  : k === 'perDay'
+                    ? 'For each day'
+                    : k === 'perMonth'
+                      ? 'For the month'
+                      : k === 'rules'
+                        ? 'Rules'
+                        : k === 'guards'
+                          ? 'Guards'
+                          : k === 'officers'
+                            ? 'Patrolling officers'
+                            : k}
+              </div>
               <ul style={{ margin: '4px 0 0 18px', padding: 0 }}>
                 {(v as string[]).map((x) => (
                   <li key={x}>{x}</li>

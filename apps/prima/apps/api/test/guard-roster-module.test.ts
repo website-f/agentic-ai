@@ -12,7 +12,15 @@ import { migrationSql } from '../src/schema';
 
 const ROOT = resolve(process.cwd(), process.cwd().endsWith('/apps/api') ? '../..' : '.');
 const SQL = readFileSync(resolve(ROOT, 'db/modules/guard-roster-v1.sql'), 'utf8');
-const TABLES = ['site_coverage', 'roster_versions', 'roster_days', 'attendance_breaks', 'roster_evidence', 'guard_allowances', 'lump_sum_agreements'];
+const TABLES = [
+  'site_coverage',
+  'roster_versions',
+  'roster_days',
+  'attendance_breaks',
+  'roster_evidence',
+  'guard_allowances',
+  'lump_sum_agreements',
+];
 const BASE = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(BASE).hostname)) throw Error('Requires disposable localhost PostgreSQL');
 const DB = 'prima_guard_roster_test';
@@ -49,7 +57,8 @@ describe('guard roster database part (throwaway database)', () => {
     try {
       await a.query(`DROP DATABASE IF EXISTS ${DB} WITH(FORCE)`);
       if (!(await a.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount) await a.query('CREATE ROLE prima_app NOLOGIN');
-      if (!(await a.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [OWNER])).rowCount) await a.query(`CREATE ROLE ${OWNER} LOGIN CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'local-test-only'`);
+      if (!(await a.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [OWNER])).rowCount)
+        await a.query(`CREATE ROLE ${OWNER} LOGIN CREATEDB CREATEROLE NOSUPERUSER NOBYPASSRLS PASSWORD 'local-test-only'`);
       await a.query(`GRANT prima_app TO ${OWNER}`);
       await a.query(`CREATE DATABASE ${DB} OWNER ${OWNER}`);
     } finally {
@@ -90,35 +99,99 @@ describe('guard roster database part (throwaway database)', () => {
   });
 
   it('a published version is frozen; only replaced by a newer one', async () => {
-    await asApp('co-a', () => c.query(`INSERT INTO prima.roster_days VALUES ('rd-1', 'co-a', '{"rosterVersionId":"rv-a","date":"2026-12-01","planned":"WORK_D","actual":null}')`));
+    await asApp('co-a', () =>
+      c.query(
+        `INSERT INTO prima.roster_days VALUES ('rd-1', 'co-a', '{"rosterVersionId":"rv-a","date":"2026-12-01","planned":"WORK_D","actual":null}')`,
+      ),
+    );
     await asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"planned":"OFF_REST"}' WHERE id = 'rd-1'`));
     await asApp('co-a', () => c.query(`UPDATE prima.roster_versions SET data = data || '{"status":"published"}' WHERE id = 'rv-a'`));
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.roster_versions SET data = data || '{"siteId":"site-b"}' WHERE id = 'rv-a'`)), /frozen/);
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"planned":"WORK_D"}' WHERE id = 'rd-1'`)), /frozen/);
+    await assert.rejects(
+      asApp('co-a', () => c.query(`UPDATE prima.roster_versions SET data = data || '{"siteId":"site-b"}' WHERE id = 'rv-a'`)),
+      /frozen/,
+    );
+    await assert.rejects(
+      asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"planned":"WORK_D"}' WHERE id = 'rd-1'`)),
+      /frozen/,
+    );
     // The actual is filled in once; changing it later needs evidence, a reason and a different approver.
     await asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"actual":"OFF_REST"}' WHERE id = 'rd-1'`));
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"actual":"WORK_D"}' WHERE id = 'rd-1'`)), /OD\/OGM/);
     await assert.rejects(
-      asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"actual":"WORK_D","actualCorrection":{"proposedById":"u-om","approvedById":"u-om","evidence":"att-1","reason":"x"}}' WHERE id = 'rd-1'`)),
+      asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"actual":"WORK_D"}' WHERE id = 'rd-1'`)),
       /OD\/OGM/,
     );
-    await asApp('co-a', () => c.query(`UPDATE prima.roster_days SET data = data || '{"actual":"WORK_D","actualCorrection":{"proposedById":"u-om","approvedById":"u-od","evidence":"att-1","reason":"Clocked in, device was offline"}}' WHERE id = 'rd-1'`));
-    await asApp('co-a', () => c.query(`UPDATE prima.roster_versions SET data = data || '{"status":"replaced","replacedById":"rv-b"}' WHERE id = 'rv-a'`));
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.roster_versions SET data = data || '{"status":"draft"}' WHERE id = 'rv-a'`)), /frozen/);
+    await assert.rejects(
+      asApp('co-a', () =>
+        c.query(
+          `UPDATE prima.roster_days SET data = data || '{"actual":"WORK_D","actualCorrection":{"proposedById":"u-om","approvedById":"u-om","evidence":"att-1","reason":"x"}}' WHERE id = 'rd-1'`,
+        ),
+      ),
+      /OD\/OGM/,
+    );
+    await asApp('co-a', () =>
+      c.query(
+        `UPDATE prima.roster_days SET data = data || '{"actual":"WORK_D","actualCorrection":{"proposedById":"u-om","approvedById":"u-od","evidence":"att-1","reason":"Clocked in, device was offline"}}' WHERE id = 'rd-1'`,
+      ),
+    );
+    await asApp('co-a', () =>
+      c.query(`UPDATE prima.roster_versions SET data = data || '{"status":"replaced","replacedById":"rv-b"}' WHERE id = 'rv-a'`),
+    );
+    await assert.rejects(
+      asApp('co-a', () => c.query(`UPDATE prima.roster_versions SET data = data || '{"status":"draft"}' WHERE id = 'rv-a'`)),
+      /frozen/,
+    );
   });
 
   it('consent is never changed and a signed agreement can only be withdrawn; evidence is never edited', async () => {
-    await asApp('co-a', () => c.query(`INSERT INTO prima.lump_sum_agreements VALUES ('ls-1', 'co-a', '{"status":"proposed","target":2300,"consent":null}')`));
-    await asApp('co-a', () => c.query(`UPDATE prima.lump_sum_agreements SET data = data || '{"status":"signed","consent":{"signedAt":"2026-11-20T10:00:00Z","documentHash":"aa"}}' WHERE id = 'ls-1'`));
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.lump_sum_agreements SET data = data || '{"consent":{"signedAt":"2026-11-01T10:00:00Z","documentHash":"aa"}}' WHERE id = 'ls-1'`)), /never changed/);
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.lump_sum_agreements SET data = data || '{"target":2000}' WHERE id = 'ls-1'`)), /does not change/);
-    await asApp('co-a', () => c.query(`UPDATE prima.lump_sum_agreements SET data = data || '{"status":"withdrawn","withdrawnAt":"2026-12-05T00:00:00Z"}' WHERE id = 'ls-1'`));
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.lump_sum_agreements SET data = data || '{"status":"signed"}' WHERE id = 'ls-1'`)));
-    await asApp('co-a', () => c.query(`INSERT INTO prima.roster_evidence VALUES ('ev-1', 'co-a', '{"rule":"weekly_rest","documentRef":"JTK-1"}')`));
+    await asApp('co-a', () =>
+      c.query(`INSERT INTO prima.lump_sum_agreements VALUES ('ls-1', 'co-a', '{"status":"proposed","target":2300,"consent":null}')`),
+    );
+    await asApp('co-a', () =>
+      c.query(
+        `UPDATE prima.lump_sum_agreements SET data = data || '{"status":"signed","consent":{"signedAt":"2026-11-20T10:00:00Z","documentHash":"aa"}}' WHERE id = 'ls-1'`,
+      ),
+    );
+    await assert.rejects(
+      asApp('co-a', () =>
+        c.query(
+          `UPDATE prima.lump_sum_agreements SET data = data || '{"consent":{"signedAt":"2026-11-01T10:00:00Z","documentHash":"aa"}}' WHERE id = 'ls-1'`,
+        ),
+      ),
+      /never changed/,
+    );
+    await assert.rejects(
+      asApp('co-a', () => c.query(`UPDATE prima.lump_sum_agreements SET data = data || '{"target":2000}' WHERE id = 'ls-1'`)),
+      /does not change/,
+    );
+    await asApp('co-a', () =>
+      c.query(
+        `UPDATE prima.lump_sum_agreements SET data = data || '{"status":"withdrawn","withdrawnAt":"2026-12-05T00:00:00Z"}' WHERE id = 'ls-1'`,
+      ),
+    );
+    await assert.rejects(
+      asApp('co-a', () => c.query(`UPDATE prima.lump_sum_agreements SET data = data || '{"status":"signed"}' WHERE id = 'ls-1'`)),
+    );
+    await asApp('co-a', () =>
+      c.query(`INSERT INTO prima.roster_evidence VALUES ('ev-1', 'co-a', '{"rule":"weekly_rest","documentRef":"JTK-1"}')`),
+    );
     await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.roster_evidence SET data = '{}' WHERE id = 'ev-1'`)));
     // Only ACT's check is added, once.
-    await asApp('co-a', () => c.query(`UPDATE prima.roster_evidence SET data = data || '{"actCheck":{"byId":"u-act","result":"ok","note":"seen"}}' WHERE id = 'ev-1'`));
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.roster_evidence SET data = data || '{"actCheck":{"byId":"u-act","result":"query","note":"again"}}' WHERE id = 'ev-1'`)), /not edited/);
-    await assert.rejects(asApp('co-a', () => c.query(`UPDATE prima.roster_evidence SET data = data || '{"documentRef":"OTHER"}' WHERE id = 'ev-1'`)), /not edited/);
+    await asApp('co-a', () =>
+      c.query(
+        `UPDATE prima.roster_evidence SET data = data || '{"actCheck":{"byId":"u-act","result":"ok","note":"seen"}}' WHERE id = 'ev-1'`,
+      ),
+    );
+    await assert.rejects(
+      asApp('co-a', () =>
+        c.query(
+          `UPDATE prima.roster_evidence SET data = data || '{"actCheck":{"byId":"u-act","result":"query","note":"again"}}' WHERE id = 'ev-1'`,
+        ),
+      ),
+      /not edited/,
+    );
+    await assert.rejects(
+      asApp('co-a', () => c.query(`UPDATE prima.roster_evidence SET data = data || '{"documentRef":"OTHER"}' WHERE id = 'ev-1'`)),
+      /not edited/,
+    );
   });
 });

@@ -38,7 +38,8 @@ export function AlertState({ i, every }: { i: AttendanceIssueView; every: number
       </Chip>
     );
   if (i.open) return <Chip tone="warn">No action recorded</Chip>;
-  const last = i.actions.find((a) => (isAbsence(i) ? a.kind === 'REPLACEMENT' || a.kind === 'EXCUSED' : true)) ?? i.actions[i.actions.length - 1];
+  const last =
+    i.actions.find((a) => (isAbsence(i) ? a.kind === 'REPLACEMENT' || a.kind === 'EXCUSED' : true)) ?? i.actions[i.actions.length - 1];
   return <Chip tone="ok">{last ? FOLLOW_UP_LABEL[last.kind] : 'Closed'}</Chip>;
 }
 
@@ -148,12 +149,14 @@ export function FollowUpDrawer({
 
         {stepping && (
           <div className="notice" data-tone="warn">
-            The company PIC has not acted for {stepIn!.afterMin} minutes. You can alert the guard, send a replacement or excuse the absence for the company. It
-            is recorded as done by operations; discipline and closing stay with the company.
+            The company PIC has not acted for {stepIn!.afterMin} minutes. You can alert the guard, send a replacement or excuse the absence
+            for the company. It is recorded as done by operations; discipline and closing stay with the company.
           </div>
         )}
         {mayStepIn && !stepping && (
-          <div className="empty">The company PIC acts first. If nothing is done by {hhmm(fromMs(stepFrom))}, you can step in for the company.</div>
+          <div className="empty">
+            The company PIC acts first. If nothing is done by {hhmm(fromMs(stepFrom))}, you can step in for the company.
+          </div>
         )}
         {kinds.length === 0 && !mayStepIn && <div className="empty">You can see this alert but not act on it. The company's PIC acts.</div>}
         {kinds.length > 0 && (
@@ -161,7 +164,13 @@ export function FollowUpDrawer({
             <div className="seg" role="group" aria-label="Action" style={{ flexWrap: 'wrap' }}>
               {kinds.map((k) => (
                 <button key={k} aria-pressed={kind === k} onClick={() => setKind(k)}>
-                  {k === 'STAFF_ALERTED' ? 'Guard contacted' : k === 'REPLACEMENT' ? 'Send replacement' : k === 'EXCUSED' ? 'Excuse' : 'Discipline'}
+                  {k === 'STAFF_ALERTED'
+                    ? 'Guard contacted'
+                    : k === 'REPLACEMENT'
+                      ? 'Send replacement'
+                      : k === 'EXCUSED'
+                        ? 'Excuse'
+                        : 'Discipline'}
                 </button>
               ))}
             </div>
@@ -207,7 +216,9 @@ export function FollowUpDrawer({
             <div>
               <button
                 className="btn btn-primary"
-                disabled={busy || !kind || (kind === 'REPLACEMENT' && !person) || (kind === 'DISCIPLINE' && !step) || (needsProof && !proof.length)}
+                disabled={
+                  busy || !kind || (kind === 'REPLACEMENT' && !person) || (kind === 'DISCIPLINE' && !step) || (needsProof && !proof.length)
+                }
                 onClick={submit}
               >
                 Record
@@ -244,15 +255,22 @@ function DisciplinePicker({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div className="small">
-        <strong>Group handbook, same for every guard.</strong> {d.activeWarnings} step{d.activeWarnings === 1 ? '' : 's'} on record in the last{' '}
-        {d.handbook.value.warningValidMonths} months. Suggested next: <strong>{DISCIPLINE_LABEL[d.suggested]}</strong>.
+        <strong>Group handbook, same for every guard.</strong> {d.activeWarnings} step{d.activeWarnings === 1 ? '' : 's'} on record in the
+        last {d.handbook.value.warningValidMonths} months. Suggested next: <strong>{DISCIPLINE_LABEL[d.suggested]}</strong>.
       </div>
       {d.records.length > 0 && (
-        <div className="muted small">Before: {d.records.map((r) => `${r.discipline ? DISCIPLINE_LABEL[r.discipline] : ''} (${r.date})`).join(', ')}</div>
+        <div className="muted small">
+          Before: {d.records.map((r) => `${r.discipline ? DISCIPLINE_LABEL[r.discipline] : ''} (${r.date})`).join(', ')}
+        </div>
       )}
       <label className="field">
         <span className="label">Step the company decided</span>
-        <Select className="select" value={step ?? ''} onChange={(e) => setStep(e.target.value as DisciplineStep)} aria-label="Disciplinary step">
+        <Select
+          className="select"
+          value={step ?? ''}
+          onChange={(e) => setStep(e.target.value as DisciplineStep)}
+          aria-label="Disciplinary step"
+        >
           <option value="">Choose a step</option>
           {d.options.map((o) => (
             <option key={o.id} value={o.id} disabled={!o.allowed}>
@@ -278,7 +296,9 @@ function DisciplinePicker({
           />
         </label>
       )}
-      <div className="muted small">No fines or pay deductions as punishment (Employment Act s.24). Unpaid absence is handled in payroll, not here.</div>
+      <div className="muted small">
+        No fines or pay deductions as punishment (Employment Act s.24). Unpaid absence is handled in payroll, not here.
+      </div>
     </div>
   );
 }

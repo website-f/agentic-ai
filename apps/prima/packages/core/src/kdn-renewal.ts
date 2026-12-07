@@ -111,8 +111,12 @@ function patchOf<T extends { id: unknown; companyId: unknown }>(r: T): Omit<T, '
   void _co;
   return rest;
 }
-const s = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max);
-const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+const s = (v: unknown, max = 300) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
+const isDate = (v: unknown): v is IsoDate =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 const prevMonth = (d: IsoDate) => {
   const [y, m] = d.split('-').map(Number);
@@ -127,7 +131,7 @@ const monthsBetween = (from: string, to: string) => {
   while (y < ty || (y === ty && m <= tm)) {
     out.push(`${y}-${String(m).padStart(2, '0')}`);
     m++;
-    if (m > 12) (m = 1), y++;
+    if (m > 12) ((m = 1), y++);
   }
   return out;
 };
@@ -185,7 +189,11 @@ export class KdnRenewalService {
     return isCorpAdminOwner(u);
   }
   private companyStaff(u: User, companyId: Id) {
-    return !u.integration && (u.role === 'company_manager' || u.role === 'admin_exec' || u.role === 'director') && u.companyIds.includes(companyId);
+    return (
+      !u.integration &&
+      (u.role === 'company_manager' || u.role === 'admin_exec' || u.role === 'director') &&
+      u.companyIds.includes(companyId)
+    );
   }
   private head(u: User, companyId: Id) {
     return !u.integration && (u.role === 'company_manager' || u.role === 'director') && u.companyIds.includes(companyId);
@@ -199,7 +207,9 @@ export class KdnRenewalService {
   /** A director of THIS company: a director sign-in of the company, or a company sign-in named on its board register. */
   private async director(u: User, companyId: Id) {
     if (u.integration || !u.companyIds.includes(companyId)) return null;
-    const profile = (await this.store.list('corpProfiles', { companyId: [companyId] }).catch(() => [])).find((p) => p.companyId === companyId);
+    const profile = (await this.store.list('corpProfiles', { companyId: [companyId] }).catch(() => [])).find(
+      (p) => p.companyId === companyId,
+    );
     const named = profile?.directors.find((d) => d.name.trim().toLowerCase() === u.name.trim().toLowerCase());
     if (u.role === 'director') return { name: u.name, position: u.title || 'Pengarah' };
     if (named && (u.role === 'company_manager' || u.role === 'admin_exec')) return { name: u.name, position: 'Pengarah' };
@@ -212,10 +222,25 @@ export class KdnRenewalService {
     if (!l || l.type !== 'KDN_LICENCE') throw new NotFound('KDN renewal');
     return l;
   }
-  private async save(user: User, l: CompanyLicence, r: RenewalCase | null, action: string, summary: string, extra: Partial<CompanyLicence> = {}) {
+  private async save(
+    user: User,
+    l: CompanyLicence,
+    r: RenewalCase | null,
+    action: string,
+    summary: string,
+    extra: Partial<CompanyLicence> = {},
+  ) {
     return this.store.transaction(async (tx) => {
       await tx.update('licences', l.id, { renewal: r, ...extra });
-      await tx.audit({ at: this.now(), actor: user.name, companyId: l.companyId, action: `renewal.kdn.${action}`, entity: 'licence', entityId: l.id, summary: summary.slice(0, 300) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: l.companyId,
+        action: `renewal.kdn.${action}`,
+        entity: 'licence',
+        entityId: l.id,
+        summary: summary.slice(0, 300),
+      });
       return (await tx.get('licences', l.id))!;
     });
   }
@@ -233,7 +258,21 @@ export class KdnRenewalService {
     if (!this.companyStaff(user, l.companyId)) throw new AccessDenied('view', '(the company renews; Central Admin monitors)');
     if (l.renewal) throw new BadRequest('This renewal is already open.');
     const t = await this.template();
-    const papers = t.lines.map((x) => ({ name: `${x.item} ${x.name}`, done: null, ref: null, kdn: { item: x.item, label: x.label, form: x.form, ifApplicable: !!x.ifApplicable, na: null, docIds: [], docNames: [], facts: {} } as KdnPaperState }));
+    const papers = t.lines.map((x) => ({
+      name: `${x.item} ${x.name}`,
+      done: null,
+      ref: null,
+      kdn: {
+        item: x.item,
+        label: x.label,
+        form: x.form,
+        ifApplicable: !!x.ifApplicable,
+        na: null,
+        docIds: [],
+        docNames: [],
+        facts: {},
+      } as KdnPaperState,
+    }));
     const r: RenewalCase = {
       openedOn: this.today(),
       openedBy: user.name,
@@ -246,7 +285,20 @@ export class KdnRenewalService {
       returns: [],
       renewed: null,
       confirmed: null,
-      kdn: { year: t.year, lines: structuredClone(t.lines), esims: null, twoB: true, twoBOff: null, investigators: null, appointment: null, appointmentChanges: [], results: [], checked: null, counts: null, director: null },
+      kdn: {
+        year: t.year,
+        lines: structuredClone(t.lines),
+        esims: null,
+        twoB: true,
+        twoBOff: null,
+        investigators: null,
+        appointment: null,
+        appointmentChanges: [],
+        results: [],
+        checked: null,
+        counts: null,
+        director: null,
+      },
     };
     return this.save(user, l, r, 'open', `KDN ${t.year}: renewal opened with the KDN checklist (${t.lines.length} lines).`);
   }
@@ -278,7 +330,12 @@ export class KdnRenewalService {
       return this.save(user, l, r, 'paper', `${spec.item}: not applicable, ${why}.`);
     }
     const proofs = Array.isArray(i.docs) ? (i.docs as ProofInput[]) : [];
-    if (!proofs.length && !st.docIds.length) throw new BadRequest(spec.form === 'softcopy' ? 'Lampirkan fail PDF. (Attach the PDF.)' : 'Lampirkan imbasan salinan bertandatangan. (Attach the scan of the signed paper.)');
+    if (!proofs.length && !st.docIds.length)
+      throw new BadRequest(
+        spec.form === 'softcopy'
+          ? 'Lampirkan fail PDF. (Attach the PDF.)'
+          : 'Lampirkan imbasan salinan bertandatangan. (Attach the scan of the signed paper.)',
+      );
     const facts: Record<string, unknown> = {};
     const appt = k.appointment?.on ?? null;
     const refuse = (bm: string) => {
@@ -287,14 +344,16 @@ export class KdnRenewalService {
     switch (spec.check) {
       case 'since': {
         if (!isDate(i.docDate)) refuse('Beri tarikh pada dokumen. (Give the date printed on the paper.)');
-        if (String(i.docDate) < spec.since!) refuse(`Dokumen bertarikh ${i.docDate}: KDN mahu bertarikh ${spec.since} atau selepas. Dapatkan cetakan baharu.`);
+        if (String(i.docDate) < spec.since!)
+          refuse(`Dokumen bertarikh ${i.docDate}: KDN mahu bertarikh ${spec.since} atau selepas. Dapatkan cetakan baharu.`);
         if (String(i.docDate) > this.today()) refuse('Tarikh dokumen tidak boleh pada masa hadapan.');
         facts.docDate = i.docDate;
         break;
       }
       case 'months': {
         if (!isMonth(i.from) || !isMonth(i.to)) refuse('Beri bulan pertama dan terakhir yang diliputi (YYYY-MM).');
-        if (String(i.from) > spec.from! || String(i.to) < spec.to!) refuse(`Mesti meliputi ${monthBm(spec.from!)} hingga ${monthBm(spec.to!)}.`);
+        if (String(i.from) > spec.from! || String(i.to) < spec.to!)
+          refuse(`Mesti meliputi ${monthBm(spec.from!)} hingga ${monthBm(spec.to!)}.`);
         facts.from = i.from;
         facts.to = i.to;
         break;
@@ -302,21 +361,31 @@ export class KdnRenewalService {
       case 'year': {
         if (Number(i.year) !== spec.year) refuse(`KDN mahu dokumen tahun ${spec.year}.`);
         facts.year = spec.year;
-        if (spec.item === '3.3' && i.both !== true) refuse('Lampirkan kedua-dua: bukti ansuran cukai CP204 2026 dan pengesahan bayaran SST 2026.');
+        if (spec.item === '3.3' && i.both !== true)
+          refuse('Lampirkan kedua-dua: bukti ansuran cukai CP204 2026 dan pengesahan bayaran SST 2026.');
         break;
       }
       case 'statement': {
         if (!isMonth(i.month)) refuse('Beri bulan penyata bank (YYYY-MM).');
         const need = prevMonth(appt ?? this.today());
-        if (String(i.month) < need) refuse(`Penyata ${monthBm(String(i.month))} terlalu lama: KDN mahu bulan penuh sebelum janji temu (${monthBm(need)}).`);
+        if (String(i.month) < need)
+          refuse(`Penyata ${monthBm(String(i.month))} terlalu lama: KDN mahu bulan penuh sebelum janji temu (${monthBm(need)}).`);
         facts.month = i.month;
         break;
       }
       case 'insurance': {
         const on = appt ?? this.today();
-        const pols = (await this.store.list('insurancePolicies', { companyId: [l.companyId] })).filter((x) => x.companyId === l.companyId && x.status !== 'cancelled' && x.startsOn <= on && x.expiresOn >= on);
-        const missing = (['PROFESSIONAL_INDEMNITY', 'PUBLIC_LIABILITY', 'GROUP_PERSONAL_ACCIDENT'] as const).filter((kind) => !pols.some((x) => x.kind === kind));
-        const bm = { PROFESSIONAL_INDEMNITY: 'Indemniti Profesional', PUBLIC_LIABILITY: 'Liabiliti Awam', GROUP_PERSONAL_ACCIDENT: 'Kemalangan Diri Berkumpulan' };
+        const pols = (await this.store.list('insurancePolicies', { companyId: [l.companyId] })).filter(
+          (x) => x.companyId === l.companyId && x.status !== 'cancelled' && x.startsOn <= on && x.expiresOn >= on,
+        );
+        const missing = (['PROFESSIONAL_INDEMNITY', 'PUBLIC_LIABILITY', 'GROUP_PERSONAL_ACCIDENT'] as const).filter(
+          (kind) => !pols.some((x) => x.kind === kind),
+        );
+        const bm = {
+          PROFESSIONAL_INDEMNITY: 'Indemniti Profesional',
+          PUBLIC_LIABILITY: 'Liabiliti Awam',
+          GROUP_PERSONAL_ACCIDENT: 'Kemalangan Diri Berkumpulan',
+        };
         if (missing.length) refuse(`Tiada polisi berkuat kuasa pada ${on}: ${missing.map((m) => bm[m]).join(', ')}.`);
         facts.on = on;
         break;
@@ -337,8 +406,20 @@ export class KdnRenewalService {
     if (!docs.length && !st.docIds.length) throw new BadRequest('Lampirkan fail. (Attach the file.)');
     p.done = this.mark(user, s(i.ref, 120) || null);
     p.ref = s(i.ref, 120) || null;
-    p.kdn = { ...st, na: null, docIds: [...new Set([...st.docIds, ...docs.map((d: { id: Id }) => d.id)])], docNames: [...st.docNames, ...docs.map((d: { name: string }) => d.name)], facts };
-    const saved = await this.save(user, l, r, 'paper', `${spec.item} (label ${spec.label}) ready${docs.length ? ` with ${docs.length} file(s)` : ''}.`);
+    p.kdn = {
+      ...st,
+      na: null,
+      docIds: [...new Set([...st.docIds, ...docs.map((d: { id: Id }) => d.id)])],
+      docNames: [...st.docNames, ...docs.map((d: { name: string }) => d.name)],
+      facts,
+    };
+    const saved = await this.save(
+      user,
+      l,
+      r,
+      'paper',
+      `${spec.item} (label ${spec.label}) ready${docs.length ? ` with ${docs.length} file(s)` : ''}.`,
+    );
     if (spec.check === 'pledge') await this.filePledge(user, l.companyId, k.year, s(i.signer, 120) || null);
     return saved;
   }
@@ -348,11 +429,32 @@ export class KdnRenewalService {
     const id = `kdn-pledge-${companyId}-${year}`;
     const at = this.now();
     const cur = await this.store.get('kdnRecs', id).catch(() => undefined);
-    const rec: KdnRec = { id, kind: 'pledge', companyId, year, d: { signer, filedBy: user.name }, by: user.name, byId: user.id, at, history: [...((cur as KdnRec | undefined)?.history ?? []), { at, by: user.name, note: `pledge ${year}${signer ? `, signed by ${signer}` : ''}` }] };
+    const rec: KdnRec = {
+      id,
+      kind: 'pledge',
+      companyId,
+      year,
+      d: { signer, filedBy: user.name },
+      by: user.name,
+      byId: user.id,
+      at,
+      history: [
+        ...((cur as KdnRec | undefined)?.history ?? []),
+        { at, by: user.name, note: `pledge ${year}${signer ? `, signed by ${signer}` : ''}` },
+      ],
+    };
     await this.store.transaction(async (tx) => {
       if (cur) await tx.update('kdnRecs', id, patchOf(rec) as never);
       else await tx.insert('kdnRecs', rec as never);
-      await tx.audit({ at, actor: user.name, companyId, action: 'act.antibribery.kdn_pledge', entity: 'kdn_rec', entityId: id, summary: `Ikrar Anti Rasuah ${year} filed for the anti-bribery programme (MACC s.17A).` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId,
+        action: 'act.antibribery.kdn_pledge',
+        entity: 'kdn_rec',
+        entityId: id,
+        summary: `Ikrar Anti Rasuah ${year} filed for the anti-bribery programme (MACC s.17A).`,
+      });
     });
   }
 
@@ -401,9 +503,11 @@ export class KdnRenewalService {
     const no = Number(i.session);
     const ses = this.session(w, no);
     if (!ses) throw new BadRequest('Choose the session.');
-    if (!isDate(i.on) || String(i.on) < ses.from || String(i.on) > ses.to || !this.weekday(String(i.on))) throw new BadRequest(`Tarikh mesti dalam sesi ${no} (${ses.from} hingga ${ses.to}, Isnin-Jumaat).`);
+    if (!isDate(i.on) || String(i.on) < ses.from || String(i.on) > ses.to || !this.weekday(String(i.on)))
+      throw new BadRequest(`Tarikh mesti dalam sesi ${no} (${ses.from} hingga ${ses.to}, Isnin-Jumaat).`);
     if (String(i.on) < this.today()) throw new BadRequest('That session date has passed.');
-    if (w.returnOnlySessions.includes(no) && !k.results.some((x) => x.kind === 'lacking')) throw new BadRequest(`Sesi ${no} hanya untuk syarikat yang dikembalikan kerana dokumen tidak lengkap. Pilih sesi lain.`);
+    if (w.returnOnlySessions.includes(no) && !k.results.some((x) => x.kind === 'lacking'))
+      throw new BadRequest(`Sesi ${no} hanya untuk syarikat yang dikembalikan kerana dokumen tidak lengkap. Pilih sesi lain.`);
     const ref = s(i.ref, 60);
     if (ref.length < 3) throw new BadRequest('Give the eSIMS appointment reference.');
     const attendee = s(i.attendee, 120);
@@ -413,7 +517,16 @@ export class KdnRenewalService {
       if (why.length < 3) throw new BadRequest('Changing the appointment needs a reason.');
       k.appointmentChanges.push({ ...this.mark(user, why), from: `${k.appointment.session} ${k.appointment.on} ${k.appointment.time}` });
     }
-    k.appointment = { session: no, on: String(i.on), time: s(i.time, 10) || '08:00', ref, attendee, by: user.name, byId: user.id, at: this.now() };
+    k.appointment = {
+      session: no,
+      on: String(i.on),
+      time: s(i.time, 10) || '08:00',
+      ref,
+      attendee,
+      by: user.name,
+      byId: user.id,
+      at: this.now(),
+    };
     return this.save(user, l, r, 'appointment', `Janji temu: sesi ${no}, ${i.on} ${k.appointment.time}, ref ${ref}, ${attendee}.`);
   }
   /** W5c: the result of the day: accepted, papers lacking (named papers back to not ready), or counter drop. */
@@ -438,9 +551,12 @@ export class KdnRenewalService {
       k.results.push({ ...this.mark(user, 'tidak disemak hari yang sama, akan lewat'), kind, on, ref: s(i.ref, 80) || null, lacking: [] });
       return this.save(user, l, r, 'counter', `Dihantar di kaunter on ${on}: not checked the same day, the renewal will be late.`);
     }
-    const lacking = (Array.isArray(i.lacking) ? (i.lacking as unknown[]) : []).map((x) => s(x, 10)).filter((x) => k.lines.some((y) => y.item === x));
+    const lacking = (Array.isArray(i.lacking) ? (i.lacking as unknown[]) : [])
+      .map((x) => s(x, 10))
+      .filter((x) => k.lines.some((y) => y.item === x));
     if (!lacking.length) throw new BadRequest('List what KDN asked for (the checklist items).');
-    for (const p of r.papers) if (p.kdn && lacking.includes(p.kdn.item)) (p.done = null), (p.kdn = { ...p.kdn, na: null, docIds: [], docNames: [], facts: {} });
+    for (const p of r.papers)
+      if (p.kdn && lacking.includes(p.kdn.item)) ((p.done = null), (p.kdn = { ...p.kdn, na: null, docIds: [], docNames: [], facts: {} }));
     k.results.push({ ...this.mark(user, s(i.note, 300) || null), kind, on, ref: null, lacking });
     k.appointment = null;
     k.checked = null;
@@ -451,11 +567,15 @@ export class KdnRenewalService {
 
   /** W9: per company, ACTIVE LOCAL guards without CSG / TNG; no record at all = unknown; Nepali guards not counted. */
   async counts(companyId: Id): Promise<KdnCounts> {
-    const [people, creds] = await Promise.all([this.store.list('people', { companyId: [companyId] }), this.store.list('credentials', { companyId: [companyId] })]);
+    const [people, creds] = await Promise.all([
+      this.store.list('people', { companyId: [companyId] }),
+      this.store.list('credentials', { companyId: [companyId] }),
+    ]);
     const guards = people.filter((p) => p.companyId === companyId && p.status === 'active' && p.role !== 'office');
     const local = guards.filter((p) => p.nationality === 'MY');
     const by = new Map<Id, Set<string>>();
-    for (const c of creds) if (c.issuedOn <= '2026-12-31') (by.get(c.personId) ?? by.set(c.personId, new Set()).get(c.personId)!).add(c.type);
+    for (const c of creds)
+      if (c.issuedOn <= '2026-12-31') (by.get(c.personId) ?? by.set(c.personId, new Set()).get(c.personId)!).add(c.type);
     const tally = (type: string) => {
       let notTrained = 0;
       let unknown = 0;
@@ -479,7 +599,13 @@ export class KdnRenewalService {
     if (why.length < 3) throw new BadRequest('Give a reason (for example: checked against the JA records).');
     const c = await this.counts(l.companyId);
     k.counts = { ...c, ...this.mark(user, why) };
-    return this.save(user, l, r, 'counts', `CSG not trained ${c.csg.notTrained} (unknown ${c.csg.unknown}), TNG not trained ${c.tng.notTrained} (unknown ${c.tng.unknown}); ${c.nepali} Nepali guards not counted. ${why}`);
+    return this.save(
+      user,
+      l,
+      r,
+      'counts',
+      `CSG not trained ${c.csg.notTrained} (unknown ${c.csg.unknown}), TNG not trained ${c.tng.notTrained} (unknown ${c.tng.unknown}); ${c.nepali} Nepali guards not counted. ${why}`,
+    );
   }
 
   /** W10: Nepali guards of the company marked entered in eSIMS. */
@@ -487,7 +613,11 @@ export class KdnRenewalService {
     const [people, recs] = await Promise.all([this.store.list('people', { companyId: [companyId] }), this.recs()]);
     const np = people.filter((p) => p.companyId === companyId && p.status === 'active' && p.role !== 'office' && p.nationality === 'NP');
     const marked = new Set(recs.filter((r) => r.kind === 'esims').map((r) => String(r.d.personId)));
-    return { entered: np.filter((p) => marked.has(p.id)).length, total: np.length, missing: np.filter((p) => !marked.has(p.id)).map((p) => p.staffNo) };
+    return {
+      entered: np.filter((p) => marked.has(p.id)).length,
+      total: np.length,
+      missing: np.filter((p) => !marked.has(p.id)).map((p) => p.staffNo),
+    };
   }
   async fwEsims(user: User, i: Record<string, unknown>) {
     if (!this.fwm(user)) throw new AccessDenied('view', '(FWM marks foreign guards entered in eSIMS)');
@@ -499,11 +629,29 @@ export class KdnRenewalService {
     const id = `kdn-esims-${p.id}`;
     const at = this.now();
     const cur = (await this.store.get('kdnRecs', id).catch(() => undefined)) as KdnRec | undefined;
-    const rec: KdnRec = { id, kind: 'esims', companyId: p.companyId, year: RULES.kdnRenewal.value.window.year, d: { personId: p.id, staffNo: p.staffNo, on }, by: user.name, byId: user.id, at, history: [...(cur?.history ?? []), { at, by: user.name, note: `Dimasukkan dalam eSIMS ${on}` }] };
+    const rec: KdnRec = {
+      id,
+      kind: 'esims',
+      companyId: p.companyId,
+      year: RULES.kdnRenewal.value.window.year,
+      d: { personId: p.id, staffNo: p.staffNo, on },
+      by: user.name,
+      byId: user.id,
+      at,
+      history: [...(cur?.history ?? []), { at, by: user.name, note: `Dimasukkan dalam eSIMS ${on}` }],
+    };
     return this.store.transaction(async (tx) => {
       if (cur) await tx.update('kdnRecs', id, patchOf(rec) as never);
       else await tx.insert('kdnRecs', rec as never);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'fwm.esims', entity: 'person', entityId: p.id, summary: `${p.companyId} ${p.staffNo}: entered in eSIMS on ${on}.` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'fwm.esims',
+        entity: 'person',
+        entityId: p.id,
+        summary: `${p.companyId} ${p.staffNo}: entered in eSIMS on ${on}.`,
+      });
       return rec;
     });
   }
@@ -522,11 +670,29 @@ export class KdnRenewalService {
     const id = `kdn-sst-${companyId}-${year}`;
     const at = this.now();
     const cur = (await this.store.get('kdnRecs', id).catch(() => undefined)) as KdnRec | undefined;
-    const rec: KdnRec = { id, kind: 'sst', companyId, year, d: { on, ref }, by: user.name, byId: user.id, at, history: [...(cur?.history ?? []), { at, by: user.name, note: `Tiada tunggakan SST (${ref}, ${on})` }] };
+    const rec: KdnRec = {
+      id,
+      kind: 'sst',
+      companyId,
+      year,
+      d: { on, ref },
+      by: user.name,
+      byId: user.id,
+      at,
+      history: [...(cur?.history ?? []), { at, by: user.name, note: `Tiada tunggakan SST (${ref}, ${on})` }],
+    };
     return this.store.transaction(async (tx) => {
       if (cur) await tx.update('kdnRecs', id, patchOf(rec) as never);
       else await tx.insert('kdnRecs', rec as never);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'finance.sst_clear', entity: 'kdn_rec', entityId: id, summary: `${companyId}: no SST arrears with JKDM, MySST ${ref} on ${on}.` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'finance.sst_clear',
+        entity: 'kdn_rec',
+        entityId: id,
+        summary: `${companyId}: no SST arrears with JKDM, MySST ${ref} on ${on}.`,
+      });
       return rec;
     });
   }
@@ -537,7 +703,8 @@ export class KdnRenewalService {
   /** W7: the company manager checks the papers before the director signs. */
   async check(user: User, i: Record<string, unknown>) {
     const l = await this.licence(i.licenceId);
-    if (!(user.role === 'company_manager' && user.companyIds.includes(l.companyId))) throw new AccessDenied('view', '(the company manager checks the papers)');
+    if (!(user.role === 'company_manager' && user.companyIds.includes(l.companyId)))
+      throw new AccessDenied('view', '(the company manager checks the papers)');
     const r = structuredClone(l.renewal!);
     const k = this.kdn(r);
     const missing = r.papers.filter((p) => !p.done && p.kdn?.item !== '1.1' && p.kdn?.item !== 'Akhir').map((p) => p.kdn?.item);
@@ -571,20 +738,29 @@ export class KdnRenewalService {
     const r = structuredClone(l.renewal!);
     const k = this.kdn(r);
     if (r.signed) throw new BadRequest('Already signed.');
-    if (r.papers.some((p) => p.done?.byId === user.id) || k.checked?.byId === user.id) throw new BadRequest('You prepared or checked these papers, so another director signs.');
+    if (r.papers.some((p) => p.done?.byId === user.id) || k.checked?.byId === user.id)
+      throw new BadRequest('You prepared or checked these papers, so another director signs.');
     const blocks = await this.signBlocks(l);
     if (blocks.length) throw new BadRequest(`Cannot sign yet: ${blocks.join('; ')}.`);
     if (i.declaration !== true) throw new BadRequest('Read and tick the declaration first.');
-    for (const p of r.papers) if (!p.done && (p.kdn?.item === '1.1' || p.kdn?.item === 'Akhir')) p.done = this.mark(user, 'signed by the director');
+    for (const p of r.papers)
+      if (!p.done && (p.kdn?.item === '1.1' || p.kdn?.item === 'Akhir')) p.done = this.mark(user, 'signed by the director');
     r.signed = this.mark(user, `director: ${dir.name}`);
     k.director = dir;
-    return this.save(user, l, r, 'sign', `Signed by a director (${dir.name}, ${dir.position}): checklist, eSIMS confirmation and anti-corruption pledge.`);
+    return this.save(
+      user,
+      l,
+      r,
+      'sign',
+      `Signed by a director (${dir.name}, ${dir.position}): checklist, eSIMS confirmation and anti-corruption pledge.`,
+    );
   }
 
   /** W13: the pendrive pack for ONE company: soft copies renamed by KDN label, the cover list and the hardcopy list. */
   async pack(user: User, i: Record<string, unknown>) {
     const l = await this.licence(i.licenceId);
-    if (!this.companyStaff(user, l.companyId) && !this.central(user)) throw new AccessDenied('view', "(the company's own staff and Central Admin)");
+    if (!this.companyStaff(user, l.companyId) && !this.central(user))
+      throw new AccessDenied('view', "(the company's own staff and Central Admin)");
     const r = l.renewal;
     const k = this.kdn(r);
     const files: { name: string; data: Uint8Array }[] = [];
@@ -592,7 +768,9 @@ export class KdnRenewalService {
     for (const p of r!.papers) {
       const st = p.kdn!;
       const spec = k.lines.find((x) => x.item === st.item)!;
-      lines.push(`[${p.done ? 'x' : ' '}] ${st.item} (label ${st.label}, ${st.form === 'hardcopy' ? 'HARDCOPY' : 'PDF'}) ${spec.name}${st.na ? ` - tidak berkenaan: ${st.na}` : ''}`);
+      lines.push(
+        `[${p.done ? 'x' : ' '}] ${st.item} (label ${st.label}, ${st.form === 'hardcopy' ? 'HARDCOPY' : 'PDF'}) ${spec.name}${st.na ? ` - tidak berkenaan: ${st.na}` : ''}`,
+      );
       if (st.form !== 'softcopy') continue;
       let n = 0;
       for (const id of st.docIds) {
@@ -605,13 +783,24 @@ export class KdnRenewalService {
         files.push({ name, data: fromB64(doc.data.slice(doc.data.indexOf(',') + 1)) });
       }
     }
-    lines.push('', 'Bawa (hardcopy): 1.1 pengesahan eSIMS bertandatangan, 1.4 ikrar anti rasuah, senarai semak bertandatangan, COP SYARIKAT dengan alamat penuh ibu pejabat.');
+    lines.push(
+      '',
+      'Bawa (hardcopy): 1.1 pengesahan eSIMS bertandatangan, 1.4 ikrar anti rasuah, senarai semak bertandatangan, COP SYARIKAT dengan alamat penuh ibu pejabat.',
+    );
     lines.push(`Janji temu: ${k.appointment ? `sesi ${k.appointment.session}, ${k.appointment.on} ${k.appointment.time}` : 'belum'}`);
     lines.push('', KDN_GIFT_LINE.bm);
     files.unshift({ name: '00_Senarai_semak.txt', data: new TextEncoder().encode(lines.join('\r\n')) });
     const zip = zipFiles(files);
     await this.store.transaction(async (tx) => {
-      await tx.audit({ at: this.now(), actor: user.name, companyId: l.companyId, action: 'renewal.kdn.pack', entity: 'licence', entityId: l.id, summary: `KDN pack downloaded (${files.length - 1} file(s)).` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: l.companyId,
+        action: 'renewal.kdn.pack',
+        entity: 'licence',
+        entityId: l.id,
+        summary: `KDN pack downloaded (${files.length - 1} file(s)).`,
+      });
     });
     return { name: `KDN_${k.year}_${l.companyId}.zip`, base64: toB64(zip), files: files.map((f) => f.name) };
   }
@@ -624,7 +813,9 @@ export class KdnRenewalService {
     const stat = (re: RegExp, item: string, label: string) => {
       const reg = (fin?.regular ?? []).find((x) => x.body && re.test(x.body));
       if (!reg) return void (out[item] = [`${label}: tiada rekod bayaran tetap dalam Kewangan`]);
-      out[item] = months.filter((m) => !reg.dues.some((d) => d.period === m && (d.paymentId || d.debited))).map((m) => `${label} ${monthBm(m)} tiada rekod`);
+      out[item] = months
+        .filter((m) => !reg.dues.some((d) => d.period === m && (d.paymentId || d.debited)))
+        .map((m) => `${label} ${monthBm(m)} tiada rekod`);
       if (!out[item].length) out[item] = [`${label}: Jan-Jul 2026 semua direkod`];
     };
     if (fin) {
@@ -634,15 +825,27 @@ export class KdnRenewalService {
       out['3.5'] = [fin.auditedTo ? `Akaun beraudit hingga ${fin.auditedTo.date}` : 'Tiada tarikh akaun beraudit'];
       out['3.7'] = [`${fin.banks.length} akaun bank syarikat dalam Kewangan`];
     }
-    const pols = (await this.store.list('insurancePolicies', { companyId: [l.companyId] }).catch(() => [])).filter((x) => x.companyId === l.companyId && x.status !== 'cancelled');
+    const pols = (await this.store.list('insurancePolicies', { companyId: [l.companyId] }).catch(() => [])).filter(
+      (x) => x.companyId === l.companyId && x.status !== 'cancelled',
+    );
     const latest = (kind: string) => pols.filter((x) => x.kind === kind).sort((a, b) => b.expiresOn.localeCompare(a.expiresOn))[0];
     out['3.6'] = (['PROFESSIONAL_INDEMNITY', 'PUBLIC_LIABILITY', 'GROUP_PERSONAL_ACCIDENT'] as const).map((kind) => {
       const p = latest(kind);
-      const bm = { PROFESSIONAL_INDEMNITY: 'Indemniti Profesional', PUBLIC_LIABILITY: 'Liabiliti Awam', GROUP_PERSONAL_ACCIDENT: 'Kemalangan Diri Berkumpulan' }[kind];
+      const bm = {
+        PROFESSIONAL_INDEMNITY: 'Indemniti Profesional',
+        PUBLIC_LIABILITY: 'Liabiliti Awam',
+        GROUP_PERSONAL_ACCIDENT: 'Kemalangan Diri Berkumpulan',
+      }[kind];
       return p ? `${bm}: tamat ${p.expiresOn}` : `${bm}: tiada`;
     });
-    const vaults = (await this.store.list('vaults', { companyId: [l.companyId] }).catch(() => [])).filter((v) => v.companyId === l.companyId);
-    out['2.1'] = [vaults.length ? `${vaults.length} bilik kebal (lihat Pemegang Lesen A dalam Kawalan Senjata)` : 'Tiada bilik kebal: mungkin tidak berkenaan'];
+    const vaults = (await this.store.list('vaults', { companyId: [l.companyId] }).catch(() => [])).filter(
+      (v) => v.companyId === l.companyId,
+    );
+    out['2.1'] = [
+      vaults.length
+        ? `${vaults.length} bilik kebal (lihat Pemegang Lesen A dalam Kawalan Senjata)`
+        : 'Tiada bilik kebal: mungkin tidak berkenaan',
+    ];
     void user;
     return out;
   }
@@ -677,10 +880,14 @@ export class KdnRenewalService {
     if (user.integration) throw new AccessDenied('view', '(KDN renewal)');
     const group = isGroupLeader(user) || this.central(user) || actsAsCoo(user);
     const act = user.department === 'audit';
-    const companies = (await this.store.list('companies', {})).filter((c) => group || act || this.companyStaff(user, c.id) || this.finance(user) || this.fwm(user));
+    const companies = (await this.store.list('companies', {})).filter(
+      (c) => group || act || this.companyStaff(user, c.id) || this.finance(user) || this.fwm(user),
+    );
     if (!companies.length) throw new AccessDenied('view', '(KDN renewal)');
     const ids = new Set(companies.map((c) => c.id));
-    const licences = (await this.store.list('licences', { companyId: [...ids] })).filter((l) => l.type === 'KDN_LICENCE' && ids.has(l.companyId));
+    const licences = (await this.store.list('licences', { companyId: [...ids] })).filter(
+      (l) => l.type === 'KDN_LICENCE' && ids.has(l.companyId),
+    );
     const w = await this.window();
     const today = this.today();
     const recs = await this.recs();
@@ -716,7 +923,9 @@ export class KdnRenewalService {
         appointment: k?.appointment ?? null,
         results: k?.results ?? [],
         sst: sst ? { on: sst.d.on, ref: sst.d.ref } : null,
-        counts: k?.counts ? { csg: k.counts.csg, tng: k.counts.tng, local: k.counts.local, nepali: k.counts.nepali, by: k.counts.by, at: k.counts.at } : null,
+        counts: k?.counts
+          ? { csg: k.counts.csg, tng: k.counts.tng, local: k.counts.local, nepali: k.counts.nepali, by: k.counts.by, at: k.counts.at }
+          : null,
         liveCounts: own || this.head(user, l.companyId) || user.department === 'hr' ? await this.counts(l.companyId) : null,
         nepali: { entered: np.entered, total: np.total },
         twoB: k?.twoB ?? true,
@@ -729,7 +938,18 @@ export class KdnRenewalService {
         countdown: this.countdown(w, today, returned),
         late,
         hints: own ? await this.hints(user, l) : null,
-        papersDetail: own || this.central(user) ? (r?.papers ?? []).map((p) => ({ item: p.kdn?.item, label: p.kdn?.label, form: p.kdn?.form, name: p.name, done: !!p.done, na: p.kdn?.na ?? null, files: p.kdn?.docNames ?? [] })) : null,
+        papersDetail:
+          own || this.central(user)
+            ? (r?.papers ?? []).map((p) => ({
+                item: p.kdn?.item,
+                label: p.kdn?.label,
+                form: p.kdn?.form,
+                name: p.name,
+                done: !!p.done,
+                na: p.kdn?.na ?? null,
+                files: p.kdn?.docNames ?? [],
+              }))
+            : null,
       });
     }
     rows.sort((a, b) => (a.late ? 0 : 1) - (b.late ? 0 : 1) || a.companyName.localeCompare(b.companyName));
@@ -753,14 +973,38 @@ export class KdnRenewalService {
     const go = { view: 'renewals' as const };
     const mine = b.rows.filter((r) => this.companyStaff(user, r.companyId));
     for (const r of mine) {
-      if (r.stage === 'not_opened' && r.countdown.open) items.push({ tone: 'warn', tag: 'KDN', title: `Buka pembaharuan ${b.window.year}`, detail: `${r.companyName}: ${r.countdown.daysToClose} hari ke 31 Dis; sesi seterusnya ${r.countdown.nextSession?.from ?? '-'}`, go });
-      else if (r.counter) items.push({ tone: 'warn', tag: 'KDN', title: 'Dihantar di kaunter: tidak disemak hari yang sama', detail: `${r.companyName}: akan lewat`, go });
+      if (r.stage === 'not_opened' && r.countdown.open)
+        items.push({
+          tone: 'warn',
+          tag: 'KDN',
+          title: `Buka pembaharuan ${b.window.year}`,
+          detail: `${r.companyName}: ${r.countdown.daysToClose} hari ke 31 Dis; sesi seterusnya ${r.countdown.nextSession?.from ?? '-'}`,
+          go,
+        });
+      else if (r.counter)
+        items.push({
+          tone: 'warn',
+          tag: 'KDN',
+          title: 'Dihantar di kaunter: tidak disemak hari yang sama',
+          detail: `${r.companyName}: akan lewat`,
+          go,
+        });
     }
     const tier = user.opsTier === 'ceo' ? 'CEO' : user.leadership === 'cos' ? 'CoS' : this.central(user) ? 'DCoS' : null;
     const order = ['DCoS', 'CoS', 'CEO'];
     if (tier) {
       const late = b.rows.filter((r) => r.late && order.indexOf(r.late) >= order.indexOf(tier) && (tier !== 'CEO' || r.late === 'CEO'));
-      if (late.length) items.push({ tone: 'crit', tag: 'KDN', title: `${late.length} ${late.length === 1 ? 'company' : 'companies'} not yet accepted by KDN`, detail: late.slice(0, 4).map((r) => r.companyName).join(', '), go });
+      if (late.length)
+        items.push({
+          tone: 'crit',
+          tag: 'KDN',
+          title: `${late.length} ${late.length === 1 ? 'company' : 'companies'} not yet accepted by KDN`,
+          detail: late
+            .slice(0, 4)
+            .map((r) => r.companyName)
+            .join(', '),
+          go,
+        });
     }
     return items;
   }
@@ -778,19 +1022,44 @@ export class KdnRenewalService {
     const d = (i.value ?? {}) as Record<string, unknown>;
     if (kind === 'template') {
       const lines = Array.isArray(d.lines) ? (d.lines as KdnPaperSpec[]) : [];
-      if (!lines.length || lines.some((x) => !s(x.item, 10) || !s(x.name, 200) || !['hardcopy', 'softcopy'].includes(x.form))) throw new BadRequest('Each line needs the KDN item number, the paper and hardcopy or soft copy.');
+      if (!lines.length || lines.some((x) => !s(x.item, 10) || !s(x.name, 200) || !['hardcopy', 'softcopy'].includes(x.form)))
+        throw new BadRequest('Each line needs the KDN item number, the paper and hardcopy or soft copy.');
     } else {
       const w = d as unknown as KdnWindow;
-      if (!isDate(w.opens) || !isDate(w.closes) || !Array.isArray(w.sessions) || w.sessions.some((x) => !isDate(x.from) || !isDate(x.to) || x.to < x.from)) throw new BadRequest('Give the window and each session with its dates.');
+      if (
+        !isDate(w.opens) ||
+        !isDate(w.closes) ||
+        !Array.isArray(w.sessions) ||
+        w.sessions.some((x) => !isDate(x.from) || !isDate(x.to) || x.to < x.from)
+      )
+        throw new BadRequest('Give the window and each session with its dates.');
     }
     const id = `kdn-${kind}-${year}`;
     const at = this.now();
     const cur = (await this.store.get('kdnRecs', id).catch(() => undefined)) as KdnRec | undefined;
-    const rec: KdnRec = { id, kind, companyId: null, year, d: { ...d, year }, by: user.name, byId: user.id, at, history: [...(cur?.history ?? []), { at, by: user.name, note: why }] };
+    const rec: KdnRec = {
+      id,
+      kind,
+      companyId: null,
+      year,
+      d: { ...d, year },
+      by: user.name,
+      byId: user.id,
+      at,
+      history: [...(cur?.history ?? []), { at, by: user.name, note: why }],
+    };
     return this.store.transaction(async (tx) => {
       if (cur) await tx.update('kdnRecs', id, patchOf(rec) as never);
       else await tx.insert('kdnRecs', rec as never);
-      await tx.audit({ at, actor: user.name, companyId: null, action: `renewal.kdn.${kind}`, entity: 'kdn_rec', entityId: id, summary: `KDN ${kind} ${year} saved: ${why}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: `renewal.kdn.${kind}`,
+        entity: 'kdn_rec',
+        entityId: id,
+        summary: `KDN ${kind} ${year} saved: ${why}`,
+      });
       return rec;
     });
   }
@@ -831,4 +1100,3 @@ export class KdnRenewalService {
     }
   }
 }
-

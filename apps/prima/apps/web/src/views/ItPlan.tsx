@@ -49,8 +49,9 @@ export function ItPlanView({ board }: { board: ItBoard }) {
         title={data.title}
         sub={
           <>
-            The regular work comes from the registers: servicing every 6 months, yearly asset checks, domain and certificate renewals, access reviews every 90 days and
-            tender closing dates. {data.canPlan ? 'Give each piece to someone as a job with a due date.' : 'The IT Manager gives each piece to someone as a job.'}
+            The regular work comes from the registers: servicing every 6 months, yearly asset checks, domain and certificate renewals,
+            access reviews every 90 days and tender closing dates.{' '}
+            {data.canPlan ? 'Give each piece to someone as a job with a due date.' : 'The IT Manager gives each piece to someone as a job.'}
           </>
         }
         actions={
@@ -149,7 +150,13 @@ export function ItPlanView({ board }: { board: ItBoard }) {
           rows={inPeriod}
           rowKey={(d) => d.key}
           columns={[
-            { id: 'title', label: 'Work', value: (d) => d.title, render: (d) => <span className="it-row-title">{d.title}</span>, phone: 'title' },
+            {
+              id: 'title',
+              label: 'Work',
+              value: (d) => d.title,
+              render: (d) => <span className="it-row-title">{d.title}</span>,
+              phone: 'title',
+            },
             { id: 'what', label: 'Kind', value: (d) => WHAT[d.what], translate: true, phone: 'sub' },
             { id: 'period', label: 'Period', value: (d) => data.buckets[bucketOf(d.dueOn)]?.label ?? '', sort: false, hideBelow: 1200 },
             { id: 'due', label: 'Due', value: (d) => d.dueOn, sort: 'date' },
@@ -161,7 +168,15 @@ export function ItPlanView({ board }: { board: ItBoard }) {
               render: (d) => (
                 <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                   {d.overdue && <Chip tone="crit">Overdue</Chip>}
-                  {d.jobId ? <Chip tone="ok">{d.assignee}</Chip> : d.what === 'tender' ? <Chip tone="warn">No owner</Chip> : !data.canPlan ? <Chip tone="warn">Not given</Chip> : '–'}
+                  {d.jobId ? (
+                    <Chip tone="ok">{d.assignee}</Chip>
+                  ) : d.what === 'tender' ? (
+                    <Chip tone="warn">No owner</Chip>
+                  ) : !data.canPlan ? (
+                    <Chip tone="warn">Not given</Chip>
+                  ) : (
+                    '–'
+                  )}
                 </span>
               ),
             },
@@ -177,14 +192,30 @@ export function ItPlanView({ board }: { board: ItBoard }) {
               ],
             },
             { id: 'what', label: 'Kind', value: (d) => d.what, optionLabel: (w) => WHAT[w as Due['what']] ?? w },
-            { id: 'period', label: 'Period', value: (d) => String(bucketOf(d.dueOn)), options: data.buckets.map((b, i) => ({ value: String(i), label: b.label })) },
-            { id: 'overdue', label: 'Overdue', value: (d) => (d.overdue ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Overdue' }, { value: 'no', label: 'Not overdue' }] },
+            {
+              id: 'period',
+              label: 'Period',
+              value: (d) => String(bucketOf(d.dueOn)),
+              options: data.buckets.map((b, i) => ({ value: String(i), label: b.label })),
+            },
+            {
+              id: 'overdue',
+              label: 'Overdue',
+              value: (d) => (d.overdue ? 'yes' : 'no'),
+              options: [
+                { value: 'yes', label: 'Overdue' },
+                { value: 'no', label: 'Not overdue' },
+              ],
+            },
           ]}
           searchPlaceholder="Work, kind or detail"
           rowTone={(d) => (d.overdue && !d.jobId ? 'crit' : undefined)}
           rowEnd={(d) =>
             !d.jobId && d.what !== 'tender' && data.canPlan ? (
-              <button className={giving?.key === d.key ? 'btn btn-sm' : 'btn btn-sm btn-primary'} onClick={() => setGiving(giving?.key === d.key ? null : d)}>
+              <button
+                className={giving?.key === d.key ? 'btn btn-sm' : 'btn btn-sm btn-primary'}
+                onClick={() => setGiving(giving?.key === d.key ? null : d)}
+              >
                 {giving?.key === d.key ? 'Cancel' : 'Plan it'}
               </button>
             ) : null
@@ -192,11 +223,24 @@ export function ItPlanView({ board }: { board: ItBoard }) {
           empty={<Empty title="Everything in this period is given to someone." />}
         />
         {giving && (
-          <Drawer title={`Plan it: ${giving.title}`} sub={`${WHAT[giving.what]} · due ${dateLabel(giving.dueOn)}`} onClose={() => setGiving(null)}>
+          <Drawer
+            title={`Plan it: ${giving.title}`}
+            sub={`${WHAT[giving.what]} · due ${dateLabel(giving.dueOn)}`}
+            onClose={() => setGiving(null)}
+          >
             <div className="it-plan-give">
               <GiveJob
                 data={board}
-                preset={{ kind: giving.jobKind, title: giving.title, detail: giving.detail, dueOn: giving.dueOn, technical: giving.technical, planKey: giving.key } as JobPreset}
+                preset={
+                  {
+                    kind: giving.jobKind,
+                    title: giving.title,
+                    detail: giving.detail,
+                    dueOn: giving.dueOn,
+                    technical: giving.technical,
+                    planKey: giving.key,
+                  } as JobPreset
+                }
                 onDone={() => setGiving(null)}
               />
             </div>
@@ -234,7 +278,9 @@ function PlanHelper({ data }: { data: ItPlan }) {
     abort.current = ctrl;
     const open = data.dues.filter((d) => !d.jobId && d.what !== 'tender').slice(0, 60);
     const people = data.team.filter((p) => p.itRole !== 'manager');
-    const load = data.load.map((p) => `${p.name} (${p.itRole}): ${p.cells.map((c, i) => `${data.buckets[i].label}=${c.jobs}`).join(', ')}`).join('\n');
+    const load = data.load
+      .map((p) => `${p.name} (${p.itRole}): ${p.cells.map((c, i) => `${data.buckets[i].label}=${c.jobs}`).join(', ')}`)
+      .join('\n');
     const prompt = `You are Arisha, the AI assistant inside Prima Secure. You help the IT Manager plan the IT team's work for ${data.title}. You only suggest: the IT Manager decides and gives each job with the "Plan it" button. Never say a job is given.
 Rules: the IT Manager is a supervisor and gets no technical jobs; technical work (servicing, checks, renewals) suits the IT Lead and the IT Executives; the IT Lead also checks technical jobs, so give the IT Lead less; spread the work evenly, with no fixed limit per person, as the work needs; overdue work first; renewals well before the expiry date; keep the same company's work with the same person where it makes sense; leave room for help requests that come in every day.
 ${LANG_RULE[lang]}
@@ -278,8 +324,14 @@ ${open.map((d, i) => `${i + 1}. ${d.title} | due ${d.dueOn}${d.overdue ? ' OVERD
           {text ? <Rich text={text} /> : <span className="muted">Thinking…</span>}
         </div>
       )}
-      {text === null && sample && <p className="it-none">Suggests who could take each piece of regular work that is not given yet, and when.</p>}
-      {problem && <p className="notice" data-tone="warn">{problem}</p>}
+      {text === null && sample && (
+        <p className="it-none">Suggests who could take each piece of regular work that is not given yet, and when.</p>
+      )}
+      {problem && (
+        <p className="notice" data-tone="warn">
+          {problem}
+        </p>
+      )}
     </Card>
   );
 }

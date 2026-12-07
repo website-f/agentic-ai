@@ -1,6 +1,18 @@
 // WhatsApp rent reminders (Fauzan, 2 Nov 2026). Mock data only: the tenant, unit and number are made up.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, BadRequest, MemoryStore, PrimaService, generateDataset, isStopReply, myt, rentReminderFor, waNumber, type AmTenancy, type AmUnit } from '../src';
+import {
+  AccessDenied,
+  BadRequest,
+  MemoryStore,
+  PrimaService,
+  generateDataset,
+  isStopReply,
+  myt,
+  rentReminderFor,
+  waNumber,
+  type AmTenancy,
+  type AmUnit,
+} from '../src';
 
 function fresh(day: string, time = '10:30') {
   const ds = generateDataset({ today: '2026-10-26', now: myt('2026-10-26', '10:30') });
@@ -8,15 +20,38 @@ function fresh(day: string, time = '10:30') {
   const svc = new PrimaService(new MemoryStore(ds), () => now);
   const unit = ds.amUnits.find((u) => u.tenancy && !u.tenancy.internal)!;
   // One tenant owing November only, with a mobile number on file.
-  unit.tenancy = { ...unit.tenancy!, tenant: 'Test Tenant Sdn Bhd', tenantPhone: '012-345 6789', invoices: [{ period: '2026-11', amount: 1500, paid: 0, paidOn: null }], payments: [], followUps: [], whatsapp: null };
+  unit.tenancy = {
+    ...unit.tenancy!,
+    tenant: 'Test Tenant Sdn Bhd',
+    tenantPhone: '012-345 6789',
+    invoices: [{ period: '2026-11', amount: 1500, paid: 0, paidOn: null }],
+    payments: [],
+    followUps: [],
+    whatsapp: null,
+  };
   // Every other tenant is paid up, so only this unit is in play.
-  for (const u of ds.amUnits) if (u !== unit && u.tenancy) u.tenancy = { ...u.tenancy, invoices: u.tenancy.invoices.map((i) => ({ ...i, paid: i.amount })) };
+  for (const u of ds.amUnits)
+    if (u !== unit && u.tenancy) u.tenancy = { ...u.tenancy, invoices: u.tenancy.invoices.map((i) => ({ ...i, paid: i.amount })) };
   return { ds, svc, unitId: unit.id, setNow: (d: string, t = '10:30') => (now = myt(d, t)) };
 }
 
 const tenancy = (over: Partial<AmTenancy>): Pick<AmUnit, 'id' | 'tenancy'> => ({
   id: 'u1',
-  tenancy: { tenant: 'T', internal: false, startOn: '2026-01-01', endOn: '2027-12-31', rent: 1000, deposit: 0, utilityDeposit: 0, stamped: true, tenantPhone: '0123456789', lastContactOn: null, invoices: [{ period: '2026-11', amount: 1000, paid: 0, paidOn: null }], whatsapp: { consent: { on: true, by: 'x', at: 'x', how: 'form' }, reminders: [] }, ...over },
+  tenancy: {
+    tenant: 'T',
+    internal: false,
+    startOn: '2026-01-01',
+    endOn: '2027-12-31',
+    rent: 1000,
+    deposit: 0,
+    utilityDeposit: 0,
+    stamped: true,
+    tenantPhone: '0123456789',
+    lastContactOn: null,
+    invoices: [{ period: '2026-11', amount: 1000, paid: 0, paidOn: null }],
+    whatsapp: { consent: { on: true, by: 'x', at: 'x', how: 'form' }, reminders: [] },
+    ...over,
+  },
 });
 
 describe('rent reminder plan', () => {
@@ -36,9 +71,15 @@ describe('rent reminder plan', () => {
     expect(rentReminderFor(tenancy({ whatsapp: null }), '2026-11-01').skip).toBe('no_consent');
     expect(rentReminderFor(tenancy({ tenantPhone: '03-1234 5678' }), '2026-11-01').skip).toBe('no_phone');
     expect(rentReminderFor(tenancy({ internal: true }), '2026-11-01').skip).toBe('internal');
-    const promised = tenancy({ followUps: [{ id: 'f', on: '2026-11-05', action: 'PROMISE', note: 'pay Friday', promiseOn: '2026-11-20', by: 'x', at: 'x', approval: null }] });
+    const promised = tenancy({
+      followUps: [
+        { id: 'f', on: '2026-11-05', action: 'PROMISE', note: 'pay Friday', promiseOn: '2026-11-20', by: 'x', at: 'x', approval: null },
+      ],
+    });
     expect(rentReminderFor(promised, '2026-11-08').skip).toBe('promise');
-    expect(rentReminderFor(tenancy({ invoices: [{ period: '2026-11', amount: 1000, paid: 1000, paidOn: '2026-11-01' }] }), '2026-11-01').plan).toBeNull();
+    expect(
+      rentReminderFor(tenancy({ invoices: [{ period: '2026-11', amount: 1000, paid: 1000, paidOn: '2026-11-01' }] }), '2026-11-01').plan,
+    ).toBeNull();
   });
 
   it('reads Malaysian mobiles and STOP replies', () => {
@@ -68,7 +109,11 @@ describe('WhatsApp reminders through the service', () => {
     await expect(svc.amWhatsAppOutbox(team)).rejects.toBeInstanceOf(AccessDenied);
     const out = await svc.amWhatsAppOutbox(wa);
     expect(out).toHaveLength(1);
-    expect(out[0]).toMatchObject({ to: '60123456789', stage: 'due', params: { amount: 'RM1,500.00', period: '2026-11', dueOn: '2026-11-01' } });
+    expect(out[0]).toMatchObject({
+      to: '60123456789',
+      stage: 'due',
+      params: { amount: 'RM1,500.00', period: '2026-11', dueOn: '2026-11-01' },
+    });
     // Claimed: a second sender at the same moment gets nothing.
     expect(await svc.amWhatsAppOutbox(wa)).toEqual([]);
     // A failed try goes back to the queue and is claimed again; a success is logged but is not the team's own update.
@@ -81,11 +126,23 @@ describe('WhatsApp reminders through the service', () => {
     expect(await svc.amWhatsAppOutbox(wa)).toEqual([]);
     let u = (await svc.amBoard(team)).units.find((x) => x.id === unitId)!;
     expect(u.followUps.filter((f) => /Automatic WhatsApp reminder/.test(f.note))).toHaveLength(1);
-    await svc.amWhatsAppEvents(wa, { statuses: [{ providerId: 'wamid.TEST1', status: 'read' }, { providerId: 'wamid.TEST1', status: 'delivered' }], replies: [] });
+    await svc.amWhatsAppEvents(wa, {
+      statuses: [
+        { providerId: 'wamid.TEST1', status: 'read' },
+        { providerId: 'wamid.TEST1', status: 'delivered' },
+      ],
+      replies: [],
+    });
     let board = await svc.amWhatsAppBoard(team);
     expect(board.recent[0]).toMatchObject({ status: 'read', attempts: 2 });
     // A reply is noted for the team; an unknown number is only counted; STOP ends reminders.
-    const r1 = await svc.amWhatsAppEvents(wa, { statuses: [], replies: [{ from: '60123456789', text: 'Will pay on Friday' }, { from: '60199999999', text: 'hello' }] });
+    const r1 = await svc.amWhatsAppEvents(wa, {
+      statuses: [],
+      replies: [
+        { from: '60123456789', text: 'Will pay on Friday' },
+        { from: '60199999999', text: 'hello' },
+      ],
+    });
     expect(r1).toMatchObject({ replies: 1, unknown: 1 });
     u = (await svc.amBoard(team)).units.find((x) => x.id === unitId)!;
     expect(u.followUps.at(-1)!.note).toBe('Tenant replied on WhatsApp: Will pay on Friday');
@@ -114,7 +171,15 @@ describe('WhatsApp reminders through the service', () => {
     const wa = await svc.user('u-whatsapp-link');
     // A second unit for the same tenant and number, owing too; a third tenant elsewhere is untouched.
     const second = ds.amUnits.find((u) => u.tenancy && !u.tenancy.internal && u.id !== unitId)!;
-    second.tenancy = { ...second.tenancy!, tenant: 'Test Tenant Sdn Bhd', tenantPhone: '+60 12-345 6789', invoices: [{ period: '2026-11', amount: 800, paid: 0, paidOn: null }], payments: [], followUps: [], whatsapp: null };
+    second.tenancy = {
+      ...second.tenancy!,
+      tenant: 'Test Tenant Sdn Bhd',
+      tenantPhone: '+60 12-345 6789',
+      invoices: [{ period: '2026-11', amount: 800, paid: 0, paidOn: null }],
+      payments: [],
+      followUps: [],
+      whatsapp: null,
+    };
     await svc.amWhatsAppConsent(team, unitId, true, 'Signed the reminder consent form');
     await svc.amWhatsAppConsent(team, second.id, true, 'Signed the reminder consent form');
     expect((await svc.amQueueRentReminders(wa)).queued).toBe(2);
@@ -128,7 +193,10 @@ describe('WhatsApp reminders through the service', () => {
     await svc.amWhatsAppResult(wa, [{ claimId: out[0].claimId, ok: true, providerId: 'wamid.MULTI' }]);
     // A receipt for the one message updates both units.
     await svc.amWhatsAppEvents(wa, { statuses: [{ providerId: 'wamid.MULTI', status: 'delivered' }], replies: [] });
-    expect((await svc.amWhatsAppBoard(team)).recent.filter((r) => r.providerId === 'wamid.MULTI').map((r) => r.status)).toEqual(['delivered', 'delivered']);
+    expect((await svc.amWhatsAppBoard(team)).recent.filter((r) => r.providerId === 'wamid.MULTI').map((r) => r.status)).toEqual([
+      'delivered',
+      'delivered',
+    ]);
     // Next late reminder for both is queued; STOP before it goes cancels both and withdraws consent on both units.
     setNow('2026-11-08', '08:00');
     expect((await svc.amQueueRentReminders(wa)).queued).toBe(2);
@@ -211,7 +279,15 @@ describe('WhatsApp reminders through the service', () => {
     // In the afternoon a second unit on the same number is added and agrees; its due-day reminder is queued.
     setNow('2026-11-01', '15:00');
     const second = ds.amUnits.find((u) => u.tenancy && !u.tenancy.internal && u.id !== unitId)!;
-    second.tenancy = { ...second.tenancy!, tenant: 'Test Tenant Sdn Bhd', tenantPhone: '012 345 6789', invoices: [{ period: '2026-11', amount: 800, paid: 0, paidOn: null }], payments: [], followUps: [], whatsapp: null };
+    second.tenancy = {
+      ...second.tenancy!,
+      tenant: 'Test Tenant Sdn Bhd',
+      tenantPhone: '012 345 6789',
+      invoices: [{ period: '2026-11', amount: 800, paid: 0, paidOn: null }],
+      payments: [],
+      followUps: [],
+      whatsapp: null,
+    };
     await svc.amWhatsAppConsent(team, second.id, true, 'Signed the reminder consent form');
     expect((await svc.amQueueRentReminders(wa)).queued).toBe(1);
     expect(await svc.amWhatsAppOutbox(wa)).toEqual([]);
@@ -222,7 +298,19 @@ describe('WhatsApp reminders through the service', () => {
     expect(next[0].reminderIds).toEqual([expect.stringContaining(second.id)]);
     // Unit A gets a reminder waiting while unit B's message is still being sent.
     const unitA = ds.amUnits.find((u) => u.id === unitId)!;
-    unitA.tenancy!.whatsapp!.reminders.push({ id: `${unitId}:2026-11:extra`, stage: 'late', period: '2026-11', amount: 1500, dueOn: '2026-11-01', queuedAt: myt('2026-11-02', '10:01'), status: 'queued', attempts: 0, providerId: null, lastError: null, updatedAt: myt('2026-11-02', '10:01') });
+    unitA.tenancy!.whatsapp!.reminders.push({
+      id: `${unitId}:2026-11:extra`,
+      stage: 'late',
+      period: '2026-11',
+      amount: 1500,
+      dueOn: '2026-11-01',
+      queuedAt: myt('2026-11-02', '10:01'),
+      status: 'queued',
+      attempts: 0,
+      providerId: null,
+      lastError: null,
+      updatedAt: myt('2026-11-02', '10:01'),
+    });
     expect(await svc.amWhatsAppOutbox(wa)).toEqual([]);
   });
 });

@@ -12,7 +12,8 @@ import { verifyReleaseArtifact } from './release-artifact.mjs';
 const helper = fileURLToPath(new URL('./staging-schema-gate.mjs', import.meta.url));
 const temporary = mkdtempSync(join(tmpdir(), 'prima-release-contract-'));
 after(() => rmSync(temporary, { recursive: true, force: true }));
-const oldHash = 'a'.repeat(64), newHash = 'b'.repeat(64);
+const oldHash = 'a'.repeat(64),
+  newHash = 'b'.repeat(64);
 const workflow = readFileSync(new URL('../.github/workflows/deploy-staging.yml', import.meta.url), 'utf8');
 function job(name) {
   const start = workflow.indexOf(`\n  ${name}:\n`, workflow.indexOf('\njobs:'));
@@ -28,7 +29,11 @@ function step(block, name) {
   const next = tail.indexOf('\n      - ', 1);
   return next < 0 ? tail : tail.slice(0, next);
 }
-const commands = (text) => text.split('\n').filter(line => !line.trimStart().startsWith('#')).join('\n');
+const commands = (text) =>
+  text
+    .split('\n')
+    .filter((line) => !line.trimStart().startsWith('#'))
+    .join('\n');
 
 describe('manual staging workflow safety wiring (static, no cloud execution)', () => {
   it('defaults to build-only and requires explicit, mode-specific confirmations from main and both CEO actors', () => {
@@ -39,7 +44,8 @@ describe('manual staging workflow safety wiring (static, no cloud execution)', (
     for (const name of ['test', 'build_image', 'deploy']) {
       const condition = job(name).match(/    if: >-\n((?:      .*\n)+)/)?.[1];
       assert.ok(condition, `${name} must have an explicit job gate`);
-      for (const clause of ["github.ref == 'refs/heads/main'", "github.actor == 'fauzan4377'", "github.triggering_actor == 'fauzan4377'"]) assert.ok(condition.includes(clause));
+      for (const clause of ["github.ref == 'refs/heads/main'", "github.actor == 'fauzan4377'", "github.triggering_actor == 'fauzan4377'"])
+        assert.ok(condition.includes(clause));
       assert.ok(condition.includes("inputs.mode == 'deploy' && inputs.confirm == 'DEPLOY STAGING'"));
       if (name === 'deploy') assert.doesNotMatch(condition, /build-only|BUILD STAGING IMAGE/);
       else assert.ok(condition.includes("inputs.mode == 'build-only' && inputs.confirm == 'BUILD STAGING IMAGE'"));
@@ -51,7 +57,10 @@ describe('manual staging workflow safety wiring (static, no cloud execution)', (
     assert.match(build, /needs: test/);
     assert.match(build, /docker build /);
     assert.match(build, /docker push "\$TAG"/);
-    assert.doesNotMatch(build, /infra\/(?:set-api-image|run-db-migration|check-staging)\.sh|az\s+(?:containerapp|staticwebapp)\b|static-web-apps-deploy|SWA_TOKEN|\/api\/health\/schema/);
+    assert.doesNotMatch(
+      build,
+      /infra\/(?:set-api-image|run-db-migration|check-staging)\.sh|az\s+(?:containerapp|staticwebapp)\b|static-web-apps-deploy|SWA_TOKEN|\/api\/health\/schema/,
+    );
     assert.doesNotMatch(commands(workflow), /^\s*(?:run:\s*)?infra\/run-db-migration\.sh\b/m);
     const header = workflow.slice(0, workflow.indexOf('\njobs:'));
     assert.match(header, /permissions:\n  contents: read/);
@@ -60,7 +69,8 @@ describe('manual staging workflow safety wiring (static, no cloud execution)', (
   });
 
   it('binds deploy to the built immutable digest and the actual source SQL hash', () => {
-    const build = job('build_image'), deploy = job('deploy');
+    const build = job('build_image'),
+      deploy = job('deploy');
     assert.match(build, /WANT=\$\(sha256sum db\/migrations\/001_init\.sql/);
     assert.match(build, /docker pull "\$TAG"/);
     assert.match(build, /DIGEST=\$\(docker image inspect "\$TAG"[\s\S]*\.RepoDigests/);
@@ -102,16 +112,26 @@ describe('manual staging workflow safety wiring (static, no cloud execution)', (
     assert.match(forward, /set -euo pipefail/);
     assert.match(forward, /\[ "\$TARGET_SCHEMA" = "\$LOCAL_SCHEMA" \]/);
     assert.match(forward, /if ! curl -fsS --max-time 10 "\$API_URL\/api\/health\/schema"[^\n]*; then[\s\S]*exit 1\n\s+fi/);
-    assert.match(forward, /node scripts\/staging-schema-gate\.mjs deploy "\$TARGET_SCHEMA" "\$RUNNER_TEMP\/preflight-schema\.json"[\s\S]*node scripts\/staging-release-gate\.mjs deploy "\$TARGET_RELEASE" "\$RUNNER_TEMP\/preflight-release\.json"\n\s+infra\/set-api-image\.sh "\$IMAGE"/);
+    assert.match(
+      forward,
+      /node scripts\/staging-schema-gate\.mjs deploy "\$TARGET_SCHEMA" "\$RUNNER_TEMP\/preflight-schema\.json"[\s\S]*node scripts\/staging-release-gate\.mjs deploy "\$TARGET_RELEASE" "\$RUNNER_TEMP\/preflight-release\.json"\n\s+infra\/set-api-image\.sh "\$IMAGE"/,
+    );
     assert.doesNotMatch(forward, /\|\| true|not reported|\.applied \/\/ empty/);
-    assert.equal(commands(workflow).match(/infra\/set-api-image\.sh/g)?.length, 2, 'Only guarded forward and rollback patch sites may exist');
+    assert.equal(
+      commands(workflow).match(/infra\/set-api-image\.sh/g)?.length,
+      2,
+      'Only guarded forward and rollback patch sites may exist',
+    );
   });
 
   it('rechecks schema inside every rollback attempt and stops rather than using an unproved fallback', () => {
     const verify = step(job('deploy'), 'Verify the NEW revision, and safely roll back if it fails');
     assert.match(verify, /if \[ -z "\$\{PREVIOUS_IMAGE:-\}" \] \|\| \[ -z "\$\{PREVIOUS_SCHEMA:-\}" \]; then[\s\S]*?exit 1\n\s+fi/);
     const attempt = verify.slice(verify.indexOf('for i in $(seq 1 30); do'), verify.indexOf('restored=false'));
-    assert.match(attempt, /if ! curl -fsS --max-time 10 "\$API_URL\/api\/health\/schema"[\s\S]*! node scripts\/staging-schema-gate\.mjs rollback "\$PREVIOUS_SCHEMA" "\$RUNNER_TEMP\/rollback-schema\.json"[\s\S]*! node scripts\/staging-release-gate\.mjs rollback "\$PREVIOUS_RELEASE" "\$RUNNER_TEMP\/rollback-release\.json"; then[\s\S]*exit 1\n\s+fi\n\s+if infra\/set-api-image\.sh "\$PREVIOUS_IMAGE"; then/);
+    assert.match(
+      attempt,
+      /if ! curl -fsS --max-time 10 "\$API_URL\/api\/health\/schema"[\s\S]*! node scripts\/staging-schema-gate\.mjs rollback "\$PREVIOUS_SCHEMA" "\$RUNNER_TEMP\/rollback-schema\.json"[\s\S]*! node scripts\/staging-release-gate\.mjs rollback "\$PREVIOUS_RELEASE" "\$RUNNER_TEMP\/rollback-release\.json"; then[\s\S]*exit 1\n\s+fi\n\s+if infra\/set-api-image\.sh "\$PREVIOUS_IMAGE"; then/,
+    );
     assert.doesNotMatch(attempt, /\|\| true|set-api-image\.sh "\$PREVIOUS"/);
     assert.match(verify, /node scripts\/staging-schema-gate\.mjs rollback "\$PREVIOUS_SCHEMA" "\$RUNNER_TEMP\/restored-schema\.json"/);
     assert.match(verify, /\.current == true and \.expected == \$want/);
@@ -144,7 +164,12 @@ describe('manual staging workflow safety wiring (static, no cloud execution)', (
   });
 
   it('has syntactically valid inline shell without executing any release command', () => {
-    const scripts = [...workflow.matchAll(/^        run: \|\n((?:          .*\n|\n)+)/gm)].map(m => m[1].split('\n').map(line => line.slice(10)).join('\n'));
+    const scripts = [...workflow.matchAll(/^        run: \|\n((?:          .*\n|\n)+)/gm)].map((m) =>
+      m[1]
+        .split('\n')
+        .map((line) => line.slice(10))
+        .join('\n'),
+    );
     assert.ok(scripts.length >= 5);
     for (const script of scripts) {
       const checked = spawnSync('bash', ['-n'], { input: script, encoding: 'utf8', env: {}, timeout: 5000 });
@@ -158,31 +183,73 @@ describe('extracted forward guard behavior with inert command fixtures', () => {
   const expected = createHash('sha256').update(sql).digest('hex');
   const releaseRoot = fileURLToPath(new URL('../', import.meta.url));
   const release = verifyReleaseArtifact(releaseRoot).sha256;
-  const report = JSON.stringify({version:1,expected:release,ready:true,catalog:{ready:true,baseReady:true,codes:[],modules:Object.fromEntries(JSON.parse(readFileSync(new URL('../db/release-manifest.json', import.meta.url),'utf8')).modules.map(m=>m.id).map(id=>[id,{ready:true,codes:[]}]))}});
+  const report = JSON.stringify({
+    version: 1,
+    expected: release,
+    ready: true,
+    catalog: {
+      ready: true,
+      baseReady: true,
+      codes: [],
+      modules: Object.fromEntries(
+        JSON.parse(readFileSync(new URL('../db/release-manifest.json', import.meta.url), 'utf8'))
+          .modules.map((m) => m.id)
+          .map((id) => [id, { ready: true, codes: [] }]),
+      ),
+    },
+  });
   const image = `testregistry.azurecr.io/prima-api@sha256:${'c'.repeat(64)}`;
   const forward = step(job('deploy'), 'Require matching applied schema immediately before changing the API image');
-  const script = forward.split('        run: |\n')[1].split('\n').map(line => line.slice(10)).join('\n');
+  const script = forward
+    .split('        run: |\n')[1]
+    .split('\n')
+    .map((line) => line.slice(10))
+    .join('\n');
   let fixtureNumber = 0;
   function simulate({ body, curlStatus = 0, revisionMode = 'Single', target = expected, releaseBody = report }) {
     const cwd = join(temporary, `forward-${++fixtureNumber}`);
     for (const path of ['bin', 'infra', 'scripts', 'db/migrations', 'runner']) mkdirSync(join(cwd, path), { recursive: true });
     writeFileSync(join(cwd, 'db/migrations/001_init.sql'), sql);
     writeFileSync(join(cwd, 'scripts/staging-schema-gate.mjs'), readFileSync(helper));
-    for(const name of ['staging-release-gate.mjs','release-artifact.mjs'])writeFileSync(join(cwd,'scripts',name),readFileSync(new URL('./'+name,import.meta.url)));
+    for (const name of ['staging-release-gate.mjs', 'release-artifact.mjs'])
+      writeFileSync(join(cwd, 'scripts', name), readFileSync(new URL('./' + name, import.meta.url)));
     // No real cloud/network programs are invoked: every external release command
     // in this extracted block is replaced by an inert, local fixture.
-    writeFileSync(join(cwd, 'bin/curl'), '#!/bin/sh\ncase "$*" in *health/release*) printf "%s" "$MOCK_RELEASE_BODY";; *) printf "%s" "$MOCK_BODY";; esac\nexit "$MOCK_CURL_STATUS"\n', { mode: 0o755 });
-    writeFileSync(join(cwd, 'bin/az'), '#!/bin/sh\ncase "$*" in\n  "containerapp show "*"--query properties.configuration.activeRevisionsMode -o tsv") printf "%s\\n" "$MOCK_REVISION_MODE" ;;\n  *) exit 99 ;;\nesac\n', { mode: 0o755 });
+    writeFileSync(
+      join(cwd, 'bin/curl'),
+      '#!/bin/sh\ncase "$*" in *health/release*) printf "%s" "$MOCK_RELEASE_BODY";; *) printf "%s" "$MOCK_BODY";; esac\nexit "$MOCK_CURL_STATUS"\n',
+      { mode: 0o755 },
+    );
+    writeFileSync(
+      join(cwd, 'bin/az'),
+      '#!/bin/sh\ncase "$*" in\n  "containerapp show "*"--query properties.configuration.activeRevisionsMode -o tsv") printf "%s\\n" "$MOCK_REVISION_MODE" ;;\n  *) exit 99 ;;\nesac\n',
+      { mode: 0o755 },
+    );
     writeFileSync(join(cwd, 'infra/set-api-image.sh'), '#!/bin/sh\nprintf "%s\\n" "$1" >> "$PATCH_LOG"\n', { mode: 0o755 });
     const patchLog = join(cwd, 'patches.txt');
     const result = spawnSync('/bin/bash', ['-c', script], {
-      cwd, encoding: 'utf8', timeout: 5000,
+      cwd,
+      encoding: 'utf8',
+      timeout: 5000,
       env: {
         PATH: `${join(cwd, 'bin')}:${dirname(process.execPath)}:/usr/bin:/bin`,
-        ACR: 'testregistry', API_APP: 'fixture-api', RG: 'fixture-group', API_URL: 'https://never-contacted.invalid',
-        IMAGE: image, TARGET_SCHEMA: target, TARGET_RELEASE: release, GITHUB_WORKSPACE: releaseRoot, MOCK_RELEASE_BODY: releaseBody, RUNNER_TEMP: join(cwd, 'runner'), GITHUB_STEP_SUMMARY: join(cwd, 'summary.txt'),
-        PREVIOUS_IMAGE: image, PREVIOUS_SCHEMA: expected, PATCH_LOG: patchLog,
-        MOCK_BODY: body, MOCK_CURL_STATUS: String(curlStatus), MOCK_REVISION_MODE: revisionMode,
+        ACR: 'testregistry',
+        API_APP: 'fixture-api',
+        RG: 'fixture-group',
+        API_URL: 'https://never-contacted.invalid',
+        IMAGE: image,
+        TARGET_SCHEMA: target,
+        TARGET_RELEASE: release,
+        GITHUB_WORKSPACE: releaseRoot,
+        MOCK_RELEASE_BODY: releaseBody,
+        RUNNER_TEMP: join(cwd, 'runner'),
+        GITHUB_STEP_SUMMARY: join(cwd, 'summary.txt'),
+        PREVIOUS_IMAGE: image,
+        PREVIOUS_SCHEMA: expected,
+        PATCH_LOG: patchLog,
+        MOCK_BODY: body,
+        MOCK_CURL_STATUS: String(curlStatus),
+        MOCK_REVISION_MODE: revisionMode,
       },
     });
     return { ...result, patches: existsSync(patchLog) ? readFileSync(patchLog, 'utf8').trim().split('\n') : [] };
@@ -191,8 +258,11 @@ describe('extracted forward guard behavior with inert command fixtures', () => {
   it('never patches after transport/HTTP failure, malformed JSON, unknown schema or mismatched hash', () => {
     const valid = JSON.stringify({ current: true, expected, applied: expected });
     for (const scenario of [
-      { body: valid, curlStatus: 22 }, { body: valid, curlStatus: 28 },
-      { body: '<html>404</html>' }, { body: '' }, { body: '{}' },
+      { body: valid, curlStatus: 22 },
+      { body: valid, curlStatus: 28 },
+      { body: '<html>404</html>' },
+      { body: '' },
+      { body: '{}' },
       { body: JSON.stringify({ current: true, expected: oldHash, applied: oldHash }) },
       { body: valid, target: oldHash },
     ]) {
@@ -208,7 +278,13 @@ describe('extracted forward guard behavior with inert command fixtures', () => {
     assert.deepEqual(result.patches, [image]);
   });
 
-  it('refuses missing, old or incomplete release report despite matching base',()=>{for(const releaseBody of ['', '{}', JSON.stringify({ready:true}), report.replace('\"ready\":true','\"ready\":false')]){const r=simulate({body:JSON.stringify({current:true,expected,applied:expected}),releaseBody});assert.notEqual(r.status,0);assert.deepEqual(r.patches,[]);}});
+  it('refuses missing, old or incomplete release report despite matching base', () => {
+    for (const releaseBody of ['', '{}', JSON.stringify({ ready: true }), report.replace('\"ready\":true', '\"ready\":false')]) {
+      const r = simulate({ body: JSON.stringify({ current: true, expected, applied: expected }), releaseBody });
+      assert.notEqual(r.status, 0);
+      assert.deepEqual(r.patches, []);
+    }
+  });
 
   it('refuses unknown or Multiple revision mode without changing settings or images', () => {
     for (const revisionMode of ['', 'Multiple', 'None']) {

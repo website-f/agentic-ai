@@ -19,8 +19,23 @@ interface ReadRule {
   exact?: (hits: string[]) => { label?: string; detail?: string } | null;
 }
 
-const NUM: Record<string, number> = { satu: 1, one: 1, dua: 2, two: 2, tiga: 3, three: 3, empat: 4, four: 4, lima: 5, five: 5, enam: 6, six: 6, twelve: 12 };
-const MONTHS = 'jan(?:uari|uary)?|feb(?:ruari|ruary)?|mac|mar(?:ch)?|apr(?:il)?|mei|may|jun(?:e)?|jul(?:ai|y)?|ogo(?:s)?|aug(?:ust)?|sep(?:tember)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?|dis(?:ember)?|dec(?:ember)?';
+const NUM: Record<string, number> = {
+  satu: 1,
+  one: 1,
+  dua: 2,
+  two: 2,
+  tiga: 3,
+  three: 3,
+  empat: 4,
+  four: 4,
+  lima: 5,
+  five: 5,
+  enam: 6,
+  six: 6,
+  twelve: 12,
+};
+const MONTHS =
+  'jan(?:uari|uary)?|feb(?:ruari|ruary)?|mac|mar(?:ch)?|apr(?:il)?|mei|may|jun(?:e)?|jul(?:ai|y)?|ogo(?:s)?|aug(?:ust)?|sep(?:tember)?|okt(?:ober)?|oct(?:ober)?|nov(?:ember)?|dis(?:ember)?|dec(?:ember)?';
 const DATE = new RegExp(`\\b(\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{1,2}\\s+(?:${MONTHS})\\s+\\d{4})\\b`, 'i');
 
 /** "3 bulan", "tiga (3) bulan", "6 months", "three years" in a sentence, or null. */
@@ -256,7 +271,9 @@ export const TENDER_READ_RULES: ReadRule[] = [
 
 /** The forms the tender names, such as Lampiran A1 or Borang B. */
 function formsNamed(text: string): string[] {
-  const names = [...text.matchAll(/\b(Lampiran|Borang|Jadual|Appendix|Form)\s+([A-Z]{1,2}\d{0,2}(?:\.\d{1,2})?)\b/g)].map((m) => `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} ${m[2]}`);
+  const names = [...text.matchAll(/\b(Lampiran|Borang|Jadual|Appendix|Form)\s+([A-Z]{1,2}\d{0,2}(?:\.\d{1,2})?)\b/g)].map(
+    (m) => `${m[1][0].toUpperCase()}${m[1].slice(1).toLowerCase()} ${m[2]}`,
+  );
   return [...new Set(names)].slice(0, 20);
 }
 
@@ -392,8 +409,12 @@ const squash = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * Keeps only well-formed flags whose quoted words really are in the paper named. Anything else from the AI is
  * dropped and counted, never shown as a finding.
  */
-export function tenderAiFlags(raw: unknown, papers: { name: string; text: string }[]): { flags: { kind: 'MISSING' | 'DIFFERENT'; what: string; quote: string; paper: string }[]; dropped: number } {
-  const list = raw && typeof raw === 'object' && Array.isArray((raw as { flags?: unknown }).flags) ? ((raw as { flags: unknown[] }).flags) : null;
+export function tenderAiFlags(
+  raw: unknown,
+  papers: { name: string; text: string }[],
+): { flags: { kind: 'MISSING' | 'DIFFERENT'; what: string; quote: string; paper: string }[]; dropped: number } {
+  const list =
+    raw && typeof raw === 'object' && Array.isArray((raw as { flags?: unknown }).flags) ? (raw as { flags: unknown[] }).flags : null;
   if (!list) throw new Error('INVALID_MODEL_OUTPUT');
   const flags: { kind: 'MISSING' | 'DIFFERENT'; what: string; quote: string; paper: string }[] = [];
   let dropped = 0;

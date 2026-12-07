@@ -1,11 +1,10 @@
-import { epfShare } from "./payroll";
-import { lindungShare } from "./payroll";
-import { socsoShare } from "./payroll";
-import type { FwContribution } from "./types";
-import type { FwStatCharge } from "./types";
-import type { FwStatLine } from "./types";
-import type { IsoDate } from "./types";
-
+import { epfShare } from './payroll';
+import { lindungShare } from './payroll';
+import { socsoShare } from './payroll';
+import type { FwContribution } from './types';
+import type { FwStatCharge } from './types';
+import type { FwStatLine } from './types';
+import type { IsoDate } from './types';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 

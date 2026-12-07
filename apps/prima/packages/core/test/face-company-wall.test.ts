@@ -16,9 +16,23 @@ describe('Face decisions stay inside the companies the post can write to', () =>
     const other = ds.people.find((p) => p.status === 'active' && p.role === 'guard' && p.companyId !== 'pwvsb');
     expect(other).toBeTruthy();
     // As on staging: this HR post holds no access line for the guard's company.
-    for (let i = ds.grants.length - 1; i >= 0; i--) if (ds.grants[i].userId === hr.id && ds.grants[i].companyId === other!.companyId) ds.grants.splice(i, 1);
+    for (let i = ds.grants.length - 1; i >= 0; i--)
+      if (ds.grants[i].userId === hr.id && ds.grants[i].companyId === other!.companyId) ds.grants.splice(i, 1);
     expect(tenantCompanyIds(hr, ds.grants, TODAY)).not.toContain(other!.companyId);
-    ds.staffFaces.push({ id: other!.id, personId: other!.id, userId: 'u-x', companyId: other!.companyId, status: 'pending', photo: 'data:image/jpeg;base64,AA', descriptor: Array(FACE_DESCRIPTOR_LEN).fill(0.1), submittedAt: '2026-12-01T11:12:50Z', decidedBy: null, decidedById: null, decidedAt: null, note: null } as never);
+    ds.staffFaces.push({
+      id: other!.id,
+      personId: other!.id,
+      userId: 'u-x',
+      companyId: other!.companyId,
+      status: 'pending',
+      photo: 'data:image/jpeg;base64,AA',
+      descriptor: Array(FACE_DESCRIPTOR_LEN).fill(0.1),
+      submittedAt: '2026-12-01T11:12:50Z',
+      decidedBy: null,
+      decidedById: null,
+      decidedAt: null,
+      note: null,
+    } as never);
     const list = await svc.faceReviews(hr);
     expect(list.pending.find((r) => r.personId === other!.id)?.canDecide).toBe(false);
     await expect(svc.decideFace(hr, other!.id, true, 'Looks right')).rejects.toBeInstanceOf(BadRequest);

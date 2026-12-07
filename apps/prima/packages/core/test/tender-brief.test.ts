@@ -9,16 +9,34 @@ const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
 
 function pdf(name: string, lines: string[]) {
-  const content = deflateSync(Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${l.replace(/[()\\]/g, (c) => `\\${c}`)}) Tj ET`).join('\n')));
+  const content = deflateSync(
+    Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${l.replace(/[()\\]/g, (c) => `\\${c}`)}) Tj ET`).join('\n')),
+  );
   const body = Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`,
+    ),
     content,
     Buffer.from('\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF'),
   ]);
   return { kind: 'document' as const, name, data: 'data:application/pdf;base64,' + body.toString('base64') };
 }
-const ARAHAN = ['Petender hendaklah berdaftar dengan MOF kod bidang 222301.', 'Sijil keahlian PPKKM yang sah hendaklah dilampirkan.', 'Penyata bank enam (6) bulan terkini.'];
-const base = { kind: 'TENDER' as const, ref: 'BR-0001', title: 'Guarding services, brief zone (mock)', buyer: 'Test Council (mock)', channel: 'GOVERNMENT' as const, source: 'Tender watcher', closesOn: addDays(TODAY, 20), guards: 12, note: '' };
+const ARAHAN = [
+  'Petender hendaklah berdaftar dengan MOF kod bidang 222301.',
+  'Sijil keahlian PPKKM yang sah hendaklah dilampirkan.',
+  'Penyata bank enam (6) bulan terkini.',
+];
+const base = {
+  kind: 'TENDER' as const,
+  ref: 'BR-0001',
+  title: 'Guarding services, brief zone (mock)',
+  buyer: 'Test Council (mock)',
+  channel: 'GOVERNMENT' as const,
+  source: 'Tender watcher',
+  closesOn: addDays(TODAY, 20),
+  guards: 12,
+  note: '',
+};
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -48,7 +66,11 @@ describe("The Director Office's tender brief to every company", () => {
     // It must be checked before it is shared.
     await expect(svc.shareOpportunityBrief(doa, o.id, {})).rejects.toThrow(/Check the drafted checklist/);
     const first = draft.brief!.checklist[0].id;
-    await svc.reviewOpportunityChecklist(doa, o.id, { remove: [first], add: [{ label: 'Site visit slip (taklimat)' }], note: 'Checked against the arahan' });
+    await svc.reviewOpportunityChecklist(doa, o.id, {
+      remove: [first],
+      add: [{ label: 'Site visit slip (taklimat)' }],
+      note: 'Checked against the arahan',
+    });
     await svc.shareOpportunityBrief(doa, o.id, { note: 'Closes in 20 days' });
     await expect(svc.addOpportunityPapers(doa, o.id, 'IKLAN', [pdf('Iklan.pdf', ['Iklan tender'])])).rejects.toThrow(/already shared/);
 
@@ -94,7 +116,9 @@ describe("The Director Office's tender brief to every company", () => {
     await expect(svc.setOpportunityFacts(arsh, o.id, { budgetTotal: 1 })).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setOpportunityFacts(doa, o.id, { budgetTotal: 720000 })).rejects.toThrow(/where in the papers/);
     await expect(svc.setOpportunityFacts(doa, o.id, { ceilingPrice: 3000 })).rejects.toThrow(/unit/);
-    await expect(svc.setOpportunityFacts(doa, o.id, { ceilingPrice: 3000, floorPrice: 3500, priceUnit: 'RM per guard per month' })).rejects.toThrow(/floor price is above/);
+    await expect(
+      svc.setOpportunityFacts(doa, o.id, { ceilingPrice: 3000, floorPrice: 3500, priceUnit: 'RM per guard per month' }),
+    ).rejects.toThrow(/floor price is above/);
     // A wrong MOF code is refused, never dropped quietly.
     await expect(svc.setOpportunityFacts(doa, o.id, { mofCodes: '222301, 12' })).rejects.toThrow(/6 digits; check 12/);
     await svc.setOpportunityFacts(doa, o.id, {
@@ -123,7 +147,14 @@ describe("The Director Office's tender brief to every company", () => {
     expect(row.brief!.sums).toEqual({ posts: 6, guards: 7, perMonth: 30000, perGuardMonth: 4285.71 });
     await svc.enterTenderOpportunity(arsh, o.id, ['co-arsh']);
     const t = ds.tenders.find((x) => x.companyId === 'co-arsh' && x.ref === 'BR-0003')!;
-    expect(t.record).toMatchObject({ indicativeTotal: 720000, contractMonths: 24, dayPosts: 4, nightPosts: 2, closesAt: '12:00', priceUnit: 'RM per guard per month' });
+    expect(t.record).toMatchObject({
+      indicativeTotal: 720000,
+      contractMonths: 24,
+      dayPosts: 4,
+      nightPosts: 2,
+      closesAt: '12:00',
+      priceUnit: 'RM per guard per month',
+    });
     expect(t.record!.indicativeSource).toMatch(/ceiling RM3200.*floor RM2600/);
     expect(t.record!.siteVisit).toMatchObject({ mandatory: true });
     // The company's own price stays its own: nothing about a price of ours is in the brief.
@@ -136,7 +167,9 @@ describe("The Director Office's tender brief to every company", () => {
     const src = await svc.addTenderSource(doa, { buyer: 'Test Council (mock)', urls: ['https://tenders.example.test/notices'], note: '' });
     await svc.setTenderSourceWatch(doa, src.id, { allowed: true, note: 'Terms page read: no ban on automatic reading' });
     // More pages on the same site keep the watcher allowed; a page on a new site waits for its terms to be read.
-    await svc.updateTenderSource(doa, src.id, { urls: ['https://tenders.example.test/notices', 'https://tenders.example.test/quotations'] });
+    await svc.updateTenderSource(doa, src.id, {
+      urls: ['https://tenders.example.test/notices', 'https://tenders.example.test/quotations'],
+    });
     expect(ds.tenderSources.find((x) => x.id === src.id)!.watchAllowed).not.toBeNull();
     await svc.updateTenderSource(doa, src.id, { urls: ['https://tenders.example.test/notices', 'https://elsewhere.example.test/list'] });
     expect(ds.tenderSources.find((x) => x.id === src.id)!.watchAllowed).toBeNull();
@@ -155,7 +188,10 @@ describe("The Director Office's tender brief to every company", () => {
             closesOn: addDays(TODAY, 15),
             link: 'https://tenders.example.test/notices/1',
             word: 'kawalan',
-            docs: [{ name: 'Arahan kepada petender', url: 'https://tenders.example.test/files/arahan.pdf' }, { name: 'Bad', url: 'http://x.test/a.pdf' }],
+            docs: [
+              { name: 'Arahan kepada petender', url: 'https://tenders.example.test/files/arahan.pdf' },
+              { name: 'Bad', url: 'http://x.test/a.pdf' },
+            ],
             papers: [{ name: 'Arahan kepada petender', url: 'https://tenders.example.test/files/arahan.pdf', text: ARAHAN.join(' ') }],
           } as never,
         ],
@@ -172,7 +208,9 @@ describe("The Director Office's tender brief to every company", () => {
       expect(row.canBrief).toBe(true);
       // Recording it starts the brief: the watcher's paper is read and the checklist drafted; the Director Office checks it.
       expect(row.docLinks!.map((d) => d.name)).toEqual(['Notice', 'Arahan kepada petender']);
-      expect(row.brief!.papers).toEqual([expect.objectContaining({ name: 'Arahan kepada petender', kind: 'ARAHAN', by: 'Tender watcher', read: true })]);
+      expect(row.brief!.papers).toEqual([
+        expect.objectContaining({ name: 'Arahan kepada petender', kind: 'ARAHAN', by: 'Tender watcher', read: true }),
+      ]);
       expect(row.brief!.checklist.some((c) => /MOF/i.test(c.label + c.detail))).toBe(true);
       expect(row.brief!.review).toBeNull();
       // Every company sees where to get the papers once it is on the list.

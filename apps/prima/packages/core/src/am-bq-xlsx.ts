@@ -1,6 +1,5 @@
-import type { AmBqLine } from "./types";
-import type { AmBqSection } from "./types";
-
+import type { AmBqLine } from './types';
+import type { AmBqSection } from './types';
 
 export interface BqWorkbookInput {
   title: string;
@@ -28,7 +27,8 @@ const esc = (s: string) =>
     .replace(/"/g, '&quot;');
 
 /** Text is always written as an inline string, never as a formula, so typed text such as "=..." stays text. */
-type Cell = { t: 's'; v: string; s?: number } | { t: 'n'; v: number; s?: number } | { t: 'f'; v: string; s?: number } | { t: 'blank'; s: number };
+type Cell =
+  { t: 's'; v: string; s?: number } | { t: 'n'; v: number; s?: number } | { t: 'f'; v: string; s?: number } | { t: 'blank'; s: number };
 
 // Style indexes, matching styles() below.
 const S = { plain: 0, bold: 1, title: 2, head: 3, money: 4, input: 5, pct: 6, wrap: 7, boldMoney: 8, qty: 9 };
@@ -111,7 +111,9 @@ export function bqWorkbookSheets(input: BqWorkbookInput): { ringkasan: string; b
   bq.set(1, 1, { t: 's', v: 'SENARAI KUANTITI (BQ)', s: S.title });
   bq.set(2, 1, { t: 's', v: input.title, s: S.bold });
   bq.set(3, 1, { t: 's', v: 'Sel kuning (Kadar) untuk diisi oleh kontraktor. Jumlah dikira secara automatik.' });
-  ['Bil', 'Keterangan Kerja', 'Kuantiti', 'Unit', 'Kadar (RM)', 'Jumlah (RM)', 'Catatan / Pengiraan'].forEach((h, i) => bq.set(5, i + 1, { t: 's', v: h, s: S.head }));
+  ['Bil', 'Keterangan Kerja', 'Kuantiti', 'Unit', 'Kadar (RM)', 'Jumlah (RM)', 'Catatan / Pengiraan'].forEach((h, i) =>
+    bq.set(5, i + 1, { t: 's', v: h, s: S.head }),
+  );
   let r = 6;
   const totals: { code: string; title: string; cell: string }[] = [];
   for (const sec of sections) {
@@ -128,7 +130,11 @@ export function bqWorkbookSheets(input: BqWorkbookInput): { ringkasan: string; b
       bq.set(r, 4, { t: 's', v: UNIT_SHOWN[l.unit] ?? l.unit, s: S.qty });
       bq.set(r, 5, { t: 'blank', s: S.input });
       bq.set(r, 6, { t: 'f', v: `C${r}*E${r}`, s: S.money });
-      bq.set(r, 7, { t: 's', v: [l.calc ?? '', l.optional ? 'Pilihan: sebut harga berasingan' : ''].filter(Boolean).join('; '), s: S.wrap });
+      bq.set(r, 7, {
+        t: 's',
+        v: [l.calc ?? '', l.optional ? 'Pilihan: sebut harga berasingan' : ''].filter(Boolean).join('; '),
+        s: S.wrap,
+      });
       r++;
     });
     bq.set(r, 2, { t: 's', v: `Jumlah Bahagian ${sec.code} (dibawa ke Ringkasan)`, s: S.bold });
@@ -272,7 +278,12 @@ export function bqWorkbookXlsx(input: BqWorkbookInput): Uint8Array {
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-    [1, 2, 3].map((i) => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+    [1, 2, 3]
+      .map(
+        (i) =>
+          `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+      )
+      .join('') +
     '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
     '</Types>';
   const rels =
@@ -290,7 +301,12 @@ export function bqWorkbookXlsx(input: BqWorkbookInput): Uint8Array {
   const wbRels =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-    names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+    names
+      .map(
+        (_, i) =>
+          `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`,
+      )
+      .join('') +
     '<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' +
     '</Relationships>';
   return zip([
@@ -305,4 +321,6 @@ export function bqWorkbookXlsx(input: BqWorkbookInput): Uint8Array {
   ]);
 }
 /** Plain ZIP (stored) of named files; shared by other pack exports. */
-export function zipFiles(files: { name: string; data: Uint8Array }[]): Uint8Array { return zip(files); }
+export function zipFiles(files: { name: string; data: Uint8Array }[]): Uint8Array {
+  return zip(files);
+}

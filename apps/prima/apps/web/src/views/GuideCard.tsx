@@ -62,7 +62,8 @@ export function GuideCardView({ card, open: startOpen = false }: { card: GuideCa
             <strong>{L('Kunci sekali, guna semula', 'Entered once, reused')}:</strong> <Say text={card.enteredOnce} />
             {card.feeds.length > 0 && (
               <div>
-                {L('Dihantar terus kepada', 'Sent on to')}: {card.feeds.map((f) => `${f.desk}${f.kind === 'todo' ? ` (${L('tugas', 'to do')})` : ''}`).join(', ')}.
+                {L('Dihantar terus kepada', 'Sent on to')}:{' '}
+                {card.feeds.map((f) => `${f.desk}${f.kind === 'todo' ? ` (${L('tugas', 'to do')})` : ''}`).join(', ')}.
               </div>
             )}
           </div>
@@ -124,7 +125,9 @@ export function GuideCardView({ card, open: startOpen = false }: { card: GuideCa
               <Say text={n} />
             </p>
           ))}
-          <Help className="muted"><Say text={{ bm: 'Panduan sahaja; tiada apa disimpan dari sini.', en: 'Guidance only; nothing is saved from here.' }} /></Help>
+          <Help className="muted">
+            <Say text={{ bm: 'Panduan sahaja; tiada apa disimpan dari sini.', en: 'Guidance only; nothing is saved from here.' }} />
+          </Help>
         </div>
       )}
     </article>
@@ -143,7 +146,11 @@ export function MyGuide() {
         {L('Tugas yang anda dibenarkan sahaja.', 'Only the tasks you are allowed to do.')}
       </p>
       {data.cards.length > 0 && <AskArisha cards={data.cards} />}
-      {!data.cards.length && <p className="muted" data-no-translate>{L('Tiada tugas untuk dipandu.', 'No tasks to guide.')}</p>}
+      {!data.cards.length && (
+        <p className="muted" data-no-translate>
+          {L('Tiada tugas untuk dipandu.', 'No tasks to guide.')}
+        </p>
+      )}
       <div className="list">
         {data.cards
           .filter((c) => !c.id.startsWith('screen.'))
@@ -188,7 +195,16 @@ function AskArisha({ cards }: { cards: Parameters<typeof trainerAnswer>[0] }) {
     <div className="card small" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontWeight: 600 }}>Tanya Arisha / Ask Arisha</div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Question"><input className="input" placeholder="Bagaimana saya... / How do I..." aria-label="Question" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && setA(trainerAnswer(cards, q))} /></Named>
+        <Named label="Question">
+          <input
+            className="input"
+            placeholder="Bagaimana saya... / How do I..."
+            aria-label="Question"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && setA(trainerAnswer(cards, q))}
+          />
+        </Named>
         <button className="btn btn-sm" disabled={!q.trim()} onClick={() => setA(trainerAnswer(cards, q))}>
           Tanya / Ask
         </button>
@@ -203,7 +219,8 @@ function AskArisha({ cards }: { cards: Parameters<typeof trainerAnswer>[0] }) {
           <ol>
             {a.steps.map((s) => (
               <li key={s.cardId}>
-                <strong>{s.title.bm}</strong> / {s.title.en}: buka / open <em>{s.screen}</em>, {s.action.bm} ({s.action.en}){s.status !== 'ready' ? ' (belum sedia / not ready here)' : ''}
+                <strong>{s.title.bm}</strong> / {s.title.en}: buka / open <em>{s.screen}</em>, {s.action.bm} ({s.action.en})
+                {s.status !== 'ready' ? ' (belum sedia / not ready here)' : ''}
               </li>
             ))}
           </ol>

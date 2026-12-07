@@ -104,7 +104,13 @@ export const WEB_SESSION_ID = /^[A-Za-z0-9_-]{20,64}$/;
 
 /** A browser's own label, cut to letters, digits and a few signs, at most 60 characters. */
 export function cleanLabel(s: string | undefined | null): string {
-  return (s ?? '').replace(/[^A-Za-z0-9 .·()/_-]/g, '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Browser';
+  return (
+    (s ?? '')
+      .replace(/[^A-Za-z0-9 .·()/_-]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60) || 'Browser'
+  );
 }
 
 export type WebSessionCheck =
@@ -142,7 +148,8 @@ export function checkWebSession(input: {
   const limitMs = limitMinutes * 60_000;
   if (!existing) {
     // A new tab line needs a Microsoft sign-in within the person's period (daily, weekly or monthly).
-    if (checking && (input.signedInMs == null || nowMs - input.signedInMs > freshMs)) return { kind: 'locked', reason: 'fresh_sign_in', patch: null };
+    if (checking && (input.signedInMs == null || nowMs - input.signedInMs > freshMs))
+      return { kind: 'locked', reason: 'fresh_sign_in', patch: null };
     return {
       kind: 'new',
       session: {
@@ -169,11 +176,25 @@ export function checkWebSession(input: {
   // request said otherwise.
   const lastActive = activeMs;
   if (nowMs - lastActive > limitMs) {
-    return { kind: 'locked', reason: 'idle', patch: { endedAt: now, endReason: 'idle', endedBy: 'Prima', endedById: null, endNote: `No use for over ${limitMinutes} minutes.` } };
+    return {
+      kind: 'locked',
+      reason: 'idle',
+      patch: { endedAt: now, endReason: 'idle', endedBy: 'Prima', endedById: null, endNote: `No use for over ${limitMinutes} minutes.` },
+    };
   }
   // The period since the last Microsoft sign-in has run out: the tab asks for the password again.
   if (checking && (!existing.signedInAt || nowMs - Date.parse(existing.signedInAt) > freshMs)) {
-    return { kind: 'locked', reason: 'fresh_sign_in', patch: { endedAt: now, endReason: 'fresh_sign_in', endedBy: 'Prima', endedById: null, endNote: `Microsoft sign-in older than the ${freshSignInFor(user, input.setting)} check.` } };
+    return {
+      kind: 'locked',
+      reason: 'fresh_sign_in',
+      patch: {
+        endedAt: now,
+        endReason: 'fresh_sign_in',
+        endedBy: 'Prima',
+        endedById: null,
+        endNote: `Microsoft sign-in older than the ${freshSignInFor(user, input.setting)} check.`,
+      },
+    };
   }
   // Write at most once a minute per tab, so busy screens do not write on every request.
   const stale = nowMs - Date.parse(existing.lastSeenAt) >= 60_000 || Math.abs(lastActive - Date.parse(existing.lastActiveAt)) >= 60_000;

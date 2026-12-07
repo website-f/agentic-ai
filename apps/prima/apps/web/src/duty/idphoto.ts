@@ -32,13 +32,17 @@ const MYKAD = /\b(\d{6})[-\s]?(\d{2})[-\s]?(\d{4})\b/;
 
 /** Reads the IC number from the picture where the browser can; null means the guard reads and types it. */
 export async function readIdNumber(dataUrl: string): Promise<string | null> {
-  const TD = (window as unknown as { TextDetector?: new () => { detect: (s: ImageBitmapSource) => Promise<{ rawValue: string }[]> } }).TextDetector;
+  const TD = (window as unknown as { TextDetector?: new () => { detect: (s: ImageBitmapSource) => Promise<{ rawValue: string }[]> } })
+    .TextDetector;
   if (!TD) return null;
   try {
     const blob = await (await fetch(dataUrl)).blob();
     const bmp = await createImageBitmap(blob);
     const found = await new TD().detect(bmp);
-    const m = found.map((f) => f.rawValue).join(' ').match(MYKAD);
+    const m = found
+      .map((f) => f.rawValue)
+      .join(' ')
+      .match(MYKAD);
     return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
   } catch {
     return null;

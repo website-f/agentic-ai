@@ -42,7 +42,13 @@ describe('Guard duty marks (PostgreSQL)', () => {
   });
 
   it('refuses marks before the module, then the guard marks once, the OM sees it, and nothing can be changed', async () => {
-    const shift = await as(GUARD, async (_svc, u, store) => (await store.list('shifts', { personId: u.personId! })).filter((s) => s.date === DAY && s.status === 'published').sort((a, b) => a.start.localeCompare(b.start))[0]);
+    const shift = await as(
+      GUARD,
+      async (_svc, u, store) =>
+        (await store.list('shifts', { personId: u.personId! }))
+          .filter((s) => s.date === DAY && s.status === 'published')
+          .sort((a, b) => a.start.localeCompare(b.start))[0],
+    );
     assert.ok(shift, 'the guard has a shift on the day');
     let om: string | null = null;
     for (const id of ['u-om-klang', 'u-om-kl', 'u-om-johor', 'u-om-penang']) {
@@ -62,22 +68,38 @@ describe('Guard duty marks (PostgreSQL)', () => {
     const d = mine.duties.find((x) => x.canMark)!;
     assert.ok(d);
     await assert.rejects(
-      as(GUARD, async (svc, u, store) => svc.duty.markDuty(u, (await store.get('people', u.personId!))!, { planId: d.planId, taskId: d.taskId, result: 'done' })),
+      as(GUARD, async (svc, u, store) =>
+        svc.duty.markDuty(u, (await store.get('people', u.personId!))!, { planId: d.planId, taskId: d.taskId, result: 'done' }),
+      ),
       /not switched on|not installed/,
     );
 
     await admin(mod('duty-marks-v1.sql'));
     await admin(mod('duty-marks-v1.sql'));
-    const r = await as(GUARD, async (svc, u, store) => svc.duty.markDuty(u, (await store.get('people', u.personId!))!, { planId: d.planId, taskId: d.taskId, result: 'done' }));
+    const r = await as(GUARD, async (svc, u, store) =>
+      svc.duty.markDuty(u, (await store.get('people', u.personId!))!, { planId: d.planId, taskId: d.taskId, result: 'done' }),
+    );
     assert.equal(r.ok, true);
     const view = await as(om!, (svc, u) => svc.duty.posts(u, shift.siteId, DAY));
     assert.equal(view.run.find((x) => x.taskId === d.taskId)?.state, 'done');
 
     // Another company's manager cannot read the mark; the app login cannot change or delete it; a not-done needs a reason.
-    const other = await db.asUser('u-cm-arsh', async (_svc, _u, store) => store.get('dutyMarks', `dmk-${d.taskId}`), () => now);
+    const other = await db.asUser(
+      'u-cm-arsh',
+      async (_svc, _u, store) => store.get('dutyMarks', `dmk-${d.taskId}`),
+      () => now,
+    );
     assert.equal(other ?? null, null);
-    const priv = (await admin(`SELECT has_table_privilege('prima_app', 'prima.duty_marks', 'UPDATE') AS u, has_table_privilege('prima_app', 'prima.duty_marks', 'DELETE') AS d`)).rows[0];
+    const priv = (
+      await admin(
+        `SELECT has_table_privilege('prima_app', 'prima.duty_marks', 'UPDATE') AS u, has_table_privilege('prima_app', 'prima.duty_marks', 'DELETE') AS d`,
+      )
+    ).rows[0];
     assert.deepEqual([priv.u, priv.d], [false, false]);
-    await assert.rejects(admin(`INSERT INTO prima.duty_marks (id, company_id, data) VALUES ('dmk-t1', 'co-sasa', '{"id":"dmk-t1","taskId":"t1","companyId":"co-sasa","result":"not_done","note":""}')`));
+    await assert.rejects(
+      admin(
+        `INSERT INTO prima.duty_marks (id, company_id, data) VALUES ('dmk-t1', 'co-sasa', '{"id":"dmk-t1","taskId":"t1","companyId":"co-sasa","result":"not_done","note":""}')`,
+      ),
+    );
   });
 });

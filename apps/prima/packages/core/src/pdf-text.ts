@@ -1,4 +1,3 @@
-
 /**
  * The words in a PDF made from a computer (Word, LibreOffice, a PDF printer, most e-perolehan letters), read on the
  * phone or PC with no outside service. It reads the file's objects (also those packed in object streams), unpacks the
@@ -161,7 +160,7 @@ function fontsOf(objs: Map<number, Obj>): Map<string, FontMap | null> {
   const fonts = new Map<string, FontMap | null>();
   const ref = (s: string) => {
     const r = /^\s*(\d+)\s+\d+\s+R/.exec(s);
-    return r ? objs.get(Number(r[1]))?.dict ?? '' : null;
+    return r ? (objs.get(Number(r[1]))?.dict ?? '') : null;
   };
   const fontObj = (d: string): FontMap | null => {
     const tu = /\/ToUnicode\s+(\d+)\s+\d+\s+R/.exec(d);
@@ -322,14 +321,16 @@ export async function extractPdfText(bytes: Uint8Array, inflate: Inflate, maxCha
     if (t.trim()) text += `${t}\n`;
     if (text.length > maxChars) break;
   }
-  return text
-    .replace(/[^\S\n]+\n/g, '\n')
-    // A sentence wrapped onto the next line is joined again; a new line, number or heading stays on its own.
-    .replace(/([^\n.:;])\n+(?=[a-z])/g, '$1 ')
-    .replace(/\n{2,}/g, '\n')
-    .replace(/[^\S\n]{2,}/g, ' ')
-    .trim()
-    .slice(0, maxChars);
+  return (
+    text
+      .replace(/[^\S\n]+\n/g, '\n')
+      // A sentence wrapped onto the next line is joined again; a new line, number or heading stays on its own.
+      .replace(/([^\n.:;])\n+(?=[a-z])/g, '$1 ')
+      .replace(/\n{2,}/g, '\n')
+      .replace(/[^\S\n]{2,}/g, ' ')
+      .trim()
+      .slice(0, maxChars)
+  );
 }
 /** P90: the internals the PDF table reader (pdf-table.ts) shares with this text reader. */
 export { objectsOf as pdfObjectsOf, fontsOf as pdfFontsOf, literal as pdfLiteral, words as pdfWords };

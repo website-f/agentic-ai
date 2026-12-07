@@ -47,6 +47,15 @@ export class ViewAsController {
     return res.rows
       .map((r) => r.data as User)
       .filter((u) => !accessClosed(u, today))
-      .map((u) => ({ id: u.id, name: u.name, title: u.title, role: u.role, department: u.department, companyIds: u.companyIds ?? [], leadership: u.leadership, opsTier: u.opsTier }));
+      .map((u) => ({
+        id: u.id,
+        name: u.name,
+        title: u.title,
+        role: u.role,
+        department: u.department,
+        companyIds: u.companyIds ?? [],
+        leadership: u.leadership,
+        opsTier: u.opsTier,
+      }));
   }
 }

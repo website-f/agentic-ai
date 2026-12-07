@@ -45,31 +45,68 @@ export interface WorkEvent {
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
 const SAFE_ID = /^[A-Za-z0-9:._-]{1,120}$/;
-const EVENT_KEYS = ['event_id', 'schema_version', 'company_id', 'actor_id', 'executor_id', 'device_id', 'task_id', 'source',
-  'event_type', 'event_time', 'received_time', 'source_sequence', 'application', 'result', 'reason', 'evidence_ref',
-  'policy_version', 'training', 'detail'];
+const EVENT_KEYS = [
+  'event_id',
+  'schema_version',
+  'company_id',
+  'actor_id',
+  'executor_id',
+  'device_id',
+  'task_id',
+  'source',
+  'event_type',
+  'event_time',
+  'received_time',
+  'source_sequence',
+  'application',
+  'result',
+  'reason',
+  'evidence_ref',
+  'policy_version',
+  'training',
+  'detail',
+];
 
 /** Strict shape check. Returns the problems; an empty list means the event is acceptable. */
 export function workEventProblems(e: unknown): string[] {
   if (!e || typeof e !== 'object' || Array.isArray(e)) return ['Event must be an object.'];
-  const v = e as Record<string, unknown>, p: string[] = [];
+  const v = e as Record<string, unknown>,
+    p: string[] = [];
   const keys = Object.keys(v);
-  if (keys.length !== EVENT_KEYS.length || EVENT_KEYS.some(k => !(k in v))) p.push('Send exactly the event contract fields.');
-  const id = (k: string, nullable = false) => { const x = v[k]; if (!(nullable && x === null) && (typeof x !== 'string' || !SAFE_ID.test(x))) p.push(`${k} is invalid.`); };
-  id('event_id'); id('actor_id'); id('executor_id'); id('company_id', true); id('device_id', true); id('task_id', true);
+  if (keys.length !== EVENT_KEYS.length || EVENT_KEYS.some((k) => !(k in v))) p.push('Send exactly the event contract fields.');
+  const id = (k: string, nullable = false) => {
+    const x = v[k];
+    if (!(nullable && x === null) && (typeof x !== 'string' || !SAFE_ID.test(x))) p.push(`${k} is invalid.`);
+  };
+  id('event_id');
+  id('actor_id');
+  id('executor_id');
+  id('company_id', true);
+  id('device_id', true);
+  id('task_id', true);
   if (v.schema_version !== ASSIST_CONTRACT_VERSION) p.push('schema_version is not supported.');
   if (!['prima', 'gateway', 'office', 'endpoint', 'connector', 'staff'].includes(v.source as string)) p.push('source is invalid.');
   if (typeof v.event_type !== 'string' || !/^[a-z]+(?:\.[a-z_]+){1,3}$/.test(v.event_type)) p.push('event_type is invalid.');
-  for (const k of ['event_time', 'received_time']) if (typeof v[k] !== 'string' || !ISO.test(v[k] as string) || Number.isNaN(Date.parse(v[k] as string))) p.push(`${k} must be UTC ISO time.`);
+  for (const k of ['event_time', 'received_time'])
+    if (typeof v[k] !== 'string' || !ISO.test(v[k] as string) || Number.isNaN(Date.parse(v[k] as string)))
+      p.push(`${k} must be UTC ISO time.`);
   if (!Number.isInteger(v.source_sequence) || (v.source_sequence as number) < 0) p.push('source_sequence is invalid.');
   if (typeof v.application !== 'string' || !SAFE_ID.test(v.application)) p.push('application is invalid.');
   if (!['ok', 'denied', 'failed', 'unknown'].includes(v.result as string)) p.push('result is invalid.');
   if (v.reason !== null && (typeof v.reason !== 'string' || v.reason.length > 300)) p.push('reason is invalid.');
-  id('evidence_ref', true); id('policy_version', true);
+  id('evidence_ref', true);
+  id('policy_version', true);
   if (typeof v.training !== 'boolean') p.push('training must be true or false.');
   const d = v.detail;
-  if (!d || typeof d !== 'object' || Array.isArray(d) || Object.keys(d).length > 20 ||
-      Object.values(d).some(x => x !== null && !['string', 'number', 'boolean'].includes(typeof x) || (typeof x === 'string' && x.length > 200)))
+  if (
+    !d ||
+    typeof d !== 'object' ||
+    Array.isArray(d) ||
+    Object.keys(d).length > 20 ||
+    Object.values(d).some(
+      (x) => (x !== null && !['string', 'number', 'boolean'].includes(typeof x)) || (typeof x === 'string' && x.length > 200),
+    )
+  )
     p.push('detail must be a small flat object.');
   return p;
 }
@@ -88,14 +125,21 @@ export class MemoryWorkEventOutbox {
   append(e: WorkEvent): OutboxAppend {
     const problems = workEventProblems(e);
     if (problems.length) return { stored: false, reason: problems.join(' ') };
-    const hash = workEventHash(e), old = this.rows.get(e.event_id);
-    if (old) return old.hash === hash ? { stored: true, replayed: true } : { stored: false, reason: 'event_id already belongs to a different event.' };
+    const hash = workEventHash(e),
+      old = this.rows.get(e.event_id);
+    if (old)
+      return old.hash === hash
+        ? { stored: true, replayed: true }
+        : { stored: false, reason: 'event_id already belongs to a different event.' };
     this.rows.set(e.event_id, { hash, event: structuredClone(e) });
     this.order.push(e.event_id);
     return { stored: true, replayed: false };
   }
   list(filter: { task_id?: string } = {}): WorkEvent[] {
-    return this.order.map(id => this.rows.get(id)!.event).filter(e => !filter.task_id || e.task_id === filter.task_id).map(e => structuredClone(e));
+    return this.order
+      .map((id) => this.rows.get(id)!.event)
+      .filter((e) => !filter.task_id || e.task_id === filter.task_id)
+      .map((e) => structuredClone(e));
   }
 }
 
@@ -125,32 +169,60 @@ export interface GatewayRequest {
   training: boolean;
 }
 
-export interface GatewayUsage { input_tokens: number; output_tokens: number; cached_tokens: number; cost_myr: number; price_version: string }
+export interface GatewayUsage {
+  input_tokens: number;
+  output_tokens: number;
+  cached_tokens: number;
+  cost_myr: number;
+  price_version: string;
+}
 
 export type GatewayResponse =
-  | { status: 'drafted'; request_id: string; provider: string; model: string; policy_version: string; routing_reason: string; usage: GatewayUsage; draft: unknown }
+  | {
+      status: 'drafted';
+      request_id: string;
+      provider: string;
+      model: string;
+      policy_version: string;
+      routing_reason: string;
+      usage: GatewayUsage;
+      draft: unknown;
+    }
   | { status: 'denied'; request_id: string; policy_version: string; reason: string; usage: GatewayUsage | null }
   | { status: 'failed'; request_id: string; reason: string; usage: GatewayUsage | null };
 
 /** Treat gateway transport data as untrusted, including accounting and routing evidence. */
 export function parseGatewayResponse(value: unknown): GatewayResponse | null {
   const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-  const text = (v: unknown, max = 200) => typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v);
+  const text = (v: unknown, max = 200) =>
+    typeof v === 'string' && v.trim().length > 0 && v.length <= max && !/[\u0000-\u001f\u007f]/.test(v);
   if (!object(value)) return null;
   const v = value;
-  const fields = v.status === 'drafted'
-    ? ['status', 'request_id', 'provider', 'model', 'policy_version', 'routing_reason', 'usage', 'draft']
-    : v.status === 'denied' ? ['status', 'request_id', 'policy_version', 'reason', 'usage']
-    : v.status === 'failed' ? ['status', 'request_id', 'reason', 'usage'] : null;
-  if (!fields || Object.keys(v).length !== fields.length || fields.some(k => !Object.hasOwn(v, k)) || !text(v.request_id, 120)) return null;
+  const fields =
+    v.status === 'drafted'
+      ? ['status', 'request_id', 'provider', 'model', 'policy_version', 'routing_reason', 'usage', 'draft']
+      : v.status === 'denied'
+        ? ['status', 'request_id', 'policy_version', 'reason', 'usage']
+        : v.status === 'failed'
+          ? ['status', 'request_id', 'reason', 'usage']
+          : null;
+  if (!fields || Object.keys(v).length !== fields.length || fields.some((k) => !Object.hasOwn(v, k)) || !text(v.request_id, 120))
+    return null;
   if (v.usage !== null) {
-    const u = v.usage, keys = ['input_tokens', 'output_tokens', 'cached_tokens', 'cost_myr', 'price_version'];
-    if (!object(u) || Object.keys(u).length !== keys.length || keys.some(k => !Object.hasOwn(u, k))) return null;
-    if (['input_tokens', 'output_tokens', 'cached_tokens'].some(k => !Number.isSafeInteger(u[k]) || (u[k] as number) < 0) ||
-        typeof u.cost_myr !== 'number' || !Number.isFinite(u.cost_myr) || u.cost_myr < 0 || !text(u.price_version, 120)) return null;
+    const u = v.usage,
+      keys = ['input_tokens', 'output_tokens', 'cached_tokens', 'cost_myr', 'price_version'];
+    if (!object(u) || Object.keys(u).length !== keys.length || keys.some((k) => !Object.hasOwn(u, k))) return null;
+    if (
+      ['input_tokens', 'output_tokens', 'cached_tokens'].some((k) => !Number.isSafeInteger(u[k]) || (u[k] as number) < 0) ||
+      typeof u.cost_myr !== 'number' ||
+      !Number.isFinite(u.cost_myr) ||
+      u.cost_myr < 0 ||
+      !text(u.price_version, 120)
+    )
+      return null;
   }
   if (v.status === 'drafted') {
-    if (v.usage === null || ['provider', 'model', 'policy_version', 'routing_reason'].some(k => !text(v[k]))) return null;
+    if (v.usage === null || ['provider', 'model', 'policy_version', 'routing_reason'].some((k) => !text(v[k]))) return null;
   } else if (!text(v.reason, 300) || (v.status === 'denied' && !text(v.policy_version))) return null;
   return structuredClone(v) as GatewayResponse;
 }
@@ -161,7 +233,10 @@ export function outboundRequestBlockReason(value: unknown): string | null {
   if (value === null || typeof value === 'boolean') return null;
   if (typeof value === 'number') return Number.isFinite(value) ? null : 'invalid number';
   if (Array.isArray(value)) {
-    for (const entry of value) { const reason = outboundRequestBlockReason(entry); if (reason) return reason; }
+    for (const entry of value) {
+      const reason = outboundRequestBlockReason(entry);
+      if (reason) return reason;
+    }
     return null;
   }
   if (value && typeof value === 'object') {
@@ -174,13 +249,18 @@ export function outboundRequestBlockReason(value: unknown): string | null {
   return 'invalid request data';
 }
 
-export interface AssistGateway { prepare(request: GatewayRequest, signal?: AbortSignal): Promise<GatewayResponse> }
+export interface AssistGateway {
+  prepare(request: GatewayRequest, signal?: AbortSignal): Promise<GatewayResponse>;
+}
 
 /** A deterministic stand-in for tests and the demo. It never calls a provider. */
 export class SyntheticGateway implements AssistGateway {
   readonly calls: GatewayRequest[] = [];
   constructor(private answer: (r: GatewayRequest) => GatewayResponse) {}
-  async prepare(r: GatewayRequest) { this.calls.push(structuredClone(r)); return this.answer(r); }
+  async prepare(r: GatewayRequest) {
+    this.calls.push(structuredClone(r));
+    return this.answer(r);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -215,6 +295,8 @@ const MOVES: Record<AssistJobState, AssistJobState[]> = {
   awaiting_approval: ['running', 'cancelled', 'failed'],
   running: ['succeeded', 'failed', 'outcome_unknown'],
   outcome_unknown: ['succeeded', 'failed'],
-  succeeded: [], failed: [], cancelled: [],
+  succeeded: [],
+  failed: [],
+  cancelled: [],
 };
 export const assistMoveAllowed = (from: AssistJobState, to: AssistJobState) => MOVES[from].includes(to);

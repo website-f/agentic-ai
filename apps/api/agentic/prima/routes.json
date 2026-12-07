@@ -482,8 +482,7 @@
  {
   "method": "GET",
   "path": "api/arisha/it-extraction",
-  "name": "status",
-  "body": "unknown"
+  "name": "status"
  },
  {
   "method": "POST",
@@ -792,7 +791,7 @@
    "fid",
    "decision"
   ],
-  "body": "{ note?: unknown },"
+  "body": "{ note?: unknown }"
  },
  {
   "method": "POST",
@@ -928,7 +927,7 @@
   "params": [
    "id"
   ],
-  "body": "object"
+  "body": "{ jobKind?: unknown; measurements?: unknown; lines?: unknown; version?: unknown; title?: unknown; location?: unknown; sections?: unknown; contingencyPct?: unknown; notes?: unknown; drawings?: unknown; }"
  },
  {
   "method": "POST",
@@ -1602,7 +1601,7 @@
   "params": [
    "id"
   ],
-  "body": "{ from?: unknown; via?: unknown; what?: unknown; siteId?: unknown; proof?: unknown },"
+  "body": "{ from?: unknown; via?: unknown; what?: unknown; siteId?: unknown; proof?: unknown }"
  },
  {
   "method": "POST",
@@ -1623,7 +1622,7 @@
    "id",
    "complaintId"
   ],
-  "body": "{ resolution?: unknown; proof?: unknown },"
+  "body": "{ resolution?: unknown; proof?: unknown }"
  },
  {
   "method": "POST",
@@ -1676,7 +1675,7 @@
   "params": [
    "id"
   ],
-  "body": "{ score?: unknown; comment?: unknown; from?: unknown; via?: unknown; proof?: unknown },"
+  "body": "{ score?: unknown; comment?: unknown; from?: unknown; via?: unknown; proof?: unknown }"
  },
  {
   "method": "POST",
@@ -2058,7 +2057,7 @@
   "params": [
    "companyId"
   ],
-  "body": "{ kind?: unknown; title?: unknown; period?: unknown; issuedOn?: unknown; expiresOn?: unknown; note?: unknown; proof?: unknown },"
+  "body": "{ kind?: unknown; title?: unknown; period?: unknown; issuedOn?: unknown; expiresOn?: unknown; note?: unknown; proof?: unknown }"
  },
  {
   "method": "GET",
@@ -3516,7 +3515,7 @@
    "pack",
    "itemId"
   ],
-  "body": "{ status?: unknown; comment?: unknown },"
+  "body": "{ status?: unknown; comment?: unknown }"
  },
  {
   "method": "POST",
@@ -3566,7 +3565,7 @@
    "area",
    "action"
   ],
-  "body": "Record<string, unknown>,"
+  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",
@@ -3607,7 +3606,7 @@
    "paymentId",
    "action"
   ],
-  "body": "Record<string, unknown>,"
+  "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
@@ -3670,7 +3669,7 @@
    "paymentId",
    "action"
   ],
-  "body": "Record<string, unknown>,"
+  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",
@@ -3801,7 +3800,7 @@
    "requestId",
    "action"
   ],
-  "body": "Record<string, unknown>,"
+  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",
@@ -4603,7 +4602,8 @@
   "params": [
    "id",
    "kind"
-  ]
+  ],
+  "body": "Record<string, unknown> = {}"
  },
  {
   "method": "POST",
@@ -5570,7 +5570,7 @@
    "id",
    "action"
   ],
-  "body": "{ note?: unknown },"
+  "body": "{ note?: unknown }"
  },
  {
   "method": "POST",
@@ -5778,7 +5778,7 @@
    "area",
    "action"
   ],
-  "body": "Record<string, unknown>,"
+  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",
@@ -6411,7 +6411,7 @@
   "method": "POST",
   "path": "api/memos",
   "name": "publishMemo",
-  "body": "{ audience?: unknown; title?: unknown; body?: unknown; states?: unknown; readBy?: unknown; replaces?: unknown },"
+  "body": "{ audience?: unknown; title?: unknown; body?: unknown; states?: unknown; readBy?: unknown; replaces?: unknown }"
  },
  {
   "method": "POST",
@@ -7592,7 +7592,7 @@
    "id",
    "action"
   ],
-  "body": "{ index?: unknown; name?: unknown; ref?: unknown; amount?: unknown; on?: unknown; note?: unknown; newExpiresOn?: unknown; ok?: unknown },"
+  "body": "{ index?: unknown; name?: unknown; ref?: unknown; amount?: unknown; on?: unknown; note?: unknown; newExpiresOn?: unknown; ok?: unknown; }"
  },
  {
   "method": "POST",
@@ -7809,7 +7809,7 @@
   "method": "POST",
   "path": "api/site-pnl/entry",
   "name": "addSitePnlEntry",
-  "body": "{ siteId: string; month: string; kind: SitePnlEntryKind; amount: number; ref: string; reason: string; reverses?: string | null; poRef?: string | null }"
+  "body": "{ siteId: string; month: string; kind: SitePnlEntryKind; amount: number; ref: string; reason: string; reverses?: string | null; poRef?: string | null; }"
  },
  {
   "method": "POST",
@@ -8432,6 +8432,26 @@
  },
  {
   "method": "GET",
+  "path": "api/staff-directory",
+  "name": "board"
+ },
+ {
+  "method": "POST",
+  "path": "api/staff-directory/:action",
+  "name": "act",
+  "params": [
+   "action"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/staff-directory/status",
+  "name": "status",
+  "doc": "Whether the screen can be offered: switched on and set up in the database. Never a 503."
+ },
+ {
+  "method": "GET",
   "path": "api/staff-leave-vc",
   "name": "staffLeaveVc"
  },
@@ -8772,7 +8792,7 @@
    "id",
    "key"
   ],
-  "body": "{ action?: unknown; note?: unknown; kind?: unknown; channel?: unknown; closesOn?: unknown; guards?: unknown; title?: unknown; ref?: unknown; companyIds?: unknown },"
+  "body": "{ action?: unknown; note?: unknown; kind?: unknown; channel?: unknown; closesOn?: unknown; guards?: unknown; title?: unknown; ref?: unknown; companyIds?: unknown; }"
  },
  {
   "method": "POST",
@@ -8990,7 +9010,7 @@
    "id",
    "stepId"
   ],
-  "body": "{ note?: unknown; proof?: unknown; status?: unknown; ref?: unknown; paperIds?: unknown },"
+  "body": "{ note?: unknown; proof?: unknown; status?: unknown; ref?: unknown; paperIds?: unknown }"
  },
  {
   "method": "POST",
@@ -9380,7 +9400,7 @@
   "params": [
    "id"
   ],
-  "body": "{ dueAt?: unknown; priority?: unknown; reason?: unknown; adviceId?: unknown; expectedVersion?: unknown },"
+  "body": "{ dueAt?: unknown; priority?: unknown; reason?: unknown; adviceId?: unknown; expectedVersion?: unknown }"
  },
  {
   "method": "POST",
@@ -9408,7 +9428,7 @@
   "params": [
    "id"
   ],
-  "body": "{ toUserId?: unknown; reason?: unknown; dueAt?: unknown; adviceId?: unknown; expectedVersion?: unknown },"
+  "body": "{ toUserId?: unknown; reason?: unknown; dueAt?: unknown; adviceId?: unknown; expectedVersion?: unknown }"
  },
  {
   "method": "POST",

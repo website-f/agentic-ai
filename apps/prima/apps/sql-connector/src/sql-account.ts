@@ -52,7 +52,9 @@ export interface BookConfig {
 export const DEFAULT_PATHS: Record<DocType, string> = { GL_PV: '/paymentvoucher', AR_PM: '/customerpayment' };
 
 /** What happened, in the words Prima's report route takes. */
-export type PostOutcome = { ok: true; docNo: string; docKey: string } | { ok: false; error: 'rejected' | 'closed_period' | 'network' | 'timeout' | 'duplicate'; message: string };
+export type PostOutcome =
+  | { ok: true; docNo: string; docKey: string }
+  | { ok: false; error: 'rejected' | 'closed_period' | 'network' | 'timeout' | 'duplicate'; message: string };
 
 export interface ReadDoc {
   docNo: string;
@@ -111,7 +113,9 @@ function readOne(d: unknown, refField: string): ReadDoc | null {
   const docNo = String(lower.docno ?? '').trim();
   if (!docNo) return null;
   const detail = (Array.isArray(lower.sdsdocdetail) ? lower.sdsdocdetail : []) as Record<string, unknown>[];
-  const codes = [lower.code, lower.paymentmethod, ...detail.map((x) => x.code ?? x.CODE)].filter((x) => x != null && x !== '').map((x) => String(x));
+  const codes = [lower.code, lower.paymentmethod, ...detail.map((x) => x.code ?? x.CODE)]
+    .filter((x) => x != null && x !== '')
+    .map((x) => String(x));
   return {
     docNo,
     docKey: String(lower.dockey ?? docNo),
@@ -135,8 +139,22 @@ export class SqlAccountApi {
   private async call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<{ status: number; json: unknown; text: string }> {
     const url = `${this.book.url.replace(/\/+$/, '')}${path}`;
     const text = body === undefined ? '' : JSON.stringify(body);
-    const headers = signV4({ method, url, body: text, headers: { 'content-type': 'application/json' }, accessKey: this.book.accessKey, secretKey: this.book.secretKey, region: this.book.region, service: this.book.service });
-    const res = await this.send(url, { method, headers, body: body === undefined ? undefined : text, signal: AbortSignal.timeout((this.book.timeoutSeconds ?? 60) * 1000) });
+    const headers = signV4({
+      method,
+      url,
+      body: text,
+      headers: { 'content-type': 'application/json' },
+      accessKey: this.book.accessKey,
+      secretKey: this.book.secretKey,
+      region: this.book.region,
+      service: this.book.service,
+    });
+    const res = await this.send(url, {
+      method,
+      headers,
+      body: body === undefined ? undefined : text,
+      signal: AbortSignal.timeout((this.book.timeoutSeconds ?? 60) * 1000),
+    });
     const raw = await res.text();
     let json: unknown = null;
     try {
@@ -153,7 +171,9 @@ export class SqlAccountApi {
     try {
       r = await this.call('POST', `${this.path(p.docType)}`, toSql(p, this.book.refField));
     } catch (e) {
-      return notSent(e) ? { ok: false, error: 'network', message: why(e) } : { ok: false, error: 'timeout', message: `No answer from SQL Account: ${why(e)}` };
+      return notSent(e)
+        ? { ok: false, error: 'network', message: why(e) }
+        : { ok: false, error: 'timeout', message: `No answer from SQL Account: ${why(e)}` };
     }
     if (r.status >= 200 && r.status < 300) {
       const doc = readDoc(r.json, this.book.refField);
@@ -161,8 +181,10 @@ export class SqlAccountApi {
       return { ok: false, error: 'timeout', message: 'SQL Account answered without a document number' };
     }
     const msg = messageOf(r.json) || r.text || `HTTP ${r.status}`;
-    if (r.status === 401 || r.status === 403) return { ok: false, error: 'network', message: `SQL Account refused the key (HTTP ${r.status}): IT to check the API user` };
-    if (r.status === 408 || r.status === 429 || r.status >= 500) return { ok: false, error: r.status >= 500 ? 'timeout' : 'network', message: msg };
+    if (r.status === 401 || r.status === 403)
+      return { ok: false, error: 'network', message: `SQL Account refused the key (HTTP ${r.status}): IT to check the API user` };
+    if (r.status === 408 || r.status === 429 || r.status >= 500)
+      return { ok: false, error: r.status >= 500 ? 'timeout' : 'network', message: msg };
     if (/exist|duplicate/i.test(msg)) return { ok: false, error: 'duplicate', message: msg };
     if (/period|closed|lock/i.test(msg)) return { ok: false, error: 'closed_period', message: msg };
     return { ok: false, error: 'rejected', message: msg };

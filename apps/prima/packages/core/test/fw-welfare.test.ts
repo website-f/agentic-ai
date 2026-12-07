@@ -12,15 +12,26 @@ const fresh = () => {
   const my = ds.people.find((p) => p.companyId === 'co-sasa' && p.nationality === 'MY' && p.status !== 'left')!;
   return { ds, svc, np, my };
 };
-const pdf = (name: string) => ({ kind: 'document' as const, name, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}` });
+const pdf = (name: string) => ({
+  kind: 'document' as const,
+  name,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}`,
+});
 
 describe('Arrival fee check and agency scorecard', () => {
   it('records no fee as clear, once per worker', async () => {
     const { svc, np } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    const c = await svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency One', paidAnything: false }, []);
+    const c = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency One', paidAnything: false },
+      [],
+    );
     expect(c.status).toBe('clear');
-    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency One', paidAnything: false }, [])).rejects.toThrow(/already on record/);
+    await expect(
+      svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency One', paidAnything: false }, []),
+    ).rejects.toThrow(/already on record/);
     const board = await svc.fwmWelfare(fwm);
     expect(board.workers.find((w) => w.person.id === np.id)!.feeDue).toBe(false);
   });
@@ -28,19 +39,51 @@ describe('Arrival fee check and agency scorecard', () => {
   it('opens a follow-up when a fee is found; someone else closes it once the agency pays the worker back', async () => {
     const { svc, np, ds } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency Two', paidAnything: true, amount: 0, paidTo: 'Broker' }, [])).rejects.toThrow(/amount/);
-    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency Two', paidAnything: true, amount: 4000, paidTo: '' }, [])).rejects.toThrow(/who the worker paid/);
-    const c = await svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency Two', paidAnything: true, amount: 4000, paidTo: 'UAT broker in Kathmandu' }, []);
+    await expect(
+      svc.recordFwCheck(
+        fwm,
+        np.id,
+        { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency Two', paidAnything: true, amount: 0, paidTo: 'Broker' },
+        [],
+      ),
+    ).rejects.toThrow(/amount/);
+    await expect(
+      svc.recordFwCheck(
+        fwm,
+        np.id,
+        { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency Two', paidAnything: true, amount: 4000, paidTo: '' },
+        [],
+      ),
+    ).rejects.toThrow(/who the worker paid/);
+    const c = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      {
+        kind: 'ARRIVAL_FEE',
+        checkedOn: TODAY,
+        agency: 'UAT Agency Two',
+        paidAnything: true,
+        amount: 4000,
+        paidTo: 'UAT broker in Kathmandu',
+      },
+      [],
+    );
     expect(c.status).toBe('open');
     // The audit entry says a check was done; it is kept at group level and names no amount, agency or broker.
     expect(ds.audit.at(-1)!).toMatchObject({ companyId: null });
     expect(ds.audit.at(-1)!.summary).not.toMatch(/4000|broker|Agency Two/i);
     // Nobody closes a follow-up they opened.
-    await expect(svc.closeFwCheck(fwm, c.id, { note: 'Agency paid it back.', repaid: 4000 }, [pdf('slip.pdf')])).rejects.toThrow(/Nobody closes/);
+    await expect(svc.closeFwCheck(fwm, c.id, { note: 'Agency paid it back.', repaid: 4000 }, [pdf('slip.pdf')])).rejects.toThrow(
+      /Nobody closes/,
+    );
     const other = await svc.user('u-fwm-mgr');
-    await expect(svc.closeFwCheck(other, c.id, { note: 'Agency paid it back.', repaid: 5000 }, [pdf('slip.pdf')])).rejects.toThrow(/RM0 to RM4000/);
+    await expect(svc.closeFwCheck(other, c.id, { note: 'Agency paid it back.', repaid: 5000 }, [pdf('slip.pdf')])).rejects.toThrow(
+      /RM0 to RM4000/,
+    );
     await expect(svc.closeFwCheck(other, c.id, { note: 'Agency paid it back.', repaid: 4000 }, [])).rejects.toThrow(/repayment slip/);
-    const closed = await svc.closeFwCheck(other, c.id, { note: 'Agency paid it back in cash, worker signed.', repaid: 4000 }, [pdf('uat-repayment-slip.pdf')]);
+    const closed = await svc.closeFwCheck(other, c.id, { note: 'Agency paid it back in cash, worker signed.', repaid: 4000 }, [
+      pdf('uat-repayment-slip.pdf'),
+    ]);
     expect(closed).toMatchObject({ status: 'closed', repaid: 4000, closedBy: other.name });
     await expect(svc.closeFwCheck(other, c.id, { note: 'Again', repaid: 0 }, [])).rejects.toThrow(/not open/);
     const score = (await svc.fwmWelfare(other)).agencies.find((a) => a.agency === 'UAT Agency Two')!;
@@ -48,7 +91,20 @@ describe('Arrival fee check and agency scorecard', () => {
   });
 
   it('scores agencies ignoring case and spaces, worst first', () => {
-    const base = { companyId: 'c', personId: 'p', checkedOn: TODAY, note: '', docIds: [], by: 'x', byId: 'x', at: '', closeNote: null, closedBy: null, closedById: null, closedAt: null };
+    const base = {
+      companyId: 'c',
+      personId: 'p',
+      checkedOn: TODAY,
+      note: '',
+      docIds: [],
+      by: 'x',
+      byId: 'x',
+      at: '',
+      closeNote: null,
+      closedBy: null,
+      closedById: null,
+      closedAt: null,
+    };
     const rows = agencyScorecard([
       { ...base, id: '1', kind: 'ARRIVAL_FEE', agency: 'Good Agency', paidAnything: false, status: 'clear' },
       { ...base, id: '2', kind: 'ARRIVAL_FEE', agency: 'bad  agency', paidAnything: true, amount: 3000, status: 'open' },
@@ -67,16 +123,29 @@ describe('Passport custody and welfare talks', () => {
     const { svc, np } = fresh();
     const fwm = await svc.user('u-fwm-ex2');
     expect((await svc.recordFwCheck(fwm, np.id, { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'worker' }, [])).status).toBe('clear');
-    expect((await svc.recordFwCheck(fwm, np.id, { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company' }, [pdf('uat-consent.pdf')])).status).toBe('clear');
-    const held = await svc.recordFwCheck(fwm, np.id, { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company', note: 'Kept in the site office drawer' }, []);
+    expect(
+      (await svc.recordFwCheck(fwm, np.id, { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company' }, [pdf('uat-consent.pdf')])).status,
+    ).toBe('clear');
+    const held = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company', note: 'Kept in the site office drawer' },
+      [],
+    );
     expect(held.status).toBe('open');
     const mgr = await svc.user('u-fwm-mgr');
     let w = (await svc.fwmWelfare(mgr)).workers.find((x) => x.person.id === np.id)!;
     expect(w).toMatchObject({ passportHolder: 'company', passportConsented: false });
     // Closing needs a structured custody result and the matching paper (Arisha main review, 3 Nov 2026).
-    await expect(svc.closeFwCheck(mgr, held.id, { note: 'Given back to the worker.' }, [pdf('uat-receipt.pdf')])).rejects.toThrow(/how it ended/);
-    await expect(svc.closeFwCheck(mgr, held.id, { note: 'Given back to the worker.', custody: 'worker' }, [])).rejects.toThrow(/signed receipt/);
-    expect((await svc.closeFwCheck(mgr, held.id, { note: 'Given back to the worker.', custody: 'worker' }, [pdf('uat-receipt.pdf')])).status).toBe('closed');
+    await expect(svc.closeFwCheck(mgr, held.id, { note: 'Given back to the worker.' }, [pdf('uat-receipt.pdf')])).rejects.toThrow(
+      /how it ended/,
+    );
+    await expect(svc.closeFwCheck(mgr, held.id, { note: 'Given back to the worker.', custody: 'worker' }, [])).rejects.toThrow(
+      /signed receipt/,
+    );
+    expect(
+      (await svc.closeFwCheck(mgr, held.id, { note: 'Given back to the worker.', custody: 'worker' }, [pdf('uat-receipt.pdf')])).status,
+    ).toBe('closed');
     const board = await svc.fwmWelfare(mgr);
     w = board.workers.find((x) => x.person.id === np.id)!;
     // Custody and the KPI now show the passport back with the worker.
@@ -95,21 +164,35 @@ describe('Passport custody and welfare talks', () => {
     const { svc, np } = fresh();
     const held = await svc.recordFwCheck(await svc.user('u-fwm-ex2'), np.id, { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company' }, []);
     const mgr = await svc.user('u-fwm-mgr');
-    await expect(svc.closeFwCheck(mgr, held.id, { note: 'Consent signed by the worker.', custody: 'company' }, [])).rejects.toThrow(/consent the worker signed/);
+    await expect(svc.closeFwCheck(mgr, held.id, { note: 'Consent signed by the worker.', custody: 'company' }, [])).rejects.toThrow(
+      /consent the worker signed/,
+    );
     await svc.closeFwCheck(mgr, held.id, { note: 'Consent signed by the worker.', custody: 'company' }, [pdf('uat-consent.pdf')]);
     const board = await svc.fwmWelfare(mgr);
     expect(board.workers.find((x) => x.person.id === np.id)).toMatchObject({ passportHolder: 'company', passportConsented: true });
     expect(board.counts.passportNoConsent).toBe(0);
     // Custody belongs to passport follow-ups only.
-    const talk = await svc.recordFwCheck(await svc.user('u-fwm-ex2'), np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['PAY'], note: 'UAT late pay' }, []);
+    const talk = await svc.recordFwCheck(
+      await svc.user('u-fwm-ex2'),
+      np.id,
+      { kind: 'WELFARE', checkedOn: TODAY, concerns: ['PAY'], note: 'UAT late pay' },
+      [],
+    );
     await expect(svc.closeFwCheck(mgr, talk.id, { note: 'Arrears paid.', custody: 'worker' }, [])).rejects.toThrow(/Only a passport/);
   });
 
-  it('a concern needs the worker\'s words and opens a follow-up; the audit trail leaves the detail out', async () => {
+  it("a concern needs the worker's words and opens a follow-up; the audit trail leaves the detail out", async () => {
     const { svc, np, ds } = fresh();
     const fwm = await svc.user('u-fwm-ex3');
-    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['TREATMENT'] }, [])).rejects.toThrow(/what the worker raised/);
-    const c = await svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['TREATMENT', 'HOURS'], note: 'UAT supervisor shouts at night shift' }, []);
+    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['TREATMENT'] }, [])).rejects.toThrow(
+      /what the worker raised/,
+    );
+    const c = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'WELFARE', checkedOn: TODAY, concerns: ['TREATMENT', 'HOURS'], note: 'UAT supervisor shouts at night shift' },
+      [],
+    );
     expect(c.status).toBe('open');
     const audit = ds.audit.at(-1)!;
     expect(audit.companyId).toBeNull();
@@ -135,14 +218,28 @@ describe('Passport custody and welfare talks', () => {
       await expect(svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn, concerns: [] }, [])).rejects.toThrow(/today or earlier/);
     }
     for (const amount of [0.001, -5, Number.NaN, Infinity, 100_001]) {
-      await expect(svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency', paidAnything: true, amount, paidTo: 'UAT broker' }, [])).rejects.toThrow(/amount/);
+      await expect(
+        svc.recordFwCheck(
+          fwm,
+          np.id,
+          { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency', paidAnything: true, amount, paidTo: 'UAT broker' },
+          [],
+        ),
+      ).rejects.toThrow(/amount/);
     }
-    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['NOPE' as never], note: 'something' }, [])).rejects.toThrow(/from the list/);
+    await expect(
+      svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['NOPE' as never], note: 'something' }, []),
+    ).rejects.toThrow(/from the list/);
     await expect(svc.recordFwCheck(fwm, np.id, { kind: 'BOGUS' as never, checkedOn: TODAY }, [])).rejects.toThrow(/kind of check/);
     const mgr = await svc.user('u-fwm-mgr');
     const both = await Promise.allSettled([
       svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency', paidAnything: false }, []),
-      svc.recordFwCheck(mgr, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency', paidAnything: true, amount: 100, paidTo: 'UAT broker' }, []),
+      svc.recordFwCheck(
+        mgr,
+        np.id,
+        { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency', paidAnything: true, amount: 100, paidTo: 'UAT broker' },
+        [],
+      ),
     ]);
     expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(ds.fwWelfareChecks.filter((c) => c.personId === np.id && c.kind === 'ARRIVAL_FEE')).toHaveLength(1);
@@ -151,8 +248,12 @@ describe('Passport custody and welfare talks', () => {
   it('refuses a Malaysian worker and a future date', async () => {
     const { svc, np, my } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    await expect(svc.recordFwCheck(fwm, my.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: [] }, [])).rejects.toThrow(/foreign workers only/);
-    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: addDays(TODAY, 1), concerns: [] }, [])).rejects.toThrow(/today or earlier/);
+    await expect(svc.recordFwCheck(fwm, my.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: [] }, [])).rejects.toThrow(
+      /foreign workers only/,
+    );
+    await expect(svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: addDays(TODAY, 1), concerns: [] }, [])).rejects.toThrow(
+      /today or earlier/,
+    );
   });
 });
 
@@ -160,7 +261,12 @@ describe('History of past checks (Arisha main review, 3 Nov 2026)', () => {
   it('keeps an older concern and how each follow-up was closed, for FWM and the leaders only', async () => {
     const { svc, np } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    const old = await svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: addDays(TODAY, -40), concerns: ['HOUSING'], note: 'UAT hostel roof leaks' }, []);
+    const old = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'WELFARE', checkedOn: addDays(TODAY, -40), concerns: ['HOUSING'], note: 'UAT hostel roof leaks' },
+      [],
+    );
     await svc.closeFwCheck(await svc.user('u-fwm-mgr'), old.id, { note: 'UAT roof fixed by the landlord.' }, [pdf('uat-roof.pdf')]);
     await svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: [] }, []);
     const board = await svc.fwmWelfare(await svc.user('u-fwm-ex3'));
@@ -168,7 +274,12 @@ describe('History of past checks (Arisha main review, 3 Nov 2026)', () => {
     // The latest talk had no concern, but the older one is still in the history with its closing.
     expect(w.welfare!.concerns).toEqual([]);
     expect(w.history.map((c) => c.id)).toContain(old.id);
-    expect(w.history.find((c) => c.id === old.id)).toMatchObject({ status: 'closed', closeNote: 'UAT roof fixed by the landlord.', closedBy: expect.any(String), note: 'UAT hostel roof leaks' });
+    expect(w.history.find((c) => c.id === old.id)).toMatchObject({
+      status: 'closed',
+      closeNote: 'UAT roof fixed by the landlord.',
+      closedBy: expect.any(String),
+      note: 'UAT hostel roof leaks',
+    });
     expect(board.closed.map((x) => x.check.id)).toEqual([old.id]);
     expect(await svc.fwmDocs(await svc.user('u-fwm-ex3'), old.id)).toHaveLength(1);
     expect((await svc.fwmWelfare(await svc.user('u-coo'))).closed).toHaveLength(1);
@@ -186,17 +297,36 @@ describe('Who sees and does what', () => {
     for (const id of ['u-fwm-desp', 'u-om-klang']) {
       const u = await svc.user(id);
       await expect(svc.fwmWelfare(u)).rejects.toBeInstanceOf(AccessDenied);
-      await expect(svc.recordFwCheck(u, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: [] }, [])).rejects.toBeInstanceOf(AccessDenied);
+      await expect(svc.recordFwCheck(u, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: [] }, [])).rejects.toBeInstanceOf(
+        AccessDenied,
+      );
     }
-    await expect(svc.recordFwCheck(await svc.user('u-cm-sasa'), np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: [] }, [])).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.recordFwCheck(await svc.user('u-cm-sasa'), np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: [] }, []),
+    ).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it('the company manager sees passport custody only, never fees or concerns, so nobody can tell who spoke up', async () => {
     const { svc, np } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    const fee = await svc.recordFwCheck(fwm, np.id, { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency Three', paidAnything: true, amount: 8000, paidTo: 'UAT sub-agent' }, [pdf('uat-statement.pdf')]);
-    const talk = await svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['PAY'], note: 'UAT pay came late twice' }, []);
-    const pass = await svc.recordFwCheck(fwm, np.id, { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company', note: 'UAT kept in office' }, []);
+    const fee = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'ARRIVAL_FEE', checkedOn: TODAY, agency: 'UAT Agency Three', paidAnything: true, amount: 8000, paidTo: 'UAT sub-agent' },
+      [pdf('uat-statement.pdf')],
+    );
+    const talk = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'WELFARE', checkedOn: TODAY, concerns: ['PAY'], note: 'UAT pay came late twice' },
+      [],
+    );
+    const pass = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company', note: 'UAT kept in office' },
+      [],
+    );
     const cm = await svc.user('u-cm-sasa');
     const board = await svc.fwmWelfare(cm);
     expect(board.confidential).toBe(false);
@@ -210,13 +340,19 @@ describe('Who sees and does what', () => {
     expect(board.open.map((o) => o.check.id)).toEqual([pass.id]);
     expect(board.open.every((o) => !o.canClose && o.check.note === '')).toBe(true);
     const text = JSON.stringify(board);
-    for (const secret of ['8000', 'UAT sub-agent', 'UAT Agency Three', 'pay came late', talk.id, fee.id, 'UAT kept in office']) expect(text).not.toContain(secret);
+    for (const secret of ['8000', 'UAT sub-agent', 'UAT Agency Three', 'pay came late', talk.id, fee.id, 'UAT kept in office'])
+      expect(text).not.toContain(secret);
     // Nor through the audit trail or the papers.
     const mine = (await svc.auditLog(cm)).entries.filter((e) => e.action.startsWith('fwm.check'));
     expect(mine.map((e) => e.action)).toEqual(['fwm.check.passport']);
     expect(JSON.stringify((await svc.auditLog(cm)).entries)).not.toMatch(/UAT sub-agent|UAT Agency Three|pay came late/);
     // The group leaders still see every entry.
-    expect((await svc.auditLog(await svc.user('u-fauzan'))).entries.filter((e) => e.action.startsWith('fwm.check')).map((e) => e.action).sort()).toEqual(['fwm.check.arrival_fee', 'fwm.check.passport', 'fwm.check.welfare']);
+    expect(
+      (await svc.auditLog(await svc.user('u-fauzan'))).entries
+        .filter((e) => e.action.startsWith('fwm.check'))
+        .map((e) => e.action)
+        .sort(),
+    ).toEqual(['fwm.check.arrival_fee', 'fwm.check.passport', 'fwm.check.welfare']);
     await expect(svc.fwmDocs(cm, fee.id)).rejects.toBeInstanceOf(AccessDenied);
     expect(await svc.fwmDocs(await svc.user('u-fwm-mgr'), fee.id)).toHaveLength(1);
     // The CEO sees the full detail.
@@ -224,14 +360,16 @@ describe('Who sees and does what', () => {
     expect(ceo.open.map((o) => o.check.id).sort()).toEqual([fee.id, talk.id, pass.id].sort());
   });
 
-  it('another company manager sees none of Sasa\'s workers; HR, ACT, OM and despatch are refused papers', async () => {
+  it("another company manager sees none of Sasa's workers; HR, ACT, OM and despatch are refused papers", async () => {
     const { svc, np, ds } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
     const pass = await svc.recordFwCheck(fwm, np.id, { kind: 'PASSPORT', checkedOn: TODAY, heldBy: 'company' }, []);
     const inas = await svc.fwmWelfare(await svc.user('u-cm-inas'));
     expect(inas.workers.some((w) => w.person.id === np.id)).toBe(false);
     expect(inas.open).toHaveLength(0);
-    await expect(svc.closeFwCheck(await svc.user('u-cm-inas'), pass.id, { note: 'Given back to the worker.', custody: 'worker' }, [pdf('r.pdf')])).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.closeFwCheck(await svc.user('u-cm-inas'), pass.id, { note: 'Given back to the worker.', custody: 'worker' }, [pdf('r.pdf')]),
+    ).rejects.toBeInstanceOf(AccessDenied);
     // An ACT (audit) account picked by department, so the test holds before and after the ACT restructure renames it.
     const act = ds.users.find((u) => u.department === 'audit' && u.actRole !== 'lead')!.id;
     for (const id of ['u-om-klang', 'u-fwm-desp', act]) {
@@ -242,9 +380,21 @@ describe('Who sees and does what', () => {
   it('the COO and CEO may close a follow-up in place of FWM, recorded as such; others may not', async () => {
     const { svc, np, ds } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    const a = await svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['HOUSING'], note: 'UAT hostel fan broken' }, []);
-    const b = await svc.recordFwCheck(fwm, np.id, { kind: 'WELFARE', checkedOn: TODAY, concerns: ['HOURS'], note: 'UAT no rest day last week' }, []);
-    await expect(svc.closeFwCheck(await svc.user('u-cm-sasa'), a.id, { note: 'Fan replaced by the company.' }, [])).rejects.toBeInstanceOf(AccessDenied);
+    const a = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'WELFARE', checkedOn: TODAY, concerns: ['HOUSING'], note: 'UAT hostel fan broken' },
+      [],
+    );
+    const b = await svc.recordFwCheck(
+      fwm,
+      np.id,
+      { kind: 'WELFARE', checkedOn: TODAY, concerns: ['HOURS'], note: 'UAT no rest day last week' },
+      [],
+    );
+    await expect(svc.closeFwCheck(await svc.user('u-cm-sasa'), a.id, { note: 'Fan replaced by the company.' }, [])).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     await expect(svc.closeFwCheck(await svc.user('u-coo'), a.id, { note: 'ok' }, [])).rejects.toThrow(/how it was dealt with/);
     expect((await svc.closeFwCheck(await svc.user('u-coo'), a.id, { note: 'Fan replaced, seen on my visit.' }, [])).status).toBe('closed');
     expect(ds.audit.at(-1)!.summary).toMatch(/by the COO in place of FWM/);

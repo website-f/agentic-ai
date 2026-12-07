@@ -45,7 +45,9 @@ export function m365LinkStates(env: NodeJS.ProcessEnv): Record<M365LinkId, M365L
     ),
     powerbi: onOff(safe(() => !!powerBiConfiguration(env))),
     website_requests: onOff(safe(() => webConnectorConfig(env).sharepoint)),
-    usage_board: onOff(env.M365_USAGE_ENABLED === 'true' && (env.M365_USAGE_RUN_KEY ?? '').length >= 32 && safe(() => !!usageGraphConfiguration(env))),
+    usage_board: onOff(
+      env.M365_USAGE_ENABLED === 'true' && (env.M365_USAGE_RUN_KEY ?? '').length >= 32 && safe(() => !!usageGraphConfiguration(env)),
+    ),
   };
 }
 

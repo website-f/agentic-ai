@@ -1,7 +1,16 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, CENTRAL_ADMIN_GUIDE, CENTRAL_ADMIN_GUIDE_SPECS, MemoryStore, PrimaService, centralAdminGuideFor, generateDataset, myt } from '../src';
+import {
+  AccessDenied,
+  CENTRAL_ADMIN_GUIDE,
+  CENTRAL_ADMIN_GUIDE_SPECS,
+  MemoryStore,
+  PrimaService,
+  centralAdminGuideFor,
+  generateDataset,
+  myt,
+} from '../src';
 
 // Guide cards (Arisha main review, section A): role-scoped, BM and English, and every button they name exists on a
 // screen today. Dummy data only.
@@ -11,12 +20,26 @@ const screens =
     .filter((f) => f.endsWith('.tsx'))
     .map((f) => readFileSync(resolve(views, f), 'utf8'))
     .join('\n') + readFileSync(resolve(__dirname, '../src/service.ts'), 'utf8');
-const svc = new PrimaService(new MemoryStore(generateDataset({ today: '2026-11-02', now: myt('2026-11-02', '10:00') })), () => myt('2026-11-02', '10:00'));
+const svc = new PrimaService(new MemoryStore(generateDataset({ today: '2026-11-02', now: myt('2026-11-02', '10:00') })), () =>
+  myt('2026-11-02', '10:00'),
+);
 
 describe('Central Admin guide cards', () => {
   it('has Bahasa Melayu and English for every text, and a synthetic example for every field', () => {
     for (const c of CENTRAL_ADMIN_GUIDE) {
-      for (const k of ['title', 'purpose', 'responsible', 'where', 'source', 'ask', 'reuse', 'returned', 'evidence', 'recover', 'limits'] as const) {
+      for (const k of [
+        'title',
+        'purpose',
+        'responsible',
+        'where',
+        'source',
+        'ask',
+        'reuse',
+        'returned',
+        'evidence',
+        'recover',
+        'limits',
+      ] as const) {
         expect(c[k].ms.length, `${c.id}.${k}.ms`).toBeGreaterThan(2);
         expect(c[k].en.length, `${c.id}.${k}.en`).toBeGreaterThan(2);
       }
@@ -84,12 +107,28 @@ describe('Central Admin cards in the shared guide-card format (PR #56)', () => {
         () => true,
         (e) => !(e instanceof AccessDenied),
       );
-    for (const id of ['u-cm-sasa', 'u-dcos', 'u-credit', 'u-pwvsb-doa', 'u-fauzan', 'u-bm-sasa-1', 'u-cosec', 'u-fwm-ex1', 'u-legal', 'u-fd', 'u-cos']) {
+    for (const id of [
+      'u-cm-sasa',
+      'u-dcos',
+      'u-credit',
+      'u-pwvsb-doa',
+      'u-fauzan',
+      'u-bm-sasa-1',
+      'u-cosec',
+      'u-fwm-ex1',
+      'u-legal',
+      'u-fd',
+      'u-cos',
+    ]) {
       const u = await svc.user(id);
       // Masterplan cards (3 Nov 2026): the service rejects on role before anything else, so a bad input shows the role.
-      expect(card('kpkt-check').allowed(u), `${id} kpkt`).toBe(await can(() => svc.creditCheckLenderLicence(u, 'no-such-loan', { ref: '', validTo: '', note: '' })));
+      expect(card('kpkt-check').allowed(u), `${id} kpkt`).toBe(
+        await can(() => svc.creditCheckLenderLicence(u, 'no-such-loan', { ref: '', validTo: '', note: '' })),
+      );
       expect(card('delegations').allowed(u), `${id} delegations`).toBe(
-        await can(() => svc.addDelegation(u, u.role === 'company_manager' ? u.companyIds[0] : 'pwvsb', { kind: 'BOGUS' as never } as never)),
+        await can(() =>
+          svc.addDelegation(u, u.role === 'company_manager' ? u.companyIds[0] : 'pwvsb', { kind: 'BOGUS' as never } as never),
+        ),
       );
       expect(card('adviser-money').allowed(u), `${id} adviser money`).toBe(
         await can(async () => {

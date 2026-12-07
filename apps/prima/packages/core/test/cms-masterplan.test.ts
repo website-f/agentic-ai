@@ -1,7 +1,18 @@
 // Masterplan §191 (CMS activation in client mobilisation) and §195 (CMS coverage and response KPIs), 3 Nov 2026.
 // Mock data only, in memory. §193 (CMS restart and saved state) is tested in apps/cms.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, BadRequest, CMS_ACTIVATION_LABEL, MemoryStore, PrimaService, addDays, cmsResponseKpis, generateDataset, myt, toMs } from '../src';
+import {
+  AccessDenied,
+  BadRequest,
+  CMS_ACTIVATION_LABEL,
+  MemoryStore,
+  PrimaService,
+  addDays,
+  cmsResponseKpis,
+  generateDataset,
+  myt,
+  toMs,
+} from '../src';
 
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '10:30');
@@ -40,7 +51,9 @@ describe('§191 CMS activation during client mobilisation', () => {
     contract.siteIds = [siteId];
     ds.siteSystems = ds.siteSystems.filter((x) => x.siteId !== siteId);
     ds.siteAlarms = ds.siteAlarms.filter((x) => x.siteId !== siteId);
-    await expect(svc.setMobItem(ae, id, item.id, 'done', '')).rejects.toThrow(/CMS is not active yet: .*no CCTV or alarm panel linked and tested/);
+    await expect(svc.setMobItem(ae, id, item.id, 'done', '')).rejects.toThrow(
+      /CMS is not active yet: .*no CCTV or alarm panel linked and tested/,
+    );
     // Linked but silent for more than a day: still refused.
     ds.siteSystems.push({
       id: 'sys-test-cctv',
@@ -78,21 +91,27 @@ describe('§191 CMS activation during client mobilisation', () => {
     for (const u of sups) u.siteIds = u.siteIds.filter((x) => x !== siteId);
     const missing = await svc.cmsActivationGaps(contract.companyId, contract.siteIds);
     expect(missing.some((m) => /no site supervisor/.test(m))).toBe(true);
-    expect(missing.some((m) => /linked and tested|not heard/.test(m) && m.includes(ds.sites.find((s) => s.id === siteId)!.name))).toBe(false);
+    expect(missing.some((m) => /linked and tested|not heard/.test(m) && m.includes(ds.sites.find((s) => s.id === siteId)!.name))).toBe(
+      false,
+    );
     for (const u of sups) u.siteIds.push(siteId);
     if (!sups.length) ds.users.find((u) => u.role === 'supervisor')!.siteIds.push(siteId);
     // Without a Regional OM CMS has nobody above the company to call.
     const regional = ds.users.filter((u) => u.opsTier === 'regional' && u.companyIds.includes(contract.companyId));
     for (const u of regional) u.companyIds = u.companyIds.filter((x) => x !== contract.companyId);
     // A Regional OM also covers a company through the region's monitoring grant; take those away too.
-    const romGrants = ds.grants.filter((g) => g.companyId === contract.companyId && ds.users.some((u) => u.id === g.userId && u.opsTier === 'regional'));
+    const romGrants = ds.grants.filter(
+      (g) => g.companyId === contract.companyId && ds.users.some((u) => u.id === g.userId && u.opsTier === 'regional'),
+    );
     ds.grants = ds.grants.filter((g) => !romGrants.includes(g));
     await expect(svc.setMobItem(ae, id, item.id, 'done', '')).rejects.toThrow(/no Regional OM for CMS to call/);
     ds.grants.push(...romGrants);
     if (!romGrants.length) ds.users.find((u) => u.opsTier === 'regional')!.companyIds.push(contract.companyId);
     expect(await svc.cmsActivationGaps(contract.companyId, contract.siteIds)).toEqual([]);
     // Technically ready, but the signed scope, verified contacts and acceptances are still missing (cms-commissioning.test.ts).
-    await expect(svc.setMobItem(ae, id, item.id, 'done', 'Test alarm received by CMS')).rejects.toThrow(/no signed CMS service scope recorded/);
+    await expect(svc.setMobItem(ae, id, item.id, 'done', 'Test alarm received by CMS')).rejects.toThrow(
+      /no signed CMS service scope recorded/,
+    );
   });
 
   it('may be risk-accepted by the company manager for a site with no CMS equipment yet, with a reason and a date', async () => {
@@ -115,12 +134,39 @@ describe('§191 CMS activation during client mobilisation', () => {
     ds.siteAlarms = ds.siteAlarms.filter((x) => x.siteId !== siteId);
     const silent = /has not heard from it in the last 24 hours/;
     const gaps = () => svc.cmsActivationGaps(contract.companyId, [siteId]);
-    ds.siteSystems.push({ id: 'sys-future', companyId: contract.companyId, siteId, kind: 'CCTV', name: 'Sample NVR', linked: true, status: 'online', cameras: 2, camerasOnline: 2, lastHeartbeatAt: myt(addDays(TODAY, 365), '10:00') });
+    ds.siteSystems.push({
+      id: 'sys-future',
+      companyId: contract.companyId,
+      siteId,
+      kind: 'CCTV',
+      name: 'Sample NVR',
+      linked: true,
+      status: 'online',
+      cameras: 2,
+      camerasOnline: 2,
+      lastHeartbeatAt: myt(addDays(TODAY, 365), '10:00'),
+    });
     expect((await gaps()).some((m) => silent.test(m))).toBe(true); // one year ahead
     ds.siteSystems[ds.siteSystems.length - 1].lastHeartbeatAt = myt(TODAY, '10:31'); // one minute ahead
     expect((await gaps()).some((m) => silent.test(m))).toBe(true);
     ds.siteSystems[ds.siteSystems.length - 1].lastHeartbeatAt = null;
-    ds.siteAlarms.push({ id: 'cms-future', companyId: contract.companyId, siteId, kind: 'INTRUSION', source: 'CMS app: test', at: myt(addDays(TODAY, 365), '10:00'), status: 'new', ackAt: null, ackBy: null, verdict: null, caseId: null, note: null, cmsKind: 'INTRUSION', cmsEventId: 'ev-future', summary: 'Test alarm' } as (typeof ds.siteAlarms)[number]);
+    ds.siteAlarms.push({
+      id: 'cms-future',
+      companyId: contract.companyId,
+      siteId,
+      kind: 'INTRUSION',
+      source: 'CMS app: test',
+      at: myt(addDays(TODAY, 365), '10:00'),
+      status: 'new',
+      ackAt: null,
+      ackBy: null,
+      verdict: null,
+      caseId: null,
+      note: null,
+      cmsKind: 'INTRUSION',
+      cmsEventId: 'ev-future',
+      summary: 'Test alarm',
+    } as (typeof ds.siteAlarms)[number]);
     expect((await gaps()).some((m) => silent.test(m))).toBe(true);
     // The edges still count: exactly now, and exactly 24 hours ago.
     ds.siteSystems[ds.siteSystems.length - 1].lastHeartbeatAt = NOW;
@@ -161,7 +207,19 @@ describe('§195 CMS coverage and response KPIs', () => {
 
   it('works out medians, the 90% figure, over-target counts and the false rate exactly', () => {
     const at = (min: number) => myt(TODAY, `10:${String(min).padStart(2, '0')}`);
-    const base = { companyId: 'co-x', siteId: 's-1', kind: 'INTRUSION', source: 't', verdict: null, caseId: null, note: null, cmsKind: null, cmsEventId: null, summary: 's', ackBy: 'op' };
+    const base = {
+      companyId: 'co-x',
+      siteId: 's-1',
+      kind: 'INTRUSION',
+      source: 't',
+      verdict: null,
+      caseId: null,
+      note: null,
+      cmsKind: null,
+      cmsEventId: null,
+      summary: 's',
+      ackBy: 'op',
+    };
     const alarms = [
       { ...base, id: 'a1', at: at(0), ackAt: at(1), status: 'closed', verdict: 'false' },
       { ...base, id: 'a2', at: at(0), ackAt: at(3), status: 'closed', verdict: 'real' },
@@ -169,16 +227,66 @@ describe('§195 CMS coverage and response KPIs', () => {
       { ...base, id: 'a4', at: at(29), ackAt: null, status: 'new' },
     ] as unknown as Parameters<typeof cmsResponseKpis>[1];
     const systems = [
-      { id: 'y1', companyId: 'co-x', siteId: 's-1', kind: 'CCTV', name: 'n', linked: true, status: 'unknown', cameras: 1, camerasOnline: 0, lastHeartbeatAt: null },
-      { id: 'y2', companyId: 'co-x', siteId: 's-1', kind: 'ALARM_PANEL', name: 'p', linked: true, status: 'online', cameras: null, camerasOnline: null, lastHeartbeatAt: NOW },
-      { id: 'y3', companyId: 'co-x', siteId: 's-2', kind: 'CCTV', name: 'n', linked: false, status: 'online', cameras: 1, camerasOnline: 1, lastHeartbeatAt: NOW },
+      {
+        id: 'y1',
+        companyId: 'co-x',
+        siteId: 's-1',
+        kind: 'CCTV',
+        name: 'n',
+        linked: true,
+        status: 'unknown',
+        cameras: 1,
+        camerasOnline: 0,
+        lastHeartbeatAt: null,
+      },
+      {
+        id: 'y2',
+        companyId: 'co-x',
+        siteId: 's-1',
+        kind: 'ALARM_PANEL',
+        name: 'p',
+        linked: true,
+        status: 'online',
+        cameras: null,
+        camerasOnline: null,
+        lastHeartbeatAt: NOW,
+      },
+      {
+        id: 'y3',
+        companyId: 'co-x',
+        siteId: 's-2',
+        kind: 'CCTV',
+        name: 'n',
+        linked: false,
+        status: 'online',
+        cameras: 1,
+        camerasOnline: 1,
+        lastHeartbeatAt: NOW,
+      },
     ] as Parameters<typeof cmsResponseKpis>[2];
     const sites = [
       { id: 's-1', companyId: 'co-x' },
       { id: 's-2', companyId: 'co-x' },
     ] as Parameters<typeof cmsResponseKpis>[3];
-    const k = cmsResponseKpis([{ id: 'co-x', name: 'Sample Co' }] as Parameters<typeof cmsResponseKpis>[0], alarms, systems, sites, 60, toMs(at(30)));
-    expect(k.all).toMatchObject({ alarms: 4, acknowledged: 2, ackMedianSec: 60, ackP90Sec: 180, ackOverTarget: 1, waitingOverTarget: 1, closed: 2, falseAlarms: 1, falseRatePct: 50 });
+    const k = cmsResponseKpis(
+      [{ id: 'co-x', name: 'Sample Co' }] as Parameters<typeof cmsResponseKpis>[0],
+      alarms,
+      systems,
+      sites,
+      60,
+      toMs(at(30)),
+    );
+    expect(k.all).toMatchObject({
+      alarms: 4,
+      acknowledged: 2,
+      ackMedianSec: 60,
+      ackP90Sec: 180,
+      ackOverTarget: 1,
+      waitingOverTarget: 1,
+      closed: 2,
+      falseAlarms: 1,
+      falseRatePct: 50,
+    });
     // A system that was never linked is not counted; an unlinked site is listed; unknown is not online.
     expect(k.coverage).toEqual({ linkedSystems: 2, online: 1, offline: 0, unknown: 1, unknownPct: 50, sitesNotLinked: 1 });
     expect(k.byCompany[0].companyName).toBe('Sample Co');

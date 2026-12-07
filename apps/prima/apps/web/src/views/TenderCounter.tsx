@@ -1,29 +1,15 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
-import { Fragment, useState } from "react";
-import { api } from "../api";
-import type { TenderCounter } from "../api/types";
-import { ErrorNotice, Loading, useLoad } from "../ui";
+import { Fragment, useState } from 'react';
+import { api } from '../api';
+import type { TenderCounter } from '../api/types';
+import { ErrorNotice, Loading, useLoad } from '../ui';
 
-type Row = TenderCounter["companies"][number];
+type Row = TenderCounter['companies'][number];
 
-const MONTH = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-const monthLabel = (key: string) =>
-  `${MONTH[Number(key.slice(5, 7)) - 1]} ${key.slice(2, 4)}`;
+const MONTH = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabel = (key: string) => `${MONTH[Number(key.slice(5, 7)) - 1]} ${key.slice(2, 4)}`;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /**
@@ -37,9 +23,7 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
   const [half, setHalf] = useState<number | null>(null);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="tender counter" />;
-  const rows = companyId
-    ? data.companies.filter((c) => c.companyId === companyId)
-    : data.companies;
+  const rows = companyId ? data.companies.filter((c) => c.companyId === companyId) : data.companies;
   if (!rows.length) return null;
   const h = half ?? data.halves.length - 1;
   const thisMonth = data.months.length - 1;
@@ -47,26 +31,20 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
   return (
     <section className="panel">
       <div className="panel-head">
-        <h3>
-          {companyId
-            ? "Tender and quotation counter"
-            : "Tender and quotation counter, every company"}
-        </h3>
+        <h3>{companyId ? 'Tender and quotation counter' : 'Tender and quotation counter, every company'}</h3>
         <Help className="muted small">
-          Entered = bid lodged with the slip. Won and accepted are counted in the
-          six months the result was recorded. Counts only, not a ranking.
+          Entered = bid lodged with the slip. Won and accepted are counted in the six months the result was recorded. Counts only, not a
+          ranking.
         </Help>
-        <Named label="Six-month period"><Select
-          value={h}
-          onChange={(e) => setHalf(Number(e.target.value))}
-          aria-label="Six-month period"
-        >
-          {data.halves.map((x, i) => (
-            <option key={x.key} value={i}>
-              {x.label}
-            </option>
-          ))}
-        </Select></Named>
+        <Named label="Six-month period">
+          <Select value={h} onChange={(e) => setHalf(Number(e.target.value))} aria-label="Six-month period">
+            {data.halves.map((x, i) => (
+              <option key={x.key} value={i}>
+                {x.label}
+              </option>
+            ))}
+          </Select>
+        </Named>
       </div>
       {companyId ? (
         <CompanyDetail row={rows[0]} data={data} h={h} />
@@ -77,14 +55,10 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
               <tr>
                 <th>Company</th>
                 <th className="num">Tenders this month</th>
-                <th className="num">
-                  Tenders entered ({data.halves[h].label})
-                </th>
+                <th className="num">Tenders entered ({data.halves[h].label})</th>
                 <th className="num">Tenders won</th>
                 <th className="num hide-sm">Quotations this month</th>
-                <th className="num hide-sm">
-                  Quotations sent ({data.halves[h].label})
-                </th>
+                <th className="num hide-sm">Quotations sent ({data.halves[h].label})</th>
                 <th className="num hide-sm">Quotations accepted</th>
               </tr>
             </thead>
@@ -93,25 +67,19 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
                 <Fragment key={r.companyId}>
                   <tr
                     className="list-button"
-                    style={{ cursor: "pointer" }}
-                    onClick={() =>
-                      setOpen(open === r.companyId ? null : r.companyId)
-                    }
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setOpen(open === r.companyId ? null : r.companyId)}
                   >
                     <td>
-                      {open === r.companyId ? "▾ " : "▸ "}
+                      {open === r.companyId ? '▾ ' : '▸ '}
                       {r.companyName}
                     </td>
                     <td className="num">{r.entered[thisMonth]}</td>
                     <td className="num">{r.enteredHalf[h]}</td>
                     <td className="num">{r.wonHalf[h]}</td>
-                    <td className="num hide-sm">
-                      {r.quotations.sent[thisMonth]}
-                    </td>
+                    <td className="num hide-sm">{r.quotations.sent[thisMonth]}</td>
                     <td className="num hide-sm">{r.quotations.sentHalf[h]}</td>
-                    <td className="num hide-sm">
-                      {r.quotations.acceptedHalf[h]}
-                    </td>
+                    <td className="num hide-sm">{r.quotations.acceptedHalf[h]}</td>
                   </tr>
                   {open === r.companyId && (
                     <tr>
@@ -130,32 +98,16 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
   );
 }
 
-function CompanyDetail({
-  row,
-  data,
-  h,
-}: {
-  row: Row;
-  data: TenderCounter;
-  h: number;
-}) {
+function CompanyDetail({ row, data, h }: { row: Row; data: TenderCounter; h: number }) {
   const q = row.quotations;
   const notes = [
-    row.awaitingResult
-      ? `${row.awaitingResult} tender(s) lodged, result not recorded yet`
-      : "",
-    q.awaitingAnswer
-      ? `${q.awaitingAnswer} quotation(s) sent, client has not answered yet`
-      : "",
-    row.datedByClosing
-      ? `${row.datedByClosing} older tender(s) dated by closing date`
-      : "",
-    q.estimatedDates
-      ? `${q.estimatedDates} older quotation(s) dated by approval date`
-      : "",
+    row.awaitingResult ? `${row.awaitingResult} tender(s) lodged, result not recorded yet` : '',
+    q.awaitingAnswer ? `${q.awaitingAnswer} quotation(s) sent, client has not answered yet` : '',
+    row.datedByClosing ? `${row.datedByClosing} older tender(s) dated by closing date` : '',
+    q.estimatedDates ? `${q.estimatedDates} older quotation(s) dated by approval date` : '',
   ].filter(Boolean);
   return (
-    <div style={{ display: "grid", gap: 12 }}>
+    <div style={{ display: 'grid', gap: 12 }}>
       <div className="table-wrap" tabIndex={0}>
         <table>
           <thead>
@@ -206,10 +158,10 @@ function CompanyDetail({
           <tbody>
             {(
               [
-                ["Tenders entered", row.enteredHalf],
-                ["Tenders won", row.wonHalf],
-                ["Quotations / proposals sent", q.sentHalf],
-                ["Quotations / proposals accepted", q.acceptedHalf],
+                ['Tenders entered', row.enteredHalf],
+                ['Tenders won', row.wonHalf],
+                ['Quotations / proposals sent', q.sentHalf],
+                ['Quotations / proposals accepted', q.acceptedHalf],
               ] as const
             ).map(([label, vals]) => (
               <tr key={label}>
@@ -225,29 +177,19 @@ function CompanyDetail({
         </table>
       </div>
       <StaffTable row={row} data={data} h={h} />
-      {notes.length > 0 && (
-        <div className="muted small">{notes.join(" · ")}</div>
-      )}
+      {notes.length > 0 && <div className="muted small">{notes.join(' · ')}</div>}
     </div>
   );
 }
 
-function StaffTable({
-  row,
-  data,
-  h,
-}: {
-  row: Row;
-  data: TenderCounter;
-  h: number;
-}) {
+function StaffTable({ row, data, h }: { row: Row; data: TenderCounter; h: number }) {
   const thisMonth = data.months.length - 1;
   const people = new Map<
     string,
     {
       name: string;
-      t?: Row["staff"][number];
-      q?: Row["quotations"]["staff"][number];
+      t?: Row['staff'][number];
+      q?: Row['quotations']['staff'][number];
     }
   >();
   for (const s of row.staff) people.set(s.userId, { name: s.name, t: s });
@@ -256,17 +198,13 @@ function StaffTable({
       ...(people.get(s.userId) ?? { name: s.name }),
       q: s,
     });
-  const list = [...people.values()].sort((a, b) =>
-    a.name.localeCompare(b.name),
-  );
+  const list = [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="table-wrap" tabIndex={0}>
       <table>
         <thead>
           <tr>
-            <th>
-              {row.staffScope === "all" ? "Each staff member" : "Your own work"}
-            </th>
+            <th>{row.staffScope === 'all' ? 'Each staff member' : 'Your own work'}</th>
             <th className="num">Tenders completed this month</th>
             <th className="num">Tenders completed ({data.halves[h].label})</th>
             <th className="num hide-sm">Tenders verified as manager</th>
@@ -297,8 +235,8 @@ function StaffTable({
         </tbody>
       </table>
       <div className="muted small">
-        A tender counts for the person who signed it as preparer once it is
-        lodged; a quotation for the person who prepared it once it is sent.
+        A tender counts for the person who signed it as preparer once it is lodged; a quotation for the person who prepared it once it is
+        sent.
       </div>
     </div>
   );

@@ -6,20 +6,53 @@ import { AzureKeyInModel, KeyInService, keyInOnlineConfig, type KeyInAuditEvent,
 
 const TODAY = '2026-11-23';
 const consent = 'key-in-v1';
-const u = (over: Partial<User>): User => ({ id: 'u-syn', name: 'Synthetic', title: 'T', role: 'pwvsb_officer', companyIds: ['pwvsb'], siteIds: [], ...over }) as User;
+const u = (over: Partial<User>): User =>
+  ({ id: 'u-syn', name: 'Synthetic', title: 'T', role: 'pwvsb_officer', companyIds: ['pwvsb'], siteIds: [], ...over }) as User;
 const fin = u({ id: 'u-fin', department: 'finance' });
 const hr = u({ id: 'u-hr', department: 'hr' });
 const price = { usdPerMTokIn: 1, usdPerMTokOut: 4 };
 // The rules find the date; the total is written in a sentence the rules do not read.
-const PAPER = 'SYARIKAT CONTOH SDN BHD\nTarikh: 18/11/2026\nHarga keseluruhan kerja ialah RM 4,500.00 termasuk upah.\nIC wakil 900101-14-5678';
-const ON = { DRAFT_HELP_ENABLED: 'true', AI_AGENT_KINDS: 'key-in', AZURE_OPENAI_ENDPOINT: 'https://x.openai.azure.com', AZURE_OPENAI_DEPLOYMENT: 'd', AZURE_OPENAI_API_VERSION: '2024-10-21', AI_PRICE_USD_PER_MTOK_IN: '0.15', AI_PRICE_USD_PER_MTOK_OUT: '0.6' };
+const PAPER =
+  'SYARIKAT CONTOH SDN BHD\nTarikh: 18/11/2026\nHarga keseluruhan kerja ialah RM 4,500.00 termasuk upah.\nIC wakil 900101-14-5678';
+const ON = {
+  DRAFT_HELP_ENABLED: 'true',
+  AI_AGENT_KINDS: 'key-in',
+  AZURE_OPENAI_ENDPOINT: 'https://x.openai.azure.com',
+  AZURE_OPENAI_DEPLOYMENT: 'd',
+  AZURE_OPENAI_API_VERSION: '2024-10-21',
+  AI_PRICE_USD_PER_MTOK_IN: '0.15',
+  AI_PRICE_USD_PER_MTOK_OUT: '0.6',
+};
 
-function setup(answer: (input: KeyInOnlineInput) => unknown = () => ({ values: [{ name: 'amount', raw: 'RM 4,500.00' }] }), opts: Partial<{ perHour: number; capUsd: number; timeoutMs: number; auditFails: boolean }> = {}) {
+function setup(
+  answer: (input: KeyInOnlineInput) => unknown = () => ({ values: [{ name: 'amount', raw: 'RM 4,500.00' }] }),
+  opts: Partial<{ perHour: number; capUsd: number; timeoutMs: number; auditFails: boolean }> = {},
+) {
   const events: KeyInAuditEvent[] = [];
   const sent: KeyInOnlineInput[] = [];
-  const model: KeyInModel = { read: async (input) => { sent.push(input); return { raw: answer(input), tokensIn: 300, tokensOut: 40 }; } };
-  const s = new KeyInService({ model, price }, { append: async (e) => { if (opts.auditFails) throw new Error('audit'); events.push(e); } },
-    { timeoutMs: opts.timeoutMs ?? 2000, perHour: opts.perHour ?? 60, now: Date.now, capUsd: opts.capUsd ?? 25, keep: 500, memoryBudgetForTests: true });
+  const model: KeyInModel = {
+    read: async (input) => {
+      sent.push(input);
+      return { raw: answer(input), tokensIn: 300, tokensOut: 40 };
+    },
+  };
+  const s = new KeyInService(
+    { model, price },
+    {
+      append: async (e) => {
+        if (opts.auditFails) throw new Error('audit');
+        events.push(e);
+      },
+    },
+    {
+      timeoutMs: opts.timeoutMs ?? 2000,
+      perHour: opts.perHour ?? 60,
+      now: Date.now,
+      capUsd: opts.capUsd ?? 25,
+      keep: 500,
+      memoryBudgetForTests: true,
+    },
+  );
   return { s, events, sent };
 }
 const val = (r: { fields: KeyInField[] }, name: string) => r.fields.find((f) => f.name === name);
@@ -30,17 +63,29 @@ test('the online reader is off unless the master switch, the kind, the Azure set
   assert.equal(keyInOnlineConfig({ ...ON, AI_AGENT_KINDS: 'contract-reader' }), null);
   assert.equal(keyInOnlineConfig({ ...ON, AZURE_OPENAI_ENDPOINT: 'https://evil.example.com' }), null);
   assert.equal(keyInOnlineConfig({ ...ON, ARISHA_ENABLED: 'true', DRAFT_HELP_ENABLED: 'false' }), null);
-  assert.deepEqual(keyInOnlineConfig(ON), { endpoint: 'https://x.openai.azure.com', deployment: 'd', apiVersion: '2024-10-21', price: { usdPerMTokIn: 0.15, usdPerMTokOut: 0.6, usdPerMTokCached: 0.15 } });
+  assert.deepEqual(keyInOnlineConfig(ON), {
+    endpoint: 'https://x.openai.azure.com',
+    deployment: 'd',
+    apiVersion: '2024-10-21',
+    price: { usdPerMTokIn: 0.15, usdPerMTokOut: 0.6, usdPerMTokCached: 0.15 },
+  });
 });
 
 test('with the online reader off, the free rules still fill the form and nothing is audited', async () => {
-  const s = new KeyInService(null, { append: async () => { throw new Error('must not audit'); } });
+  const s = new KeyInService(null, {
+    append: async () => {
+      throw new Error('must not audit');
+    },
+  });
   assert.deepEqual(await s.status(fin, TODAY), { allowed: true, online: false, consentVersion: consent });
   const r = await s.read(fin, 'quote', { text: PAPER, consent }, TODAY);
   assert.equal(r.online, 'off');
   assert.equal(r.savedRecords, 0);
   assert.equal(r.unverified, true);
-  assert.deepEqual({ ...val(r, 'paperDate') }, { name: 'paperDate', value: '2026-11-18', origin: 'phone', raw: '18/11/2026', toCheck: true });
+  assert.deepEqual(
+    { ...val(r, 'paperDate') },
+    { name: 'paperDate', value: '2026-11-18', origin: 'phone', raw: '18/11/2026', toCheck: true },
+  );
   assert.equal(val(r, 'amount')?.value, null);
 });
 
@@ -59,19 +104,45 @@ test('the online reader is asked only for the empty fields, never sees personal 
   const { s, sent, events } = setup();
   const r = await s.read(fin, 'quote', { text: PAPER, typed: { ref: 'MINE-01' }, consent }, TODAY);
   assert.equal(r.online, 'used');
-  assert.deepEqual(sent[0].fields.map((f) => f.name), ['amount', 'validUntil']);
+  assert.deepEqual(
+    sent[0].fields.map((f) => f.name),
+    ['amount', 'validUntil'],
+  );
   assert.ok(!sent[0].text.includes('900101-14-5678'));
   assert.deepEqual({ ...val(r, 'amount') }, { name: 'amount', value: 4500, origin: 'helper', raw: 'RM 4,500.00', toCheck: true });
   assert.deepEqual({ ...val(r, 'ref') }, { name: 'ref', value: 'MINE-01', origin: 'typed', raw: null, toCheck: false });
   assert.equal(val(r, 'validUntil')?.value, null);
   // The audit holds counts, a hash and the cost only.
   assert.equal(events.length, 1);
-  assert.deepEqual({ ...events[0], readId: '', at: '', inputSha256: '' }, { readId: '', at: '', inputSha256: '', actorId: 'u-fin', team: 'dept:finance', paper: 'quote', fieldsAsked: 2, fieldsFilled: 1, tokensIn: 300, tokensOut: 40, costUsd: 0.00046, outcome: 'success' });
+  assert.deepEqual(
+    { ...events[0], readId: '', at: '', inputSha256: '' },
+    {
+      readId: '',
+      at: '',
+      inputSha256: '',
+      actorId: 'u-fin',
+      team: 'dept:finance',
+      paper: 'quote',
+      fieldsAsked: 2,
+      fieldsFilled: 1,
+      tokensIn: 300,
+      tokensOut: 40,
+      costUsd: 0.00046,
+      outcome: 'success',
+    },
+  );
   assert.ok(!JSON.stringify(events[0]).includes('4,500') && !JSON.stringify(events[0]).includes('CONTOH'));
 });
 
 test('an invented value, an approval claim or a typed value being replaced are all impossible', async () => {
-  const { s } = setup(() => ({ approved: true, values: [{ name: 'amount', raw: 'RM 9,999.00' }, { name: 'paperDate', raw: '18/11/2026' }, { name: 'ref', raw: 'RM 4,500.00' }] }));
+  const { s } = setup(() => ({
+    approved: true,
+    values: [
+      { name: 'amount', raw: 'RM 9,999.00' },
+      { name: 'paperDate', raw: '18/11/2026' },
+      { name: 'ref', raw: 'RM 4,500.00' },
+    ],
+  }));
   const r = await s.read(fin, 'quote', { text: PAPER, typed: { ref: 'MINE-01' }, consent }, TODAY);
   assert.equal(val(r, 'amount')?.value, null);
   assert.equal(val(r, 'ref')?.value, 'MINE-01');
@@ -129,7 +200,9 @@ test('the monthly cap stops one team and not another; the per-hour limit stops o
 });
 
 test('a provider failure, a timeout or a failed audit leaves the fields empty and is never an error for the person', async () => {
-  const failing = setup(() => { throw new Error('provider down'); });
+  const failing = setup(() => {
+    throw new Error('provider down');
+  });
   const r = await failing.s.read(fin, 'quote', { text: PAPER, consent }, TODAY);
   assert.equal(r.online, 'failed');
   assert.equal(val(r, 'amount')?.value, null);
@@ -139,7 +212,15 @@ test('a provider failure, a timeout or a failed audit leaves the fields empty an
 
   const slow: KeyInModel = { read: () => new Promise(() => undefined) };
   const ev: KeyInAuditEvent[] = [];
-  const s2 = new KeyInService({ model: slow, price }, { append: async (e) => { ev.push(e); } }, { timeoutMs: 30, perHour: 60, now: Date.now, capUsd: 25, keep: 500, memoryBudgetForTests: true });
+  const s2 = new KeyInService(
+    { model: slow, price },
+    {
+      append: async (e) => {
+        ev.push(e);
+      },
+    },
+    { timeoutMs: 30, perHour: 60, now: Date.now, capUsd: 25, keep: 500, memoryBudgetForTests: true },
+  );
   assert.equal((await s2.read(fin, 'quote', { text: PAPER, consent }, TODAY)).online, 'failed');
   assert.equal(ev[0].outcome, 'timeout');
   assert.ok(ev[0].costUsd > 0, 'a timed-out call stays on the meter at the worst case');
@@ -155,10 +236,20 @@ test('the Azure call: one request, strict schema, short answer, no tools, manage
   let seen: { url: string; init: RequestInit } | null = null;
   const http = (async (url: string, init: RequestInit) => {
     seen = { url, init };
-    return new Response(JSON.stringify({ usage: { prompt_tokens: 321, completion_tokens: 12, prompt_tokens_details: { cached_tokens: 256 } }, choices: [{ finish_reason: 'stop', message: { content: '{"values":[{"name":"amount","raw":"RM 4,500.00"}]}' } }] }), { status: 200, headers: { 'content-type': 'application/json' } });
+    return new Response(
+      JSON.stringify({
+        usage: { prompt_tokens: 321, completion_tokens: 12, prompt_tokens_details: { cached_tokens: 256 } },
+        choices: [{ finish_reason: 'stop', message: { content: '{"values":[{"name":"amount","raw":"RM 4,500.00"}]}' } }],
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
   }) as unknown as typeof fetch;
   const m = new AzureKeyInModel(cfg, async () => 'tok', http);
-  const input: KeyInOnlineInput = { paper: 'quote', fields: [{ name: 'amount', type: 'money', label: 'Total (RM)' }], text: 'Harga RM 4,500.00' };
+  const input: KeyInOnlineInput = {
+    paper: 'quote',
+    fields: [{ name: 'amount', type: 'money', label: 'Total (RM)' }],
+    text: 'Harga RM 4,500.00',
+  };
   const out = await m.read(input, new AbortController().signal);
   assert.deepEqual(out, { raw: { values: [{ name: 'amount', raw: 'RM 4,500.00' }] }, tokensIn: 321, tokensOut: 12, cachedIn: 256 });
   assert.equal(seen!.url, 'https://x.openai.azure.com/openai/deployments/d/chat/completions?api-version=2024-10-21');
@@ -171,7 +262,10 @@ test('the Azure call: one request, strict schema, short answer, no tools, manage
   assert.equal(body.messages.length, 2);
 
   // A refusal or cut-off answer gives no values, and missing usage figures are charged at the worst case.
-  const bad = (async () => new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '{"values":[' } }] }), { status: 200 })) as unknown as typeof fetch;
+  const bad = (async () =>
+    new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '{"values":[' } }] }), {
+      status: 200,
+    })) as unknown as typeof fetch;
   const o2 = await new AzureKeyInModel(cfg, async () => 'tok', bad).read(input, new AbortController().signal);
   assert.equal(o2.raw, null);
   assert.equal(o2.tokensOut, 70);
@@ -182,8 +276,17 @@ test('the Azure call: one request, strict schema, short answer, no tools, manage
 // durable." A budget kept only in memory never switches the online reader on.
 test('with only a memory budget the online reader stays off, and nothing is sent', async () => {
   const sent: KeyInOnlineInput[] = [];
-  const model: KeyInModel = { read: async (input) => { sent.push(input); return { raw: null, tokensIn: 1, tokensOut: 1 }; } };
-  const s = new KeyInService({ model, price }, { append: async () => undefined }, { timeoutMs: 2000, perHour: 60, now: Date.now, capUsd: 25, keep: 500 });
+  const model: KeyInModel = {
+    read: async (input) => {
+      sent.push(input);
+      return { raw: null, tokensIn: 1, tokensOut: 1 };
+    },
+  };
+  const s = new KeyInService(
+    { model, price },
+    { append: async () => undefined },
+    { timeoutMs: 2000, perHour: 60, now: Date.now, capUsd: 25, keep: 500 },
+  );
   assert.equal((await s.status(fin, TODAY)).online, false);
   assert.equal((await s.read(fin, 'quote', { text: PAPER, consent }, TODAY)).online, 'off');
   assert.equal(sent.length, 0);
@@ -191,13 +294,39 @@ test('with only a memory budget the online reader stays off, and nothing is sent
 
 test('a durable budget that is not ready (module not installed) keeps the online reader off', async () => {
   const sent: KeyInOnlineInput[] = [];
-  const model: KeyInModel = { read: async (input) => { sent.push(input); return { raw: null, tokensIn: 1, tokensOut: 1 }; } };
-  const notInstalled = { durable: true, ready: async () => false, spentUsd: async () => 0, reserve: async () => true, settle: async () => undefined };
-  const s = new KeyInService({ model, price }, { append: async () => undefined }, { timeoutMs: 2000, perHour: 60, now: Date.now, capUsd: 25, keep: 500 }, notInstalled);
+  const model: KeyInModel = {
+    read: async (input) => {
+      sent.push(input);
+      return { raw: null, tokensIn: 1, tokensOut: 1 };
+    },
+  };
+  const notInstalled = {
+    durable: true,
+    ready: async () => false,
+    spentUsd: async () => 0,
+    reserve: async () => true,
+    settle: async () => undefined,
+  };
+  const s = new KeyInService(
+    { model, price },
+    { append: async () => undefined },
+    { timeoutMs: 2000, perHour: 60, now: Date.now, capUsd: 25, keep: 500 },
+    notInstalled,
+  );
   assert.equal((await s.status(fin, TODAY)).online, false);
   assert.equal((await s.read(fin, 'quote', { text: PAPER, consent }, TODAY)).online, 'off');
-  const broken = { ...notInstalled, ready: async () => { throw new Error('db down'); } };
-  const s2 = new KeyInService({ model, price }, { append: async () => undefined }, { timeoutMs: 2000, perHour: 60, now: Date.now, capUsd: 25, keep: 500 }, broken);
+  const broken = {
+    ...notInstalled,
+    ready: async () => {
+      throw new Error('db down');
+    },
+  };
+  const s2 = new KeyInService(
+    { model, price },
+    { append: async () => undefined },
+    { timeoutMs: 2000, perHour: 60, now: Date.now, capUsd: 25, keep: 500 },
+    broken,
+  );
   assert.equal((await s2.read(fin, 'quote', { text: PAPER, consent }, TODAY)).online, 'off');
   assert.equal(sent.length, 0);
 });

@@ -17,7 +17,8 @@ import {
   type User,
 } from '../src';
 
-const user = (over: Partial<User>): User => ({ id: 'u-x', name: 'Synthetic', title: 'T', role: 'pwvsb_officer', companyIds: ['pwvsb'], siteIds: [], ...over }) as User;
+const user = (over: Partial<User>): User =>
+  ({ id: 'u-x', name: 'Synthetic', title: 'T', role: 'pwvsb_officer', companyIds: ['pwvsb'], siteIds: [], ...over }) as User;
 
 describe('who may ask for a suggested draft', () => {
   it('gives each kind only to the people who write that record by hand', () => {
@@ -68,7 +69,16 @@ describe('only job facts are sent', () => {
     expect(() => draftHelpInput('bill', { text: 'x'.repeat(8001) })).toThrow();
   });
   it('keeps the official apply line but refuses an IC in it', () => {
-    const ok = draftHelpInput('job-post', { title: 'Pengawal Keselamatan', employer: 'Syarikat Contoh Sdn Bhd', applyHow: 'WhatsApp 012-000 1111', payFrom: 1700, payTo: 1900, headcount: 3, category: 'guard', closingDate: '2026-12-01' });
+    const ok = draftHelpInput('job-post', {
+      title: 'Pengawal Keselamatan',
+      employer: 'Syarikat Contoh Sdn Bhd',
+      applyHow: 'WhatsApp 012-000 1111',
+      payFrom: 1700,
+      payTo: 1900,
+      headcount: 3,
+      category: 'guard',
+      closingDate: '2026-12-01',
+    });
     expect(ok.kind === 'job-post' && ok.input.applyHow).toBe('WhatsApp 012-000 1111');
     expect(() => draftHelpInput('job-post', { title: 'X', employer: 'Y', applyHow: 'IC 900101-14-5678' })).toThrow(/IC/);
     expect(() => draftHelpInput('job-post', { title: 'X', employer: 'Y', payFrom: 2000, payTo: 1000 })).toThrow(/range/);
@@ -84,7 +94,10 @@ describe('only job facts are sent', () => {
 describe('a BQ suggestion', () => {
   const good = {
     sections: [
-      { title: 'Kerja awalan & am', lines: [{ item: 'Mobilisasi dan demobilisasi', qty: 1, unit: 'LS', working: '', basis: 'estimate', optional: false }] },
+      {
+        title: 'Kerja awalan & am',
+        lines: [{ item: 'Mobilisasi dan demobilisasi', qty: 1, unit: 'LS', working: '', basis: 'estimate', optional: false }],
+      },
       {
         title: 'Kerja roboh',
         lines: [
@@ -119,19 +132,41 @@ describe('a BQ suggestion', () => {
     expect(() => checkBqSuggestion({ sections: [], notes: [] })).toThrow();
   });
   it('a "measured" line with no working is shown as an estimate', () => {
-    const { suggestion } = checkBqSuggestion({ sections: [{ title: 'X', lines: [{ item: 'Y', qty: 1, unit: 'no', working: '', basis: 'measured', optional: false }] }], notes: [] });
+    const { suggestion } = checkBqSuggestion({
+      sections: [{ title: 'X', lines: [{ item: 'Y', qty: 1, unit: 'no', working: '', basis: 'measured', optional: false }] }],
+      notes: [],
+    });
     expect(suggestion.sections[0].lines[0]).toMatchObject({ basis: 'estimate', working: 'Anggaran' });
   });
 });
 
 describe('a post suggestion', () => {
-  const f: PostHelpInput = { title: 'Pengawal Keselamatan', department: 'Operasi', headcount: 3, category: 'guard', employer: 'Syarikat Contoh Sdn Bhd', payFrom: 1700, payTo: 1900, applyHow: 'WhatsApp 012-000 1111 atau kerja@contoh.test', closingDate: '2026-12-01' };
+  const f: PostHelpInput = {
+    title: 'Pengawal Keselamatan',
+    department: 'Operasi',
+    headcount: 3,
+    category: 'guard',
+    employer: 'Syarikat Contoh Sdn Bhd',
+    payFrom: 1700,
+    payTo: 1900,
+    applyHow: 'WhatsApp 012-000 1111 atau kerja@contoh.test',
+    closingDate: '2026-12-01',
+  };
   it('accepts wording within the approved pay range and the official contact', () => {
-    const { suggestion } = checkPostSuggestion({ bm: 'JAWATAN KOSONG: Pengawal Keselamatan\nGaji RM1,700 - RM1,900\nWhatsApp 012-000 1111', en: 'We are hiring: Security Guard. Email kerja@contoh.test' }, f);
+    const { suggestion } = checkPostSuggestion(
+      {
+        bm: 'JAWATAN KOSONG: Pengawal Keselamatan\nGaji RM1,700 - RM1,900\nWhatsApp 012-000 1111',
+        en: 'We are hiring: Security Guard. Email kerja@contoh.test',
+      },
+      f,
+    );
     expect(suggestion.text).toContain('\n\nWe are hiring');
   });
   it('refuses pay outside the range, any pay without a range, other phones or emails, an IC, or a missing title', () => {
-    const t = (bm: string, ff = f) => () => checkPostSuggestion({ bm, en: 'Security Guard' }, ff);
+    const t =
+      (bm: string, ff = f) =>
+      () =>
+        checkPostSuggestion({ bm, en: 'Security Guard' }, ff);
     expect(t('Pengawal Keselamatan, gaji RM2,500')).toThrow();
     expect(t('Pengawal Keselamatan, elaun RM300')).toThrow();
     expect(t('Pengawal Keselamatan, gaji RM1,700', { ...f, payFrom: null, payTo: null })).toThrow();
@@ -145,7 +180,8 @@ describe('a post suggestion', () => {
 });
 
 describe('reading a bill (A8)', () => {
-  const bill = 'SYARIKAT AIR CONTOH BHD\nNo. Akaun: 220012345678\nNo. Bil: B-9981\nTarikh Bil: 03/11/2026\nTempoh: 01 Okt 2026 - 31 Okt 2026\nTarikh Akhir Bayaran: 24.11.2026\nJumlah Perlu Dibayar: RM1,234.50';
+  const bill =
+    'SYARIKAT AIR CONTOH BHD\nNo. Akaun: 220012345678\nNo. Bil: B-9981\nTarikh Bil: 03/11/2026\nTempoh: 01 Okt 2026 - 31 Okt 2026\nTarikh Akhir Bayaran: 24.11.2026\nJumlah Perlu Dibayar: RM1,234.50';
   const at = (s: string) => ({ raw: s });
   const none = { raw: null };
   const reading = {
@@ -169,7 +205,10 @@ describe('reading a bill (A8)', () => {
     expect(suggestion.problems).toEqual([]);
   });
   it('finds each value on the bill itself, allowing for tidied spacing', () => {
-    const { suggestion } = checkBillSuggestion({ fields: { ...reading.fields, billerName: { raw: 'SYARIKAT  AIR\nCONTOH BHD' }, periodFrom: { raw: '01 Okt  2026' } } }, bill);
+    const { suggestion } = checkBillSuggestion(
+      { fields: { ...reading.fields, billerName: { raw: 'SYARIKAT  AIR\nCONTOH BHD' }, periodFrom: { raw: '01 Okt  2026' } } },
+      bill,
+    );
     expect(suggestion.fields.billerName).toMatchObject({ raw: 'SYARIKAT AIR CONTOH BHD', start: 0, value: 'SYARIKAT AIR CONTOH BHD' });
     expect(suggestion.fields.periodFrom.value).toBe('2026-10-01');
     expect(locateOnBill('a.b c', 'a.b')).toEqual({ start: 0, end: 3 });
@@ -177,11 +216,16 @@ describe('reading a bill (A8)', () => {
   });
   it('refuses a figure that is not on the bill (an invented amount) or extra fields', () => {
     expect(() => checkBillSuggestion({ fields: { ...reading.fields, amountDue: { raw: 'RM9,999.00' } } }, bill)).toThrow();
-    expect(() => checkBillSuggestion({ fields: { ...reading.fields, amountDue: { raw: 'RM1,234.50', start: 0, end: 1 } } }, bill)).toThrow();
+    expect(() =>
+      checkBillSuggestion({ fields: { ...reading.fields, amountDue: { raw: 'RM1,234.50', start: 0, end: 1 } } }, bill),
+    ).toThrow();
     expect(() => checkBillSuggestion({ fields: { ...reading.fields, extra: none } }, bill)).toThrow();
   });
   it('notes missing or odd figures for staff instead of guessing', () => {
-    const { suggestion } = checkBillSuggestion({ fields: { ...reading.fields, amountDue: none, dueDate: at('03/11/2026'), billDate: at('24.11.2026') } }, bill);
+    const { suggestion } = checkBillSuggestion(
+      { fields: { ...reading.fields, amountDue: none, dueDate: at('03/11/2026'), billDate: at('24.11.2026') } },
+      bill,
+    );
     expect(suggestion.problems).toEqual(expect.arrayContaining(['MISSING_amountDue', 'DUE_BEFORE_BILL_DATE']));
   });
   it('reads Malaysian date and amount styles and refuses credits', () => {

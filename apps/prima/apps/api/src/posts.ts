@@ -44,6 +44,9 @@ export function choosePost(req: Request | undefined, users: User[], oid: string)
   const asked = ((Array.isArray(v) ? v[0] : v) ?? '').trim();
   const user = asked ? sorted.find((u) => u.id === asked) : sorted[0];
   if (!user) return null;
-  choices.set(req, sorted.map((u) => ({ id: u.id, name: u.name, title: u.title })));
+  choices.set(
+    req,
+    sorted.map((u) => ({ id: u.id, name: u.name, title: u.title })),
+  );
   return user;
 }

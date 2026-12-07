@@ -63,7 +63,16 @@ describe('alert settings', () => {
     assert.deepEqual(Object.keys(c.teams), ['it']);
   });
   it('accept only Teams Workflows webhook addresses over https', () => {
-    const c = alertsConfiguration(env({ ALERTS_TEAMS_WEBHOOKS_JSON: JSON.stringify({ it: 'https://evil.example.com/hook', hr: 'http://prod.logic.azure.com/x', finance: hook, 'Bad Dept': hook }) }))!;
+    const c = alertsConfiguration(
+      env({
+        ALERTS_TEAMS_WEBHOOKS_JSON: JSON.stringify({
+          it: 'https://evil.example.com/hook',
+          hr: 'http://prod.logic.azure.com/x',
+          finance: hook,
+          'Bad Dept': hook,
+        }),
+      }),
+    )!;
     assert.deepEqual(Object.keys(c.teams), ['finance']);
   });
 });
@@ -73,7 +82,8 @@ describe('alert runs', () => {
   it('emails each person only their own new red items, once, and posts each department item once', async () => {
     const f = fakes({ 'u-a': [crit('ITJ-1: Server down'), warn('ITJ-2: Laptop')], 'u-b': [crit('ITJ-1: Server down')] });
     const ledger = new MemoryAlertLedger();
-    const run = () => runAlerts({ config, mode: 'urgent', today: '2026-11-05', recipients, itemsFor: f.itemsFor, ledger, mail: f.mail, http: f.http });
+    const run = () =>
+      runAlerts({ config, mode: 'urgent', today: '2026-11-05', recipients, itemsFor: f.itemsFor, ledger, mail: f.mail, http: f.http });
     const first = await run();
     assert.equal(first.emails, 2);
     assert.equal(first.teamsPosts, 1);
@@ -90,7 +100,8 @@ describe('alert runs', () => {
   it('sends the digest once a day with everything still waiting', async () => {
     const f = fakes({ 'u-a': [crit('ITJ-1: Server down'), warn('ITJ-2: Laptop')] });
     const ledger = new MemoryAlertLedger();
-    const run = (today: string) => runAlerts({ config, mode: 'digest', today, recipients, itemsFor: f.itemsFor, ledger, mail: f.mail, http: f.http });
+    const run = (today: string) =>
+      runAlerts({ config, mode: 'digest', today, recipients, itemsFor: f.itemsFor, ledger, mail: f.mail, http: f.http });
     assert.equal((await run('2026-11-05')).emails, 1);
     assert.equal((await run('2026-11-05')).emails, 0);
     assert.equal((await run('2026-11-06')).emails, 1);
@@ -101,7 +112,16 @@ describe('alert runs', () => {
   it('gives a claim back when a send fails, so the next run tries again', async () => {
     const f = fakes({ 'u-a': [crit('ITJ-1: Server down')] }, { failSendFor: 'a@example.invalid', failTeams: true });
     const ledger = new MemoryAlertLedger();
-    const r = await runAlerts({ config, mode: 'urgent', today: '2026-11-05', recipients: [recipients[0]], itemsFor: f.itemsFor, ledger, mail: f.mail, http: f.http });
+    const r = await runAlerts({
+      config,
+      mode: 'urgent',
+      today: '2026-11-05',
+      recipients: [recipients[0]],
+      itemsFor: f.itemsFor,
+      ledger,
+      mail: f.mail,
+      http: f.http,
+    });
     assert.equal(r.failed, 2);
     assert.equal(ledger.ids.size, 0);
   });
@@ -109,22 +129,55 @@ describe('alert runs', () => {
   it('skips a person whose Microsoft account has no mailbox, and keeps no claim', async () => {
     const f = fakes({ 'u-x': [crit('ITJ-1: Server down')] });
     const ledger = new MemoryAlertLedger();
-    const r = await runAlerts({ config, mode: 'urgent', today: '2026-11-05', recipients: [{ id: 'u-x', entraOid: '99999999-8888-7777-6666-000000000000', department: null }], itemsFor: f.itemsFor, ledger, mail: f.mail, http: f.http });
+    const r = await runAlerts({
+      config,
+      mode: 'urgent',
+      today: '2026-11-05',
+      recipients: [{ id: 'u-x', entraOid: '99999999-8888-7777-6666-000000000000', department: null }],
+      itemsFor: f.itemsFor,
+      ledger,
+      mail: f.mail,
+      http: f.http,
+    });
     assert.equal(r.noAddress, 1);
     assert.equal(ledger.ids.size, 0);
   });
 
   it('uses shared rollout admission and leadership-only boundary before selecting any recipient', () => {
-    const staff = { id: 'synthetic-alert-rollout', name: 'Synthetic', title: 'Synthetic staff', role: 'admin_exec', companyIds: [], siteIds: [], department: 'finance', entraOid: oidA } as User;
-    registerRollout('test_alert_recipients', 'Synthetic alerts test', u => u.id === staff.id);
+    const staff = {
+      id: 'synthetic-alert-rollout',
+      name: 'Synthetic',
+      title: 'Synthetic staff',
+      role: 'admin_exec',
+      companyIds: [],
+      siteIds: [],
+      department: 'finance',
+      entraOid: oidA,
+    } as User;
+    registerRollout('test_alert_recipients', 'Synthetic alerts test', (u) => u.id === staff.id);
     assert.equal(alertRecipients([staff], '2026-11-05', { PRIMA_ROLLOUTS: 'test_alert_recipients' }).length, 1);
-    assert.equal(alertRecipients([staff], '2026-11-05', { PRIMA_ROLLOUTS: 'test_alert_recipients', LEADERSHIP_ONBOARDING_ONLY: 'true' }).length, 0);
-    assert.equal(alertRecipients([{ ...staff, accessClosedFrom: '2026-11-01' }], '2026-11-05', { PRIMA_ROLLOUTS: 'test_alert_recipients' }).length, 0);
+    assert.equal(
+      alertRecipients([staff], '2026-11-05', { PRIMA_ROLLOUTS: 'test_alert_recipients', LEADERSHIP_ONBOARDING_ONLY: 'true' }).length,
+      0,
+    );
+    assert.equal(
+      alertRecipients([{ ...staff, accessClosedFrom: '2026-11-01' }], '2026-11-05', { PRIMA_ROLLOUTS: 'test_alert_recipients' }).length,
+      0,
+    );
   });
 
   it('chooses recipients: linked office staff only, never guards, systems or closed accounts', () => {
     const u = (over: Partial<User>) => ({ id: 'u', role: 'admin_exec', entraOid: oidA, ...over }) as User;
-    const r = alertRecipients([u({ id: 'u1' }), u({ id: 'u2', entraOid: undefined }), u({ id: 'u3', role: 'guard' }), u({ id: 'u4', integration: 'ja' } as Partial<User>), u({ id: 'u5', accessClosedFrom: '2026-11-01' } as Partial<User>)], '2026-11-05');
+    const r = alertRecipients(
+      [
+        u({ id: 'u1' }),
+        u({ id: 'u2', entraOid: undefined }),
+        u({ id: 'u3', role: 'guard' }),
+        u({ id: 'u4', integration: 'ja' } as Partial<User>),
+        u({ id: 'u5', accessClosedFrom: '2026-11-01' } as Partial<User>),
+      ],
+      '2026-11-05',
+    );
     // The pilot rule may further limit who receives alerts; never anyone outside the first list.
     assert.ok(r.every((x) => x.id === 'u1'));
   });
@@ -134,7 +187,10 @@ describe('Graph alert mail', () => {
   it('uses app sign-in, finds the address from the linked account, sends from the shared mailbox, and leaks no provider text', async () => {
     const calls: { url: string; init: RequestInit }[] = [];
     const replies = [
-      new Response(JSON.stringify({ access_token: 'TOKEN_PRIVATE', expires_in: 3600 }), { status: 200, headers: { 'content-type': 'application/json' } }),
+      new Response(JSON.stringify({ access_token: 'TOKEN_PRIVATE', expires_in: 3600 }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
       new Response(JSON.stringify({ mail: 'a@example.invalid' }), { status: 200, headers: { 'content-type': 'application/json' } }),
       new Response(null, { status: 202 }),
       new Response('provider says SECRET_DETAIL', { status: 403 }),
@@ -164,16 +220,39 @@ describe('alerts endpoint', () => {
     await assert.rejects(c.run('x'.repeat(40), 'urgent'), /key not valid/);
     await assert.rejects(c.run(undefined, 'urgent'), /key not valid/);
     await assert.rejects(c.run(key, 'all'), /mode must be/);
-    const notReady = new AlertsController(db, new AlertsRuntime(alertsConfiguration(env()) as AlertsConfig, Object.assign(new MemoryAlertLedger(), { ready: async () => false }), null));
+    const notReady = new AlertsController(
+      db,
+      new AlertsRuntime(
+        alertsConfiguration(env()) as AlertsConfig,
+        Object.assign(new MemoryAlertLedger(), { ready: async () => false }),
+        null,
+      ),
+    );
     await assert.rejects(notReady.run(key, 'urgent'), /not (installed|switched on)/);
-    assert.deepEqual(await c.run(key, 'digest'), { mode: 'digest', people: 0, emails: 0, teamsPosts: 0, nothingToSend: 0, noAddress: 0, failed: 0 });
+    assert.deepEqual(await c.run(key, 'digest'), {
+      mode: 'digest',
+      people: 0,
+      emails: 0,
+      teamsPosts: 0,
+      nothingToSend: 0,
+      noAddress: 0,
+      failed: 0,
+    });
   });
 });
 
 describe('in-app bell', () => {
-  it('returns only the signed-in person\'s own alerts and sends nothing', async () => {
+  it("returns only the signed-in person's own alerts and sends nothing", async () => {
     const asked: string[] = [];
-    const db = { asUser: async (uid: string, fn: (svc: unknown, u: unknown) => unknown) => { asked.push(uid); return fn({ myAlerts: async () => [{ key: 'k', tone: 'crit', tag: 'IT job', title: 'ITJ-1', detail: '', view: 'it' }] }, { id: uid, department: 'it' }); } } as unknown as Db;
+    const db = {
+      asUser: async (uid: string, fn: (svc: unknown, u: unknown) => unknown) => {
+        asked.push(uid);
+        return fn(
+          { myAlerts: async () => [{ key: 'k', tone: 'crit', tag: 'IT job', title: 'ITJ-1', detail: '', view: 'it' }] },
+          { id: uid, department: 'it' },
+        );
+      },
+    } as unknown as Db;
     const off = await new AlertsController(db, new AlertsRuntime(null, null, null)).mine('u-a');
     assert.deepEqual(asked, ['u-a']);
     assert.equal(off.items.length, 1);

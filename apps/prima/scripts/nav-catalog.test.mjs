@@ -16,7 +16,8 @@ const grouped = [...secBlock.matchAll(/views: \[([^\]]*)\]/g)].flatMap((m) => [.
 const titles = [...secBlock.matchAll(/title: '([^']+)'/g)].map((m) => m[1]);
 const infoBlock = cat.slice(cat.indexOf('export const NAV_INFO'), cat.indexOf('\n};', cat.indexOf('export const NAV_INFO')));
 const blurbs = new Map([...infoBlock.matchAll(/^\s*'?([\w-]+)'?: \{ blurb: (['"])(.*?)\2, words: '([^']*)' \}/gm)].map((m) => [m[1], { blurb: m[3], words: m[4] }]));
-const rows = new Set([...i18n.matchAll(/^\s*\[(['"])(.*?)\1, /gm)].map((m) => m[2]));
+// A row may be on one line or, as Prettier writes a long one (upstream e5f64fa2), with its English on the next line.
+const rows = new Set([...i18n.matchAll(/^\s*\[\s*(['"])(.*?)\1,\s/gm)].map((m) => m[2]));
 
 test('every menu screen sits in exactly one group, and no group names a screen outside the menu', () => {
   assert.ok(menu.length > 60, 'menu parsed');

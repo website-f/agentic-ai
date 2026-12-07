@@ -102,7 +102,15 @@ export const PS_OUT_KINDS = [
 export type PsOutKind = (typeof PS_OUT_KINDS)[number];
 
 /** Sent at once (on the wire within 2 seconds of saving); everything else may wait for the 10-second batch. */
-export const URGENT_OUT_KINDS: readonly PsOutKind[] = ['walkin.request', 'panic.progress', 'call.request', 'rollcall.start', 'rollcall.mark', 'task.result', 'child.stopped'];
+export const URGENT_OUT_KINDS: readonly PsOutKind[] = [
+  'walkin.request',
+  'panic.progress',
+  'call.request',
+  'rollcall.start',
+  'rollcall.mark',
+  'task.result',
+  'child.stopped',
+];
 
 /** Payload format versions this side understands. */
 export const KNOWN_VERSIONS = [1];
@@ -170,12 +178,23 @@ export function parseInKeys(raw: string | undefined): PrimaHomeKeyScope[] {
     if (!Array.isArray(r.sites)) continue;
     const sites = r.sites.filter(
       (s): s is { siteId: string; estateId: string } =>
-        !!s && typeof s === 'object' && typeof (s as Record<string, unknown>).siteId === 'string' && ID.test((s as { siteId: string }).siteId) && typeof (s as Record<string, unknown>).estateId === 'string' && ID.test((s as { estateId: string }).estateId),
+        !!s &&
+        typeof s === 'object' &&
+        typeof (s as Record<string, unknown>).siteId === 'string' &&
+        ID.test((s as { siteId: string }).siteId) &&
+        typeof (s as Record<string, unknown>).estateId === 'string' &&
+        ID.test((s as { estateId: string }).estateId),
     );
     if (sites.length !== r.sites.length) continue;
     const notAfter = typeof r.notAfter === 'string' && !Number.isNaN(Date.parse(r.notAfter)) ? r.notAfter : null;
     if (out.some((o) => o.keyId === r.keyId)) continue;
-    out.push({ keyId: r.keyId, secret: r.secret, companyId: r.companyId, sites: sites.map((s) => ({ siteId: s.siteId, estateId: s.estateId })), notAfter });
+    out.push({
+      keyId: r.keyId,
+      secret: r.secret,
+      companyId: r.companyId,
+      sites: sites.map((s) => ({ siteId: s.siteId, estateId: s.estateId })),
+      notAfter,
+    });
   }
   return out;
 }
@@ -191,7 +210,23 @@ export function usableInKey(keys: PrimaHomeKeyScope[], keyId: string, nowMs: num
 // ---------- Must never leave Prima Secure (01) ----------
 
 /** Keys that never appear in a message to Prima Home, at any depth. */
-export const NEVER_SEND_KEYS = ['staffNo', 'staffNumber', 'personId', 'guardName', 'inBy', 'outBy', 'by', 'pay', 'salary', 'ic', 'idNumber', 'idFull', 'sealed', 'idImage', 'clipUrl'];
+export const NEVER_SEND_KEYS = [
+  'staffNo',
+  'staffNumber',
+  'personId',
+  'guardName',
+  'inBy',
+  'outBy',
+  'by',
+  'pay',
+  'salary',
+  'ic',
+  'idNumber',
+  'idFull',
+  'sealed',
+  'idImage',
+  'clipUrl',
+];
 
 /** The role words a cms.event step may name in `by` (addition 30). */
 export const STEP_ROLES = ['cms', 'guard', 'patrol', 'om', 'police', 'system'] as const;
@@ -212,7 +247,8 @@ export function findNeverSendKey(value: unknown, path = ''): string | null {
     for (const [k, v] of Object.entries(value)) {
       const here = path ? `${path}.${k}` : k;
       // cms.event (addition 30): a step's `by` is a role word only, never a person.
-      if (k === 'by' && /(^|\.)steps\[\d+\]$/.test(path) && typeof v === 'string' && (STEP_ROLES as readonly string[]).includes(v)) continue;
+      if (k === 'by' && /(^|\.)steps\[\d+\]$/.test(path) && typeof v === 'string' && (STEP_ROLES as readonly string[]).includes(v))
+        continue;
       if (NEVER_SEND_KEYS.includes(k)) return here;
       if (k === 'name' && !/(^|\.)(companions|serviceVehicles|figures)\[\d+\]$/.test(path)) return here;
       const f = findNeverSendKey(v, here);
@@ -231,13 +267,17 @@ export class NeverSend extends Error {
 
 // ---------- Envelope checks ----------
 
-const isTime = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && !Number.isNaN(Date.parse(v));
+const isTime = (v: unknown): v is string =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && !Number.isNaN(Date.parse(v));
 
 /**
  * Checks one inbound envelope against the key that signed the call. Refusals are never retried: bad shape, unknown
  * kind or version, a key id that is not the header's, or a company, site or estate outside the key.
  */
-export function checkInbound(raw: unknown, key: PrimaHomeKeyScope): { ok: true; env: PrimaHomeEnvelope } | { ok: false; messageId: string; reason: string } {
+export function checkInbound(
+  raw: unknown,
+  key: PrimaHomeKeyScope,
+): { ok: true; env: PrimaHomeEnvelope } | { ok: false; messageId: string; reason: string } {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const messageId = typeof r.messageId === 'string' && UUID.test(r.messageId) ? r.messageId.toLowerCase() : '';
   const bad = (reason: string) => ({ ok: false as const, messageId: messageId || String(r.messageId ?? '').slice(0, 64), reason });
@@ -246,12 +286,15 @@ export function checkInbound(raw: unknown, key: PrimaHomeKeyScope): { ok: true; 
   if (typeof r.version !== 'number' || !KNOWN_VERSIONS.includes(r.version)) return bad('unknown_version');
   if (r.source !== 'prima-home') return bad('bad_shape');
   if (r.keyId !== key.keyId) return bad('key_mismatch');
-  for (const f of ['estateId', 'companyId', 'siteId', 'subjectId'] as const) if (typeof r[f] !== 'string' || !ID.test(r[f] as string)) return bad('bad_shape');
+  for (const f of ['estateId', 'companyId', 'siteId', 'subjectId'] as const)
+    if (typeof r[f] !== 'string' || !ID.test(r[f] as string)) return bad('bad_shape');
   if (typeof r.revision !== 'number' || !Number.isInteger(r.revision) || r.revision < 1) return bad('bad_shape');
   if (!isTime(r.occurredAt) || !isTime(r.sentAt)) return bad('bad_shape');
-  if (r.correlationId !== undefined && r.correlationId !== null && (typeof r.correlationId !== 'string' || r.correlationId.length > 120)) return bad('bad_shape');
+  if (r.correlationId !== undefined && r.correlationId !== null && (typeof r.correlationId !== 'string' || r.correlationId.length > 120))
+    return bad('bad_shape');
   if (!r.payload || typeof r.payload !== 'object' || Array.isArray(r.payload)) return bad('bad_shape');
-  if (r.companyId !== key.companyId || !key.sites.some((s) => s.siteId === r.siteId && s.estateId === r.estateId)) return bad('out_of_scope');
+  if (r.companyId !== key.companyId || !key.sites.some((s) => s.siteId === r.siteId && s.estateId === r.estateId))
+    return bad('out_of_scope');
   return {
     ok: true,
     env: {
@@ -393,7 +436,6 @@ export interface PrimaHomeLinkOptions {
 
 const MISSING = 'The Prima Home link is not switched on yet. Ask IT (module primahome-link-v1).';
 
-
 const nonceBook = new Map<string, number>();
 let orderCounter = 0;
 
@@ -449,7 +491,8 @@ export class PrimaHomeLinkService {
     if (!key) throw new AccessDenied('view', '(Unknown key)');
     const messages = (body as { messages?: unknown })?.messages;
     const max = RULES.primaHomeLink.value.maxMessages;
-    if (!Array.isArray(messages) || messages.length < 1 || messages.length > max) throw new BadRequest(`Send { "messages": [...] } with 1 to ${max} messages.`);
+    if (!Array.isArray(messages) || messages.length < 1 || messages.length > max)
+      throw new BadRequest(`Send { "messages": [...] } with 1 to ${max} messages.`);
     const companies = new Set(await this.visibleCompanyIds(user));
     const results: LinkResult[] = [];
     const seenInBatch = new Set<string>();
@@ -530,7 +573,16 @@ export class PrimaHomeLinkService {
     const id = `ph-${companyId}`;
     const got = (await this.store.get('primaHomeLinkState', id)) as PrimaHomeLinkState | undefined;
     if (got) return got;
-    const fresh: PrimaHomeLinkState = { id, companyId, lastInAt: null, lastInEstates: [], lastOutAt: null, lastOutOk: null, lastOutError: null, lastCompare: null };
+    const fresh: PrimaHomeLinkState = {
+      id,
+      companyId,
+      lastInAt: null,
+      lastInEstates: [],
+      lastOutAt: null,
+      lastOutOk: null,
+      lastOutError: null,
+      lastCompare: null,
+    };
     await this.store.insert('primaHomeLinkState', fresh);
     return fresh;
   }
@@ -565,16 +617,22 @@ export class PrimaHomeLinkService {
     const key = usableInKey(this.opts.inKeys, keyId, toMs(this.now()));
     if (!key) throw new AccessDenied('view', '(Unknown key)');
     const b = (body ?? {}) as { date?: unknown; siteId?: unknown };
-    if (typeof b.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || typeof b.siteId !== 'string') throw new BadRequest('Send { "date": "YYYY-MM-DD", "siteId" }.');
-    if (!key.sites.some((s) => s.siteId === b.siteId) || !(await this.visibleCompanyIds(user)).includes(key.companyId)) throw new AccessDenied('view', '(Not a site of this key)');
+    if (typeof b.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(b.date) || typeof b.siteId !== 'string')
+      throw new BadRequest('Send { "date": "YYYY-MM-DD", "siteId" }.');
+    if (!key.sites.some((s) => s.siteId === b.siteId) || !(await this.visibleCompanyIds(user)).includes(key.companyId))
+      throw new AccessDenied('view', '(Not a site of this key)');
     return this.dayTally(key.companyId, b.siteId, b.date);
   }
 
   /** This side's tally of one site's Malaysia day. `received` = from Prima Home; `sent` = to Prima Home. */
   async dayTally(companyId: Id, siteId: Id, date: IsoDate): Promise<ReconcileAnswer> {
     const day = (iso: string) => dateOf(fromMs(Date.parse(iso)));
-    const inbox = ((await this.store.list('primaHomeInbox', { companyId, siteId })) as PrimaHomeInboxRow[]).filter((r) => day(r.occurredAt) === date);
-    const outbox = ((await this.store.list('primaHomeOutbox', { companyId, siteId })) as PrimaHomeOutboxRow[]).filter((r) => day(r.envelope.occurredAt) === date);
+    const inbox = ((await this.store.list('primaHomeInbox', { companyId, siteId })) as PrimaHomeInboxRow[]).filter(
+      (r) => day(r.occurredAt) === date,
+    );
+    const outbox = ((await this.store.list('primaHomeOutbox', { companyId, siteId })) as PrimaHomeOutboxRow[]).filter(
+      (r) => day(r.envelope.occurredAt) === date,
+    );
     const tally = (rows: { kind: string; id: string }[]) => {
       const out: Record<string, { count: number; messageIds: string[] }> = {};
       for (const r of rows) {
@@ -597,12 +655,29 @@ export class PrimaHomeLinkService {
    */
   async enqueue(
     store: Store,
-    m: { kind: PsOutKind; companyId: Id; siteId: Id; estateId: string; subjectId: string; payload: Record<string, unknown>; correlationId?: string | null; occurredAt?: string },
+    m: {
+      kind: PsOutKind;
+      companyId: Id;
+      siteId: Id;
+      estateId: string;
+      subjectId: string;
+      payload: Record<string, unknown>;
+      correlationId?: string | null;
+      occurredAt?: string;
+    },
   ): Promise<PrimaHomeOutboxRow | null> {
     if (!(PS_OUT_KINDS as readonly string[]).includes(m.kind)) throw new BadRequest(`Unknown Prima Home message kind ${m.kind}.`);
     const bad = findNeverSendKey(m.payload);
     if (bad) {
-      await store.audit({ at: this.now(), actor: 'Prima Home link', companyId: m.companyId, action: 'primahome.never_send', entity: 'primahome_outbox', entityId: m.subjectId, summary: `A ${m.kind} message was stopped: it carried "${bad}", which never leaves Prima Secure` });
+      await store.audit({
+        at: this.now(),
+        actor: 'Prima Home link',
+        companyId: m.companyId,
+        action: 'primahome.never_send',
+        entity: 'primahome_outbox',
+        entityId: m.subjectId,
+        summary: `A ${m.kind} message was stopped: it carried "${bad}", which never leaves Prima Secure`,
+      });
       throw new NeverSend(bad);
     }
     if (!this.opts.on) return null;
@@ -679,7 +754,11 @@ export class PrimaHomeLinkService {
   }
 
   /** Records Prima Home's answer to a batch (or the call's failure) on each row. */
-  async recordSend(user: User, rows: { id: Id; sentAt: string; keyId: string }[], outcome: { ok: true; results: LinkResult[] } | { ok: false; error: string }): Promise<{ sent: number; held: number; retry: number }> {
+  async recordSend(
+    user: User,
+    rows: { id: Id; sentAt: string; keyId: string }[],
+    outcome: { ok: true; results: LinkResult[] } | { ok: false; error: string },
+  ): Promise<{ sent: number; held: number; retry: number }> {
     this.requireFeed(user);
     const now = this.now();
     const nowMs = toMs(now);
@@ -697,27 +776,64 @@ export class PrimaHomeLinkService {
       if (!outcome.ok || !answer) {
         const error = outcome.ok ? 'No answer for this message' : outcome.error.slice(0, 300);
         if (nowMs - toMs(row.createdAt) >= giveUpMs) {
-          await this.store.update('primaHomeOutbox', row.id, { attempts, envelope, lastError: error, held: true, heldReason: 'no_answer_24h' });
+          await this.store.update('primaHomeOutbox', row.id, {
+            attempts,
+            envelope,
+            lastError: error,
+            held: true,
+            heldReason: 'no_answer_24h',
+          });
           held++;
         } else {
-          await this.store.update('primaHomeOutbox', row.id, { attempts, envelope, lastError: error, nextTryAt: fromMs(nowMs + backoffSeconds(attempts) * 1000) });
+          await this.store.update('primaHomeOutbox', row.id, {
+            attempts,
+            envelope,
+            lastError: error,
+            nextTryAt: fromMs(nowMs + backoffSeconds(attempts) * 1000),
+          });
           retry++;
         }
         continue;
       }
-      const okAnswer = answer.status === 'saved' || answer.status === 'duplicate' || answer.status === 'stale' || (answer.status === 'held' && HELD_NOT_A_JOB.includes(answer.reason ?? ''));
+      const okAnswer =
+        answer.status === 'saved' ||
+        answer.status === 'duplicate' ||
+        answer.status === 'stale' ||
+        (answer.status === 'held' && HELD_NOT_A_JOB.includes(answer.reason ?? ''));
       if (okAnswer) {
-        await this.store.update('primaHomeOutbox', row.id, { attempts, envelope, sentAt: now, answer: { status: answer.status, ...(answer.reason ? { reason: answer.reason } : {}) }, lastError: null });
+        await this.store.update('primaHomeOutbox', row.id, {
+          attempts,
+          envelope,
+          sentAt: now,
+          answer: { status: answer.status, ...(answer.reason ? { reason: answer.reason } : {}) },
+          lastError: null,
+        });
         sent++;
       } else {
-        await this.store.update('primaHomeOutbox', row.id, { attempts, envelope, answer: { status: answer.status, ...(answer.reason ? { reason: answer.reason } : {}) }, held: true, heldReason: `${answer.status}${answer.reason ? `: ${answer.reason}` : ''}` });
+        await this.store.update('primaHomeOutbox', row.id, {
+          attempts,
+          envelope,
+          answer: { status: answer.status, ...(answer.reason ? { reason: answer.reason } : {}) },
+          held: true,
+          heldReason: `${answer.status}${answer.reason ? `: ${answer.reason}` : ''}`,
+        });
         held++;
       }
     }
-    const companies = [...new Set((await Promise.all(rows.map((x) => this.store.get('primaHomeOutbox', x.id)))).filter(Boolean).map((r) => (r as PrimaHomeOutboxRow).companyId))];
+    const companies = [
+      ...new Set(
+        (await Promise.all(rows.map((x) => this.store.get('primaHomeOutbox', x.id))))
+          .filter(Boolean)
+          .map((r) => (r as PrimaHomeOutboxRow).companyId),
+      ),
+    ];
     for (const c of companies) {
       const s = await this.state(c);
-      await this.store.update('primaHomeLinkState', s.id, { lastOutAt: now, lastOutOk: outcome.ok, lastOutError: outcome.ok ? null : outcome.error.slice(0, 300) });
+      await this.store.update('primaHomeLinkState', s.id, {
+        lastOutAt: now,
+        lastOutOk: outcome.ok,
+        lastOutError: outcome.ok ? null : outcome.error.slice(0, 300),
+      });
     }
     return { sent, held, retry };
   }
@@ -728,12 +844,23 @@ export class PrimaHomeLinkService {
     if (!(await this.installed())) return;
     for (const c of await this.visibleCompanyIds(user)) {
       const s = await this.state(c);
-      await this.store.update('primaHomeLinkState', s.id, { lastOutAt: this.now(), lastOutOk: ok, lastOutError: ok ? null : (error ?? '').slice(0, 300) });
+      await this.store.update('primaHomeLinkState', s.id, {
+        lastOutAt: this.now(),
+        lastOutOk: ok,
+        lastOutError: ok ? null : (error ?? '').slice(0, 300),
+      });
     }
   }
 
   /** The daily comparison at 03:00: what this side and Prima Home each have for one site's day. */
-  async recordCompare(user: User, companyId: Id, siteId: Id, date: IsoDate, theirs: ReconcileAnswer | null, problem: string | null): Promise<{ onlyHere: string[]; onlyThere: string[] }> {
+  async recordCompare(
+    user: User,
+    companyId: Id,
+    siteId: Id,
+    date: IsoDate,
+    theirs: ReconcileAnswer | null,
+    problem: string | null,
+  ): Promise<{ onlyHere: string[]; onlyThere: string[] }> {
     this.requireFeed(user);
     const mine = await this.dayTally(companyId, siteId, date);
     const ids = (t: ReconcileAnswer['sent']) => new Set(Object.values(t).flatMap((k) => k.messageIds));
@@ -757,20 +884,48 @@ export class PrimaHomeLinkService {
 
   /** The site's link: last word each way, held messages in and out, and the last daily comparison. */
   async siteLink(user: User, siteId: Id): Promise<SiteLinkView> {
-    if (!(await this.mayWatch(user, siteId))) throw new AccessDenied('view', '(Only IT and the OM covering the site see its Prima Home link)');
-    if (!(await this.installed())) return { installed: false, on: this.opts.on, siteId, link: null, held: [], waitingOnPrimaHome: 0, compare: null, message: MISSING };
+    if (!(await this.mayWatch(user, siteId)))
+      throw new AccessDenied('view', '(Only IT and the OM covering the site see its Prima Home link)');
+    if (!(await this.installed()))
+      return { installed: false, on: this.opts.on, siteId, link: null, held: [], waitingOnPrimaHome: 0, compare: null, message: MISSING };
     // IT watches every company's link without a company line: the site's company then comes from its messages.
     const site = await this.store.get('sites', siteId);
-    const inbox = (await this.store.list('primaHomeInbox', site ? { companyId: site.companyId, siteId } : { siteId })) as PrimaHomeInboxRow[];
-    const outbox = (await this.store.list('primaHomeOutbox', site ? { companyId: site.companyId, siteId } : { siteId })) as PrimaHomeOutboxRow[];
+    const inbox = (await this.store.list(
+      'primaHomeInbox',
+      site ? { companyId: site.companyId, siteId } : { siteId },
+    )) as PrimaHomeInboxRow[];
+    const outbox = (await this.store.list(
+      'primaHomeOutbox',
+      site ? { companyId: site.companyId, siteId } : { siteId },
+    )) as PrimaHomeOutboxRow[];
     const companyId = site?.companyId ?? inbox[0]?.companyId ?? outbox[0]?.companyId ?? null;
     const now = this.now();
-    const state = companyId ? ((await this.store.get('primaHomeLinkState', `ph-${companyId}`)) as PrimaHomeLinkState | undefined) : undefined;
+    const state = companyId
+      ? ((await this.store.get('primaHomeLinkState', `ph-${companyId}`)) as PrimaHomeLinkState | undefined)
+      : undefined;
     const held: HeldItem[] = [
       ...inbox
         .filter((r) => r.status === 'held' && !r.closedAt && !HELD_NOT_A_JOB.includes(r.reason ?? ''))
-        .map((r) => ({ id: r.id, way: 'in' as const, kind: r.kind, subjectId: r.subjectId, revision: r.revision, at: r.receivedAt, reason: r.reason ?? '' })),
-      ...outbox.filter((r) => r.held && !r.closedAt).map((r) => ({ id: r.id, way: 'out' as const, kind: r.kind, subjectId: r.subjectId, revision: r.revision, at: r.createdAt, reason: r.heldReason ?? '' })),
+        .map((r) => ({
+          id: r.id,
+          way: 'in' as const,
+          kind: r.kind,
+          subjectId: r.subjectId,
+          revision: r.revision,
+          at: r.receivedAt,
+          reason: r.reason ?? '',
+        })),
+      ...outbox
+        .filter((r) => r.held && !r.closedAt)
+        .map((r) => ({
+          id: r.id,
+          way: 'out' as const,
+          kind: r.kind,
+          subjectId: r.subjectId,
+          revision: r.revision,
+          at: r.createdAt,
+          reason: r.heldReason ?? '',
+        })),
     ].sort((a, b) => toMs(a.at) - toMs(b.at));
     const lateMin = RULES.primaHomeLink.value.lateAfterMinutes;
     const late = (t: IsoDateTime | null) => !t || toMs(now) - toMs(t) > lateMin * 60_000;
@@ -785,7 +940,11 @@ export class PrimaHomeLinkService {
             lastOutOk: state.lastOutOk,
             inLate: late(state.lastInAt),
             outLate: late(state.lastOutAt) || state.lastOutOk === false,
-            words: late(state.lastInAt) ? (state.lastInAt ? `Prima Home link: no word since ${hhmm(state.lastInAt)}` : 'Prima Home link: no word yet') : 'Prima Home link: working',
+            words: late(state.lastInAt)
+              ? state.lastInAt
+                ? `Prima Home link: no word since ${hhmm(state.lastInAt)}`
+                : 'Prima Home link: no word yet'
+              : 'Prima Home link: working',
           }
         : null,
       held,
@@ -798,19 +957,49 @@ export class PrimaHomeLinkService {
   /** A person retries a held message (outbound: sent again with the same messageId; inbound: applied again). */
   async retryHeld(user: User, siteId: Id, way: 'in' | 'out', id: Id, reason: unknown): Promise<{ ok: true; status: string }> {
     const why = words(reason);
-    if (!(await this.mayWatch(user, siteId))) throw new AccessDenied('view', '(Only IT and the OM covering the site act on its held messages)');
+    if (!(await this.mayWatch(user, siteId)))
+      throw new AccessDenied('view', '(Only IT and the OM covering the site act on its held messages)');
     if (!(await this.installed())) throw new BadRequest(MISSING);
     const now = this.now();
     if (way === 'out') {
       const r = (await this.store.get('primaHomeOutbox', id)) as PrimaHomeOutboxRow | undefined;
       if (!r || r.siteId !== siteId || !r.held || r.closedAt) throw new BadRequest('No such held message.');
-      await this.store.update('primaHomeOutbox', id, { held: false, heldReason: null, nextTryAt: now, createdAt: now, order: toMs(now) * 1000 + (orderCounter = (orderCounter + 1) % 1000) });
-      await this.store.audit({ at: now, actor: user.name, companyId: r.companyId, action: 'primahome.retry', entity: 'primahome_outbox', entityId: id, summary: `Sent a held ${r.kind} message to Prima Home again: ${why}` });
+      await this.store.update('primaHomeOutbox', id, {
+        held: false,
+        heldReason: null,
+        nextTryAt: now,
+        createdAt: now,
+        order: toMs(now) * 1000 + (orderCounter = (orderCounter + 1) % 1000),
+      });
+      await this.store.audit({
+        at: now,
+        actor: user.name,
+        companyId: r.companyId,
+        action: 'primahome.retry',
+        entity: 'primahome_outbox',
+        entityId: id,
+        summary: `Sent a held ${r.kind} message to Prima Home again: ${why}`,
+      });
       return { ok: true, status: 'queued' };
     }
     const r = (await this.store.get('primaHomeInbox', id)) as PrimaHomeInboxRow | undefined;
     if (!r || r.siteId !== siteId || r.status !== 'held' || r.closedAt) throw new BadRequest('No such held message.');
-    const env: PrimaHomeEnvelope = { messageId: r.id, kind: r.kind, version: 1, estateId: r.estateId, companyId: r.companyId, siteId: r.siteId, source: 'prima-home', subjectId: r.subjectId, revision: r.revision, correlationId: r.correlationId, occurredAt: r.occurredAt, sentAt: r.receivedAt, keyId: r.keyId, payload: r.payload };
+    const env: PrimaHomeEnvelope = {
+      messageId: r.id,
+      kind: r.kind,
+      version: 1,
+      estateId: r.estateId,
+      companyId: r.companyId,
+      siteId: r.siteId,
+      source: 'prima-home',
+      subjectId: r.subjectId,
+      revision: r.revision,
+      correlationId: r.correlationId,
+      occurredAt: r.occurredAt,
+      sentAt: r.receivedAt,
+      keyId: r.keyId,
+      payload: r.payload,
+    };
     const ctx: InboundContext = { store: this.store, env, now };
     let status: { status: 'saved' } | { status: 'held'; reason: string } = { status: 'saved' };
     for (const gate of GATES) {
@@ -821,15 +1010,28 @@ export class PrimaHomeLinkService {
       const h = this.handlerOf(r.kind);
       status = h ? await h(ctx) : { status: 'held', reason: 'not_handled_yet' };
     }
-    await this.store.update('primaHomeInbox', id, status.status === 'saved' ? { status: 'saved', reason: null, appliedAt: now } : { reason: status.reason });
-    await this.store.audit({ at: now, actor: user.name, companyId: r.companyId, action: 'primahome.retry', entity: 'primahome_inbox', entityId: id, summary: `Applied a held ${r.kind} message from Prima Home again (${status.status}): ${why}` });
+    await this.store.update(
+      'primaHomeInbox',
+      id,
+      status.status === 'saved' ? { status: 'saved', reason: null, appliedAt: now } : { reason: status.reason },
+    );
+    await this.store.audit({
+      at: now,
+      actor: user.name,
+      companyId: r.companyId,
+      action: 'primahome.retry',
+      entity: 'primahome_inbox',
+      entityId: id,
+      summary: `Applied a held ${r.kind} message from Prima Home again (${status.status}): ${why}`,
+    });
     return { ok: true, status: status.status };
   }
 
   /** A person closes a held message with a reason; it stays on record. */
   async closeHeld(user: User, siteId: Id, way: 'in' | 'out', id: Id, reason: unknown): Promise<{ ok: true }> {
     const why = words(reason);
-    if (!(await this.mayWatch(user, siteId))) throw new AccessDenied('view', '(Only IT and the OM covering the site act on its held messages)');
+    if (!(await this.mayWatch(user, siteId)))
+      throw new AccessDenied('view', '(Only IT and the OM covering the site act on its held messages)');
     if (!(await this.installed())) throw new BadRequest(MISSING);
     const now = this.now();
     const table = way === 'out' ? 'primaHomeOutbox' : 'primaHomeInbox';
@@ -837,7 +1039,15 @@ export class PrimaHomeLinkService {
     const isHeld = r && (way === 'out' ? (r as PrimaHomeOutboxRow).held : (r as PrimaHomeInboxRow).status === 'held');
     if (!r || r.siteId !== siteId || !isHeld || r.closedAt) throw new BadRequest('No such held message.');
     await this.store.update(table, id, { closedAt: now, closedBy: user.name, closedReason: why });
-    await this.store.audit({ at: now, actor: user.name, companyId: r.companyId, action: 'primahome.close', entity: table === 'primaHomeOutbox' ? 'primahome_outbox' : 'primahome_inbox', entityId: id, summary: `Closed a held ${r.kind} message (${way === 'out' ? 'to' : 'from'} Prima Home): ${why}` });
+    await this.store.audit({
+      at: now,
+      actor: user.name,
+      companyId: r.companyId,
+      action: 'primahome.close',
+      entity: table === 'primaHomeOutbox' ? 'primahome_outbox' : 'primahome_inbox',
+      entityId: id,
+      summary: `Closed a held ${r.kind} message (${way === 'out' ? 'to' : 'from'} Prima Home): ${why}`,
+    });
     return { ok: true };
   }
 }
@@ -876,7 +1086,14 @@ export interface SiteLinkView {
   installed: boolean;
   on: boolean;
   siteId: Id;
-  link: { lastInAt: IsoDateTime | null; lastOutAt: IsoDateTime | null; lastOutOk: boolean | null; inLate: boolean; outLate: boolean; words: string } | null;
+  link: {
+    lastInAt: IsoDateTime | null;
+    lastOutAt: IsoDateTime | null;
+    lastOutOk: boolean | null;
+    inLate: boolean;
+    outLate: boolean;
+    words: string;
+  } | null;
   held: HeldItem[];
   /** Messages Prima Home sent whose part Prima Secure has not built yet: kept, applied once it is. */
   waitingOnPrimaHome: number;

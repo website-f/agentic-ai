@@ -3,7 +3,17 @@ import { Help } from '../help';
 import { Named } from '../named';
 import { openProofItem, saveFile } from '../save';
 import { useState } from 'react';
-import { EP_URL, TENDER_BID_PART_LABEL, TENDER_PAPER_LABEL, type ProofInput, type TenderBidPart, type TenderDecisionChoice, type TenderPaperKind, type TenderQuery, type TenderRecord } from '@prima/core';
+import {
+  EP_URL,
+  TENDER_BID_PART_LABEL,
+  TENDER_PAPER_LABEL,
+  type ProofInput,
+  type TenderBidPart,
+  type TenderDecisionChoice,
+  type TenderPaperKind,
+  type TenderQuery,
+  type TenderRecord,
+} from '@prima/core';
 import { api, type Commercial } from '../api';
 import { Chip, notify, ErrorNotice, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { DocList, ProofPicker } from './Proof';
@@ -28,7 +38,9 @@ export function TenderPapers({ row, canUpload }: { row: Row; canUpload: boolean 
   const working = row.tender.status === 'open' || row.tender.status === 'preparing';
   return (
     <section data-anchor="tender-papers">
-      <h3>Tender papers {!row.papers.some((p) => p.kind === 'ARAHAN') && working && <Chip tone="warn">Arahan petender not uploaded</Chip>}</h3>
+      <h3>
+        Tender papers {!row.papers.some((p) => p.kind === 'ARAHAN') && working && <Chip tone="warn">Arahan petender not uploaded</Chip>}
+      </h3>
       {row.papers.length === 0 && <p className="muted">No papers uploaded yet.</p>}
       {row.papers.length > 0 && (
         <div className="list">
@@ -36,7 +48,11 @@ export function TenderPapers({ row, canUpload }: { row: Row; canUpload: boolean 
             <div key={p.docId} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
               <div>
                 {p.doc ? (
-                  <button className="link-button" style={{ fontWeight: 600 }} onClick={() => openProofItem(p.name, p.doc!).then((m) => m && notify(m))}>
+                  <button
+                    className="link-button"
+                    style={{ fontWeight: 600 }}
+                    onClick={() => openProofItem(p.name, p.doc!).then((m) => m && notify(m))}
+                  >
                     {p.name}
                   </button>
                 ) : (
@@ -60,13 +76,15 @@ export function TenderPapers({ row, canUpload }: { row: Row; canUpload: boolean 
       )}
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
-          <Named label="Kind of paper"><Select className="select" aria-label="Kind of paper" value={kind} onChange={(e) => setKind(e.target.value as TenderPaperKind)}>
-            {KINDS.map((k) => (
-              <option key={k} value={k}>
-                {TENDER_PAPER_LABEL[k]}
-              </option>
-            ))}
-          </Select></Named>
+          <Named label="Kind of paper">
+            <Select className="select" aria-label="Kind of paper" value={kind} onChange={(e) => setKind(e.target.value as TenderPaperKind)}>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {TENDER_PAPER_LABEL[k]}
+                </option>
+              ))}
+            </Select>
+          </Named>
           <ProofPicker site={null} refText="Tender" items={proof} onChange={setProof} documentsOnly required />
           <ErrorNotice error={act.error} />
           <div className="row">
@@ -116,15 +134,15 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
   if (!files.length && !canList && !working) return null;
   return (
     <section data-anchor="tender-files">
-      <h3>
-        Bid files {working && row.bidFileGaps.length > 0 && <Chip tone="warn">{row.bidFileGaps.length} to do</Chip>}
-      </h3>
+      <h3>Bid files {working && row.bidFileGaps.length > 0 && <Chip tone="warn">{row.bidFileGaps.length} to do</Chip>}</h3>
       <p className="muted small">
-        Name every file exactly as the tender asks, never by the company name. The technical part must not show the company name anywhere: letterhead,
-        logo, stamp, header, footer, watermark or the file&apos;s properties.
+        Name every file exactly as the tender asks, never by the company name. The technical part must not show the company name anywhere:
+        letterhead, logo, stamp, header, footer, watermark or the file&apos;s properties.
       </p>
       <TenderBotRead row={row} canRun={canList} />
-      {!editing && files.length === 0 && <p className="muted">No file names listed yet. List the files the tender asks for, by their exact names.</p>}
+      {!editing && files.length === 0 && (
+        <p className="muted">No file names listed yet. List the files the tender asks for, by their exact names.</p>
+      )}
       {!editing && files.length > 0 && (
         <div className="list">
           {files.map((f) => (
@@ -205,10 +223,19 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
               {uploading === f.id && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <p className="small">
-                    Prima saves it as <strong data-no-translate>{f.required}</strong>, whatever it is called on your computer. Choose several PDFs to
-                    join them into one, pages in the order chosen.
+                    Prima saves it as <strong data-no-translate>{f.required}</strong>, whatever it is called on your computer. Choose
+                    several PDFs to join them into one, pages in the order chosen.
                   </p>
-                  <ProofPicker site={null} refText="File" items={file} onChange={(x) => setFile(x.slice(-10))} documentsOnly required noLinks max={10} />
+                  <ProofPicker
+                    site={null}
+                    refText="File"
+                    items={file}
+                    onChange={(x) => setFile(x.slice(-10))}
+                    documentsOnly
+                    required
+                    noLinks
+                    max={10}
+                  />
                   <div>
                     <button
                       className="btn btn-primary btn-sm"
@@ -234,26 +261,30 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {list.map((f, i) => (
             <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <Named label="Part of the bid"><Select
-                className="select"
-                aria-label="Part of the bid"
-                value={f.part}
-                onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, part: e.target.value as TenderBidPart } : x)))}
-              >
-                {PARTS.map((p) => (
-                  <option key={p} value={p}>
-                    {TENDER_BID_PART_LABEL[p]}
-                  </option>
-                ))}
-              </Select></Named>
-              <Named label="File name the tender asks for"><input
-                className="input"
-                style={{ flex: 1, minWidth: 160 }}
-                aria-label="File name the tender asks for"
-                placeholder="File name the tender asks for, e.g. Dokumen Teknikal.pdf"
-                value={f.required}
-                onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, required: e.target.value } : x)))}
-              /></Named>
+              <Named label="Part of the bid">
+                <Select
+                  className="select"
+                  aria-label="Part of the bid"
+                  value={f.part}
+                  onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, part: e.target.value as TenderBidPart } : x)))}
+                >
+                  {PARTS.map((p) => (
+                    <option key={p} value={p}>
+                      {TENDER_BID_PART_LABEL[p]}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
+              <Named label="File name the tender asks for">
+                <input
+                  className="input"
+                  style={{ flex: 1, minWidth: 160 }}
+                  aria-label="File name the tender asks for"
+                  placeholder="File name the tender asks for, e.g. Dokumen Teknikal.pdf"
+                  value={f.required}
+                  onChange={(e) => setList(list.map((x, j) => (j === i ? { ...x, required: e.target.value } : x)))}
+                />
+              </Named>
               <button className="btn btn-sm btn-ghost" aria-label="Remove" onClick={() => setList(list.filter((_, j) => j !== i))}>
                 ✕
               </button>
@@ -289,7 +320,9 @@ export function TenderBidFiles({ row, canPrepare, doa }: { row: Row; canPrepare:
           className="btn btn-sm"
           style={{ marginTop: 8 }}
           onClick={() => {
-            setList(files.length ? files.map((f) => ({ id: f.id, part: f.part, required: f.required })) : [{ part: 'TEKNIKAL', required: '' }]);
+            setList(
+              files.length ? files.map((f) => ({ id: f.id, part: f.part, required: f.required })) : [{ part: 'TEKNIKAL', required: '' }],
+            );
             setEditing(true);
           }}
         >
@@ -322,8 +355,8 @@ function TenderBotRead({ row, canRun }: { row: Row; canRun: boolean }) {
             </>
           ) : (
             <>
-              <strong>Tender bot</strong>: reads the tender papers and the Director Office&apos;s brief, then fills the closing time, dates, MOF codes,
-              how to submit and the bid file names. It only fills what is empty; you check what it found.
+              <strong>Tender bot</strong>: reads the tender papers and the Director Office&apos;s brief, then fills the closing time, dates,
+              MOF codes, how to submit and the bid file names. It only fills what is empty; you check what it found.
             </>
           )}
         </div>
@@ -341,7 +374,10 @@ function TenderBotRead({ row, canRun }: { row: Row; canRun: boolean }) {
               onClick={() =>
                 act.run(
                   () => api.tenderBotRead(t.id),
-                  (r) => (r.filled.length ? `The bot filled ${r.filled.join(', ')}. Check what it found.` : 'The bot read the papers: nothing empty to fill.'),
+                  (r) =>
+                    r.filled.length
+                      ? `The bot filled ${r.filled.join(', ')}. Check what it found.`
+                      : 'The bot read the papers: nothing empty to fill.',
                 )
               }
             >
@@ -388,7 +424,9 @@ function BotFilePick({ row, file, onClose }: { row: Row; file: Row['bidFiles'][n
   const [chosen, setChosen] = useState<string[]>([]);
   const papers = data?.installed ? data.papers.filter((p) => !p.replacedBy) : [];
   const run = (source: Parameters<typeof api.tenderBotFile>[2], what: string) =>
-    act.run(() => api.tenderBotFile(t.id, file.id, source), `${what} saved as ${file.required}. Open it and check it before signing.`).then((r) => r && onClose());
+    act
+      .run(() => api.tenderBotFile(t.id, file.id, source), `${what} saved as ${file.required}. Open it and check it before signing.`)
+      .then((r) => r && onClose());
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-bot-pick>
       <p className="small">
@@ -409,7 +447,9 @@ function BotFilePick({ row, file, onClose }: { row: Row; file: Row['bidFiles'][n
       </div>
       <ErrorNotice error={error} />
       {data && !data.installed && <p className="muted small">The company paper library is not switched on yet. Ask IT.</p>}
-      {data?.installed && papers.length === 0 && <p className="muted small">No papers in the library yet. Add them in Company papers once and use them on every bid.</p>}
+      {data?.installed && papers.length === 0 && (
+        <p className="muted small">No papers in the library yet. Add them in Company papers once and use them on every bid.</p>
+      )}
       {papers.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {papers.map((p) => {
@@ -435,7 +475,12 @@ function BotFilePick({ row, file, onClose }: { row: Row; file: Row['bidFiles'][n
               className="btn btn-sm btn-primary"
               data-bot-library
               disabled={act.busy || !chosen.length}
-              onClick={() => run({ paperIds: chosen }, chosen.length > 1 ? `${chosen.length} papers joined into one file` : papers.find((p) => p.id === chosen[0])!.title)}
+              onClick={() =>
+                run(
+                  { paperIds: chosen },
+                  chosen.length > 1 ? `${chosen.length} papers joined into one file` : papers.find((p) => p.id === chosen[0])!.title,
+                )
+              }
             >
               {chosen.length > 1 ? `Join ${chosen.length} papers into this file` : 'Put this paper in'}
             </button>
@@ -458,12 +503,16 @@ function GatherBidFiles({ row }: { row: Row }) {
         data-gather
         disabled={act.busy}
         onClick={() =>
-          act.run(async () => {
-            const r = await api.tenderBidPack(row.tender.id);
-            const m = await saveFile(r.name, r.data);
-            if (m) notify(m);
-            return r;
-          }, (r) => `${r.files} file${r.files === 1 ? '' : 's'} gathered into ${r.name}${r.missing.length ? `. Still to upload: ${r.missing.join(', ')}` : ''}.`)
+          act.run(
+            async () => {
+              const r = await api.tenderBidPack(row.tender.id);
+              const m = await saveFile(r.name, r.data);
+              if (m) notify(m);
+              return r;
+            },
+            (r) =>
+              `${r.files} file${r.files === 1 ? '' : 's'} gathered into ${r.name}${r.missing.length ? `. Still to upload: ${r.missing.join(', ')}` : ''}.`,
+          )
         }
       >
         Gather all bid files (ZIP)
@@ -509,7 +558,10 @@ function EPerolehanHelper({ row }: { row: Row }) {
         </button>
       </div>
       <ol className="small" style={{ margin: '8px 0 0', paddingLeft: 18 }}>
-        <li>Sign in with the digital certificate (token) of the person named on the company&apos;s MOF certificate. Prima never keeps that password.</li>
+        <li>
+          Sign in with the digital certificate (token) of the person named on the company&apos;s MOF certificate. Prima never keeps that
+          password.
+        </li>
         <li>
           Find the tender by its number <strong data-no-translate>{t.ref}</strong> and open the submission page.
         </li>
@@ -520,7 +572,8 @@ function EPerolehanHelper({ row }: { row: Row }) {
           {files.map((f, i) => (
             <div key={f.id} className="list-item small" style={{ gap: 6 }}>
               <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                {i + 1}. [{TENDER_BID_PART_LABEL[f.part]}] <span data-no-translate>{f.required}</span> {!f.doc && <Chip tone="warn">Not uploaded</Chip>}
+                {i + 1}. [{TENDER_BID_PART_LABEL[f.part]}] <span data-no-translate>{f.required}</span>{' '}
+                {!f.doc && <Chip tone="warn">Not uploaded</Chip>}
               </span>
               <button className="btn btn-sm btn-ghost" onClick={() => copy(f.required)} aria-label={`Copy ${f.required}`}>
                 {copied === f.required ? 'Copied' : 'Copy name'}
@@ -530,7 +583,9 @@ function EPerolehanHelper({ row }: { row: Row }) {
         </div>
       )}
       <ol className="small" start={4} style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-        <li>Submit before {row.closesAt.slice(11, 16)} on {dateLabel(t.closesOn)}, then download the acknowledgement slip.</li>
+        <li>
+          Submit before {row.closesAt.slice(11, 16)} on {dateLabel(t.closesOn)}, then download the acknowledgement slip.
+        </li>
         <li>Record it below with the receipt number and the time lodged.</li>
       </ol>
     </div>
@@ -538,7 +593,17 @@ function EPerolehanHelper({ row }: { row: Row }) {
 }
 
 /** The checklist drafted by the AI agent from the papers and checked by the Director Office Administrator. */
-export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; canPrepare: boolean; doa: boolean; reader: Commercial['reader'] }) {
+export function TenderChecklist({
+  row,
+  canPrepare,
+  doa,
+  reader,
+}: {
+  row: Row;
+  canPrepare: boolean;
+  doa: boolean;
+  reader: Commercial['reader'];
+}) {
   const t = row.tender;
   const act = useAction();
   const [remove, setRemove] = useState<string[]>([]);
@@ -567,14 +632,21 @@ export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; ca
           (t.checklistReview ? <Chip tone="ok">Checked by Director Office</Chip> : <Chip tone="warn">Director Office to check</Chip>)}
       </h3>
       {row.checklist.length === 0 && (
-        <p className="muted">{hasArahan ? 'Not drafted yet.' : 'Upload the arahan petender first; the checklist is drafted from the papers.'}</p>
+        <p className="muted">
+          {hasArahan ? 'Not drafted yet.' : 'Upload the arahan petender first; the checklist is drafted from the papers.'}
+        </p>
       )}
       {(canPrepare || doa) && working && hasArahan && (
         <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap' }}>
           <button
             className="btn btn-sm"
             disabled={act.busy}
-            onClick={() => act.run(() => api.draftTenderChecklist(t.id), desk ? 'Checklist drafted. Read it, then work through it.' : 'Checklist drafted. The Director Office checks it next.')}
+            onClick={() =>
+              act.run(
+                () => api.draftTenderChecklist(t.id),
+                desk ? 'Checklist drafted. Read it, then work through it.' : 'Checklist drafted. The Director Office checks it next.',
+              )
+            }
           >
             {row.checklist.length ? 'Draft again from the papers' : 'Draft checklist from the papers'}
           </button>
@@ -585,9 +657,12 @@ export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; ca
       )}
       {t.checklistRead && row.checklist.length > 0 && (
         <p className="muted small">
-          Drafted {dateTimeLabel(t.checklistRead.at)} from the text of {t.checklistRead.read.length} paper{t.checklistRead.read.length === 1 ? '' : 's'}.
-          {t.checklistRead.unread.length > 0 && <strong> Not readable by the app, read by hand: {t.checklistRead.unread.join(', ')}.</strong>} Items marked
-          "Not found in the papers" are usual for this kind of tender: check whether they are asked.
+          Drafted {dateTimeLabel(t.checklistRead.at)} from the text of {t.checklistRead.read.length} paper
+          {t.checklistRead.read.length === 1 ? '' : 's'}.
+          {t.checklistRead.unread.length > 0 && (
+            <strong> Not readable by the app, read by hand: {t.checklistRead.unread.join(', ')}.</strong>
+          )}{' '}
+          Items marked "Not found in the papers" are usual for this kind of tender: check whether they are asked.
         </p>
       )}
       <ErrorNotice error={act.error} />
@@ -638,26 +713,41 @@ export function TenderChecklist({ row, canPrepare, doa, reader }: { row: Row; ca
       {reviewing && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Named label="Add an item"><input
-              className="input"
-              style={{ flex: 1, minWidth: 180 }}
-              aria-label="Add an item"
-              placeholder="Add an item the agent missed"
-              value={add}
-              onChange={(e) => setAdd(e.target.value)}
-            /></Named>
+            <Named label="Add an item">
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 180 }}
+                aria-label="Add an item"
+                placeholder="Add an item the agent missed"
+                value={add}
+                onChange={(e) => setAdd(e.target.value)}
+              />
+            </Named>
             <label className="small row" style={{ gap: 4 }}>
               <input type="checkbox" checked={addDoc} onChange={(e) => setAddDoc(e.target.checked)} /> Needs a document
             </label>
           </div>
-          <Named label="Review note"><input className="input" aria-label="Review note" placeholder="Note on your check" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Review note">
+            <input
+              className="input"
+              aria-label="Review note"
+              placeholder="Note on your check"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <div>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || note.trim().length < 3}
               onClick={() =>
                 act.run(
-                  () => api.reviewTenderChecklist(t.id, { remove, add: add.trim() ? [{ label: add.trim(), needsDocument: addDoc }] : [], note }),
+                  () =>
+                    api.reviewTenderChecklist(t.id, {
+                      remove,
+                      add: add.trim() ? [{ label: add.trim(), needsDocument: addDoc }] : [],
+                      note,
+                    }),
                   'Checklist checked. The admin team works it now.',
                 )
               }
@@ -686,7 +776,8 @@ function TenderPortalLogins({ tenderId }: { tenderId: string }) {
       {!data.installed && <span className="muted">The shared login list is not switched on yet.</span>}
       {data.installed && data.logins.length === 0 && (
         <span className="muted">
-          No ePerolehan or tender portal login for this company names you on the shared login list. Ask IT to add you to the company's login there.
+          No ePerolehan or tender portal login for this company names you on the shared login list. Ask IT to add you to the company's login
+          there.
         </span>
       )}
       {data.logins.map((l) => (
@@ -721,22 +812,25 @@ function TenderHours({ row, canPrepare }: { row: Row; canPrepare: boolean }) {
   return (
     <div style={{ marginTop: 8 }}>
       <div className="small">
-        <strong>Working hours on this bid:</strong> {log.length ? `${total} hours (${log.map((w) => `${w.by} ${w.hours}`).join(', ')})` : 'none recorded yet'}
+        <strong>Working hours on this bid:</strong>{' '}
+        {log.length ? `${total} hours (${log.map((w) => `${w.by} ${w.hours}`).join(', ')})` : 'none recorded yet'}
       </div>
       {canPrepare && working && (
         <div className="row" style={{ gap: 8, marginTop: 4, flexWrap: 'wrap' }}>
-          <Named label="Hours worked"><input
-            className="input"
-            type="number"
-            min={0.25}
-            max={100}
-            step={0.25}
-            aria-label="Hours worked"
-            placeholder="Hours you worked, e.g. 1.5"
-            value={hours}
-            onChange={(e) => setHours(e.target.value)}
-            style={{ maxWidth: 220 }}
-          /></Named>
+          <Named label="Hours worked">
+            <input
+              className="input"
+              type="number"
+              min={0.25}
+              max={100}
+              step={0.25}
+              aria-label="Hours worked"
+              placeholder="Hours you worked, e.g. 1.5"
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+              style={{ maxWidth: 220 }}
+            />
+          </Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !(h >= 0.25)}
@@ -781,7 +875,13 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
                   </div>
                 )}
               </div>
-              {v ? <Chip tone="ok">Signed</Chip> : row.nextCheck === l ? <Chip tone="warn">Waiting</Chip> : <Chip tone="neutral">Later</Chip>}
+              {v ? (
+                <Chip tone="ok">Signed</Chip>
+              ) : row.nextCheck === l ? (
+                <Chip tone="warn">Waiting</Chip>
+              ) : (
+                <Chip tone="neutral">Later</Chip>
+              )}
             </div>
           );
         })}
@@ -807,22 +907,28 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
                 : 'I have verified that all is done by the guidelines.'}
           </Help>
           {row.myCheck === 'CHECK' && t.desk === 'MARKETING' ? (
-            <Named label="Check note"><textarea
-              className="input"
-              aria-label="Check note"
-              rows={3}
-              placeholder="Comment to sign. To send back, write what the check found, one item per line."
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            /></Named>
+            <Named label="Check note">
+              <textarea
+                className="input"
+                aria-label="Check note"
+                rows={3}
+                placeholder="Comment to sign. To send back, write what the check found, one item per line."
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
           ) : (
-            <Named label="Check note"><input
-              className="input"
-              aria-label="Check note"
-              placeholder={row.myCheck !== 'PREPARER' ? 'Comment (needed to sign or send back; a short one is fine to sign)' : 'Note (optional)'}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            /></Named>
+            <Named label="Check note">
+              <input
+                className="input"
+                aria-label="Check note"
+                placeholder={
+                  row.myCheck !== 'PREPARER' ? 'Comment (needed to sign or send back; a short one is fine to sign)' : 'Note (optional)'
+                }
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
           )}
           <ErrorNotice error={act.error} />
           <div className="row">
@@ -837,7 +943,12 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
               <button
                 className="btn btn-sm btn-decide-no"
                 disabled={act.busy || note.trim().length < 3}
-                onClick={() => act.run(() => api.verifyTender(t.id, false, note), t.desk === 'MARKETING' ? 'Sent back to Marketing.' : 'Sent back to the admin team.')}
+                onClick={() =>
+                  act.run(
+                    () => api.verifyTender(t.id, false, note),
+                    t.desk === 'MARKETING' ? 'Sent back to Marketing.' : 'Sent back to the admin team.',
+                  )
+                }
               >
                 Send back
               </button>
@@ -851,13 +962,15 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
       {t.status === 'preparing' && !row.nextCheck && canPrepare && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }} data-anchor="tender-slip">
           <Help className="small">
-            {t.proposal ? 'The proposal is signed. Send it to the client, then upload a copy of what was sent.' : 'The bid is signed. Lodge it, then upload the tender submission slip here.'}
+            {t.proposal
+              ? 'The proposal is signed. Send it to the client, then upload a copy of what was sent.'
+              : 'The bid is signed. Lodge it, then upload the tender submission slip here.'}
           </Help>
           {!t.proposal && (
             <p className="small">
               Closes {dateLabel(t.closesOn)} at {closes.slice(11, 16)}
-              {row.closingTimeKnown ? '' : ' (no closing time on the tender record; Prima uses 12 noon)'}. A slip lodged on time can be recorded later; a bid
-              lodged after the closing time cannot.
+              {row.closingTimeKnown ? '' : ' (no closing time on the tender record; Prima uses 12 noon)'}. A slip lodged on time can be
+              recorded later; a bid lodged after the closing time cannot.
             </p>
           )}
           {!t.proposal && <EPerolehanHelper row={row} />}
@@ -865,26 +978,50 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
           {!t.proposal && (
             <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
               <Named label="Receipt or transaction number">
-                <input className="input" aria-label="Receipt or transaction number" placeholder="From the slip or the portal" value={receipt} onChange={(e) => setReceipt(e.target.value)} />
+                <input
+                  className="input"
+                  aria-label="Receipt or transaction number"
+                  placeholder="From the slip or the portal"
+                  value={receipt}
+                  onChange={(e) => setReceipt(e.target.value)}
+                />
               </Named>
               <Named label="Lodged at">
-                <input className="input" type="datetime-local" aria-label="Lodged at" value={lodgedAt} onChange={(e) => setLodgedAt(e.target.value)} />
+                <input
+                  className="input"
+                  type="datetime-local"
+                  aria-label="Lodged at"
+                  value={lodgedAt}
+                  onChange={(e) => setLodgedAt(e.target.value)}
+                />
               </Named>
             </div>
           )}
-          {late && <div className="notice" data-tone="crit">This time is after the closing time. A late bid is not recorded as lodged.</div>}
-          <Named label="Submission note"><input
-            className="input"
-            aria-label="Submission note"
-            placeholder={t.proposal ? 'How and to whom it was sent' : 'Where and how it was lodged'}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          /></Named>
+          {late && (
+            <div className="notice" data-tone="crit">
+              This time is after the closing time. A late bid is not recorded as lodged.
+            </div>
+          )}
+          <Named label="Submission note">
+            <input
+              className="input"
+              aria-label="Submission note"
+              placeholder={t.proposal ? 'How and to whom it was sent' : 'Where and how it was lodged'}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div>
             <button
               className="btn btn-primary btn-sm"
-              disabled={act.busy || !slip.length || late || (!t.proposal && (!receipt.trim() || !lodgedAt)) || (t.desk === 'MARKETING' && !(t.workLog ?? []).length)}
+              disabled={
+                act.busy ||
+                !slip.length ||
+                late ||
+                (!t.proposal && (!receipt.trim() || !lodgedAt)) ||
+                (t.desk === 'MARKETING' && !(t.workLog ?? []).length)
+              }
               onClick={() =>
                 act.run(
                   () => api.submitTender(t.id, note, slip, t.proposal ? {} : { receipt, lodgedAt }),
@@ -900,12 +1037,17 @@ export function TenderChecks({ row, canPrepare, missing }: { row: Row; canPrepar
       {t.status === 'submitted' && (
         <div data-anchor="tender-slip">
           <p className="small">
-            {t.proposal ? 'Sent to the client' : 'Submitted'}{t.submission ? ` by ${t.submission.by}, ${dateTimeLabel(t.submission.at)}` : ''}.
+            {t.proposal ? 'Sent to the client' : 'Submitted'}
+            {t.submission ? ` by ${t.submission.by}, ${dateTimeLabel(t.submission.at)}` : ''}.
             {t.submission?.lodgedAt && !t.proposal ? ` Lodged ${dateTimeLabel(t.submission.lodgedAt)}.` : ''}
             {t.submission?.receipt ? ` Receipt ${t.submission.receipt}.` : ''}
             {t.submission?.note ? ` ${t.submission.note}` : ''}
           </p>
-          {row.slip.length ? <DocList docs={row.slip} /> : <p className="muted small">No submission slip on file (submitted before the app).</p>}
+          {row.slip.length ? (
+            <DocList docs={row.slip} />
+          ) : (
+            <p className="muted small">No submission slip on file (submitted before the app).</p>
+          )}
         </div>
       )}
     </section>
@@ -926,7 +1068,8 @@ export function PriorityChip({ p }: { p: Row['priority'] }) {
   return (
     <Chip tone={p.level === 'URGENT' ? 'crit' : 'warn'} title={`${p.days} days to the ${p.what}`}>
       {/* P80: words, not the guide's capitals and "6d": "Short window · 6 days to closing". */}
-      {p.level === 'URGENT' ? 'Urgent' : 'Short window'} · {p.days <= 0 ? `${p.what} today` : `${p.days} day${p.days === 1 ? '' : 's'} to ${p.what}`}
+      {p.level === 'URGENT' ? 'Urgent' : 'Short window'} ·{' '}
+      {p.days <= 0 ? `${p.what} today` : `${p.days} day${p.days === 1 ? '' : 's'} to ${p.what}`}
     </Chip>
   );
 }
@@ -986,11 +1129,19 @@ export function TenderRecordPanel({ row, canEdit }: { row: Row; canEdit: boolean
         />
         <Field
           label="Coverage"
-          value={posts ? `${r.dayPosts ?? 0} day + ${r.nightPosts ?? 0} night posts${r.shiftHours ? `, ${r.shiftHours} h shifts` : ''}` : 'Not recorded'}
+          value={
+            posts
+              ? `${r.dayPosts ?? 0} day + ${r.nightPosts ?? 0} night posts${r.shiftHours ? `, ${r.shiftHours} h shifts` : ''}`
+              : 'Not recorded'
+          }
         />
         <Field
           label="Indicative price"
-          value={r.indicativeTotal ? `${rm2(r.indicativeTotal)} for the term, ${yes(r.sstIncluded, 'SST included', 'without SST')}` : 'Not recorded'}
+          value={
+            r.indicativeTotal
+              ? `${rm2(r.indicativeTotal)} for the term, ${yes(r.sstIncluded, 'SST included', 'without SST')}`
+              : 'Not recorded'
+          }
         />
         {r.fees && <Field label="Fees" value={r.fees} />}
         {r.officialLink && (
@@ -1035,7 +1186,14 @@ export function TenderItPart({ row }: { row: Row }) {
   const it = row.itPart;
   const working = t.status === 'open' || t.status === 'preparing';
   if (t.desk !== 'MARKETING' || (!it && !(row.canWork && working))) return null;
-  const STAGE = { preparing: 'IT is preparing', handed_over: 'Handed to Marketing', submitted: 'Lodged', won: 'Won', lost: 'Lost', dropped: 'Dropped by IT' } as const;
+  const STAGE = {
+    preparing: 'IT is preparing',
+    handed_over: 'Handed to Marketing',
+    submitted: 'Lodged',
+    won: 'Won',
+    lost: 'Lost',
+    dropped: 'Dropped by IT',
+  } as const;
   return (
     <section>
       <h3>IT part</h3>
@@ -1043,7 +1201,9 @@ export function TenderItPart({ row }: { row: Row }) {
         <div className="list-item">
           <div className="small">
             {it.partsDone} of {it.partsTotal} IT parts done · {it.stepsDone} of {it.stepsTotal} steps
-            {it.handedOver ? ` · handed over by ${it.handedOver.by} on ${dateTimeLabel(it.handedOver.at)}` : ' · the bid cannot be lodged before IT hands it over'}
+            {it.handedOver
+              ? ` · handed over by ${it.handedOver.by} on ${dateTimeLabel(it.handedOver.at)}`
+              : ' · the bid cannot be lodged before IT hands it over'}
           </div>
           <Chip tone={it.handedOver ? 'ok' : 'warn'}>{STAGE[it.stage as keyof typeof STAGE] ?? it.stage}</Chip>
         </div>
@@ -1072,7 +1232,16 @@ export function TenderItPart({ row }: { row: Row }) {
             disabled={act.busy}
             onClick={() =>
               act.run(
-                () => api.sendTenderToIt(t.id, kind, codes.split(',').map((c) => c.trim()).filter(Boolean), []),
+                () =>
+                  api.sendTenderToIt(
+                    t.id,
+                    kind,
+                    codes
+                      .split(',')
+                      .map((c) => c.trim())
+                      .filter(Boolean),
+                    [],
+                  ),
                 'Sent to IT.',
               )
             }
@@ -1101,7 +1270,17 @@ function EventEditor({ label, value, onChange }: { label: string; value: TenderE
           className="select"
           value={value ? (value.mandatory ? 'yes' : 'no') : ''}
           onChange={(e) =>
-            onChange(e.target.value ? { on: value?.on ?? null, mandatory: e.target.value === 'yes', place: value?.place ?? '', outcome: value?.outcome ?? '', mofNamedOnly: value?.mofNamedOnly ?? false } : null)
+            onChange(
+              e.target.value
+                ? {
+                    on: value?.on ?? null,
+                    mandatory: e.target.value === 'yes',
+                    place: value?.place ?? '',
+                    outcome: value?.outcome ?? '',
+                    mofNamedOnly: value?.mofNamedOnly ?? false,
+                  }
+                : null,
+            )
           }
         >
           <option value="">Not recorded</option>
@@ -1113,7 +1292,12 @@ function EventEditor({ label, value, onChange }: { label: string; value: TenderE
         <div className="grid-2">
           <label className="field">
             <span className="label">{label} date</span>
-            <input className="input" type="date" value={value.on ?? ''} onChange={(e) => onChange({ ...value, on: e.target.value || null })} />
+            <input
+              className="input"
+              type="date"
+              value={value.on ?? ''}
+              onChange={(e) => onChange({ ...value, on: e.target.value || null })}
+            />
           </label>
           <label className="field">
             <span className="label">Place</span>
@@ -1124,7 +1308,11 @@ function EventEditor({ label, value, onChange }: { label: string; value: TenderE
             <input className="input" value={value.outcome} onChange={(e) => onChange({ ...value, outcome: e.target.value })} />
           </label>
           <label className="small" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-            <input type="checkbox" checked={!!value.mofNamedOnly} onChange={(e) => onChange({ ...value, mofNamedOnly: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={!!value.mofNamedOnly}
+              onChange={(e) => onChange({ ...value, mofNamedOnly: e.target.checked })}
+            />
             Only the person named on the company's MOF certificate may attend
           </label>
         </div>
@@ -1169,7 +1357,9 @@ function AttendanceRow({ tenderId, a, canEdit }: { tenderId: string; a: NonNulla
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const st = ATT_STATE[a.state];
-  const when = a.on ? `${dateLabel(a.on)}${a.days != null && a.days > 0 ? ` (in ${a.days} day${a.days === 1 ? '' : 's'})` : ''}` : 'date not recorded';
+  const when = a.on
+    ? `${dateLabel(a.on)}${a.days != null && a.days > 0 ? ` (in ${a.days} day${a.days === 1 ? '' : 's'})` : ''}`
+    : 'date not recorded';
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
@@ -1185,8 +1375,12 @@ function AttendanceRow({ tenderId, a, canEdit }: { tenderId: string; a: NonNulla
           </div>
           {a.entry && (
             <div className="small">
-              {a.entry.attendee ? `${a.entry.attendee}${a.entry.mofNamed ? ' (on the MOF certificate)' : ''}, named by ${a.entry.namedBy}` : ''}
-              {a.entry.result ? ` · ${a.entry.result.attended ? 'attended, slip kept' : `missed: ${a.entry.result.note}`} (${a.entry.result.by})` : ''}
+              {a.entry.attendee
+                ? `${a.entry.attendee}${a.entry.mofNamed ? ' (on the MOF certificate)' : ''}, named by ${a.entry.namedBy}`
+                : ''}
+              {a.entry.result
+                ? ` · ${a.entry.result.attended ? 'attended, slip kept' : `missed: ${a.entry.result.note}`} (${a.entry.result.by})`
+                : ''}
             </div>
           )}
         </div>
@@ -1194,14 +1388,27 @@ function AttendanceRow({ tenderId, a, canEdit }: { tenderId: string; a: NonNulla
       </div>
       {canEdit && (a.state === 'NAME' || a.state === 'NAMED') && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Named label={`Who attends the ${a.label.toLowerCase()}`}><input className="input" aria-label={`Who attends the ${a.label.toLowerCase()}`} placeholder={a.entry ? 'Change the person' : 'Who will attend'} value={name} onChange={(e) => setName(e.target.value)} style={{ maxWidth: 240 }} /></Named>
+          <Named label={`Who attends the ${a.label.toLowerCase()}`}>
+            <input
+              className="input"
+              aria-label={`Who attends the ${a.label.toLowerCase()}`}
+              placeholder={a.entry ? 'Change the person' : 'Who will attend'}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              style={{ maxWidth: 240 }}
+            />
+          </Named>
           <label className="small" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
             <input type="checkbox" checked={mof} onChange={(e) => setMof(e.target.checked)} /> Named on our MOF certificate
           </label>
           <button
             className="btn btn-sm"
             disabled={act.busy || name.trim().length < 3 || (a.mofNamedOnly && !mof)}
-            onClick={() => act.run(() => api.nameTenderAttendee(tenderId, a.kind, name.trim(), mof), 'Person named.').then((r) => r !== undefined && setName(''))}
+            onClick={() =>
+              act
+                .run(() => api.nameTenderAttendee(tenderId, a.kind, name.trim(), mof), 'Person named.')
+                .then((r) => r !== undefined && setName(''))
+            }
           >
             {a.entry ? 'Change' : 'Name'}
           </button>
@@ -1213,7 +1420,9 @@ function AttendanceRow({ tenderId, a, canEdit }: { tenderId: string; a: NonNulla
             <input type="checkbox" checked={missed} onChange={(e) => setMissed(e.target.checked)} /> Nobody attended
           </label>
           {missed ? (
-            <Named label="Why nobody attended"><input className="input" aria-label="Why nobody attended" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Why nobody attended">
+              <input className="input" aria-label="Why nobody attended" value={note} onChange={(e) => setNote(e.target.value)} />
+            </Named>
           ) : (
             <ProofPicker site={null} refText="Attendance slip" items={proof} onChange={setProof} documentsOnly required />
           )}
@@ -1221,7 +1430,12 @@ function AttendanceRow({ tenderId, a, canEdit }: { tenderId: string; a: NonNulla
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy || (missed ? note.trim().length < 5 : proof.length === 0)}
-              onClick={() => act.run(() => api.recordTenderAttendance(tenderId, a.kind, !missed, note.trim(), missed ? [] : proof), 'Attendance recorded.')}
+              onClick={() =>
+                act.run(
+                  () => api.recordTenderAttendance(tenderId, a.kind, !missed, note.trim(), missed ? [] : proof),
+                  'Attendance recorded.',
+                )
+              }
             >
               Save attendance
             </button>
@@ -1245,7 +1459,9 @@ function RecordEditor({ row, onClose }: { row: Row; onClose: () => void }) {
         className="input"
         type={type}
         value={(r[k] as string | number | null | undefined) ?? ''}
-        onChange={(e) => setR({ ...r, [k]: type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value || null })}
+        onChange={(e) =>
+          setR({ ...r, [k]: type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value || null })
+        }
       />
     </label>
   );
@@ -1285,7 +1501,8 @@ function RecordEditor({ row, onClose }: { row: Row; onClose: () => void }) {
         </select>
       </label>
       <label className="row small" style={{ gap: 4 }}>
-        <input type="checkbox" checked={lead} onChange={(e) => setLead(e.target.checked)} /> Lead only: the official notice is not confirmed yet
+        <input type="checkbox" checked={lead} onChange={(e) => setLead(e.target.checked)} /> Lead only: the official notice is not confirmed
+        yet
       </label>
       <ErrorNotice error={act.error} />
       <div className="row">
@@ -1324,7 +1541,8 @@ function PriceCheck({ row }: { row: Row }) {
       ) : (
         <>
           <p className="small">
-            {rm2(h.monthly)} a month over {h.posts} posts gives about <strong>{rm2(h.hourly)}</strong> per guard-hour of average contract revenue.
+            {rm2(h.monthly)} a month over {h.posts} posts gives about <strong>{rm2(h.hourly)}</strong> per guard-hour of average contract
+            revenue.
           </p>
           <table className="price-table">
             <thead>
@@ -1344,7 +1562,9 @@ function PriceCheck({ row }: { row: Row }) {
               ))}
             </tbody>
           </table>
-          <Help className="muted small">This is not a wage rate and not an approved bid. Management approves the company's own price (guide 04.09).</Help>
+          <Help className="muted small">
+            This is not a wage rate and not an approved bid. Management approves the company's own price (guide 04.09).
+          </Help>
         </>
       )}
       {lines.length > 0 && (
@@ -1414,21 +1634,30 @@ export function TenderDecisionPanel({ row }: { row: Row }) {
       {row.canDecide && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            <Named label="Decision"><Select className="select" aria-label="Decision" value={choice} onChange={(e) => setChoice(e.target.value as TenderDecisionChoice)}>
-              {(Object.keys(DECISION) as TenderDecisionChoice[]).map((k) => (
-                <option key={k} value={k}>
-                  {DECISION[k].label}
-                </option>
-              ))}
-            </Select></Named>
-            <Named label="Reason"><input
-              className="input"
-              style={{ flex: 1, minWidth: 160 }}
-              aria-label="Reason"
-              placeholder={choice === 'TERUSKAN' ? 'Reason or key issue (needed; a short one is fine)' : 'Reason (required)'}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-            /></Named>
+            <Named label="Decision">
+              <Select
+                className="select"
+                aria-label="Decision"
+                value={choice}
+                onChange={(e) => setChoice(e.target.value as TenderDecisionChoice)}
+              >
+                {(Object.keys(DECISION) as TenderDecisionChoice[]).map((k) => (
+                  <option key={k} value={k}>
+                    {DECISION[k].label}
+                  </option>
+                ))}
+              </Select>
+            </Named>
+            <Named label="Reason">
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 160 }}
+                aria-label="Reason"
+                placeholder={choice === 'TERUSKAN' ? 'Reason or key issue (needed; a short one is fine)' : 'Reason (required)'}
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Named>
           </div>
           <ErrorNotice error={act.error} />
           <div>
@@ -1478,22 +1707,26 @@ export function TenderQueries({ row, canEdit }: { row: Row; canEdit: boolean }) 
       </div>
       {canEdit && working && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-          <Named label="New question"><input
-            className="input"
-            aria-label="New question"
-            placeholder="New question or conflict for the buyer"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          /></Named>
-          <div className="row" style={{ gap: 6 }}>
-            <Named label="Question reference"><input
+          <Named label="New question">
+            <input
               className="input"
-              style={{ flex: 1 }}
-              aria-label="Question reference"
-              placeholder="Page or clause"
-              value={ref}
-              onChange={(e) => setRef(e.target.value)}
-            /></Named>
+              aria-label="New question"
+              placeholder="New question or conflict for the buyer"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </Named>
+          <div className="row" style={{ gap: 6 }}>
+            <Named label="Question reference">
+              <input
+                className="input"
+                style={{ flex: 1 }}
+                aria-label="Question reference"
+                placeholder="Page or clause"
+                value={ref}
+                onChange={(e) => setRef(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || text.trim().length < 5}
@@ -1532,7 +1765,11 @@ function QueryRow({ t, q, canEdit }: { t: string; q: TenderQuery; canEdit: boole
       {canEdit && q.status !== 'answered' && !open && (
         <div className="row">
           {q.status === 'open' && (
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.setTenderQuery(t, q.id, 'sent', ''), 'Marked sent.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.setTenderQuery(t, q.id, 'sent', ''), 'Marked sent.')}
+            >
               Mark sent
             </button>
           )}
@@ -1543,13 +1780,15 @@ function QueryRow({ t, q, canEdit }: { t: string; q: TenderQuery; canEdit: boole
       )}
       {open && (
         <>
-          <Named label="Buyer's answer"><input
-            className="input"
-            aria-label="Buyer's answer"
-            placeholder="The buyer's written answer"
-            value={answer}
-            onChange={(e) => setAnswer(e.target.value)}
-          /></Named>
+          <Named label="Buyer's answer">
+            <input
+              className="input"
+              aria-label="Buyer's answer"
+              placeholder="The buyer's written answer"
+              value={answer}
+              onChange={(e) => setAnswer(e.target.value)}
+            />
+          </Named>
           <div className="row">
             <button
               className="btn btn-primary btn-sm"
@@ -1588,7 +1827,13 @@ function TenderAiCheckPanel({ row }: { row: Row }) {
     <div style={{ marginTop: 8 }} data-anchor="tender-ai">
       <div style={{ fontWeight: 600 }}>
         AI check of the papers{' '}
-        {ai.error ? <Chip tone="warn">Could not run</Chip> : open ? <Chip tone="warn">{open} to answer</Chip> : <Chip tone="ok">{ai.flags.length ? 'All answered' : 'Nothing found'}</Chip>}
+        {ai.error ? (
+          <Chip tone="warn">Could not run</Chip>
+        ) : open ? (
+          <Chip tone="warn">{open} to answer</Chip>
+        ) : (
+          <Chip tone="ok">{ai.flags.length ? 'All answered' : 'Nothing found'}</Chip>
+        )}
       </div>
       <p className="muted small">
         {ai.error ??
@@ -1603,28 +1848,59 @@ function TenderAiCheckPanel({ row }: { row: Row }) {
   );
 }
 
-function AiFlagRow({ tenderId, flag, canAnswer }: { tenderId: string; flag: NonNullable<Row['tender']['aiCheck']>['flags'][number]; canAnswer: boolean }) {
+function AiFlagRow({
+  tenderId,
+  flag,
+  canAnswer,
+}: {
+  tenderId: string;
+  flag: NonNullable<Row['tender']['aiCheck']>['flags'][number];
+  canAnswer: boolean;
+}) {
   const act = useAction();
   const [note, setNote] = useState('');
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
       <div>
-        <Chip tone={flag.kind === 'MISSING' ? 'warn' : 'info'}>{flag.kind === 'MISSING' ? 'Not on the checklist' : 'Differs from the checklist'}</Chip> <strong>{flag.what}</strong>
+        <Chip tone={flag.kind === 'MISSING' ? 'warn' : 'info'}>
+          {flag.kind === 'MISSING' ? 'Not on the checklist' : 'Differs from the checklist'}
+        </Chip>{' '}
+        <strong>{flag.what}</strong>
         <div className="muted small">
           {flag.paper}: "{flag.quote}"
         </div>
       </div>
       {flag.answer ? (
         <div className="small">
-          {flag.answer.status === 'FIXED' ? 'Fixed' : 'Not needed'}: {flag.answer.note} <span className="muted">({flag.answer.by}, {dateTimeLabel(flag.answer.at)})</span>
+          {flag.answer.status === 'FIXED' ? 'Fixed' : 'Not needed'}: {flag.answer.note}{' '}
+          <span className="muted">
+            ({flag.answer.by}, {dateTimeLabel(flag.answer.at)})
+          </span>
         </div>
       ) : canAnswer ? (
         <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <Named label="Answer"><input className="input" aria-label="Answer" placeholder="What was fixed, or why it is not needed" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 180 }} /></Named>
-          <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.answerTenderAiFlag(tenderId, flag.id, 'FIXED', note), 'Answered.')}>
+          <Named label="Answer">
+            <input
+              className="input"
+              aria-label="Answer"
+              placeholder="What was fixed, or why it is not needed"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              style={{ flex: 1, minWidth: 180 }}
+            />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || note.trim().length < 3}
+            onClick={() => act.run(() => api.answerTenderAiFlag(tenderId, flag.id, 'FIXED', note), 'Answered.')}
+          >
             Fixed
           </button>
-          <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.answerTenderAiFlag(tenderId, flag.id, 'NOT_NEEDED', note), 'Answered.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || note.trim().length < 3}
+            onClick={() => act.run(() => api.answerTenderAiFlag(tenderId, flag.id, 'NOT_NEEDED', note), 'Answered.')}
+          >
             Not needed
           </button>
         </div>

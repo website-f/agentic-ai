@@ -21,10 +21,27 @@ async function add(svc: PrimaService, user: Awaited<ReturnType<PrimaService['use
 
 describe('keep periods for papers', () => {
   it('counts the period from the date on the paper, and company papers have no end', () => {
-    const years = { finance: 7, clients: 7, tenders: 7, licences: 7, staff: 7, pay: 7, company: null, insurance: 7, assets: 7, operations: 7, letters: 7, other: 7 };
-    expect(archiveKeepEnds({ folder: 'finance', docDate: '2018-03-01', at: '2026-11-29T00:00:00Z', keepUntil: null }, years)).toBe('2025-03-01');
+    const years = {
+      finance: 7,
+      clients: 7,
+      tenders: 7,
+      licences: 7,
+      staff: 7,
+      pay: 7,
+      company: null,
+      insurance: 7,
+      assets: 7,
+      operations: 7,
+      letters: 7,
+      other: 7,
+    };
+    expect(archiveKeepEnds({ folder: 'finance', docDate: '2018-03-01', at: '2026-11-29T00:00:00Z', keepUntil: null }, years)).toBe(
+      '2025-03-01',
+    );
     expect(archiveKeepEnds({ folder: 'company', docDate: '2001-01-01', at: '2026-11-29T00:00:00Z', keepUntil: null }, years)).toBe(null);
-    expect(archiveKeepEnds({ folder: 'finance', docDate: '2016-02-29', at: '2026-11-29T00:00:00Z', keepUntil: null }, years)).toBe('2023-02-28');
+    expect(archiveKeepEnds({ folder: 'finance', docDate: '2016-02-29', at: '2026-11-29T00:00:00Z', keepUntil: null }, years)).toBe(
+      '2023-02-28',
+    );
   });
 
   it('lists a paper past its period for its unit, who keeps it longer with a reason or takes it out for good', async () => {

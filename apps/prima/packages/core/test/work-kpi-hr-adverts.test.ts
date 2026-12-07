@@ -11,12 +11,21 @@ describe('HR job advert KPI adapter', () => {
     const data = {
       vacancies: [
         {
-          id: 'v1', companyId: 'co-a', status: 'open', head: { by: 'Head (mock)', byId: 'u-h', at: at('09:00'), note: '' }, closed: null,
+          id: 'v1',
+          companyId: 'co-a',
+          status: 'open',
+          head: { by: 'Head (mock)', byId: 'u-h', at: at('09:00'), note: '' },
+          closed: null,
           advert: {
-            writtenBy: 'HR Exec (mock)', manualPosts: [],
+            writtenBy: 'HR Exec (mock)',
+            manualPosts: [],
             history: [
-              ev('draft', 'HR Exec (mock)', '09:10'), ev('submit', 'HR Exec (mock)', '09:40'), ev('return', 'HR Lead (mock)', '10:00'),
-              ev('edit', 'HR Exec (mock)', '10:10'), ev('submit', 'HR Exec (mock)', '10:20'), ev('approve', 'HR Lead (mock)', '13:00'),
+              ev('draft', 'HR Exec (mock)', '09:10'),
+              ev('submit', 'HR Exec (mock)', '09:40'),
+              ev('return', 'HR Lead (mock)', '10:00'),
+              ev('edit', 'HR Exec (mock)', '10:10'),
+              ev('submit', 'HR Exec (mock)', '10:20'),
+              ev('approve', 'HR Lead (mock)', '13:00'),
               ev('record_posted', 'HR Exec (mock)', '14:00'),
             ],
           },
@@ -25,13 +34,23 @@ describe('HR job advert KPI adapter', () => {
     } as unknown as Partial<Dataset>;
     const hr = buildWorkKpi(data, SCOPE, '2026-11').departments[0];
     expect(hr.work).toEqual([
-      expect.objectContaining({ workflow: 'job_advert', stage: 'post', medianMinutes: 60, target: expect.stringMatching(/480 office minutes \(proposed\)/) }),
+      expect.objectContaining({
+        workflow: 'job_advert',
+        stage: 'post',
+        medianMinutes: 60,
+        target: expect.stringMatching(/480 office minutes \(proposed\)/),
+      }),
       expect.objectContaining({ workflow: 'job_advert', stage: 'rework', medianMinutes: 20 }),
       expect.objectContaining({ workflow: 'job_advert', stage: 'write', medianMinutes: 40 }),
     ]);
     // The approver is never timed.
     expect(hr.people.map((p) => p.name)).toEqual(['HR Exec (mock)']);
-    expect(hr.quality.find((q) => q.workflow === 'job_advert')).toMatchObject({ finished: 1, returns: 1, firstPassPct: 0, evidenceCompletePct: null });
+    expect(hr.quality.find((q) => q.workflow === 'job_advert')).toMatchObject({
+      finished: 1,
+      returns: 1,
+      firstPassPct: 0,
+      evidenceCompletePct: null,
+    });
     expect(hr.notTimed.join(' ')).toMatch(/Approval of a job advert/);
     expect(hr.unknown.join(' ')).toMatch(/Posts made by hand/);
   });
@@ -39,12 +58,22 @@ describe('HR job advert KPI adapter', () => {
     const data = {
       vacancies: [
         {
-          id: 'v2', companyId: 'co-a', status: 'open', head: { by: 'Head (mock)', byId: 'u-h', at: at('09:00'), note: '' }, closed: null,
+          id: 'v2',
+          companyId: 'co-a',
+          status: 'open',
+          head: { by: 'Head (mock)', byId: 'u-h', at: at('09:00'), note: '' },
+          closed: null,
           advert: {
-            writtenBy: 'HR Exec (mock)', manualPosts: [],
+            writtenBy: 'HR Exec (mock)',
+            manualPosts: [],
             history: [
-              ev('submit', 'HR Exec (mock)', '09:30'), ev('approve', 'HR Lead (mock)', '10:00'), ev('record_posted', 'HR Exec (mock)', '10:30'),
-              ev('edit', 'HR Exec (mock)', '11:00'), ev('submit', 'HR Exec (mock)', '11:10'), ev('approve', 'HR Lead (mock)', '11:30'), ev('record_posted', 'HR Exec (mock)', '12:00'),
+              ev('submit', 'HR Exec (mock)', '09:30'),
+              ev('approve', 'HR Lead (mock)', '10:00'),
+              ev('record_posted', 'HR Exec (mock)', '10:30'),
+              ev('edit', 'HR Exec (mock)', '11:00'),
+              ev('submit', 'HR Exec (mock)', '11:10'),
+              ev('approve', 'HR Lead (mock)', '11:30'),
+              ev('record_posted', 'HR Exec (mock)', '12:00'),
             ],
           },
         },

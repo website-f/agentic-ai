@@ -1,5 +1,16 @@
 import { AccessDenied, isGroupLeader } from './access';
-import { ARCHIVE_ABOUT_KINDS, ARCHIVE_DESK_RULE, aboutKey, archiveMatchAbout, archiveProposals, archiveUnsure, type ArchiveAbout, type ArchiveAboutKind, type ArchiveProposal, type DeskLookups } from './archive-desk';
+import {
+  ARCHIVE_ABOUT_KINDS,
+  ARCHIVE_DESK_RULE,
+  aboutKey,
+  archiveMatchAbout,
+  archiveProposals,
+  archiveUnsure,
+  type ArchiveAbout,
+  type ArchiveAboutKind,
+  type ArchiveProposal,
+  type DeskLookups,
+} from './archive-desk';
 import { sha256Bytes, toHex } from './audit';
 import { keyInAllowed, keyInRulesRead, keyInValuesIn } from './key-in';
 import { keyInFileKind, type KeyInFileKind } from './key-in-files';
@@ -219,7 +230,10 @@ registerWall('archive_hr', holdsArchiveHr);
 
 export function archiveOwnersOf(user: User): ArchiveOwner[] {
   if (user.role === 'pwvsb_officer' && user.department && /^[A-Za-z0-9_-]{1,60}$/.test(user.department)) return [`dept:${user.department}`];
-  const companies = [...user.companyIds].filter((c) => /^[A-Za-z0-9_-]{1,60}$/.test(c)).sort().map((c) => `company:${c}`);
+  const companies = [...user.companyIds]
+    .filter((c) => /^[A-Za-z0-9_-]{1,60}$/.test(c))
+    .sort()
+    .map((c) => `company:${c}`);
   // A group leader with no department or company of their own files under the leadership office.
   return companies.length || !isGroupLeader(user) ? companies : ['dept:leadership'];
 }
@@ -236,15 +250,96 @@ export function archiveMaySee(user: User, f: Pick<ArchiveFile, 'owner' | 'restri
 
 const FOLDER_WORDS: Record<Exclude<ArchiveFolder, 'other'>, string[]> = {
   pay: ['payslip', 'slip gaji', 'penyata gaji', 'payroll', 'kwsp', 'epf', 'perkeso', 'socso', 'pcb', 'borang ea', 'ea form', 'caruman'],
-  staff: ['offer letter', 'surat tawaran', 'letter of appointment', 'surat lantikan', 'warning letter', 'surat amaran', 'resignation', 'perletakan jawatan', 'cuti', 'leave form', 'resume', 'curriculum vitae', 'show cause', 'tunjuk sebab'],
+  staff: [
+    'offer letter',
+    'surat tawaran',
+    'letter of appointment',
+    'surat lantikan',
+    'warning letter',
+    'surat amaran',
+    'resignation',
+    'perletakan jawatan',
+    'cuti',
+    'leave form',
+    'resume',
+    'curriculum vitae',
+    'show cause',
+    'tunjuk sebab',
+  ],
   tenders: ['tender', 'sebut harga', 'quotation', 'sebutharga', 'petender', 'e-perolehan', 'eperolehan', 'bill of quantities'],
-  clients: ['contract', 'kontrak', 'agreement', 'perjanjian', 'letter of award', 'surat setuju terima', 'sst', 'purchase order', 'pesanan belian', 'service level'],
-  licences: ['lesen', 'licence', 'license', 'permit', 'kdn', 'pbt', 'sijil', 'certificate', 'esims', 'bomba', 'majlis perbandaran', 'majlis bandaraya'],
+  clients: [
+    'contract',
+    'kontrak',
+    'agreement',
+    'perjanjian',
+    'letter of award',
+    'surat setuju terima',
+    'sst',
+    'purchase order',
+    'pesanan belian',
+    'service level',
+  ],
+  licences: [
+    'lesen',
+    'licence',
+    'license',
+    'permit',
+    'kdn',
+    'pbt',
+    'sijil',
+    'certificate',
+    'esims',
+    'bomba',
+    'majlis perbandaran',
+    'majlis bandaraya',
+  ],
   insurance: ['insurance', 'insurans', 'takaful', 'policy no', 'no. polisi', 'cover note', 'sum insured'],
   assets: ['road tax', 'cukai jalan', 'geran', 'vehicle registration', 'puspakom', 'warranty', 'waranti', 'asset', 'aset', 'serial no'],
-  company: ['ssm', 'suruhanjaya syarikat', 'resolution', 'resolusi', 'board of directors', 'lembaga pengarah', 'minutes of meeting', 'minit mesyuarat', 'form 24', 'form 49', 'annual return', 'memorandum'],
-  finance: ['invoice', 'invois', 'receipt', 'resit', 'payment voucher', 'baucar', 'bank statement', 'penyata bank', 'debit note', 'credit note', 'statement of account', 'lhdn', 'cukai', 'tax', 'audit report', 'laporan audit'],
-  operations: ['incident report', 'laporan kejadian', 'site visit', 'lawatan tapak', 'roster', 'jadual tugas', 'occurrence book', 'buku kejadian', 'laporan bulanan', 'monthly report', 'patrol'],
+  company: [
+    'ssm',
+    'suruhanjaya syarikat',
+    'resolution',
+    'resolusi',
+    'board of directors',
+    'lembaga pengarah',
+    'minutes of meeting',
+    'minit mesyuarat',
+    'form 24',
+    'form 49',
+    'annual return',
+    'memorandum',
+  ],
+  finance: [
+    'invoice',
+    'invois',
+    'receipt',
+    'resit',
+    'payment voucher',
+    'baucar',
+    'bank statement',
+    'penyata bank',
+    'debit note',
+    'credit note',
+    'statement of account',
+    'lhdn',
+    'cukai',
+    'tax',
+    'audit report',
+    'laporan audit',
+  ],
+  operations: [
+    'incident report',
+    'laporan kejadian',
+    'site visit',
+    'lawatan tapak',
+    'roster',
+    'jadual tugas',
+    'occurrence book',
+    'buku kejadian',
+    'laporan bulanan',
+    'monthly report',
+    'patrol',
+  ],
   letters: ['surat', 'letter', 'memo', 'notis', 'notice', 'ruj. kami', 'our ref', 'tuan/puan', 'dear sir'],
 };
 
@@ -278,7 +373,10 @@ export function archiveSuggest(fileName: string, words: string | null, kind: Key
   const read = Object.fromEntries(keyInRulesRead('other', words ?? '').map((f) => [f.name, f.value]));
   const firstDate = keyInValuesIn('date', (words ?? '').slice(0, 4_000))[0]?.value;
   const nameDate = keyInValuesIn('date', base.replace(/_/g, '-'))[0]?.value;
-  const docDate = (typeof read.paperDate === 'string' ? read.paperDate : null) ?? (typeof firstDate === 'string' ? firstDate : null) ?? (typeof nameDate === 'string' ? nameDate : null);
+  const docDate =
+    (typeof read.paperDate === 'string' ? read.paperDate : null) ??
+    (typeof firstDate === 'string' ? firstDate : null) ??
+    (typeof nameDate === 'string' ? nameDate : null);
   return {
     folder,
     title,
@@ -291,16 +389,46 @@ export function archiveSuggest(fileName: string, words: string | null, kind: Key
 // ---------------------------------------------------------------------------------------------------------------
 // Service
 
-const text = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const text = (v: unknown, max: number) =>
+  String(v ?? '')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+    .trim()
+    .slice(0, max);
 const isoDate = (v: unknown): IsoDate | null => {
   const s = String(v ?? '');
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s ? s : null;
 };
 const EXT_MIME: Record<string, string> = {
-  pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', heic: 'image/heic', heif: 'image/heif', tif: 'image/tiff', tiff: 'image/tiff',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  doc: 'application/msword', xls: 'application/vnd.ms-excel', ppt: 'application/vnd.ms-powerpoint', odt: 'application/vnd.oasis.opendocument.text', ods: 'application/vnd.oasis.opendocument.spreadsheet', odp: 'application/vnd.oasis.opendocument.presentation',
-  txt: 'text/plain', csv: 'text/csv', tsv: 'text/tab-separated-values', md: 'text/plain', json: 'application/json', xml: 'application/xml', rtf: 'application/rtf', eml: 'message/rfc822', htm: 'text/plain', html: 'text/plain',
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  bmp: 'image/bmp',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  doc: 'application/msword',
+  xls: 'application/vnd.ms-excel',
+  ppt: 'application/vnd.ms-powerpoint',
+  odt: 'application/vnd.oasis.opendocument.text',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  odp: 'application/vnd.oasis.opendocument.presentation',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  tsv: 'text/tab-separated-values',
+  md: 'text/plain',
+  json: 'application/json',
+  xml: 'application/xml',
+  rtf: 'application/rtf',
+  eml: 'message/rfc822',
+  htm: 'text/plain',
+  html: 'text/plain',
 };
 /** Documents Prima can read on the device; a file with one of these names must really be that kind of file. */
 const READ_EXT = new Set(Object.keys(EXT_MIME));
@@ -310,14 +438,69 @@ const READ_EXT = new Set(Object.keys(EXT_MIME));
  * inside Prima. Only programs and scripts are refused, because a stored program can carry a virus to whoever opens it.
  */
 const KEPT_MIME: Record<string, string> = {
-  zip: 'application/zip', rar: 'application/vnd.rar', '7z': 'application/x-7z-compressed', gz: 'application/gzip', tar: 'application/x-tar',
-  mp4: 'video/mp4', mov: 'video/quicktime', avi: 'video/x-msvideo', mkv: 'video/x-matroska', '3gp': 'video/3gpp', webm: 'video/webm',
-  mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/opus', amr: 'audio/amr',
-  msg: 'application/vnd.ms-outlook', ics: 'text/calendar', vcf: 'text/vcard',
+  zip: 'application/zip',
+  rar: 'application/vnd.rar',
+  '7z': 'application/x-7z-compressed',
+  gz: 'application/gzip',
+  tar: 'application/x-tar',
+  mp4: 'video/mp4',
+  mov: 'video/quicktime',
+  avi: 'video/x-msvideo',
+  mkv: 'video/x-matroska',
+  '3gp': 'video/3gpp',
+  webm: 'video/webm',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  m4a: 'audio/mp4',
+  aac: 'audio/aac',
+  ogg: 'audio/ogg',
+  opus: 'audio/opus',
+  amr: 'audio/amr',
+  msg: 'application/vnd.ms-outlook',
+  ics: 'text/calendar',
+  vcf: 'text/vcard',
 };
 export const ARCHIVE_PROGRAM_EXT: readonly string[] = [
-  'exe', 'com', 'bat', 'cmd', 'msi', 'msp', 'scr', 'pif', 'cpl', 'dll', 'sys', 'drv', 'ocx', 'vbs', 'vbe', 'js', 'jse', 'mjs', 'wsf', 'wsh',
-  'ps1', 'psm1', 'hta', 'jar', 'apk', 'xapk', 'app', 'dmg', 'pkg', 'deb', 'rpm', 'sh', 'bash', 'reg', 'lnk', 'inf', 'scf', 'gadget', 'appx', 'msix',
+  'exe',
+  'com',
+  'bat',
+  'cmd',
+  'msi',
+  'msp',
+  'scr',
+  'pif',
+  'cpl',
+  'dll',
+  'sys',
+  'drv',
+  'ocx',
+  'vbs',
+  'vbe',
+  'js',
+  'jse',
+  'mjs',
+  'wsf',
+  'wsh',
+  'ps1',
+  'psm1',
+  'hta',
+  'jar',
+  'apk',
+  'xapk',
+  'app',
+  'dmg',
+  'pkg',
+  'deb',
+  'rpm',
+  'sh',
+  'bash',
+  'reg',
+  'lnk',
+  'inf',
+  'scf',
+  'gadget',
+  'appx',
+  'msix',
 ];
 /** The extension a file is kept under: its own, or "bin" when it has none. Null only for programs and scripts. */
 export function archiveExt(fileName: string): string | null {
@@ -372,32 +555,56 @@ export class ArchiveService {
       throw new BadRequest('The data and file manager is not switched on yet. Ask IT (module archive-v1).');
   }
   private storage(): ArchiveBytes {
-    if (!this.bytes) throw new BadRequest('File storage is not switched on yet, so files cannot be kept. The CEO switches it on (docs/FILE_STORAGE.md).');
+    if (!this.bytes)
+      throw new BadRequest('File storage is not switched on yet, so files cannot be kept. The CEO switches it on (docs/FILE_STORAGE.md).');
     return this.bytes;
   }
   private must(user: User) {
     if (!archiveAllowed(user, this.now().slice(0, 10))) throw new AccessDenied('view', 'the data and file manager');
   }
   private details(input: ArchiveDetails, was: Pick<ArchiveFile, 'folder' | 'title' | 'docDate' | 'ref' | 'origin' | 'checked'>) {
-    const folder = input.folder === undefined ? was.folder : (ARCHIVE_FOLDERS as readonly string[]).includes(String(input.folder)) ? (input.folder as ArchiveFolder) : null;
+    const folder =
+      input.folder === undefined
+        ? was.folder
+        : (ARCHIVE_FOLDERS as readonly string[]).includes(String(input.folder))
+          ? (input.folder as ArchiveFolder)
+          : null;
     if (!folder) throw new BadRequest('Choose a folder from the list.');
     const title = input.title === undefined ? was.title : text(input.title, 120);
     if (!title) throw new BadRequest('Give the file a title.');
-    const docDate = input.docDate === undefined ? was.docDate : input.docDate == null || input.docDate === '' ? null : isoDate(input.docDate);
+    const docDate =
+      input.docDate === undefined ? was.docDate : input.docDate == null || input.docDate === '' ? null : isoDate(input.docDate);
     if (input.docDate && !docDate) throw new BadRequest('The date on the document is not a real date.');
     if (docDate && docDate > this.now().slice(0, 10)) throw new BadRequest('The date on the document cannot be in the future.');
     const ref = input.ref === undefined ? was.ref : text(input.ref, 60) || null;
     const origin = input.origin === undefined ? was.origin : input.origin === 'scan' ? 'scan' : 'file';
-    return { folder, restricted: archiveRestricted(folder), title, docDate, year: docDate ? Number(docDate.slice(0, 4)) : null, ref, origin: origin as 'scan' | 'file', checked: input.checked === undefined ? was.checked : input.checked === true };
+    return {
+      folder,
+      restricted: archiveRestricted(folder),
+      title,
+      docDate,
+      year: docDate ? Number(docDate.slice(0, 4)) : null,
+      ref,
+      origin: origin as 'scan' | 'file',
+      checked: input.checked === undefined ? was.checked : input.checked === true,
+    };
   }
   private view(user: User, f: ArchiveFile, q = ''): ArchiveFileView {
     const { key: _key, pass: _pass, words, ...rest } = f;
     let snippet: string | null = null;
     if (q) {
       const at = words.toLowerCase().indexOf(q);
-      if (at >= 0) snippet = words.slice(Math.max(0, at - 40), at + q.length + 60).replace(/\s+/g, ' ').trim();
+      if (at >= 0)
+        snippet = words
+          .slice(Math.max(0, at - 40), at + q.length + 60)
+          .replace(/\s+/g, ' ')
+          .trim();
     }
-    return { ...rest, mayEdit: f.status !== 'set_aside' && (f.uploadedById === user.id || archiveOwnersOf(user).includes(f.owner) || isGroupLeader(user)), snippet };
+    return {
+      ...rest,
+      mayEdit: f.status !== 'set_aside' && (f.uploadedById === user.id || archiveOwnersOf(user).includes(f.owner) || isGroupLeader(user)),
+      snippet,
+    };
   }
 
   /** Step 1: says a file is coming. Nothing is kept until every piece has arrived and the file is checked. */
@@ -414,14 +621,32 @@ export class ArchiveService {
     const size = Number(input.size);
     if (!Number.isInteger(size) || size < 1) throw new BadRequest('The file is empty.');
     if (size > ARCHIVE_RULE.maxFileBytes) throw new BadRequest('The file is larger than 200 MB. Save a long scan as two or more files.');
-    const d = this.details({ ...input, title: input.title ?? fileName.replace(/\.[A-Za-z0-9]{1,6}$/, '') }, { folder: 'other', title: '', docDate: null, ref: null, origin: 'file', checked: false });
+    const d = this.details(
+      { ...input, title: input.title ?? fileName.replace(/\.[A-Za-z0-9]{1,6}$/, '') },
+      { folder: 'other', title: '', docDate: null, ref: null, origin: 'file', checked: false },
+    );
     const at = this.now();
     const id = `arc-${Date.parse(at).toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
     const row: ArchiveFile = {
-      id, owner, ...d, fileName, kind: 'unknown', mime: archiveMime(ext), size: 0, sha256: '',
-      key: `archive/${owner.replace(':', '-')}/${id}.${ext}`, parts: Math.ceil(size / ARCHIVE_RULE.partBytes), pass: toHex(globalThis.crypto.getRandomValues(new Uint8Array(16))),
-      words: text(String(input.words ?? '').replace(/\r\n?/g, '\n'), ARCHIVE_RULE.maxWordsChars), status: 'uploading', sameAs: null,
-      uploadedById: user.id, uploadedBy: user.name, at, setAside: null, history: [],
+      id,
+      owner,
+      ...d,
+      fileName,
+      kind: 'unknown',
+      mime: archiveMime(ext),
+      size: 0,
+      sha256: '',
+      key: `archive/${owner.replace(':', '-')}/${id}.${ext}`,
+      parts: Math.ceil(size / ARCHIVE_RULE.partBytes),
+      pass: toHex(globalThis.crypto.getRandomValues(new Uint8Array(16))),
+      words: text(String(input.words ?? '').replace(/\r\n?/g, '\n'), ARCHIVE_RULE.maxWordsChars),
+      status: 'uploading',
+      sameAs: null,
+      uploadedById: user.id,
+      uploadedBy: user.name,
+      at,
+      setAside: null,
+      history: [],
     };
     await this.store.insert('archiveFiles', row);
     return { id, parts: row.parts, partBytes: ARCHIVE_RULE.partBytes };
@@ -441,7 +666,12 @@ export class ArchiveService {
     await this.ready();
     const f = await this.mine(user, id);
     if (!Number.isInteger(index) || index < 0 || index >= f.parts) throw new BadRequest('No such piece of this file.');
-    if (typeof base64 !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) || base64.length > Math.ceil(ARCHIVE_RULE.partBytes / 3) * 4 + 4) throw new BadRequest('The piece of the file is not valid.');
+    if (
+      typeof base64 !== 'string' ||
+      !/^[A-Za-z0-9+/]+={0,2}$/.test(base64) ||
+      base64.length > Math.ceil(ARCHIVE_RULE.partBytes / 3) * 4 + 4
+    )
+      throw new BadRequest('The piece of the file is not valid.');
     const bytes = decodeBase64(base64);
     if (!bytes.length || bytes.length > ARCHIVE_RULE.partBytes) throw new BadRequest('The piece of the file is not valid.');
     await this.storage().putPart(f.key, index, bytes);
@@ -458,26 +688,63 @@ export class ArchiveService {
     const f = await this.mine(user, id);
     const d = this.details(input, f);
     const got = await this.storage().finish(f.key, f.parts, f.mime);
-    if (got.size < 1 || got.size > ARCHIVE_RULE.maxFileBytes || !/^[0-9a-f]{64}$/.test(got.sha256)) throw new BadRequest('The file did not arrive whole. Please add it again.');
+    if (got.size < 1 || got.size > ARCHIVE_RULE.maxFileBytes || !/^[0-9a-f]{64}$/.test(got.sha256))
+      throw new BadRequest('The file did not arrive whole. Please add it again.');
     const kind = keyInFileKind(f.fileName, f.mime, got.head);
     // A program is never kept, whatever its name (Windows, Linux and Mac programs, from the first bytes). A file under a
     // document name must really be that document; any other kind of file is kept as it is, unread.
     const h = got.head;
-    const program = (h[0] === 0x4d && h[1] === 0x5a) || (h[0] === 0x7f && h[1] === 0x45 && h[2] === 0x4c && h[3] === 0x46) || ([0xfe, 0xcf, 0xce].includes(h[0]) && h[1] === 0xfa && h[2] === 0xed && [0xfe, 0xce].includes(h[3])) || (h[0] === 0xcf && h[1] === 0xfa && h[2] === 0xed && h[3] === 0xfe) || (h[0] === 0xca && h[1] === 0xfe && h[2] === 0xba && h[3] === 0xbe);
+    const program =
+      (h[0] === 0x4d && h[1] === 0x5a) ||
+      (h[0] === 0x7f && h[1] === 0x45 && h[2] === 0x4c && h[3] === 0x46) ||
+      ([0xfe, 0xcf, 0xce].includes(h[0]) && h[1] === 0xfa && h[2] === 0xed && [0xfe, 0xce].includes(h[3])) ||
+      (h[0] === 0xcf && h[1] === 0xfa && h[2] === 0xed && h[3] === 0xfe) ||
+      (h[0] === 0xca && h[1] === 0xfe && h[2] === 0xba && h[3] === 0xbe);
     const ext = (/\.([A-Za-z0-9]{1,6})$/.exec(f.fileName.trim())?.[1] ?? '').toLowerCase();
     if (program) throw new BadRequest('This is a program, and programs are not kept. Every other kind of file is.');
-    if (kind === 'unknown' && READ_EXT.has(ext)) throw new BadRequest(`This is not really a .${ext} file. Save it again from its own program and add it.`);
+    if (kind === 'unknown' && READ_EXT.has(ext))
+      throw new BadRequest(`This is not really a .${ext} file. Save it again from its own program and add it.`);
     return this.store.transaction(async (tx) => {
-      const same = (await tx.list('archiveFiles', { owner: f.owner })).find((x) => x.id !== f.id && x.sha256 === got.sha256 && (x.status === 'filed' || x.status === 'set_aside'));
+      const same = (await tx.list('archiveFiles', { owner: f.owner })).find(
+        (x) => x.id !== f.id && x.sha256 === got.sha256 && (x.status === 'filed' || x.status === 'set_aside'),
+      );
       const at = this.now();
-      const words = input.words === undefined ? f.words : text(String(input.words ?? '').replace(/\r\n?/g, '\n'), ARCHIVE_RULE.maxWordsChars);
+      const words =
+        input.words === undefined ? f.words : text(String(input.words ?? '').replace(/\r\n?/g, '\n'), ARCHIVE_RULE.maxWordsChars);
       // The document desk: Prima reads who or what the paper is about from its own words and files it there itself;
       // only a paper it is unsure of waits in the unit's To sort list.
       const about = same ? [] : archiveMatchAbout(f.fileName, words, await this.lookups(f.owner));
       const toSort = !same && archiveUnsure({ folder: d.folder, about });
-      const patch: Partial<ArchiveFile> = { ...d, kind, size: got.size, sha256: got.sha256, words, status: same ? 'duplicate' : 'filed', sameAs: same?.id ?? null, about, toSort, history: [{ at, by: user.name, what: same ? 'Added; the same file was already kept.' : `Added${about.length ? `; Prima tagged ${about.map((a) => a.label).join(', ')}` : ''}${toSort ? '; waits to be sorted' : ''}.` }] };
+      const patch: Partial<ArchiveFile> = {
+        ...d,
+        kind,
+        size: got.size,
+        sha256: got.sha256,
+        words,
+        status: same ? 'duplicate' : 'filed',
+        sameAs: same?.id ?? null,
+        about,
+        toSort,
+        history: [
+          {
+            at,
+            by: user.name,
+            what: same
+              ? 'Added; the same file was already kept.'
+              : `Added${about.length ? `; Prima tagged ${about.map((a) => a.label).join(', ')}` : ''}${toSort ? '; waits to be sorted' : ''}.`,
+          },
+        ],
+      };
       const row = await tx.update('archiveFiles', f.id, patch);
-      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: same ? 'archive.duplicate' : 'archive.filed', entity: 'archive_file', entityId: f.id, summary: `${same ? 'Duplicate of a kept file' : 'File kept'} in ${d.folder} for ${f.owner} (${got.size} bytes, sha256 ${got.sha256.slice(0, 12)}).` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null,
+        action: same ? 'archive.duplicate' : 'archive.filed',
+        entity: 'archive_file',
+        entityId: f.id,
+        summary: `${same ? 'Duplicate of a kept file' : 'File kept'} in ${d.folder} for ${f.owner} (${got.size} bytes, sha256 ${got.sha256.slice(0, 12)}).`,
+      });
       return { file: this.view(user, row), duplicateOf: same ? this.view(user, same) : null };
     });
   }
@@ -485,10 +752,25 @@ export class ArchiveService {
   /** The files the person may see, newest first, never with their bytes or storage key. */
   async list(user: User, query: ArchiveQuery = {}) {
     this.must(user);
-    if (this.store.hasTable && !(await this.store.hasTable('archiveFiles'))) return { installed: false as const, storage: !!this.bytes, owners: archiveOwnersOf(user), files: [] as ArchiveFileView[], total: 0, page: 0, pages: 0, counts: {} as Record<string, number>, toCheck: 0, toSort: 0, leader: isGroupLeader(user) };
+    if (this.store.hasTable && !(await this.store.hasTable('archiveFiles')))
+      return {
+        installed: false as const,
+        storage: !!this.bytes,
+        owners: archiveOwnersOf(user),
+        files: [] as ArchiveFileView[],
+        total: 0,
+        page: 0,
+        pages: 0,
+        counts: {} as Record<string, number>,
+        toCheck: 0,
+        toSort: 0,
+        leader: isGroupLeader(user),
+      };
     const owners = archiveOwnersOf(user);
     const q = text(query.q, 80).toLowerCase();
-    const all = (await this.store.list('archiveFiles', {})).filter((f) => archiveMaySee(user, f) && f.status !== 'uploading' && f.status !== 'duplicate');
+    const all = (await this.store.list('archiveFiles', {})).filter(
+      (f) => archiveMaySee(user, f) && f.status !== 'uploading' && f.status !== 'duplicate',
+    );
     all.sort((a, b) => b.at.localeCompare(a.at));
     const pool = all.slice(0, ARCHIVE_RULE.maxListed);
     const live = pool.filter((f) => f.status === 'filed');
@@ -551,21 +833,41 @@ export class ArchiveService {
   async open(user: User, id: Id) {
     const src = await this.openable(user, id);
     const now = await this.storage().fingerprint(src.key);
-    if (now.size !== src.size || now.sha256 !== src.sha256) throw new BadRequest('This file no longer matches the record made when it was added, so it is not opened. Tell IT.');
+    if (now.size !== src.size || now.sha256 !== src.sha256)
+      throw new BadRequest('This file no longer matches the record made when it was added, so it is not opened. Tell IT.');
     const at = this.now();
-    await this.store.audit({ at, actor: user.name, companyId: src.owner.startsWith('company:') ? src.owner.slice(8) : null, action: 'archive.opened', entity: 'archive_file', entityId: src.id, summary: `Opened ${src.restricted ? 'a restricted file' : 'a file'} in ${src.folder} of ${src.owner}.` });
-    return { id: src.id, fileName: src.fileName, mime: src.mime, size: src.size, sha256: src.sha256, parts: Math.ceil(src.size / ARCHIVE_RULE.partBytes), partBytes: ARCHIVE_RULE.partBytes, pass: src.pass };
+    await this.store.audit({
+      at,
+      actor: user.name,
+      companyId: src.owner.startsWith('company:') ? src.owner.slice(8) : null,
+      action: 'archive.opened',
+      entity: 'archive_file',
+      entityId: src.id,
+      summary: `Opened ${src.restricted ? 'a restricted file' : 'a file'} in ${src.folder} of ${src.owner}.`,
+    });
+    return {
+      id: src.id,
+      fileName: src.fileName,
+      mime: src.mime,
+      size: src.size,
+      sha256: src.sha256,
+      parts: Math.ceil(src.size / ARCHIVE_RULE.partBytes),
+      partBytes: ARCHIVE_RULE.partBytes,
+      pass: src.pass,
+    };
   }
 
   /** One piece of an opened file. `id` and `pass` are the ones `open` gave. */
   async openPart(user: User, id: Id, index: number, pass: unknown): Promise<Uint8Array> {
     const src = await this.openable(user, id);
     if (typeof pass !== 'string' || !src.pass || pass !== src.pass) throw new AccessDenied('view', 'a file that was not opened first');
-    if (!Number.isInteger(index) || index < 0 || index >= Math.ceil(src.size / ARCHIVE_RULE.partBytes)) throw new BadRequest('No such piece of this file.');
+    if (!Number.isInteger(index) || index < 0 || index >= Math.ceil(src.size / ARCHIVE_RULE.partBytes))
+      throw new BadRequest('No such piece of this file.');
     const start = index * ARCHIVE_RULE.partBytes;
     const want = Math.min(ARCHIVE_RULE.partBytes, src.size - start);
     const bytes = await this.storage().getRange(src.key, start, want);
-    if (bytes.length !== want) throw new BadRequest('This file no longer matches the record made when it was added, so it is not opened. Tell IT.');
+    if (bytes.length !== want)
+      throw new BadRequest('This file no longer matches the record made when it was added, so it is not opened. Tell IT.');
     return bytes;
   }
 
@@ -581,13 +883,30 @@ export class ArchiveService {
       if (!this.view(user, f).mayEdit) throw new AccessDenied('view', 'changing this file');
       const d = this.details(input, f);
       // Only the person who put it in, or a group leader, takes a file out of a restricted folder.
-      if (f.restricted && !d.restricted && f.uploadedById !== user.id && !isGroupLeader(user)) throw new AccessDenied('view', 'taking a file out of a restricted folder');
+      if (f.restricted && !d.restricted && f.uploadedById !== user.id && !isGroupLeader(user))
+        throw new AccessDenied('view', 'taking a file out of a restricted folder');
       const at = this.now();
       const changed = (['folder', 'title', 'docDate', 'ref', 'origin'] as const).filter((k) => d[k] !== f[k]);
-      const what = changed.length ? `Changed ${changed.join(', ')}${d.checked && !f.checked ? '; checked' : ''}.` : d.checked && !f.checked ? 'Checked.' : null;
+      const what = changed.length
+        ? `Changed ${changed.join(', ')}${d.checked && !f.checked ? '; checked' : ''}.`
+        : d.checked && !f.checked
+          ? 'Checked.'
+          : null;
       if (!what) return this.view(user, f);
-      const row = await tx.update('archiveFiles', id, { ...d, toSort: archiveUnsure({ folder: d.folder, about: f.about }), history: [...f.history, { at, by: user.name, what }].slice(-30) });
-      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.details', entity: 'archive_file', entityId: id, summary: `${what}${f.folder !== d.folder ? ` Folder ${f.folder} to ${d.folder}.` : ''}` });
+      const row = await tx.update('archiveFiles', id, {
+        ...d,
+        toSort: archiveUnsure({ folder: d.folder, about: f.about }),
+        history: [...f.history, { at, by: user.name, what }].slice(-30),
+      });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null,
+        action: 'archive.details',
+        entity: 'archive_file',
+        entityId: id,
+        summary: `${what}${f.folder !== d.folder ? ` Folder ${f.folder} to ${d.folder}.` : ''}`,
+      });
       return this.view(user, row);
     });
   }
@@ -601,7 +920,8 @@ export class ArchiveService {
     const until = isoDate(input.until);
     const today = this.now().slice(0, 10);
     if (!until || until <= today) throw new BadRequest('Give a date after today to keep it to.');
-    if (until > addYears(today, RULES.archiveKeep.value.maxYears)) throw new BadRequest(`Keep it at most ${RULES.archiveKeep.value.maxYears} years from today.`);
+    if (until > addYears(today, RULES.archiveKeep.value.maxYears))
+      throw new BadRequest(`Keep it at most ${RULES.archiveKeep.value.maxYears} years from today.`);
     const years = await this.years();
     return this.store.transaction(async (tx) => {
       await tx.lock?.('archiveFiles', id);
@@ -611,8 +931,19 @@ export class ArchiveService {
       if (!this.view(user, f).mayEdit) throw new AccessDenied('view', 'changing this file');
       if (!this.pastKeep(f, years, today)) throw new BadRequest('This paper is still inside its keep period.');
       const at = this.now();
-      const row = await tx.update('archiveFiles', id, { keepUntil: { until, by: user.name, byId: user.id, at, reason: why }, history: [...f.history, { at, by: user.name, what: `Kept to ${until}: ${why}` }].slice(-30) });
-      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.keep_longer', entity: 'archive_file', entityId: id, summary: `Paper past its keep period kept to ${until}: ${why}` });
+      const row = await tx.update('archiveFiles', id, {
+        keepUntil: { until, by: user.name, byId: user.id, at, reason: why },
+        history: [...f.history, { at, by: user.name, what: `Kept to ${until}: ${why}` }].slice(-30),
+      });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null,
+        action: 'archive.keep_longer',
+        entity: 'archive_file',
+        entityId: id,
+        summary: `Paper past its keep period kept to ${until}: ${why}`,
+      });
       return this.view(user, row);
     });
   }
@@ -643,7 +974,15 @@ export class ArchiveService {
         disposed: { by: user.name, byId: user.id, at, reason: why },
         history: [...f.history, { at, by: user.name, what: `Taken out after its keep period: ${why}` }].slice(-30),
       });
-      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.disposed', entity: 'archive_file', entityId: id, summary: `Paper in ${f.folder} taken out after its keep period: ${why}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null,
+        action: 'archive.disposed',
+        entity: 'archive_file',
+        entityId: id,
+        summary: `Paper in ${f.folder} taken out after its keep period: ${why}`,
+      });
       return this.view(user, row);
     });
   }
@@ -661,8 +1000,20 @@ export class ArchiveService {
       if (f.status !== 'filed') throw new BadRequest('Only a kept file can be set aside.');
       if (!this.view(user, f).mayEdit) throw new AccessDenied('view', 'setting this file aside');
       const at = this.now();
-      const row = await tx.update('archiveFiles', id, { status: 'set_aside', setAside: { byId: user.id, by: user.name, at, reason: why }, history: [...f.history, { at, by: user.name, what: `Set aside: ${why}` }].slice(-30) });
-      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.set_aside', entity: 'archive_file', entityId: id, summary: `File set aside: ${why}` });
+      const row = await tx.update('archiveFiles', id, {
+        status: 'set_aside',
+        setAside: { byId: user.id, by: user.name, at, reason: why },
+        history: [...f.history, { at, by: user.name, what: `Set aside: ${why}` }].slice(-30),
+      });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null,
+        action: 'archive.set_aside',
+        entity: 'archive_file',
+        entityId: id,
+        summary: `File set aside: ${why}`,
+      });
       return this.view(user, row);
     });
   }
@@ -677,7 +1028,7 @@ export class ArchiveService {
     // department's papers are matched to companies, sites, vehicles, policies and licences, never to the group's staff.
     const withPeople = !!companyId || owner === 'dept:hr' || owner === 'dept:leadership';
     const scope = companyId ? { companyId: [companyId] } : {};
-    const safe = async <T,>(p: Promise<T[]>): Promise<T[]> => p.catch(() => [] as T[]);
+    const safe = async <T>(p: Promise<T[]>): Promise<T[]> => p.catch(() => [] as T[]);
     const [people, companies, sites, vehicles, policies, licences] = await Promise.all([
       withPeople ? safe(this.store.list('people', scope)) : Promise.resolve([] as Person[]),
       safe(this.store.list('companies', companyId ? { id: [companyId] } : {})),
@@ -687,7 +1038,13 @@ export class ArchiveService {
       safe(this.store.list('licences', scope)),
     ]);
     return {
-      people: people.map((p) => ({ id: p.id, companyId: p.companyId, name: p.name, staffNo: p.staffNo, idMasked: (p as { idMasked?: string }).idMasked })),
+      people: people.map((p) => ({
+        id: p.id,
+        companyId: p.companyId,
+        name: p.name,
+        staffNo: p.staffNo,
+        idMasked: (p as { idMasked?: string }).idMasked,
+      })),
       companies: companies.map((c) => ({ id: c.id, name: c.name, ssmNo: c.ssmNo ?? null })),
       sites: sites.map((x) => ({ id: x.id, companyId: x.companyId, name: x.name })),
       vehicles: vehicles.map((v) => ({ id: v.id, companyId: v.companyId, plate: v.plate })),
@@ -705,14 +1062,17 @@ export class ArchiveService {
     for (const owner of isGroupLeader(user) || holdsArchiveHr(user) ? ['dept:leadership'] : archiveOwnersOf(user)) {
       const lk = await this.lookups(owner);
       const push = (kind: ArchiveAboutKind, id: Id, label: string, companyId: Id | null, detail: string, hay: string) => {
-        if (out.length < 20 && hay.toLowerCase().includes(want) && !out.some((x) => x.kind === kind && x.id === id)) out.push({ kind, id, label, companyId, detail });
+        if (out.length < 20 && hay.toLowerCase().includes(want) && !out.some((x) => x.kind === kind && x.id === id))
+          out.push({ kind, id, label, companyId, detail });
       };
       for (const c of lk.companies) push('company', c.id, c.name, c.id, c.ssmNo ? `SSM ${c.ssmNo}` : '', `${c.name} ${c.ssmNo ?? ''}`);
       for (const p of lk.people) push('person', p.id, p.name, p.companyId, p.staffNo ?? '', `${p.name} ${p.staffNo ?? ''}`);
       for (const x of lk.sites) push('site', x.id, x.name, x.companyId, '', x.name);
       for (const v of lk.vehicles) push('vehicle', v.id, v.plate, v.companyId, '', v.plate);
-      for (const x of lk.policies) push('policy', x.id, `${x.insurer ?? ''} ${x.policyNo}`.trim(), x.companyId, '', `${x.insurer ?? ''} ${x.policyNo}`);
-      for (const l of lk.licences) push('licence', l.id, `${l.title ?? ''} ${l.reference}`.trim(), l.companyId, '', `${l.title ?? ''} ${l.reference}`);
+      for (const x of lk.policies)
+        push('policy', x.id, `${x.insurer ?? ''} ${x.policyNo}`.trim(), x.companyId, '', `${x.insurer ?? ''} ${x.policyNo}`);
+      for (const l of lk.licences)
+        push('licence', l.id, `${l.title ?? ''} ${l.reference}`.trim(), l.companyId, '', `${l.title ?? ''} ${l.reference}`);
     }
     return out;
   }
@@ -735,12 +1095,30 @@ export class ArchiveService {
       if (!this.view(user, f).mayEdit) throw new AccessDenied('view', 'sorting this file');
       const lk = await this.lookups(f.owner);
       const find = (kind: string, rid: string): Omit<ArchiveAbout, 'by' | 'confirmed' | 'why'> | null => {
-        if (kind === 'person') { const p = lk.people.find((x) => x.id === rid); return p ? { kind, id: p.id, label: p.name, companyId: p.companyId } : null; }
-        if (kind === 'company') { const c = lk.companies.find((x) => x.id === rid); return c ? { kind, id: c.id, label: c.name, companyId: c.id } : null; }
-        if (kind === 'site') { const x = lk.sites.find((y) => y.id === rid); return x ? { kind, id: x.id, label: x.name, companyId: x.companyId } : null; }
-        if (kind === 'vehicle') { const v = lk.vehicles.find((y) => y.id === rid); return v ? { kind, id: v.id, label: v.plate, companyId: v.companyId } : null; }
-        if (kind === 'policy') { const x = lk.policies.find((y) => y.id === rid); return x ? { kind, id: x.id, label: `${x.insurer ?? ''} ${x.policyNo}`.trim(), companyId: x.companyId } : null; }
-        if (kind === 'licence') { const l = lk.licences.find((y) => y.id === rid); return l ? { kind, id: l.id, label: `${l.title ?? ''} ${l.reference}`.trim(), companyId: l.companyId } : null; }
+        if (kind === 'person') {
+          const p = lk.people.find((x) => x.id === rid);
+          return p ? { kind, id: p.id, label: p.name, companyId: p.companyId } : null;
+        }
+        if (kind === 'company') {
+          const c = lk.companies.find((x) => x.id === rid);
+          return c ? { kind, id: c.id, label: c.name, companyId: c.id } : null;
+        }
+        if (kind === 'site') {
+          const x = lk.sites.find((y) => y.id === rid);
+          return x ? { kind, id: x.id, label: x.name, companyId: x.companyId } : null;
+        }
+        if (kind === 'vehicle') {
+          const v = lk.vehicles.find((y) => y.id === rid);
+          return v ? { kind, id: v.id, label: v.plate, companyId: v.companyId } : null;
+        }
+        if (kind === 'policy') {
+          const x = lk.policies.find((y) => y.id === rid);
+          return x ? { kind, id: x.id, label: `${x.insurer ?? ''} ${x.policyNo}`.trim(), companyId: x.companyId } : null;
+        }
+        if (kind === 'licence') {
+          const l = lk.licences.find((y) => y.id === rid);
+          return l ? { kind, id: l.id, label: `${l.title ?? ''} ${l.reference}`.trim(), companyId: l.companyId } : null;
+        }
         return null;
       };
       const about: ArchiveAbout[] = [];
@@ -761,7 +1139,15 @@ export class ArchiveService {
       const toSort = archiveUnsure({ folder: f.folder, about });
       const what = `Sorted: about ${after}${before !== after ? ` (was ${before})` : ''}.`;
       const row = await tx.update('archiveFiles', id, { about, toSort, history: [...f.history, { at, by: user.name, what }].slice(-30) });
-      await tx.audit({ at, actor: user.name, companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null, action: 'archive.about', entity: 'archive_file', entityId: id, summary: what });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: f.owner.startsWith('company:') ? f.owner.slice(8) : null,
+        action: 'archive.about',
+        entity: 'archive_file',
+        entityId: id,
+        summary: what,
+      });
       return this.view(user, row);
     });
   }
@@ -785,15 +1171,57 @@ export class ArchiveService {
     if (this.store.hasTable && !(await this.store.hasTable('archiveFiles'))) return [];
     const n = (await this.store.list('archiveFiles', { uploadedById: user.id })).filter((f) => f.status === 'filed' && !f.checked).length;
     const owners = archiveOwnersOf(user);
-    const sort = (await this.store.list('archiveFiles', {})).filter((f) => f.status === 'filed' && f.toSort && f.uploadedById !== user.id && archiveMaySee(user, f) && (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user)))).length;
+    const sort = (await this.store.list('archiveFiles', {})).filter(
+      (f) =>
+        f.status === 'filed' &&
+        f.toSort &&
+        f.uploadedById !== user.id &&
+        archiveMaySee(user, f) &&
+        (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user))),
+    ).length;
     return [
-      ...(n ? [{ tone: 'info' as const, tag: 'Files', title: `${n} old file(s) waiting for your check`, detail: 'Open the data and file manager and confirm the folder, date and title.', go: { view: 'archive' as const, tab: 'to_check' } }] : []),
-      ...(sort ? [{ tone: 'info' as const, tag: 'Files', title: `${sort} paper(s) Prima could not file surely`, detail: 'Fail & data lama > Untuk disusun: say who or what each paper is about.', go: { view: 'archive' as const, tab: 'to_sort' } }] : []),
+      ...(n
+        ? [
+            {
+              tone: 'info' as const,
+              tag: 'Files',
+              title: `${n} old file(s) waiting for your check`,
+              detail: 'Open the data and file manager and confirm the folder, date and title.',
+              go: { view: 'archive' as const, tab: 'to_check' },
+            },
+          ]
+        : []),
+      ...(sort
+        ? [
+            {
+              tone: 'info' as const,
+              tag: 'Files',
+              title: `${sort} paper(s) Prima could not file surely`,
+              detail: 'Fail & data lama > Untuk disusun: say who or what each paper is about.',
+              go: { view: 'archive' as const, tab: 'to_sort' },
+            },
+          ]
+        : []),
       ...(await (async () => {
         const years = await this.years();
         const today = this.now().slice(0, 10);
-        const past = (await this.store.list('archiveFiles', {})).filter((f) => this.pastKeep(f, years, today) && archiveMaySee(user, f) && (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user)))).length;
-        return past ? [{ tone: 'info' as const, tag: 'Files', title: `${past} paper(s) past their keep period`, detail: 'Fail & data lama > Lepas tempoh simpan: keep each longer with a reason, or take it out.', go: { view: 'archive' as const, tab: 'past_keep' } }] : [];
+        const past = (await this.store.list('archiveFiles', {})).filter(
+          (f) =>
+            this.pastKeep(f, years, today) &&
+            archiveMaySee(user, f) &&
+            (owners.includes(f.owner) || (f.restricted && holdsArchiveHr(user))),
+        ).length;
+        return past
+          ? [
+              {
+                tone: 'info' as const,
+                tag: 'Files',
+                title: `${past} paper(s) past their keep period`,
+                detail: 'Fail & data lama > Lepas tempoh simpan: keep each longer with a reason, or take it out.',
+                go: { view: 'archive' as const, tab: 'past_keep' },
+              },
+            ]
+          : [];
       })()),
     ];
   }

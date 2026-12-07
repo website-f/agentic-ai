@@ -42,7 +42,9 @@ async function readyBranch() {
   const { ds, svc } = f;
   const cm = await svc.user('u-cm-sasa');
   const ae = await svc.user('u-ae-sasa-syn');
-  const contract = ds.contracts.find((c) => c.companyId === 'co-sasa' && c.state === 'active' && ds.sites.some((s) => c.siteIds.includes(s.id) && s.branchId))!;
+  const contract = ds.contracts.find(
+    (c) => c.companyId === 'co-sasa' && c.state === 'active' && ds.sites.some((s) => c.siteIds.includes(s.id) && s.branchId),
+  )!;
   const site = ds.sites.find((s) => contract.siteIds.includes(s.id) && s.branchId)!;
   const branch = ds.branches.find((b) => b.id === site.branchId)!;
   const [fin1, fin2] = financeFor(ds, 'co-sasa');
@@ -52,7 +54,13 @@ async function readyBranch() {
   const cur = (await f.store.get('branches', branch.id))!;
   await f.store.update('branches', branch.id, {
     model: 'A',
-    agreements: (cur.agreements ?? []).map((a) => ({ ...a, model: 'A' as const, companyBillingSharePct: 8, companyNetProfitSharePct: null, managerSalary: null })),
+    agreements: (cur.agreements ?? []).map((a) => ({
+      ...a,
+      model: 'A' as const,
+      companyBillingSharePct: 8,
+      companyNetProfitSharePct: null,
+      managerSalary: null,
+    })),
   });
   return { ...f, cm, ae, fin1, fin2, branch, site };
 }
@@ -100,7 +108,11 @@ describe('Branch rules (masterplan 145, 148, 163-165)', () => {
   });
 
   it('lists every missing paper before a proposed branch can be activated', () => {
-    const gaps = branchActivationGaps({ id: 'b', companyId: 'c', name: 'N', model: 'A', state: 'Johor', status: 'proposed' }, { name: 'Co' }, TODAY);
+    const gaps = branchActivationGaps(
+      { id: 'b', companyId: 'c', name: 'N', model: 'A', state: 'Johor', status: 'proposed' },
+      { name: 'Co' },
+      TODAY,
+    );
     expect(gaps.length).toBe(8);
     expect(gaps).toContain('No business case with a 13-week cash forecast');
   });
@@ -133,19 +145,46 @@ describe('Branch lifecycle (masterplan 145, 146.1, 157)', () => {
     await svc.setBranchProjectCode(fin1, b.id, 'BR-KTN');
     const co = ds.companies.find((c) => c.id === 'co-sasa')!;
     await expect(
-      svc.addBranchAccount(ae, b.id, { kind: 'company_branch_bank', holder: 'Partner (mock)', bank: 'Bank', last4: '1234', signatories: 'Two officers' }),
+      svc.addBranchAccount(ae, b.id, {
+        kind: 'company_branch_bank',
+        holder: 'Partner (mock)',
+        bank: 'Bank',
+        last4: '1234',
+        signatories: 'Two officers',
+      }),
     ).rejects.toThrow(/own name/);
     await expect(
-      svc.addBranchAccount(ae, b.id, { kind: 'company_branch_bank', holder: co.name, bank: 'Bank', last4: '123456', signatories: 'Two officers' }),
+      svc.addBranchAccount(ae, b.id, {
+        kind: 'company_branch_bank',
+        holder: co.name,
+        bank: 'Bank',
+        last4: '123456',
+        signatories: 'Two officers',
+      }),
     ).rejects.toThrow(/last 4/);
-    const acct = await svc.addBranchAccount(ae, b.id, { kind: 'company_branch_bank', holder: co.name, bank: 'Bank', last4: '1234', signatories: 'Two officers' });
+    const acct = await svc.addBranchAccount(ae, b.id, {
+      kind: 'company_branch_bank',
+      holder: co.name,
+      bank: 'Bank',
+      last4: '1234',
+      signatories: 'Two officers',
+    });
     await expect(svc.verifyBranchAccount(ae, b.id, acct.id, 'letter')).rejects.toBeInstanceOf(AccessDenied);
     // The agreement starts in November, so on 26 Oct it is not yet in force.
     await svc.verifyBranchAccount(fin1, b.id, acct.id, 'Bank letter 2026-10-20');
     await expect(svc.activateBranch(cm, b.id, 'Ready')).rejects.toThrow(/agreement/);
     // A proposed branch does not originate leads.
     await expect(
-      svc.addSalesLead(ae, 'co-sasa', { prospect: 'X', sector: 'OTHER', source: 'branch', guardsEst: 2, estMonthly: null, nextOn: null, nextWhat: '', branchId: b.id }),
+      svc.addSalesLead(ae, 'co-sasa', {
+        prospect: 'X',
+        sector: 'OTHER',
+        source: 'branch',
+        guardsEst: 2,
+        estMonthly: null,
+        nextOn: null,
+        nextWhat: '',
+        branchId: b.id,
+      }),
     ).rejects.toThrow(/proposed/);
   });
 
@@ -176,7 +215,13 @@ describe('Branch lifecycle (masterplan 145, 146.1, 157)', () => {
     await svc.setBranchSetup(ae, b.id, { kdnRef: 'KDN-TEST-1', premisesRef: 'MPK-TEST-1', insuranceRef: 'POL-TEST-1' });
     await svc.setBranchSetup(cm, b.id, { legalEmployerConfirmed: true });
     await svc.setBranchProjectCode(fin1, b.id, 'BR-KTN');
-    const acct = await svc.addBranchAccount(ae, b.id, { kind: 'company_branch_bank', holder: co.name, bank: 'Bank', last4: '1234', signatories: 'Two officers' });
+    const acct = await svc.addBranchAccount(ae, b.id, {
+      kind: 'company_branch_bank',
+      holder: co.name,
+      bank: 'Bank',
+      last4: '1234',
+      signatories: 'Two officers',
+    });
     await svc.verifyBranchAccount(fin1, b.id, acct.id, 'Bank letter');
     await expect(svc.activateBranch(cm, b.id, 'Ready')).rejects.toThrow(/business case/);
     await svc.setBranchBusinessCase(ae, b.id, caseInput());
@@ -201,7 +246,11 @@ describe('Branch month ledger (masterplan 163.1, 165.1, 167, 169, 149)', () => {
     expect(m.status).toBe('draft');
     expect(m.billing).toBe(100_000);
     // The branch office staff pay from the approved Prima staff pay run is added by itself (refs sp-...); the preparer's lines are the rest.
-    expect(settlementTotals(m.lines!.filter((l) => !l.ref.startsWith('sp-'))).costs).toEqual({ wages: 70_000, statutory: 8_000, other: 2_000 });
+    expect(settlementTotals(m.lines!.filter((l) => !l.ref.startsWith('sp-'))).costs).toEqual({
+      wages: 70_000,
+      statutory: 8_000,
+      other: 2_000,
+    });
     await expect(svc.approveBranchSettlement(cm, m.id, '')).rejects.toThrow(/comment/);
     const a = await svc.approveBranchSettlement(cm, m.id, 'Checked against the SQL project report');
     expect(a.status).toBe('approved');
@@ -234,23 +283,43 @@ describe('Branch month ledger (masterplan 163.1, 165.1, 167, 169, 149)', () => {
   it('refuses unsigned work, double-claimed invoices, missing references and self-approval', async () => {
     const { ds, store, svc, ae, cm, branch, site } = await readyBranch();
     const other = ds.sites.find((s) => s.companyId === 'co-sasa' && s.branchId && s.branchId !== branch.id)!;
-    await expect(svc.prepareBranchSettlement(ae, branch.id, { period: '2026-09', payrollRef: 'PAY', lines: lines(other.id) })).rejects.toThrow(/site of this branch/);
     await expect(
-      svc.prepareBranchSettlement(ae, branch.id, { period: '2026-09', payrollRef: 'PAY', lines: [{ kind: 'wages', ref: 'PAY', amount: 1 }] }),
+      svc.prepareBranchSettlement(ae, branch.id, { period: '2026-09', payrollRef: 'PAY', lines: lines(other.id) }),
+    ).rejects.toThrow(/site of this branch/);
+    await expect(
+      svc.prepareBranchSettlement(ae, branch.id, {
+        period: '2026-09',
+        payrollRef: 'PAY',
+        lines: [{ kind: 'wages', ref: 'PAY', amount: 1 }],
+      }),
     ).rejects.toThrow(/billing line/);
     await expect(
-      svc.prepareBranchSettlement(ae, branch.id, { period: '2026-09', payrollRef: 'PAY', lines: [{ kind: 'billing', ref: '', siteId: site.id, amount: 1 }] }),
+      svc.prepareBranchSettlement(ae, branch.id, {
+        period: '2026-09',
+        payrollRef: 'PAY',
+        lines: [{ kind: 'billing', ref: '', siteId: site.id, amount: 1 }],
+      }),
     ).rejects.toThrow(/reference/);
-    await expect(svc.prepareBranchSettlement(ae, branch.id, { period: '2026-10', payrollRef: 'PAY', lines: lines(site.id) })).rejects.toThrow(/finished month/);
     await expect(
-      svc.prepareBranchSettlement(ae, branch.id, { period: '2026-09', payrollRef: 'PAY', lines: [...lines(site.id), { kind: 'billing', ref: 'iv-10001', siteId: site.id, amount: 5 }] }),
+      svc.prepareBranchSettlement(ae, branch.id, { period: '2026-10', payrollRef: 'PAY', lines: lines(site.id) }),
+    ).rejects.toThrow(/finished month/);
+    await expect(
+      svc.prepareBranchSettlement(ae, branch.id, {
+        period: '2026-09',
+        payrollRef: 'PAY',
+        lines: [...lines(site.id), { kind: 'billing', ref: 'iv-10001', siteId: site.id, amount: 5 }],
+      }),
     ).rejects.toThrow(/twice/);
     await svc.prepareBranchSettlement(ae, branch.id, { period: '2026-09', payrollRef: 'PAY', lines: lines(site.id) });
-    await expect(svc.prepareBranchSettlement(ae, branch.id, { period: '2026-08', payrollRef: 'PAY', lines: lines(site.id) })).rejects.toThrow(/already in 2026-09/);
+    await expect(
+      svc.prepareBranchSettlement(ae, branch.id, { period: '2026-08', payrollRef: 'PAY', lines: lines(site.id) }),
+    ).rejects.toThrow(/already in 2026-09/);
     // A site whose contract is not signed yet is not billed to a branch.
     const c = ds.contracts.find((x) => x.siteIds.includes(site.id) && x.state === 'active')!;
     await store.update('contracts', c.id, { state: 'awarded' });
-    await expect(svc.prepareBranchSettlement(ae, branch.id, { period: '2026-07', payrollRef: 'PAY', lines: lines(site.id, 'IV-7') })).rejects.toThrow(/signed contract/);
+    await expect(
+      svc.prepareBranchSettlement(ae, branch.id, { period: '2026-07', payrollRef: 'PAY', lines: lines(site.id, 'IV-7') }),
+    ).rejects.toThrow(/signed contract/);
     await store.update('contracts', c.id, { state: 'active' });
     // The manager who prepares a month does not approve it.
     const own = await svc.prepareBranchSettlement(cm, branch.id, { period: '2026-07', payrollRef: 'PAY', lines: lines(site.id, 'IV-7') });
@@ -262,7 +331,9 @@ describe('Branch month ledger (masterplan 163.1, 165.1, 167, 169, 149)', () => {
   it('needs the project code first and pays a partner only into a verified partner account', async () => {
     const { ds, store, svc, ae, cm, fin1, fin2, branch, site } = await readyBranch();
     const noCode = ds.branches.find((b) => b.companyId === 'co-sasa' && b.id !== branch.id)!;
-    await expect(svc.prepareBranchSettlement(ae, noCode.id, { period: '2026-09', payrollRef: 'P', lines: [] })).rejects.toThrow(/project code/);
+    await expect(svc.prepareBranchSettlement(ae, noCode.id, { period: '2026-09', payrollRef: 'P', lines: [] })).rejects.toThrow(
+      /project code/,
+    );
     const b = (await store.get('branches', branch.id))!;
     const ag = b.agreements!.at(-1)!;
     await store.update('branches', branch.id, { agreements: [{ ...ag, managerKind: 'partner_company' }] });
@@ -283,9 +354,9 @@ describe('Branch-originated leads (masterplan 147)', () => {
     const l1 = await svc.addSalesLead(ae, 'co-sasa', { ...base, prospect: 'Mock Mall Sdn Bhd', branchId: b1.id });
     expect(l1.branchId).toBe(b1.id);
     await svc.addSalesLead(ae, 'co-sasa', { ...base, prospect: 'Mock Mall Sdn. Bhd.', branchId: b2.id });
-    await expect(svc.addSalesLead(ae, 'co-sasa', { ...base, prospect: 'Y', branchId: ds.branches.find((b) => b.companyId === 'co-arsh')!.id })).rejects.toThrow(
-      /not in this company/,
-    );
+    await expect(
+      svc.addSalesLead(ae, 'co-sasa', { ...base, prospect: 'Y', branchId: ds.branches.find((b) => b.companyId === 'co-arsh')!.id }),
+    ).rejects.toThrow(/not in this company/);
     const claims = await svc.branchLeadClaims(cm, 'co-sasa');
     expect(claims.clashes.find((c) => c.prospect.startsWith('Mock Mall'))!.leads.length).toBe(2);
     await expect(svc.branchLeadClaims(await svc.user('u-cm-inas'), 'co-sasa')).rejects.toBeInstanceOf(AccessDenied);
@@ -299,7 +370,9 @@ describe('Branch business case and treasury (masterplan 145, branch treasury)', 
     const ae = await svc.user('u-ae-sasa-syn');
     const [fin1] = financeFor(ds, 'co-sasa');
     const b = await svc.addBranch(cm, 'co-sasa', { name: 'Temerloh', state: 'Pahang', model: 'C' });
-    await expect(svc.setBranchBusinessCase(ae, b.id, { ...caseInput(), cash13: caseInput().cash13.slice(0, 12) })).rejects.toThrow(/13 weeks/);
+    await expect(svc.setBranchBusinessCase(ae, b.id, { ...caseInput(), cash13: caseInput().cash13.slice(0, 12) })).rejects.toThrow(
+      /13 weeks/,
+    );
     await expect(svc.setBranchBusinessCase(ae, b.id, { ...caseInput(), openingCash: 10.005 })).rejects.toThrow(/2 decimals/);
     await expect(svc.setBranchBusinessCase(fin1, b.id, caseInput())).rejects.toBeInstanceOf(AccessDenied);
     const other = await svc.user('u-cm-inas');
@@ -335,7 +408,15 @@ describe('Branch business case and treasury (masterplan 145, branch treasury)', 
       svc.recordBranchTreasury(fin1, branch.id, { on: '2026-10-27', bankBalance: 1, statementRef: 'ST-1', floatHeld: 0, paymentsDue7d: 0 }),
     ).rejects.toThrow(/today or earlier/);
     await expect(
-      svc.recordBranchTreasury(fin1, branch.id, { on: TODAY, bankBalance: 1, statementRef: 'ST-1', floatHeld: 0, paymentsDue7d: 0, payrollDueOn: '2026-10-30', payrollDueAmount: 5 }),
+      svc.recordBranchTreasury(fin1, branch.id, {
+        on: TODAY,
+        bankBalance: 1,
+        statementRef: 'ST-1',
+        floatHeld: 0,
+        paymentsDue7d: 0,
+        payrollDueOn: '2026-10-30',
+        payrollDueAmount: 5,
+      }),
     ).rejects.toThrow(/payroll run/);
     await expect(svc.setBranchFloatLimit(ae, branch.id, 2_000, 'Site petty cash')).rejects.toBeInstanceOf(AccessDenied);
     await svc.setBranchFloatLimit(cm, branch.id, 2_000, 'Site petty cash for four sites');

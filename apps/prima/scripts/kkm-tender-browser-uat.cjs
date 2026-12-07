@@ -9,19 +9,28 @@ const { createServer } = require('node:http');
 const { readFileSync, mkdirSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { chromium } = require('playwright');
-const S = resolve(process.argv[2] || 'kkm-tender-uat');
+const S = require('./browser-shots.cjs').shotDir('kkm-tender');
 mkdirSync(S, { recursive: true });
 const html = readFileSync(resolve(__dirname, '../apps/web/dist-demo/index.html'));
 let failed = 0;
-const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); };
+const step = (name, ok) => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);
+};
 const TITLE = 'Security services for district health clinics';
 
 (async () => {
-  const server = createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(html); });
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const origin = `http://127.0.0.1:${server.address().port}`;
   const b = await chromium.launch();
-  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
     const w = viewport.width;
     const ctx = await b.newContext({ viewport, serviceWorkers: 'block' });
     await ctx.route('**/*', (r) => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
@@ -32,25 +41,64 @@ const TITLE = 'Security services for district health clinics';
     await p.goto(origin);
     await p.evaluate(() => localStorage.removeItem('prima-demo-log-v1'));
     const as = async (id) => {
-      await p.evaluate((u) => { localStorage.setItem('prima-demo-user', u); localStorage.setItem('prima.lang', 'en'); }, id);
+      await p.evaluate((u) => {
+        localStorage.setItem('prima-demo-user', u);
+        localStorage.setItem('prima.lang', 'en');
+      }, id);
       await p.reload();
       await p.locator('main, .page, h1').first().waitFor({ timeout: 30000 });
       const ok = p.getByRole('button', { name: 'I agree and will keep it confidential' });
-      if (await ok.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)) await ok.click();
+      if (
+        await ok.waitFor({ state: 'visible', timeout: 2500 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await ok.click();
       await p.waitForTimeout(800);
     };
     const nav = async (name) => {
-      if ((await p.locator('h1').first().innerText().catch(() => '')).trim() === name) return;
-      const visible = async () => { for (const x of await p.getByRole('button', { name, exact: true }).all()) if (await x.isVisible()) return x; return null; };
+      if (
+        (
+          await p
+            .locator('h1')
+            .first()
+            .innerText()
+            .catch(() => '')
+        ).trim() === name
+      )
+        return;
+      const visible = async () => {
+        for (const x of await p.getByRole('button', { name, exact: true }).all()) if (await x.isVisible()) return x;
+        return null;
+      };
       let btn = await visible();
-      if (!btn) { const more = p.getByRole('button', { name: 'More', exact: true }); if (await more.count()) { await more.last().click(); await p.waitForTimeout(600); } btn = await visible(); }
-      if (!btn) for (const h of await p.locator('[data-nav-section]').all()) { if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
-      if (!btn) { await p.screenshot({ path: `${S}/nav-missing-${name.replace(/\W+/g, '-')}.png` }); throw new Error('No visible button ' + name); }
+      if (!btn) {
+        const more = p.getByRole('button', { name: 'More', exact: true });
+        if (await more.count()) {
+          await more.last().click();
+          await p.waitForTimeout(600);
+        }
+        btn = await visible();
+      }
+      if (!btn)
+        for (const h of await p.locator('[data-nav-section]').all()) {
+          if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue;
+          await h.click();
+          await p.waitForTimeout(200);
+          btn = await visible();
+          if (btn) break;
+        }
+      if (!btn) {
+        await p.screenshot({ path: `${S}/nav-missing-${name.replace(/\W+/g, '-')}.png` });
+        throw new Error('No visible button ' + name);
+      }
       await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));
       await p.waitForTimeout(1500);
     };
     const shot = (n) => p.screenshot({ path: `${S}/${w}-${n}.png`, fullPage: false });
-    const noSideScroll = async (label) => step(`${w}: ${label}: no sideways scrolling`, await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    const noSideScroll = async (label) =>
+      step(`${w}: ${label}: no sideways scrolling`, await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     const drawer = () => p.locator('.drawer, [role="dialog"]').last();
     const kkm = () => drawer().locator('[data-anchor="tender-kkm"]');
     const openTender = async (title) => {
@@ -81,10 +129,14 @@ const TITLE = 'Security services for district health clinics';
     step(`${w}: the answers form opens`, await kkm().locator('[data-kkm-form]').isVisible());
     await kkm().locator('[data-kkm-yes="tcc"]').check();
     await kkm().getByRole('button', { name: 'Close' }).click();
-    step(`${w}: Cancel keeps TCC as not shown`, /TCC not shown/.test(await kkm().innerText()) && !(await kkm().locator('[data-kkm-form]').count()));
+    step(
+      `${w}: Cancel keeps TCC as not shown`,
+      /TCC not shown/.test(await kkm().innerText()) && !(await kkm().locator('[data-kkm-form]').count()),
+    );
     await kkm().locator('[data-kkm-edit]').click();
     const f = kkm().locator('[data-kkm-form]');
-    for (const k of ['tcc', 'specOk', 'insurance', 'kwsp', 'perkeso', 'computer', 'phoneFax', 'kdn', 'csg', 'pikm', 'credit']) await f.locator(`[data-kkm-yes="${k}"]`).check();
+    for (const k of ['tcc', 'specOk', 'insurance', 'kwsp', 'perkeso', 'computer', 'phoneFax', 'kdn', 'csg', 'pikm', 'credit'])
+      await f.locator(`[data-kkm-yes="${k}"]`).check();
     await f.locator('[data-kkm="hq"]').selectOption('same');
     await f.locator('[data-kkm="uniformSets"]').selectOption('2');
     for (const k of ['gts', 'cone', 'walkie', 'raincoat']) await f.locator(`[data-kkm-eq="${k}"]`).check();
@@ -102,8 +154,16 @@ const TITLE = 'Security services for district health clinics';
     step(`${w}: answers saved`, /KKM answers saved/.test(await p.innerText('body')));
     const txt = await kkm().innerText();
     step(`${w}: TCC no longer fails`, !/TCC not shown/.test(txt));
-    step(`${w}: technical passes 70% with the answers`, /Technical \d+\/100/.test(txt) && /Technical \(Jadual 4\): (\d+)/.test(txt) && Number(txt.match(/Technical \(Jadual 4\): (\d+)/)[1]) >= 70);
-    step(`${w}: the own price sits within the 5% variance`, /within the 5% variance/.test(await kkm().locator('[data-kkm-price]').innerText()));
+    step(
+      `${w}: technical passes 70% with the answers`,
+      /Technical \d+\/100/.test(txt) &&
+        /Technical \(Jadual 4\): (\d+)/.test(txt) &&
+        Number(txt.match(/Technical \(Jadual 4\): (\d+)/)[1]) >= 70,
+    );
+    step(
+      `${w}: the own price sits within the 5% variance`,
+      /within the 5% variance/.test(await kkm().locator('[data-kkm-price]').innerText()),
+    );
     step(`${w}: the saved-by line shows`, /Answers saved by/.test(txt));
     await kkm().scrollIntoViewIfNeeded();
     await kkm().screenshot({ path: `${S}/${w}-03-kkm-part.png` });
@@ -120,8 +180,15 @@ const TITLE = 'Security services for district health clinics';
     // ---- The Director Office sees it without the buttons ----
     await as('u-pwvsb-doa');
     await nav('Tenders & quotes');
-    const pick = p.locator('select').filter({ has: p.locator('option', { hasText: /Sasa/ }) }).first();
-    if (await pick.count()) { const v = await pick.locator('option', { hasText: /Sasa/ }).first().getAttribute('value'); await pick.selectOption(v); await p.waitForTimeout(1200); }
+    const pick = p
+      .locator('select')
+      .filter({ has: p.locator('option', { hasText: /Sasa/ }) })
+      .first();
+    if (await pick.count()) {
+      const v = await pick.locator('option', { hasText: /Sasa/ }).first().getAttribute('value');
+      await pick.selectOption(v);
+      await p.waitForTimeout(1200);
+    }
     if (await p.locator('tr.clickable', { hasText: TITLE }).count()) {
       await openTender(TITLE);
       step(`${w}: the Director Office sees the KKM part`, await kkm().isVisible());
@@ -136,4 +203,7 @@ const TITLE = 'Security services for district health clinics';
   server.close();
   console.log(failed ? `${failed} FAILED` : 'ALL PASSED');
   process.exit(failed ? 1 : 0);
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

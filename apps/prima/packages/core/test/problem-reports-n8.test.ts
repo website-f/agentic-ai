@@ -12,7 +12,9 @@ describe('N8 report a problem', () => {
     const other = await svc.user('u-pwvsb-hr');
     const it = ds.users.find((u) => u.department === 'it' && u.role === 'pwvsb_officer')!;
     await expect(svc.problems.report(staff, { what: 'x', screen: 'people' })).rejects.toThrow(/what went wrong/);
-    await expect(svc.problems.report(staff, { what: 'Save button does nothing', screen: 'people', photo: 'data:text/html;base64,AAAA' })).rejects.toThrow(/PNG/);
+    await expect(
+      svc.problems.report(staff, { what: 'Save button does nothing', screen: 'people', photo: 'data:text/html;base64,AAAA' }),
+    ).rejects.toThrow(/PNG/);
     const r = await svc.problems.report(staff, { what: 'Save button does nothing on the staff form', screen: 'people' });
     expect(r.screen).toBe('people');
     expect((await svc.problems.list(other)).reports).toHaveLength(0);

@@ -14,7 +14,9 @@ export const FACE_DESCRIPTOR_LEN = 128;
 
 /** A face descriptor is 128 finite numbers, each within the engine's range. */
 export function validFaceDescriptor(d: unknown): d is number[] {
-  return Array.isArray(d) && d.length === FACE_DESCRIPTOR_LEN && d.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) < 2);
+  return (
+    Array.isArray(d) && d.length === FACE_DESCRIPTOR_LEN && d.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) < 2)
+  );
 }
 
 /** Euclidean distance between two descriptors. The engine treats 0.6 or less as the same person. */
@@ -110,10 +112,12 @@ export function judgeFaceFrames(steps: FaceStep[], frames: (FaceFrame | null)[],
   frames.forEach((f, i) => {
     if (!f) reasons.push(`no face in picture ${i + 1}`);
     else if (f.faces > 1) reasons.push(`more than one face in picture ${i + 1}`);
-    else if (i < steps.length && !stepMet(steps[i], f.turn)) reasons.push(`picture ${i + 1} did not ${steps[i] === 'centre' ? 'face the camera' : `turn ${steps[i]}`}`);
+    else if (i < steps.length && !stepMet(steps[i], f.turn))
+      reasons.push(`picture ${i + 1} did not ${steps[i] === 'centre' ? 'face the camera' : `turn ${steps[i]}`}`);
   });
   // Every picture must be the same person as the first one: no swapping a face in half way.
-  if (ok.length > 1 && ok.some((f) => faceScore(ok[0].descriptor, f.descriptor) < 0.8)) reasons.push('the pictures are not all the same person');
+  if (ok.length > 1 && ok.some((f) => faceScore(ok[0].descriptor, f.descriptor) < 0.8))
+    reasons.push('the pictures are not all the same person');
   const facing = frames.filter((f, i): f is FaceFrame => !!f && steps[i] === 'centre' && validFaceDescriptor(f.descriptor));
   const score = validFaceDescriptor(registered) && facing.length ? Math.max(...facing.map((f) => faceScore(registered, f.descriptor))) : 0;
   return { score, live: reasons.length === 0, reasons };

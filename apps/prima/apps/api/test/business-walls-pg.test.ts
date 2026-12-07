@@ -47,31 +47,61 @@ describe('N10 business table walls (PostgreSQL)', () => {
     await db.onModuleDestroy();
   });
 
-  it('a company manager reads no other company\'s rows; group staff still read them; the boards load', async () => {
+  it("a company manager reads no other company's rows; group staff still read them; the boards load", async () => {
     const cm = (await admin(`SELECT data FROM prima.users WHERE id = 'u-cm-sasa'`)).rows[0].data as { companyIds: string[] };
     for (const [name, table] of TABLES) {
       const total = Number((await admin(`SELECT count(*) FROM prima.${table}`)).rows[0].count);
-      const others = Number((await admin(`SELECT count(*) FROM prima.${table} WHERE data->>'companyId' IS NOT NULL AND NOT (data->>'companyId' = ANY($1))`, [cm.companyIds])).rows[0].count);
-      const seen = await db.asUser('u-cm-sasa', (_svc, _u, store) => store.list(name, {}), () => NOW);
+      const others = Number(
+        (
+          await admin(`SELECT count(*) FROM prima.${table} WHERE data->>'companyId' IS NOT NULL AND NOT (data->>'companyId' = ANY($1))`, [
+            cm.companyIds,
+          ])
+        ).rows[0].count,
+      );
+      const seen = await db.asUser(
+        'u-cm-sasa',
+        (_svc, _u, store) => store.list(name, {}),
+        () => NOW,
+      );
       const leak = seen.filter((r) => {
         const x = r as { companyId?: string | null; usedBy?: { companyId: string }[] };
         return x.companyId && !cm.companyIds.includes(x.companyId) && !(x.usedBy ?? []).some((e) => cm.companyIds.includes(e.companyId));
       });
       assert.equal(leak.length, 0, `${table}: ${leak.length} rows of another company`);
       if (others > 0) {
-        const group = await db.asUser('u-coo', (_svc, _u, store) => store.list(name, {}), () => NOW);
+        const group = await db.asUser(
+          'u-coo',
+          (_svc, _u, store) => store.list(name, {}),
+          () => NOW,
+        );
         assert.ok(group.length > seen.length, `${table}: the COO reads the group (${group.length} of ${total})`);
       }
     }
     // A company manager cannot write a row for another company.
     await assert.rejects(
-      db.asUser('u-cm-sasa', (_svc, _u, store) => store.insert('giftEntries', { id: 'gift-n10', companyId: 'co-arsh' } as never), () => NOW),
+      db.asUser(
+        'u-cm-sasa',
+        (_svc, _u, store) => store.insert('giftEntries', { id: 'gift-n10', companyId: 'co-arsh' } as never),
+        () => NOW,
+      ),
       /row-level security/,
     );
     for (const id of ['u-cm-sasa', 'u-coo']) {
-      await db.asUser(id, (svc, u) => svc.clientBoard(u), () => NOW);
-      await db.asUser(id, (svc, u) => svc.expenseBoard(u), () => NOW);
+      await db.asUser(
+        id,
+        (svc, u) => svc.clientBoard(u),
+        () => NOW,
+      );
+      await db.asUser(
+        id,
+        (svc, u) => svc.expenseBoard(u),
+        () => NOW,
+      );
     }
-    await db.asUser('u-coo', (svc, u) => svc.fleetBoard(u), () => NOW);
+    await db.asUser(
+      'u-coo',
+      (svc, u) => svc.fleetBoard(u),
+      () => NOW,
+    );
   });
 });

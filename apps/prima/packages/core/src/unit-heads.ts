@@ -15,8 +15,22 @@ import type { User } from './types';
  *   taken from the browser.
  */
 export const UNIT_DEPARTMENTS = [
-  'finance', 'hr', 'fwm', 'it', 'procurement', 'transport', 'arms_control', 'asset', 'audit', 'operations', 'cms',
-  'chief_of_staff', 'director_office', 'pdpa', 'legal', 'marketing',
+  'finance',
+  'hr',
+  'fwm',
+  'it',
+  'procurement',
+  'transport',
+  'arms_control',
+  'asset',
+  'audit',
+  'operations',
+  'cms',
+  'chief_of_staff',
+  'director_office',
+  'pdpa',
+  'legal',
+  'marketing',
 ] as const;
 export const UNIT_HEAD_KEYS: readonly string[] = [...UNIT_DEPARTMENTS.map((d) => `d_${d}`), ...CENTRAL_EMPLOYER_IDS.map((c) => `c_${c}`)];
 

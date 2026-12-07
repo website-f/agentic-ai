@@ -11,10 +11,24 @@ const fresh = () => {
   return { ds, svc };
 };
 const line = (over: Record<string, unknown> = {}) => ({
-  id: 'dl-coo-1', companyId: 'pwvsb', kind: 'LEAVE_COVER', post: 'COO', holderId: 'u-coo', holderName: 'COO (mock)',
-  delegateId: 'u-opsdir', delegateName: 'Operations Director (mock)', scope: 'COO steps while on leave', from: '2026-11-01', to: '2026-11-20',
-  reason: 'Annual leave', by: 'CoS (mock)', byId: 'u-cos', at: myt('2026-10-30', '09:00'),
-  approved: { by: 'CEO (mock)', byId: 'u-fauzan', at: myt('2026-10-31', '09:00'), note: 'OK' }, ended: null, ...over,
+  id: 'dl-coo-1',
+  companyId: 'pwvsb',
+  kind: 'LEAVE_COVER',
+  post: 'COO',
+  holderId: 'u-coo',
+  holderName: 'COO (mock)',
+  delegateId: 'u-opsdir',
+  delegateName: 'Operations Director (mock)',
+  scope: 'COO steps while on leave',
+  from: '2026-11-01',
+  to: '2026-11-20',
+  reason: 'Annual leave',
+  by: 'CoS (mock)',
+  byId: 'u-cos',
+  at: myt('2026-10-30', '09:00'),
+  approved: { by: 'CEO (mock)', byId: 'u-fauzan', at: myt('2026-10-31', '09:00'), note: 'OK' },
+  ended: null,
+  ...over,
 });
 
 describe('COO cover (3 Dec 2026)', () => {
@@ -29,7 +43,9 @@ describe('COO cover (3 Dec 2026)', () => {
     expect(actsAsCoo(od)).toBe(true);
     expect(isGroupLeader(od)).toBe(false);
     await expect(svc.waiveClientSlip(od, 'nope', '2026-10', 'reason long enough')).rejects.not.toThrow(/only the COO/);
-    const lines = await (svc as unknown as { centralWorkLines(u: unknown): Promise<{ tag: string; title: string }[]> }).centralWorkLines(od);
+    const lines = await (svc as unknown as { centralWorkLines(u: unknown): Promise<{ tag: string; title: string }[]> }).centralWorkLines(
+      od,
+    );
     expect(lines.some((l) => l.tag === 'COO cover' && /You cover the COO until/.test(l.title))).toBe(true);
   });
 
@@ -37,7 +53,13 @@ describe('COO cover (3 Dec 2026)', () => {
     const { ds, svc } = fresh();
     (ds as unknown as { delegations: unknown[] }).delegations.push(line({ delegateId: 'u-fauzan' }));
     expect((await svc.user('u-fauzan')).actingCoo).toBeTruthy();
-    for (const over of [{ approved: null }, { to: '2026-11-01' }, { post: 'Finance Director' }, { kind: 'SUCCESSION' }, { delegateId: 'u-it-mgr' }]) {
+    for (const over of [
+      { approved: null },
+      { to: '2026-11-01' },
+      { post: 'Finance Director' },
+      { kind: 'SUCCESSION' },
+      { delegateId: 'u-it-mgr' },
+    ]) {
       const f = fresh();
       (f.ds as unknown as { delegations: unknown[] }).delegations.push(line(over));
       const u = await f.svc.user(String(over.delegateId ?? 'u-opsdir'));

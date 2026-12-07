@@ -5,8 +5,14 @@ import { RULES, deploymentProposal, recommendPosts } from '../src';
 const base = {
   title: 'Synthetic school',
   clientName: 'Synthetic client',
-  posts: [{ name: 'Main gate', guardsPerShift: 2 }, { name: 'Back gate', guardsPerShift: 1 }],
-  shifts: [{ name: 'Day', start: '08:00', end: '20:00' }, { name: 'Night', start: '20:00', end: '08:00' }],
+  posts: [
+    { name: 'Main gate', guardsPerShift: 2 },
+    { name: 'Back gate', guardsPerShift: 1 },
+  ],
+  shifts: [
+    { name: 'Day', start: '08:00', end: '20:00' },
+    { name: 'Night', start: '20:00', end: '08:00' },
+  ],
   daysPerWeek: 7,
   ratePerGuardHour: 10,
   costPerGuardMonth: 2500,
@@ -43,7 +49,14 @@ describe('Deployment proposal (rule DEPLOY-PROPOSAL)', () => {
   });
 
   it('three 8-hour shifts stay within the overtime limit, and a gap in cover shows', () => {
-    const p = deploymentProposal({ ...base, shifts: [{ start: '07:00', end: '15:00' }, { start: '15:00', end: '23:00' }, { start: '23:00', end: '07:00' }] });
+    const p = deploymentProposal({
+      ...base,
+      shifts: [
+        { start: '07:00', end: '15:00' },
+        { start: '15:00', end: '23:00' },
+        { start: '23:00', end: '07:00' },
+      ],
+    });
     expect(p.ticks.find((t) => t.term.startsWith('Overtime'))!.ok).toBe(true);
     const gap = deploymentProposal({ ...base, shifts: [{ start: '08:00', end: '18:00' }] });
     expect(gap.ticks.find((t) => t.term.startsWith('Cover'))!).toMatchObject({ ok: false, detail: expect.stringContaining('10 hours') });
@@ -53,10 +66,12 @@ describe('Deployment proposal (rule DEPLOY-PROPOSAL)', () => {
     expect(() => deploymentProposal({ ...base, posts: [] })).toThrow(/1 to 30 posts/);
     expect(() => deploymentProposal({ ...base, shifts: [{ start: '8am', end: '20:00' }] })).toThrow(/HH:MM/);
     expect(() => deploymentProposal({ ...base, posts: [{ name: 'A', guardsPerShift: 0 }] })).toThrow(/guards on each shift/);
-    expect(deploymentProposal({ ...base, shifts: [{ start: '06:00', end: '20:00' }] }).ticks.find((t) => t.term.startsWith('No shift'))!.ok).toBe(false);
+    expect(
+      deploymentProposal({ ...base, shifts: [{ start: '06:00', end: '20:00' }] }).ticks.find((t) => t.term.startsWith('No shift'))!.ok,
+    ).toBe(false);
   });
 
-  it('works out guards from the post\'s own parameters and shows the client how (rule DEPLOY-SIZING)', () => {
+  it("works out guards from the post's own parameters and shows the client how (rule DEPLOY-SIZING)", () => {
     expect(RULES.deploySizing.label).toBe('Policy');
     const p = deploymentProposal({
       ...base,
@@ -90,19 +105,41 @@ describe('Deployment proposal (rule DEPLOY-PROPOSAL)', () => {
   it('flags a lone guard at night, and needs a round time for a patrol', () => {
     const lone = deploymentProposal({ ...base, posts: [{ name: 'Gate', guardsPerShift: 1 }] });
     expect(lone.ticks.find((t) => t.term.includes('at night'))).toMatchObject({ ok: false, detail: expect.stringContaining('Night') });
-    const dayOnly = deploymentProposal({ ...base, posts: [{ name: 'Gate', guardsPerShift: 1 }], shifts: [{ name: 'Day', start: '08:00', end: '18:00' }] });
+    const dayOnly = deploymentProposal({
+      ...base,
+      posts: [{ name: 'Gate', guardsPerShift: 1 }],
+      shifts: [{ name: 'Day', start: '08:00', end: '18:00' }],
+    });
     expect(dayOnly.ticks.find((t) => t.term.includes('at night'))).toBeUndefined();
-    expect(() => deploymentProposal({ ...base, posts: [{ name: 'Gate', guardsPerShift: 1, patrolMetres: 800 }] })).toThrow(/how often a patrol round/);
+    expect(() => deploymentProposal({ ...base, posts: [{ name: 'Gate', guardsPerShift: 1, patrolMetres: 800 }] })).toThrow(
+      /how often a patrol round/,
+    );
     expect(() => deploymentProposal({ ...base, posts: [{ name: 'Gate', guardsPerShift: null }] })).toThrow(/parameters for Prima/);
   });
 
   it('runs a post only on the shifts it is given', () => {
-    const p = deploymentProposal({ ...base, posts: [{ name: 'Main gate', guardsPerShift: 2 }, { name: 'Lobby', guardsPerShift: 1, shifts: ['Day'] }] });
+    const p = deploymentProposal({
+      ...base,
+      posts: [
+        { name: 'Main gate', guardsPerShift: 2 },
+        { name: 'Lobby', guardsPerShift: 1, shifts: ['Day'] },
+      ],
+    });
     expect(p.rows.map((r) => `${r.post}/${r.shift}`)).toEqual(['Main gate/Day', 'Main gate/Night', 'Lobby/Day']);
     expect(p.onDutyPerDay).toBe(5);
     expect(p.ticks.find((t) => t.term.startsWith('Lobby:'))!.term).toBe('Lobby: 1 guard on Day');
-    expect(() => deploymentProposal({ ...base, posts: [{ name: 'Lobby', guardsPerShift: 1, shifts: ['Morning'] }] })).toThrow(/no shift named Morning/);
-    expect(() => deploymentProposal({ ...base, shifts: [{ name: 'A', start: '08:00', end: '20:00' }, { name: 'a', start: '20:00', end: '08:00' }] })).toThrow(/its own name/);
+    expect(() => deploymentProposal({ ...base, posts: [{ name: 'Lobby', guardsPerShift: 1, shifts: ['Morning'] }] })).toThrow(
+      /no shift named Morning/,
+    );
+    expect(() =>
+      deploymentProposal({
+        ...base,
+        shifts: [
+          { name: 'A', start: '08:00', end: '20:00' },
+          { name: 'a', start: '20:00', end: '08:00' },
+        ],
+      }),
+    ).toThrow(/its own name/);
   });
 });
 
@@ -121,7 +158,10 @@ const survey = {
   tourPoints: 10,
   roundEveryMin: 60,
 };
-const shifts = [{ name: 'Day', start: '08:00', end: '20:00' }, { name: 'Night', start: '20:00', end: '08:00' }];
+const shifts = [
+  { name: 'Day', start: '08:00', end: '20:00' },
+  { name: 'Night', start: '20:00', end: '08:00' },
+];
 
 describe('Premise survey picks the posts and sizes them (rules DEPLOY-PROPOSAL, DEPLOY-SIZING)', () => {
   it('lists each post the premise needs with its reason and guards', () => {

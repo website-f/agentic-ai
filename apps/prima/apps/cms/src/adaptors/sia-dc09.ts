@@ -35,7 +35,8 @@ export interface Dc09Message {
 
 export type ParseResult = { ok: true; msg: Dc09Message } | { ok: false; reason: string };
 
-const BODY = /^"(\*?)([A-Z0-9-]+)"(\d{4})(R[0-9A-F]{1,6})?(L[0-9A-F]{1,6})#([0-9A-F]{3,16})\[([^\]]*)\](?:_(\d{2}):(\d{2}):(\d{2}),(\d{2})-(\d{2})-(\d{4}))?$/;
+const BODY =
+  /^"(\*?)([A-Z0-9-]+)"(\d{4})(R[0-9A-F]{1,6})?(L[0-9A-F]{1,6})#([0-9A-F]{3,16})\[([^\]]*)\](?:_(\d{2}):(\d{2}):(\d{2}),(\d{2})-(\d{2})-(\d{4}))?$/;
 
 export function parseFrame(raw: string): ParseResult {
   const m = /^\n([0-9A-F]{4})0([0-9A-F]{3})(.*)\r$/s.exec(raw);
@@ -133,13 +134,28 @@ export function handleFrame(raw: string, dir: DirectoryIndex, now = new Date()):
   const cid = parseContactId(msg.data);
   if (!cid) return { reply, deviceId: device.id, event: null, refused: 'Contact ID data not understood' };
   const site = dir.sites.get(device.siteId)!;
-  const base = { companyId: site.companyId, siteId: site.id, deviceId: device.id, source: 'sia-dc09', occurredAt: msg.at ?? undefined, receivedAt: now.toISOString() };
+  const base = {
+    companyId: site.companyId,
+    siteId: site.id,
+    deviceId: device.id,
+    source: 'sia-dc09',
+    occurredAt: msg.at ?? undefined,
+    receivedAt: now.toISOString(),
+  };
   const id = stableId('dc09', msg.account, msg.seq, msg.data, msg.at ?? '');
   const words = CODE_WORDS[cid.code] ?? `Alarm code ${cid.code}`;
   const detail = { code: cid.code, zone: cid.zone, partition: cid.partition, account: msg.account };
   const kind = kindForCode(cid.code);
   if (!kind) return { reply, deviceId: device.id, event: null };
   if (cid.qualifier === 'restore')
-    return { reply, deviceId: device.id, event: makeEvent({ ...base, id, kind: 'ALARM_RESTORED', summary: `${words} restored, zone ${cid.zone}, ${site.name}`, detail }) };
-  return { reply, deviceId: device.id, event: makeEvent({ ...base, id, kind, summary: `${words}, zone ${cid.zone}, ${site.name}`, detail }) };
+    return {
+      reply,
+      deviceId: device.id,
+      event: makeEvent({ ...base, id, kind: 'ALARM_RESTORED', summary: `${words} restored, zone ${cid.zone}, ${site.name}`, detail }),
+    };
+  return {
+    reply,
+    deviceId: device.id,
+    event: makeEvent({ ...base, id, kind, summary: `${words}, zone ${cid.zone}, ${site.name}`, detail }),
+  };
 }

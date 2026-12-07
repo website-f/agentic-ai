@@ -1,5 +1,16 @@
 import { timingSafeEqual } from 'node:crypto';
-import { BadRequestException, Controller, Get, Headers, HttpCode, Post, Query, ServiceUnavailableException, UnauthorizedException, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Post,
+  Query,
+  ServiceUnavailableException,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { RULES, accessClosed, dateOf, type User } from '@prima/core';
 import { AuthGuard, UserId, pilotAdmits } from '../auth';
 import { leadershipOnboardingPermits } from '../arisha-pilot';
@@ -34,7 +45,10 @@ export function alertRecipients(users: User[], today: string, env: Record<string
 
 @Controller('api/alerts')
 export class AlertsController {
-  constructor(private readonly db: Db, private readonly rt: AlertsRuntime) {}
+  constructor(
+    private readonly db: Db,
+    private readonly rt: AlertsRuntime,
+  ) {}
 
   /**
    * Called by the scheduler (urgent every 15 minutes in working hours, digest once at 8 am), with X-Alerts-Key.
@@ -50,7 +64,10 @@ export class AlertsController {
     if (!(await ledger.ready())) throw new ServiceUnavailableException('Alerts sent-record is not installed yet.');
     const today = dateOf(nowMyt());
     const rows = await this.db.pool.query('SELECT data FROM prima.users');
-    const recipients = alertRecipients(rows.rows.map((r) => r.data as User), today);
+    const recipients = alertRecipients(
+      rows.rows.map((r) => r.data as User),
+      today,
+    );
     return runAlerts({
       config,
       mode,

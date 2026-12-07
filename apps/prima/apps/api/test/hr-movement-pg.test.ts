@@ -29,7 +29,9 @@ describe('staff movement under PostgreSQL walls', () => {
     await resetDb(URL);
     // The synthetic data may hold this month already submitted; a movement would then rightly wait for it to be returned
     // (covered in hr-transfer-payroll-pg.test.ts). Here the months start as drafts.
-    await admin(`UPDATE prima.staff_pay_runs SET data = jsonb_set(data, '{stage}', '"draft"') WHERE data->>'period' = $1`, [nowMyt().slice(0, 7)]);
+    await admin(`UPDATE prima.staff_pay_runs SET data = jsonb_set(data, '{stage}', '"draft"') WHERE data->>'period' = $1`, [
+      nowMyt().slice(0, 7),
+    ]);
     db = new Db();
   });
   after(async () => {
@@ -39,14 +41,25 @@ describe('staff movement under PostgreSQL walls', () => {
   const today = () => nowMyt().slice(0, 10);
   const dayAfter = (d: string, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
   /** The day a movement takes effect arrives: the test moves its date to today instead of waiting (the server clock is real). */
-  const arrive = (id: string) => admin(`UPDATE prima.staff_movements SET data = jsonb_set(data, '{effectiveOn}', to_jsonb($2::text)) WHERE id = $1`, [id, today()]);
-  const person = async (id: string) => (await admin<{ company_id: string; data: Record<string, any> }>(`SELECT company_id, data FROM prima.people WHERE id = $1`, [id]))[0];
-  const movement = async (id: string) => (await admin<{ data: Record<string, any> }>(`SELECT data FROM prima.staff_movements WHERE id = $1`, [id]))[0].data;
+  const arrive = (id: string) =>
+    admin(`UPDATE prima.staff_movements SET data = jsonb_set(data, '{effectiveOn}', to_jsonb($2::text)) WHERE id = $1`, [id, today()]);
+  const person = async (id: string) =>
+    (await admin<{ company_id: string; data: Record<string, any> }>(`SELECT company_id, data FROM prima.people WHERE id = $1`, [id]))[0];
+  const movement = async (id: string) =>
+    (await admin<{ data: Record<string, any> }>(`SELECT data FROM prima.staff_movements WHERE id = $1`, [id]))[0].data;
   const transfer = async (uid: string, staffNo: string, effectiveOn: string) => {
     const personId = await db.asUser(uid, async (_svc, u) => u.personId!);
     const branchId = (await admin<{ id: string }>(`SELECT id FROM prima.branches WHERE company_id = 'co-sasa' LIMIT 1`))[0].id;
     const m = await db.asUser('u-pwvsb-hr', (svc, u) =>
-      svc.prepareStaffMovement(u, { personId, kind: 'transfer', toCompanyId: 'co-sasa', effectiveOn, reason: 'Diminta Sasa (synthetic)', branchId, staffNo }),
+      svc.prepareStaffMovement(u, {
+        personId,
+        kind: 'transfer',
+        toCompanyId: 'co-sasa',
+        effectiveOn,
+        reason: 'Diminta Sasa (synthetic)',
+        branchId,
+        staffNo,
+      }),
     );
     return { personId, m };
   };
@@ -57,7 +70,10 @@ describe('staff movement under PostgreSQL walls', () => {
     const sasa = await db.asUser('u-cm-sasa', (svc, u) => svc.staffMovements(u));
     assert.ok(sasa.rows.some((r) => r.id === m.id && r.canAct));
     const inas = await db.asUser('u-cm-inas', (svc, u) => svc.staffMovements(u));
-    assert.equal(inas.rows.some((r) => r.id === m.id), false);
+    assert.equal(
+      inas.rows.some((r) => r.id === m.id),
+      false,
+    );
     await assert.rejects(db.asUser('u-cm-inas', (svc, u) => svc.staffMovementStep(u, m.id, true, 'Bukan saya (synthetic)')));
     await db.asUser('u-cm-sasa', (svc, u) => svc.staffMovementStep(u, m.id, true, 'Kami terima (synthetic)'));
     const approved = await db.asUser('u-fauzan', (svc, u) => svc.staffMovementStep(u, m.id, true, 'Untuk Pengarah HR (synthetic)'));
@@ -68,7 +84,10 @@ describe('staff movement under PostgreSQL walls', () => {
     assert.equal(before.data.status, 'active');
     assert.equal(before.data.leaving ?? null, null);
     assert.equal((await admin(`SELECT 1 FROM prima.people WHERE data->'movedFrom'->>'movementId' = $1`, [m.id])).length, 0);
-    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.applyStaffMovement(u, m.id)), /takes effect on/);
+    await assert.rejects(
+      db.asUser('u-pwvsb-hr', (svc, u) => svc.applyStaffMovement(u, m.id)),
+      /takes effect on/,
+    );
     await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.applyStaffMovement(u, m.id)));
     // The day comes; three applies at once give one new employment.
     await arrive(m.id);
@@ -82,7 +101,10 @@ describe('staff movement under PostgreSQL walls', () => {
     const old = await person(personId);
     const moved = await person(created[0].id);
     assert.equal(moved.company_id, 'co-sasa');
-    assert.deepEqual([moved.data.staffNo, moved.data.hiredOn, moved.data.status, moved.data.groupJoinedOn], ['SASA-PG-900', today(), 'active', old.data.hiredOn]);
+    assert.deepEqual(
+      [moved.data.staffNo, moved.data.hiredOn, moved.data.status, moved.data.groupJoinedOn],
+      ['SASA-PG-900', today(), 'active', old.data.hiredOn],
+    );
     // No overlap: the old employment ended the day before and is closed.
     assert.deepEqual([old.data.status, old.data.leaving.kind, old.data.leaving.lastDayOn], ['left', 'transferred', dayAfter(today(), -1)]);
     // The full IC follows behind the HR wall; it is never on the person row.
@@ -93,7 +115,17 @@ describe('staff movement under PostgreSQL walls', () => {
 
   it('current promotion: the last approval on the effective date applies it at once with a verified pay change', async () => {
     const personId = await db.asUser('u-it-ex4', async (_svc, u) => u.personId!);
-    const m = await db.asUser('u-pwvsb-hr', (svc, u) => svc.prepareStaffMovement(u, { personId, kind: 'promotion', toCompanyId: null, effectiveOn: today(), reason: 'Naik pangkat (synthetic)', jobTitle: 'Senior IT Executive (PG)', basicPay: 6333 }));
+    const m = await db.asUser('u-pwvsb-hr', (svc, u) =>
+      svc.prepareStaffMovement(u, {
+        personId,
+        kind: 'promotion',
+        toCompanyId: null,
+        effectiveOn: today(),
+        reason: 'Naik pangkat (synthetic)',
+        jobTitle: 'Senior IT Executive (PG)',
+        basicPay: 6333,
+      }),
+    );
     // Pilot: the CEO stands in for the HR Director and the Vice Chairman and approves as CEO, each step labelled.
     for (const note of ['Untuk Pengarah HR (synthetic)', 'Sebagai CEO (synthetic)', 'Untuk Naib Pengerusi (synthetic)'])
       await db.asUser('u-fauzan', (svc, u) => svc.staffMovementStep(u, m.id, true, note));
@@ -124,7 +156,10 @@ describe('staff movement under PostgreSQL walls', () => {
     await arrive(m.id);
     const r1 = await db.asUser('u-pwvsb-hr', (svc, u) => svc.applyDueStaffMovements(u));
     assert.deepEqual(r1.applied, []);
-    assert.deepEqual(r1.failed.map((f) => f.id), [fixed.id]);
+    assert.deepEqual(
+      r1.failed.map((f) => f.id),
+      [fixed.id],
+    );
     const failed = await movement(fixed.id);
     assert.equal(failed.status, 'approved');
     assert.match(failed.applyError.message, /SASA-PG-901/);
@@ -142,7 +177,16 @@ describe('staff movement under PostgreSQL walls', () => {
 
   it('refuses a movement step from the person moved and from the preparer', async () => {
     const personId = await db.asUser('u-it-ex1', async (_svc, u) => u.personId!);
-    const m = await db.asUser('u-pwvsb-hr', (svc, u) => svc.prepareStaffMovement(u, { personId, kind: 'promotion', toCompanyId: null, effectiveOn: '2026-12-01', reason: 'Naik pangkat (synthetic)', jobTitle: 'Senior IT Executive' }));
+    const m = await db.asUser('u-pwvsb-hr', (svc, u) =>
+      svc.prepareStaffMovement(u, {
+        personId,
+        kind: 'promotion',
+        toCompanyId: null,
+        effectiveOn: '2026-12-01',
+        reason: 'Naik pangkat (synthetic)',
+        jobTitle: 'Senior IT Executive',
+      }),
+    );
     await assert.rejects(db.asUser('u-it-ex1', (svc, u) => svc.staffMovementStep(u, m.id, true, 'Saya setuju (synthetic)')));
     await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.staffMovementStep(u, m.id, true, 'Saya setuju (synthetic)')));
   });

@@ -9,7 +9,17 @@ const fresh = () => new PrimaService(new MemoryStore(generateDataset({ today: TO
 
 describe('Special Ops guide cards', () => {
   it('every text is in BM and English, entered-once is filled, and who to ask is a desk or the record keepers', () => {
-    const texts = (c: (typeof SPECIAL_OPS_GUIDE_CARDS)[number]) => [c.title, c.purpose, c.who, c.screen.action, c.enteredOnce, ...Object.values(c.steps), ...c.sources.map((s) => s.what), ...c.notVerified, ...c.fields.map((f) => f.format)];
+    const texts = (c: (typeof SPECIAL_OPS_GUIDE_CARDS)[number]) => [
+      c.title,
+      c.purpose,
+      c.who,
+      c.screen.action,
+      c.enteredOnce,
+      ...Object.values(c.steps),
+      ...c.sources.map((s) => s.what),
+      ...c.notVerified,
+      ...c.fields.map((f) => f.format),
+    ];
     expect(new Set(SPECIAL_OPS_GUIDE_CARDS.map((c) => c.id)).size).toBe(SPECIAL_OPS_GUIDE_CARDS.length);
     for (const c of SPECIAL_OPS_GUIDE_CARDS) {
       for (const x of texts(c)) {
@@ -37,11 +47,29 @@ describe('Special Ops guide cards', () => {
     const ids = (u: Parameters<typeof specialOpsGuideCardsFor>[0]) => specialOpsGuideCardsFor(u).map((c) => c.id);
     // Asset team: purchase request card shown, and the server accepts the request.
     expect(ids(team)).toContain('specialops.purchase-request');
-    await svc.amBuyRequest(team, { description: 'Chairs', category: 'FURNITURE', qty: 2, estCost: 400, location: 'Office', ownerEntity: 'PWVSB', reason: 'Synthetic test' });
+    await svc.amBuyRequest(team, {
+      description: 'Chairs',
+      category: 'FURNITURE',
+      qty: 2,
+      estCost: 400,
+      location: 'Office',
+      ownerEntity: 'PWVSB',
+      reason: 'Synthetic test',
+    });
     // Finance Director: no request card, and the server refuses; the decide card is shown.
     expect(ids(fd)).not.toContain('specialops.purchase-request');
     expect(ids(fd)).toContain('specialops.purchase-decide');
-    await expect(svc.amBuyRequest(fd, { description: 'Chairs', category: 'FURNITURE', qty: 2, estCost: 400, location: 'Office', ownerEntity: 'PWVSB', reason: 'Synthetic test' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.amBuyRequest(fd, {
+        description: 'Chairs',
+        category: 'FURNITURE',
+        qty: 2,
+        estCost: 400,
+        location: 'Office',
+        ownerEntity: 'PWVSB',
+        reason: 'Synthetic test',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     // Company GM raises and authorises arms requests but does not review them; Arms Control reviews.
     expect(ids(gm)).toEqual(expect.arrayContaining(['specialops.arms-request-raise', 'specialops.arms-request-authorise']));
     expect(ids(gm)).not.toContain('specialops.arms-request-review');

@@ -26,7 +26,8 @@ export interface LocalModelConfig {
   timeoutMs: number;
 }
 
-const PRIVATE_HOST = /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[::1\]|[a-z0-9-]+(\.[a-z0-9-]+)*\.(internal|lan|local))$/i;
+const PRIVATE_HOST =
+  /^(localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.168\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|\[::1\]|[a-z0-9-]+(\.[a-z0-9-]+)*\.(internal|lan|local))$/i;
 
 /** Off unless CMS_LOCAL_MODEL_URL and CMS_LOCAL_MODEL_NAME are set. A public address is refused, never used. */
 export function localModelConfig(env: NodeJS.ProcessEnv = process.env): LocalModelConfig | null {
@@ -41,7 +42,8 @@ export function localModelConfig(env: NodeJS.ProcessEnv = process.env): LocalMod
   }
   if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('CMS_LOCAL_MODEL_URL must be http or https.');
   if (u.username || u.password) throw new Error('CMS_LOCAL_MODEL_URL must not carry a user name or password; use CMS_LOCAL_MODEL_KEY.');
-  if (!PRIVATE_HOST.test(u.hostname)) throw new Error('CMS_LOCAL_MODEL_URL must be an in-house (private network) address. Client data never goes to a public service.');
+  if (!PRIVATE_HOST.test(u.hostname))
+    throw new Error('CMS_LOCAL_MODEL_URL must be an in-house (private network) address. Client data never goes to a public service.');
   const timeoutMs = Math.min(60_000, Math.max(1_000, Number(env.CMS_LOCAL_MODEL_TIMEOUT_MS ?? 20_000) || 20_000));
   return { url: u.toString().replace(/\/$/, ''), model, key: env.CMS_LOCAL_MODEL_KEY || undefined, timeoutMs };
 }
@@ -78,9 +80,20 @@ export type Briefing = { state: 'off' } | { state: 'ok'; text: string; model: st
 type Fetch = (url: string, init: RequestInit) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
 /** Asks the in-house model for the shift briefing. Any failure gives 'failed' and the rule-based findings carry on. */
-export async function shiftBriefing(view: AssistantView, cfg: LocalModelConfig | null, nowMs: number, send: Fetch = fetch): Promise<Briefing> {
+export async function shiftBriefing(
+  view: AssistantView,
+  cfg: LocalModelConfig | null,
+  nowMs: number,
+  send: Fetch = fetch,
+): Promise<Briefing> {
   if (!cfg) return { state: 'off' };
-  if (!view.findings.length) return { state: 'ok', text: 'Tiada penggera terbuka. Operator dan syarikat memutuskan tindakan.', model: 'tiada (tiada penggera)', at: new Date(nowMs).toISOString() };
+  if (!view.findings.length)
+    return {
+      state: 'ok',
+      text: 'Tiada penggera terbuka. Operator dan syarikat memutuskan tindakan.',
+      model: 'tiada (tiada penggera)',
+      at: new Date(nowMs).toISOString(),
+    };
   const p = briefingPrompt(view, nowMs);
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), cfg.timeoutMs);
@@ -88,7 +101,15 @@ export async function shiftBriefing(view: AssistantView, cfg: LocalModelConfig |
     const res = await send(`${cfg.url}/v1/chat/completions`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(cfg.key ? { authorization: `Bearer ${cfg.key}` } : {}) },
-      body: JSON.stringify({ model: cfg.model, temperature: 0.2, max_tokens: 400, messages: [{ role: 'system', content: p.system }, { role: 'user', content: p.user }] }),
+      body: JSON.stringify({
+        model: cfg.model,
+        temperature: 0.2,
+        max_tokens: 400,
+        messages: [
+          { role: 'system', content: p.system },
+          { role: 'user', content: p.user },
+        ],
+      }),
       signal: ctl.signal,
       // A redirect could send the findings somewhere else, possibly outside the building: refused, never followed.
       redirect: 'error',
@@ -98,10 +119,17 @@ export async function shiftBriefing(view: AssistantView, cfg: LocalModelConfig |
     const text = body?.choices?.[0]?.message?.content;
     if (typeof text !== 'string' || !text.trim()) return { state: 'failed', reason: 'Jawapan model dalaman kosong.' };
     // Plain text only, short, no markup: the screen shows it as text, never as HTML.
-    const clean = text.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').replace(/<[^>]*>/g, '').trim().slice(0, 1500);
+    const clean = text
+      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '')
+      .replace(/<[^>]*>/g, '')
+      .trim()
+      .slice(0, 1500);
     return { state: 'ok', text: clean, model: cfg.model, at: new Date(nowMs).toISOString() };
   } catch (e) {
-    return { state: 'failed', reason: ctl.signal.aborted ? 'Model dalaman tidak menjawab dalam masa.' : 'Model dalaman tidak dapat dihubungi.' };
+    return {
+      state: 'failed',
+      reason: ctl.signal.aborted ? 'Model dalaman tidak menjawab dalam masa.' : 'Model dalaman tidak dapat dihubungi.',
+    };
   } finally {
     clearTimeout(timer);
   }

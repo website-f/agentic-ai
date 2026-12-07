@@ -16,17 +16,30 @@ export function EInvoiceScan({ onValue }: { onValue: (uuid: string) => void }) {
     const q = parseEInvoiceQr(raw);
     if (!q) return setMsg({ tone: 'warn', text: 'This is not a MyInvois e-Invoice QR code or link. Type the UUID instead.' });
     onValue(q.uuid);
-    setMsg({ tone: 'ok', text: `e-Invoice ${q.uuid}${q.test ? ' (MyInvois test site)' : ''} read. Check it is still valid on MyInvois before paying.` });
+    setMsg({
+      tone: 'ok',
+      text: `e-Invoice ${q.uuid}${q.test ? ' (MyInvois test site)' : ''} read. Check it is still valid on MyInvois before paying.`,
+    });
   };
   const fromPhoto = async (file: File | undefined) => {
     if (!file) return;
     const Ctor = detectorCtor();
-    if (!Ctor) return setMsg({ tone: 'warn', text: 'This browser cannot read QR codes. Paste the link printed under the QR code, or type the UUID.' });
+    if (!Ctor)
+      return setMsg({
+        tone: 'warn',
+        text: 'This browser cannot read QR codes. Paste the link printed under the QR code, or type the UUID.',
+      });
     try {
       const codes = await new Ctor({ formats: ['qr_code'] }).detect(await createImageBitmap(file));
       const hit = codes.map((c) => c.rawValue).find((v) => parseEInvoiceQr(v));
       if (hit) take(hit);
-      else setMsg({ tone: 'warn', text: codes.length ? 'The QR code on this photo is not a MyInvois e-Invoice.' : 'No QR code found on the photo. Take it closer and straight on.' });
+      else
+        setMsg({
+          tone: 'warn',
+          text: codes.length
+            ? 'The QR code on this photo is not a MyInvois e-Invoice.'
+            : 'No QR code found on the photo. Take it closer and straight on.',
+        });
     } catch {
       setMsg({ tone: 'warn', text: 'The photo could not be read. Paste the link or type the UUID.' });
     }

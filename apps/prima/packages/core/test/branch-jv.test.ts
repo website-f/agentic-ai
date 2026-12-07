@@ -86,7 +86,9 @@ describe('JV branch purchases', () => {
       lines: [...run0.lines.filter((l) => l.personId !== worker.id), line],
     });
     await svc.branchAct(bmA, 'br-sasa-2', 'purchase', buy({ on: '2026-09-05' }));
-    const [fin] = ds.users.filter((u) => u.department === 'finance' && u.financeTeam === ds.finStatus.find((f) => f.companyId === 'co-sasa')!.team);
+    const [fin] = ds.users.filter(
+      (u) => u.department === 'finance' && u.financeTeam === ds.finStatus.find((f) => f.companyId === 'co-sasa')!.team,
+    );
     await svc.setBranchProjectCode(fin, 'br-sasa-2', 'BR-SYN-2');
     const site = ds.sites.find((s) => s.branchId === 'br-sasa-2')!;
     const m = await svc.prepareBranchSettlement(fin, 'br-sasa-2', {
@@ -195,9 +197,15 @@ describe('CEO management fee and low profit flag', () => {
 describe('JV branch staff pay', () => {
   it('the JV Branch Manager sets branch office staff pay, never their own, guards or another branch', async () => {
     const { ds, store, svc, cm, bmA, bmB } = await fresh();
-    const worker = ds.people.find((p) => p.branchId === 'br-sasa-2' && p.role === 'office' && p.status === 'active' && p.id !== 'pr-sasa-2-bm')
-      ?? (await (async () => {
-        const w = { ...ds.people.find((p) => p.id === 'pr-sasa-2-bm')!, id: 'pr-syn-jv-1', name: 'Synthetic Branch Clerk', staffNo: 'SYN-JV-1' };
+    const worker =
+      ds.people.find((p) => p.branchId === 'br-sasa-2' && p.role === 'office' && p.status === 'active' && p.id !== 'pr-sasa-2-bm') ??
+      (await (async () => {
+        const w = {
+          ...ds.people.find((p) => p.id === 'pr-sasa-2-bm')!,
+          id: 'pr-syn-jv-1',
+          name: 'Synthetic Branch Clerk',
+          staffNo: 'SYN-JV-1',
+        };
         await store.insert('people', w);
         return w;
       })());
@@ -255,7 +263,16 @@ describe('Branch oversight and need to know (Fauzan, 4 Nov 2026)', () => {
 });
 
 describe('Branch Managers and company leads (need to know, 4 Nov 2026)', () => {
-  const lead = (prospect: string, branchId: string | null) => ({ prospect, sector: 'COMMERCIAL' as const, source: 'Referral', guardsEst: 6, estMonthly: 20_000, nextOn: '2026-10-30', nextWhat: 'Site survey', branchId });
+  const lead = (prospect: string, branchId: string | null) => ({
+    prospect,
+    sector: 'COMMERCIAL' as const,
+    source: 'Referral',
+    guardsEst: 6,
+    estMonthly: 20_000,
+    nextOn: '2026-10-30',
+    nextWhat: 'Site survey',
+    branchId,
+  });
   it('a Branch Manager sees and works only their own branch leads; clashes are for the company manager', async () => {
     const { svc, cm, bmA } = await fresh();
     const other = await svc.addSalesLead(cm, 'co-sasa', lead('Synthetic Mall Bhd', 'br-sasa-3'));

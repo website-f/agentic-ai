@@ -29,7 +29,16 @@ import { FwmRecruitmentPanel } from './FwmRecruitment';
 import { FwAddMenu, NoAddNote } from './FwmAdd';
 import { GuardPhoneCard } from './GuardPhoneOffice';
 import '../styles/hrx.css';
-import { FwBulkLoadPanel, FwCaseloadPanel, FwExitsPanel, FwHostelCertsPanel, FwMedicalPanel, FwQuotaPanel, FwTodoPanel, LevyForm } from './FwmGaps';
+import {
+  FwBulkLoadPanel,
+  FwCaseloadPanel,
+  FwExitsPanel,
+  FwHostelCertsPanel,
+  FwMedicalPanel,
+  FwQuotaPanel,
+  FwTodoPanel,
+  LevyForm,
+} from './FwmGaps';
 import { takeScreenTab } from '../screenTarget';
 
 /**
@@ -53,8 +62,16 @@ const PAGE = 100;
 
 const SOURCE: Record<'prima' | 'ja' | 'typed' | 'list' | 'sample', { label: string; tone: Tone; title: string }> = {
   prima: { label: 'From the paper', tone: 'ok', title: 'Recorded in Prima from a copy of the paper' },
-  typed: { label: 'Typed in', tone: 'warn', title: 'Typed by FWM from an old list or by hand; copy not seen in Prima. Record the paper to attach its copy.' },
-  list: { label: 'From the list, copy not seen', tone: 'warn', title: "Loaded from FWM's own Excel or CSV list; record the copy (New paper received, same dates) to confirm it" },
+  typed: {
+    label: 'Typed in',
+    tone: 'warn',
+    title: 'Typed by FWM from an old list or by hand; copy not seen in Prima. Record the paper to attach its copy.',
+  },
+  list: {
+    label: 'From the list, copy not seen',
+    tone: 'warn',
+    title: "Loaded from FWM's own Excel or CSV list; record the copy (New paper received, same dates) to confirm it",
+  },
   ja: { label: 'From JA', tone: 'info', title: 'Date taken from the JA Group app; copy not seen in Prima' },
   sample: { label: 'Sample data', tone: 'unknown', title: 'Sample data from the demo set; record the real paper' },
 };
@@ -87,7 +104,21 @@ export function FwmView() {
   const { data, error } = useLoad(() => api.fwmBoard(), []);
   // P121: a link may open a tab (#fwm/recruit); 'auto' (or a tab this person does not have) opens their usual first tab.
   // Upstream (1 Dec 2026): a Home to-do line may also name the tab to open on (takeScreenTab, read once).
-  type FwTab = 'auto' | 'papers' | 'workers' | 'align' | 'year10' | 'tasks' | 'welfare' | 'recruit' | 'load' | 'exits' | 'quotas' | 'certs' | 'team' | 'medical';
+  type FwTab =
+    | 'auto'
+    | 'papers'
+    | 'workers'
+    | 'align'
+    | 'year10'
+    | 'tasks'
+    | 'welfare'
+    | 'recruit'
+    | 'load'
+    | 'exits'
+    | 'quotas'
+    | 'certs'
+    | 'team'
+    | 'medical';
   const [asked] = useState(() => takeScreenTab<FwTab>('fwm'));
   const [tab, setTab] = useRouteTab<FwTab>(asked ?? 'auto', [
     'papers',
@@ -165,9 +196,15 @@ export function FwmView() {
   );
   const openTasks = data.tasks.filter((t) => t.task.status !== 'accepted').length;
   const tasksFound = text
-    ? data.tasks.filter((t) => `${t.person?.name ?? ''} ${t.person?.staffNo ?? ''} ${t.person?.companyName ?? ''} ${t.label} ${t.omName}`.toLowerCase().includes(text))
+    ? data.tasks.filter((t) =>
+        `${t.person?.name ?? ''} ${t.person?.staffNo ?? ''} ${t.person?.companyName ?? ''} ${t.label} ${t.omName}`
+          .toLowerCase()
+          .includes(text),
+      )
     : data.tasks;
-  const yearFound = text ? data.year10.filter((y) => `${y.person.name} ${y.person.staffNo} ${y.person.companyName}`.toLowerCase().includes(text)) : data.year10;
+  const yearFound = text
+    ? data.year10.filter((y) => `${y.person.name} ${y.person.staffNo} ${y.person.companyName}`.toLowerCase().includes(text))
+    : data.year10;
   const align = data.alignment;
   const alignCount = align ? align.datesDiffer.length + align.jaOnly.length + align.notInJa.length + align.statusDiffers.length : 0;
   const search = (v: string) => (setQ(v), setShown(PAGE));
@@ -200,11 +237,17 @@ export function FwmView() {
         >
           <ul className="list">
             {data.longMc.map((r) => (
-              <li className="list-item" key={r.person.id ?? r.person.staffNo} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+              <li
+                className="list-item"
+                key={r.person.id ?? r.person.staffNo}
+                style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}
+              >
                 <span>
                   <strong>{r.person.name}</strong> ({r.person.staffNo}) · {r.person.companyName} · on MC until {r.mcUntil} ({r.mcDays} days)
                 </span>
-                <span className="muted small">{r.papers.map((p) => `${p.label} expires ${p.expiresOn}${p.beforeMcEnds ? ' (before the MC ends)' : ''}`).join('; ')}</span>
+                <span className="muted small">
+                  {r.papers.map((p) => `${p.label} expires ${p.expiresOn}${p.beforeMcEnds ? ' (before the MC ends)' : ''}`).join('; ')}
+                </span>
               </li>
             ))}
           </ul>
@@ -231,8 +274,20 @@ export function FwmView() {
               onClick={() => (setTab('papers'), setOnly('ack'))}
             />
           )}
-          <Stat label="Expired or urgent" value={data.counts.urgent} tone={data.counts.urgent ? 'crit' : 'ok'} note="15 days or less" icon={<SirenIcon size={16} />} />
-          <Stat label="CEO alerted" value={data.counts.ceo} tone={data.counts.ceo ? 'crit' : 'ok'} note="7 days or less" icon={<WarningIcon size={16} />} />
+          <Stat
+            label="Expired or urgent"
+            value={data.counts.urgent}
+            tone={data.counts.urgent ? 'crit' : 'ok'}
+            note="15 days or less"
+            icon={<SirenIcon size={16} />}
+          />
+          <Stat
+            label="CEO alerted"
+            value={data.counts.ceo}
+            tone={data.counts.ceo ? 'crit' : 'ok'}
+            note="7 days or less"
+            icon={<WarningIcon size={16} />}
+          />
           <Stat
             label="Acknowledgement late"
             value={data.counts.ackLate}
@@ -240,7 +295,13 @@ export function FwmView() {
             note="Past 1 working day"
             icon={<ClockCountdownIcon size={16} />}
           />
-          <Stat label="Renewal submitted" value={data.counts.submitted} note="Ladder paused" tone="info" icon={<PaperPlaneTiltIcon size={16} />} />
+          <Stat
+            label="Renewal submitted"
+            value={data.counts.submitted}
+            note="Ladder paused"
+            tone="info"
+            icon={<PaperPlaneTiltIcon size={16} />}
+          />
           <Stat
             label="No expiry on record"
             value={data.counts.missing}
@@ -259,7 +320,13 @@ export function FwmView() {
         </Stats>
       ) : (
         <Stats>
-          <Stat label="Open tasks" value={openTasks} tone={openTasks ? 'warn' : 'ok'} note="Not yet accepted by FWM" icon={<ClipboardTextIcon size={16} />} />
+          <Stat
+            label="Open tasks"
+            value={openTasks}
+            tone={openTasks ? 'warn' : 'ok'}
+            note="Not yet accepted by FWM"
+            icon={<ClipboardTextIcon size={16} />}
+          />
           <Stat
             label="Overdue"
             value={data.tasks.filter((t) => t.overdue).length}
@@ -276,7 +343,9 @@ export function FwmView() {
           />
         </Stats>
       )}
-      {board && data.counts.ackMine > 1 && <AckAll ids={data.items.filter((i) => i.canAck && i.credentialId).map((i) => i.credentialId!)} />}
+      {board && data.counts.ackMine > 1 && (
+        <AckAll ids={data.items.filter((i) => i.canAck && i.credentialId).map((i) => i.credentialId!)} />
+      )}
       <div className="tabbar hx-tabs" role="tablist" aria-label="Foreign worker sections">
         {board && (
           <button role="tab" aria-selected={view === 'papers'} onClick={() => setTab('papers')}>
@@ -374,30 +443,51 @@ export function FwmView() {
           <Search value={q} onChange={search} placeholder="Name or staff no." label="Search name or staff number" />
           {view === 'papers' && (
             <>
-              <Named label="Company"><Select className="select hx-filter" aria-label="Company" value={company} onChange={(e) => (setCompany(e.target.value), setShown(PAGE))}>
-                <option value="">All companies</option>
-                {companies.map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                  </option>
-                ))}
-              </Select></Named>
-              <Named label="Paper"><Select className="select hx-filter" aria-label="Paper" value={paper} onChange={(e) => (setPaper(e.target.value as FwPaper | ''), setShown(PAGE))}>
-                <option value="">All papers</option>
-                {PAPERS.map((p) => (
-                  <option key={p} value={p}>
-                    {data.items.find((i) => i.paper === p)?.label ?? p}
-                  </option>
-                ))}
-              </Select></Named>
-              <Named label="Show only"><select className="select hx-filter" aria-label="Show only" value={only} onChange={(e) => (setOnly(e.target.value as typeof only), setShown(PAGE))}>
-                <option value="">Everything</option>
-                <option value="ack">Acknowledgement owed</option>
-                <option value="differ">Prima and JA differ</option>
-                <option value="ja">In JA only</option>
-                <option value="list">From the list, copy not seen</option>
-                {data.canWork && <option value="mine">My companies ({data.counts.mine})</option>}
-              </select></Named>
+              <Named label="Company">
+                <Select
+                  className="select hx-filter"
+                  aria-label="Company"
+                  value={company}
+                  onChange={(e) => (setCompany(e.target.value), setShown(PAGE))}
+                >
+                  <option value="">All companies</option>
+                  {companies.map(([id, name]) => (
+                    <option key={id} value={id}>
+                      {name}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
+              <Named label="Paper">
+                <Select
+                  className="select hx-filter"
+                  aria-label="Paper"
+                  value={paper}
+                  onChange={(e) => (setPaper(e.target.value as FwPaper | ''), setShown(PAGE))}
+                >
+                  <option value="">All papers</option>
+                  {PAPERS.map((p) => (
+                    <option key={p} value={p}>
+                      {data.items.find((i) => i.paper === p)?.label ?? p}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
+              <Named label="Show only">
+                <select
+                  className="select hx-filter"
+                  aria-label="Show only"
+                  value={only}
+                  onChange={(e) => (setOnly(e.target.value as typeof only), setShown(PAGE))}
+                >
+                  <option value="">Everything</option>
+                  <option value="ack">Acknowledgement owed</option>
+                  <option value="differ">Prima and JA differ</option>
+                  <option value="ja">In JA only</option>
+                  <option value="list">From the list, copy not seen</option>
+                  {data.canWork && <option value="mine">My companies ({data.counts.mine})</option>}
+                </select>
+              </Named>
             </>
           )}
         </Toolbar>
@@ -408,7 +498,11 @@ export function FwmView() {
           <Card
             title="Papers on the reminder ladder"
             sub="Reminders at 120, 90, 60, 30 and 15 days; a submitted renewal pauses the ladder."
-            actions={<span className="hx-count">{items.length > shown ? `First ${shown} of ${items.length}` : `${items.length} paper${items.length === 1 ? '' : 's'}`}</span>}
+            actions={
+              <span className="hx-count">
+                {items.length > shown ? `First ${shown} of ${items.length}` : `${items.length} paper${items.length === 1 ? '' : 's'}`}
+              </span>
+            }
             footer={
               items.length > shown ? (
                 <button className="btn btn-sm" onClick={() => setShown(shown + PAGE)}>
@@ -425,7 +519,13 @@ export function FwmView() {
             ) : (
               <ul className="hx-rows">
                 {items.slice(0, shown).map((i) => (
-                  <PaperRow key={`${i.person.id ?? i.person.staffNo}-${i.person.companyId}-${i.paper}`} i={i} canWork={data.canWork} canRecord={data.canRecordPaper} onAlign={() => setTab('align')} />
+                  <PaperRow
+                    key={`${i.person.id ?? i.person.staffNo}-${i.person.companyId}-${i.paper}`}
+                    i={i}
+                    canWork={data.canWork}
+                    canRecord={data.canRecordPaper}
+                    onAlign={() => setTab('align')}
+                  />
                 ))}
               </ul>
             )}
@@ -442,9 +542,15 @@ export function FwmView() {
 
       {view === 'year10' && (
         <div className="hx-stack-tight">
-          <Card title={`Reaching year ${data.rules.cap.value} within a year`} actions={<span className="hx-count">{yearFound.length}</span>} flush>
+          <Card
+            title={`Reaching year ${data.rules.cap.value} within a year`}
+            actions={<span className="hx-count">{yearFound.length}</span>}
+            flush
+          >
             {yearFound.length === 0 ? (
-              <Empty title={`Nobody reaches year ${data.rules.cap.value} within a year.`}>{text ? 'Nobody matches the search.' : undefined}</Empty>
+              <Empty title={`Nobody reaches year ${data.rules.cap.value} within a year.`}>
+                {text ? 'Nobody matches the search.' : undefined}
+              </Empty>
             ) : (
               <ul className="hx-rows">
                 {yearFound.map((y) => {
@@ -485,7 +591,9 @@ export function FwmView() {
               </ul>
             )}
           </Card>
-          <p className="hx-source">{data.rules.cap.source} Service is counted from the hire date until the first permit date is on record.</p>
+          <p className="hx-source">
+            {data.rules.cap.source} Service is counted from the hire date until the first permit date is on record.
+          </p>
         </div>
       )}
 
@@ -559,7 +667,8 @@ function PaperRow({ i, canWork, canRecord, onAlign }: { i: Item; canWork: boolea
           )}
           {(i.datesDiffer || i.ja) && (
             <span>
-              Prima: {i.primaExpiresOn ? dateLabel(i.primaExpiresOn) : 'none'} · JA app: {i.ja?.expiresOn ? dateLabel(i.ja.expiresOn) : 'none'}
+              Prima: {i.primaExpiresOn ? dateLabel(i.primaExpiresOn) : 'none'} · JA app:{' '}
+              {i.ja?.expiresOn ? dateLabel(i.ja.expiresOn) : 'none'}
               {i.ja?.stale ? ' (JA feed late, treat as unknown)' : ''}
               {i.datesDiffer ? ` · counting to the earlier date (${i.countedFrom === 'ja' ? 'JA' : 'Prima'}) until FWM settles it` : ''}
             </span>
@@ -573,7 +682,10 @@ function PaperRow({ i, canWork, canRecord, onAlign }: { i: Item; canWork: boolea
             </span>
           ))}
           {i.acksOwed.length > 0 && (
-            <span>To acknowledge: {i.acksOwed.map((a) => `${FW_LEVEL_LABEL[a.level]} by ${dateLabel(a.dueOn)}${a.late ? ' (late)' : ''}`).join(' · ')}</span>
+            <span>
+              To acknowledge:{' '}
+              {i.acksOwed.map((a) => `${FW_LEVEL_LABEL[a.level]} by ${dateLabel(a.dueOn)}${a.late ? ' (late)' : ''}`).join(' · ')}
+            </span>
           )}
           {i.renewal && (
             <span>
@@ -581,7 +693,10 @@ function PaperRow({ i, canWork, canRecord, onAlign }: { i: Item; canWork: boolea
               {i.renewal.note ? ` · ${i.renewal.note}` : ''}. Record the new paper when it comes.
               {i.paper === 'PLKS_PERMIT' &&
                 (i.renewal.levy ? (
-                  <span> Levy RM{i.renewal.levy.amount.toFixed(2)} paid {dateLabel(i.renewal.levy.paidOn)} ({i.renewal.levy.ref}).</span>
+                  <span>
+                    {' '}
+                    Levy RM{i.renewal.levy.amount.toFixed(2)} paid {dateLabel(i.renewal.levy.paidOn)} ({i.renewal.levy.ref}).
+                  </span>
                 ) : (
                   <span>
                     {' '}
@@ -590,7 +705,9 @@ function PaperRow({ i, canWork, canRecord, onAlign }: { i: Item; canWork: boolea
                 ))}
             </span>
           )}
-          {i.jaSubmitted && i.ja?.renewalSubmittedOn && <span>The JA app says the renewal was submitted on {dateLabel(i.ja.renewalSubmittedOn)}.</span>}
+          {i.jaSubmitted && i.ja?.renewalSubmittedOn && (
+            <span>The JA app says the renewal was submitted on {dateLabel(i.ja.renewalSubmittedOn)}.</span>
+          )}
         </div>
         {!mode && (i.canAck || (canWork && (i.jaOnly || personId))) && (
           <div className="hx-row-actions">
@@ -620,7 +737,9 @@ function PaperRow({ i, canWork, canRecord, onAlign }: { i: Item; canWork: boolea
                   <button
                     className="btn btn-sm"
                     disabled={act.busy}
-                    onClick={() => act.run(() => api.recordFwPaper(personId, i.paper, { mode: 'ja' }, []), 'The JA app date is now on record in Prima.')}
+                    onClick={() =>
+                      act.run(() => api.recordFwPaper(personId, i.paper, { mode: 'ja' }, []), 'The JA app date is now on record in Prima.')
+                    }
                   >
                     Use the JA date
                   </button>
@@ -669,7 +788,13 @@ function AckAll({ ids }: { ids: string[] }) {
       ) : (
         <>
           <Named label="One note for all of them">
-            <input className="input" aria-label="One note for all of them" placeholder="Note, such as what you asked FWM to do (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              aria-label="One note for all of them"
+              placeholder="Note, such as what you asked FWM to do (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
@@ -757,10 +882,17 @@ function PaperForm({
   // a FOMEMA (medical) paper is read on the device only.
   const [checked, setChecked] = useState(true);
   const [issuedTouched, setIssuedTouched] = useState(mode === 'correct');
-  const keyInPaper = paper === 'PLKS_PERMIT' || paper === 'KDN_LETTER' ? 'permit' : paper === 'FW_INSURANCE' || paper === 'SPIKPA' ? 'insurance' : 'other';
+  const keyInPaper =
+    paper === 'PLKS_PERMIT' || paper === 'KDN_LETTER' ? 'permit' : paper === 'FW_INSURANCE' || paper === 'SPIKPA' ? 'insurance' : 'other';
   // A correction that moves the expiry later needs the copy too (the server refuses it otherwise).
   const needsCopy = mode === 'new' || (!!current?.expiresOn && !!expiresOn && expiresOn > current.expiresOn);
-  const ready = checked && number.trim().length >= 3 && !!issuedOn && !!expiresOn && (!needsCopy || proof.length > 0) && (mode === 'new' || reason.trim().length >= 5);
+  const ready =
+    checked &&
+    number.trim().length >= 3 &&
+    !!issuedOn &&
+    !!expiresOn &&
+    (!needsCopy || proof.length > 0) &&
+    (mode === 'new' || reason.trim().length >= 5);
   return (
     <div className="hx-form">
       <h3 className="hx-form-title">{mode === 'new' ? 'Record the paper from its copy' : 'Correct a mistake'}</h3>
@@ -771,7 +903,13 @@ function PaperForm({
         </label>
         <label className="field">
           <span className="label">Issued on</span>
-          <input className="input" type="date" aria-label="Issued on" value={issuedOn} onChange={(e) => (setIssuedTouched(true), setIssuedOn(e.target.value))} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Issued on"
+            value={issuedOn}
+            onChange={(e) => (setIssuedTouched(true), setIssuedOn(e.target.value))}
+          />
         </label>
         <label className="field">
           <span className="label">Expires on</span>
@@ -780,7 +918,13 @@ function PaperForm({
         {mode === 'correct' && (
           <label className="field hx-form-wide">
             <span className="label">What was wrong</span>
-            <input className="input" aria-label="Correction reason" placeholder="What was wrong (needed)" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Correction reason"
+              placeholder="What was wrong (needed)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
         )}
       </div>
@@ -824,7 +968,10 @@ function WorkersView({ workers, canRecord }: { workers: Worker[]; canRecord: boo
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const text = q.trim().toLowerCase();
-  const found = text.length >= 2 ? workers.filter((w) => w.name.toLowerCase().includes(text) || w.staffNo.toLowerCase().includes(text)).slice(0, 30) : [];
+  const found =
+    text.length >= 2
+      ? workers.filter((w) => w.name.toLowerCase().includes(text) || w.staffNo.toLowerCase().includes(text)).slice(0, 30)
+      : [];
   return (
     <>
       <Toolbar>
@@ -882,9 +1029,16 @@ function WorkersView({ workers, canRecord }: { workers: Worker[]; canRecord: boo
  * chip says how far it is set up; the people who set PINs (the company office or HR) enrol it here or on the Guards screen.
  */
 function phoneText(p: Worker['phone']): { label: string; tone: Tone; title: string } {
-  if (p.state === 'active') return { label: 'Phone sign-in ready', tone: 'ok', title: 'The worker signs in on their own phone with face plus PIN.' };
-  if (p.state === 'issued') return { label: 'Phone code sent', tone: 'info', title: 'A one-time enrolment code is waiting to be used on the worker’s phone.' };
-  if (!p.login) return { label: 'No guard sign-in yet', tone: 'unknown', title: 'IT creates the guard sign-in first; then a PIN is set and the phone enrolled.' };
+  if (p.state === 'active')
+    return { label: 'Phone sign-in ready', tone: 'ok', title: 'The worker signs in on their own phone with face plus PIN.' };
+  if (p.state === 'issued')
+    return { label: 'Phone code sent', tone: 'info', title: 'A one-time enrolment code is waiting to be used on the worker’s phone.' };
+  if (!p.login)
+    return {
+      label: 'No guard sign-in yet',
+      tone: 'unknown',
+      title: 'IT creates the guard sign-in first; then a PIN is set and the phone enrolled.',
+    };
   if (!p.pin) return { label: 'No PIN yet', tone: 'unknown', title: 'HR or the company office sets the PIN, then enrols the phone.' };
   return { label: 'Phone not enrolled', tone: 'neutral', title: 'HR or the company office enrols the phone with a one-time code.' };
 }
@@ -904,8 +1058,8 @@ function WorkerPhone({ w }: { w: Worker }) {
     <div className="hx-form fw-phone">
       <h3 className="hx-form-title">Own phone sign-in</h3>
       <p className="muted small">
-        The worker sees their own shifts, clock-ins, papers running out and SOS on their own phone, with face plus PIN. Clocking in stays on the site
-        device.
+        The worker sees their own shifts, clock-ins, papers running out and SOS on their own phone, with face plus PIN. Clocking in stays on
+        the site device.
       </p>
       {w.phone.canEnrol && w.phone.login ? (
         <GuardPhoneCard personId={w.id} companyId={w.companyId} />
@@ -958,7 +1112,9 @@ function WorkerPaper({ personId, p, canRecord }: { personId: string; p: Worker['
               <button
                 className="btn btn-sm"
                 disabled={act.busy}
-                onClick={() => act.run(() => api.recordFwPaper(personId, p.paper, { mode: 'ja' }, []), 'The JA app date is now on record in Prima.')}
+                onClick={() =>
+                  act.run(() => api.recordFwPaper(personId, p.paper, { mode: 'ja' }, []), 'The JA app date is now on record in Prima.')
+                }
               >
                 Use the JA date
               </button>
@@ -985,7 +1141,9 @@ function AlignView({ a, canWork, branches, note }: { a: Alignment; canWork: bool
               <li key={f.companyId} className="hx-row" data-tone="unknown">
                 <div className="hx-row-main">
                   <span className="hx-row-title">{f.companyName}</span>
-                  <span className="hx-row-meta">{f.lastAt ? `Last delivery ${dateTimeLabel(f.lastAt)}` : 'Nothing received from the JA app yet'}</span>
+                  <span className="hx-row-meta">
+                    {f.lastAt ? `Last delivery ${dateTimeLabel(f.lastAt)}` : 'Nothing received from the JA app yet'}
+                  </span>
                 </div>
                 <div className="hx-row-side">
                   <Chip tone="unknown">{f.state === 'none' ? 'No feed' : 'Feed late'}</Chip>
@@ -1008,7 +1166,8 @@ function AlignView({ a, canWork, branches, note }: { a: Alignment; canWork: bool
                     {d.person.name} · {d.label}
                   </span>
                   <span className="hx-row-meta">
-                    {d.person.staffNo} · {d.person.companyName} · Prima {d.prima ? dateLabel(d.prima) : 'none'} · JA {d.ja ? dateLabel(d.ja) : 'none'}
+                    {d.person.staffNo} · {d.person.companyName} · Prima {d.prima ? dateLabel(d.prima) : 'none'} · JA{' '}
+                    {d.ja ? dateLabel(d.ja) : 'none'}
                   </span>
                 </div>
                 <div className="hx-row-side">{canWork && d.person.id && <UseJaButton personId={d.person.id} paper={d.paper} />}</div>
@@ -1052,7 +1211,12 @@ function AlignView({ a, canWork, branches, note }: { a: Alignment; canWork: bool
       <Card
         title="JA status needs a look"
         actions={<span className="hx-count">{a.statusDiffers.length}</span>}
-        footer={<p className="hx-source">Prima never changes a worker’s status from the JA app by itself. Check with the company and record the change in the worker’s file.</p>}
+        footer={
+          <p className="hx-source">
+            Prima never changes a worker’s status from the JA app by itself. Check with the company and record the change in the worker’s
+            file.
+          </p>
+        }
         flush
       >
         {a.statusDiffers.length === 0 ? (
@@ -1068,7 +1232,9 @@ function AlignView({ a, canWork, branches, note }: { a: Alignment; canWork: bool
                   </span>
                 </div>
                 <div className="hx-row-side">
-                  <Chip tone={p.jaStatus === 'absconded' || p.jaStatus === 'exited' ? 'crit' : 'warn'}>JA: {JA_STATUS[p.jaStatus] ?? p.jaStatus}</Chip>
+                  <Chip tone={p.jaStatus === 'absconded' || p.jaStatus === 'exited' ? 'crit' : 'warn'}>
+                    JA: {JA_STATUS[p.jaStatus] ?? p.jaStatus}
+                  </Chip>
                 </div>
               </li>
             ))}
@@ -1085,7 +1251,10 @@ function AlignView({ a, canWork, branches, note }: { a: Alignment; canWork: bool
  * most likely renewed and Prima missed it. Prima suggests the JA date for those and FWM takes them in one press; each is
  * recorded exactly as "Use the JA date" does. Every other difference stays on the earlier date for FWM to settle.
  */
-export function jaDateSuggestions<T extends { person: { id: string | null }; prima: string | null; ja: string | null }>(rows: T[], today: string): T[] {
+export function jaDateSuggestions<T extends { person: { id: string | null }; prima: string | null; ja: string | null }>(
+  rows: T[],
+  today: string,
+): T[] {
   return rows.filter((d) => !!d.person.id && !!d.prima && !!d.ja && d.prima < today && d.ja > d.prima);
 }
 
@@ -1148,7 +1317,9 @@ function JaOnlyRow({ w, canWork, branches }: { w: Alignment['jaOnly'][number]; c
         </span>
       </div>
       <div className="hx-row-side">
-        <Chip tone={w.status === 'absconded' ? 'crit' : w.status === 'active' ? 'unknown' : 'warn'}>JA: {JA_STATUS[w.status] ?? w.status}</Chip>
+        <Chip tone={w.status === 'absconded' ? 'crit' : w.status === 'active' ? 'unknown' : 'warn'}>
+          JA: {JA_STATUS[w.status] ?? w.status}
+        </Chip>
       </div>
       {((canWork && !adding && w.status !== 'absconded') || adding) && (
         <div className="hx-row-body">
@@ -1175,14 +1346,22 @@ function JaOnlyRow({ w, canWork, branches }: { w: Alignment['jaOnly'][number]; c
                 </label>
                 <label className="field">
                   <span className="label">Hire date</span>
-                  <input className="input" type="date" aria-label="Hire date" value={hiredOn} onChange={(e) => setHiredOn(e.target.value)} />
+                  <input
+                    className="input"
+                    type="date"
+                    aria-label="Hire date"
+                    value={hiredOn}
+                    onChange={(e) => setHiredOn(e.target.value)}
+                  />
                 </label>
                 <label className="field">
                   <span className="label">Date of birth (passport)</span>
                   <input className="input" type="date" aria-label="Date of birth" value={dob} onChange={(e) => setDob(e.target.value)} />
                 </label>
               </div>
-              <Help className="hx-source">Name, staff number and paper dates come from the JA app. Record each paper from its copy afterwards.</Help>
+              <Help className="hx-source">
+                Name, staff number and paper dates come from the JA app. Record each paper from its copy afterwards.
+              </Help>
               <ErrorNotice error={act.error} />
               <div className="hx-form-actions">
                 <button
@@ -1210,7 +1389,15 @@ function JaOnlyRow({ w, canWork, branches }: { w: Alignment['jaOnly'][number]; c
 function RenewalForm({ personId, paper, onDone }: { personId: string; paper: FwPaper; onDone: () => void }) {
   const [submittedOn, setSubmittedOn] = useState(today());
   const [channel, setChannel] = useState(
-    paper === 'PLKS_PERMIT' ? 'FWCMS' : paper === 'KDN_LETTER' ? 'eSIMS' : paper === 'FOMEMA' ? 'FOMEMA' : paper === 'PASSPORT' ? 'Embassy of Nepal' : 'Insurer',
+    paper === 'PLKS_PERMIT'
+      ? 'FWCMS'
+      : paper === 'KDN_LETTER'
+        ? 'eSIMS'
+        : paper === 'FOMEMA'
+          ? 'FOMEMA'
+          : paper === 'PASSPORT'
+            ? 'Embassy of Nepal'
+            : 'Insurer',
   );
   const [note, setNote] = useState('');
   const [levyAmount, setLevyAmount] = useState('');
@@ -1226,7 +1413,14 @@ function RenewalForm({ personId, paper, onDone }: { personId: string; paper: FwP
           <>
             <label className="field">
               <span className="label">Levy paid (RM)</span>
-              <input className="input" inputMode="decimal" aria-label="Levy paid" placeholder="1850.00" value={levyAmount} onChange={(e) => setLevyAmount(e.target.value)} />
+              <input
+                className="input"
+                inputMode="decimal"
+                aria-label="Levy paid"
+                placeholder="1850.00"
+                value={levyAmount}
+                onChange={(e) => setLevyAmount(e.target.value)}
+              />
             </label>
             <label className="field">
               <span className="label">Levy paid on</span>
@@ -1240,7 +1434,13 @@ function RenewalForm({ personId, paper, onDone }: { personId: string; paper: FwP
         )}
         <label className="field">
           <span className="label">Submitted on</span>
-          <input className="input" type="date" aria-label="Submitted on" value={submittedOn} onChange={(e) => setSubmittedOn(e.target.value)} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Submitted on"
+            value={submittedOn}
+            onChange={(e) => setSubmittedOn(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">Where</span>
@@ -1248,7 +1448,13 @@ function RenewalForm({ personId, paper, onDone }: { personId: string; paper: FwP
         </label>
         <label className="field hx-form-wide">
           <span className="label">Note</span>
-          <input className="input" aria-label="Renewal note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Renewal note"
+            placeholder="Note (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </label>
       </div>
       <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly required />
@@ -1263,7 +1469,15 @@ function RenewalForm({ personId, paper, onDone }: { personId: string; paper: FwP
                 api.submitFwRenewal(
                   personId,
                   paper,
-                  { submittedOn, channel, note, levy: paper === 'PLKS_PERMIT' && (levyAmount.trim() || levyRef.trim()) ? { amount: Number(levyAmount), paidOn: levyOn, ref: levyRef } : null },
+                  {
+                    submittedOn,
+                    channel,
+                    note,
+                    levy:
+                      paper === 'PLKS_PERMIT' && (levyAmount.trim() || levyRef.trim())
+                        ? { amount: Number(levyAmount), paidOn: levyOn, ref: levyRef }
+                        : null,
+                  },
                   proof,
                 ),
               'Recorded. The reminders pause until the new date is on record.',
@@ -1282,7 +1496,9 @@ function RenewalForm({ personId, paper, onDone }: { personId: string; paper: FwP
 }
 
 function TaskForm({ personId, paper, onDone }: { personId: string; paper: FwPaper; onDone: () => void }) {
-  const [kind, setKind] = useState<FwmTaskKind>(paper === 'FOMEMA' ? 'FOMEMA' : paper === 'PLKS_PERMIT' || paper === 'PASSPORT' ? 'JIM' : 'OTHER');
+  const [kind, setKind] = useState<FwmTaskKind>(
+    paper === 'FOMEMA' ? 'FOMEMA' : paper === 'PLKS_PERMIT' || paper === 'PASSPORT' ? 'JIM' : 'OTHER',
+  );
   const [what, setWhat] = useState('');
   const [place, setPlace] = useState('');
   const [dueOn, setDueOn] = useState(today());
@@ -1317,7 +1533,13 @@ function TaskForm({ personId, paper, onDone }: { personId: string; paper: FwPape
         </label>
         <label className="field hx-form-wide">
           <span className="label">Place</span>
-          <input className="input" aria-label="Place" placeholder="Where, such as the FOMEMA clinic" value={place} onChange={(e) => setPlace(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Place"
+            placeholder="Where, such as the FOMEMA clinic"
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+          />
         </label>
       </div>
       <ErrorNotice error={act.error} />
@@ -1442,7 +1664,8 @@ function TaskRowView({ t, reasonRequired }: { t: TaskRow; reasonRequired: boolea
             {docs.data ? <DocList docs={docs.data} /> : <Loading what="proof" />}
             {reasonRequired && (
               <p className="notice" data-tone="info">
-                You are checking in place of FWM: give the reason (a short one is fine). The FWM Manager, Deputy and the officer who sent it are told.
+                You are checking in place of FWM: give the reason (a short one is fine). The FWM Manager, Deputy and the officer who sent it
+                are told.
               </p>
             )}
             <label className="field">

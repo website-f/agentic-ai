@@ -35,7 +35,8 @@ export class BackendArchiveBytes implements ArchiveBytes {
     let total = 1;
     while (at < total) {
       const got = await this.backend.getRange(key, at, READ_BYTES);
-      if (!got.bytes.length || got.total > ARCHIVE_RULE.maxFileBytes) throw new Error('A stored file is larger than any file the app accepts.');
+      if (!got.bytes.length || got.total > ARCHIVE_RULE.maxFileBytes)
+        throw new Error('A stored file is larger than any file the app accepts.');
       if (at === 0) head = new Uint8Array(got.bytes.subarray(0, 16));
       hash.update(got.bytes);
       at += got.bytes.length;

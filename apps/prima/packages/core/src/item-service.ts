@@ -7,7 +7,18 @@ import { sqlConfirmedBook } from './sql-posting';
 import { AccessDenied, activeGrants, isActHead, isGroupLeader, isOwnerAdmin } from './access';
 import { sha256Hex } from './audit';
 import { BadRequest, NotFound, RefusedAfterSave, ReviewConflict } from './service';
-import { MISS_WINDOW_MS, MOVING_PURPOSES, SCAN_PURPOSES, genVerdict, manualProblem, readEntry, scanHash, tooManyManual, type ScanPurpose, type ScanVerdict } from './item-scan';
+import {
+  MISS_WINDOW_MS,
+  MOVING_PURPOSES,
+  SCAN_PURPOSES,
+  genVerdict,
+  manualProblem,
+  readEntry,
+  scanHash,
+  tooManyManual,
+  type ScanPurpose,
+  type ScanVerdict,
+} from './item-scan';
 import { SYNC_STATUS_LABEL, buildExport, canMove, counterpartyOf, parseSnapshot, reconcileBook, syncBlockers } from './item-finance';
 import { ITEM_REPORT_KINDS, buildReport, reportCsv, type ItemReportKind } from './item-reports';
 import type { Store } from './store';
@@ -114,20 +125,66 @@ export class ItemDenied extends AccessDenied {
 }
 
 export type ItemAction =
-  | ({ kind: 'sku.add'; code: string; name: string; category: ItemCategory; tracking: TrackingMode; uom: BaseUom; size?: string; colour?: string; consumable?: boolean; components?: { skuId: Id; qty: number }[]; supplierBarcodes?: string[] } & SkuCatalogue)
+  | ({
+      kind: 'sku.add';
+      code: string;
+      name: string;
+      category: ItemCategory;
+      tracking: TrackingMode;
+      uom: BaseUom;
+      size?: string;
+      colour?: string;
+      consumable?: boolean;
+      components?: { skuId: Id; qty: number }[];
+      supplierBarcodes?: string[];
+    } & SkuCatalogue)
   | ({ kind: 'sku.update'; skuId: Id; expectedVersion?: number; name?: string; size?: string; colour?: string } & SkuCatalogue)
   | { kind: 'sku.map'; skuId: Id; partyId: Id; itemCode: string; uom: BaseUom; factor?: number }
   | { kind: 'sku.mapApprove'; skuId: Id; partyId: Id }
-  | { kind: 'item.register'; skuId: Id; partyId: Id; count: number; serials?: string[]; itAssetId?: Id; legacyUnverified?: boolean; note?: string; legacyRef?: string; legacyFrom?: { where?: string; condition?: string; holder?: string } }
+  | {
+      kind: 'item.register';
+      skuId: Id;
+      partyId: Id;
+      count: number;
+      serials?: string[];
+      itAssetId?: Id;
+      legacyUnverified?: boolean;
+      note?: string;
+      legacyRef?: string;
+      legacyFrom?: { where?: string; condition?: string; holder?: string };
+    }
   | { kind: 'item.inspect'; label: string; condition: Exclude<ItemCondition, 'unknown'>; note: string; expectedVersion?: number }
-  | { kind: 'item.reprint'; label: string; reason: string; identity?: { serialSeen?: string; skuSizeConfirmed?: boolean }; template?: LabelTemplateId }
-  | { kind: 'label.print'; itemIds: Id[]; template?: LabelTemplateId; symbols?: LabelSymbol[]; reason?: string; identity?: { serialSeen?: string; skuSizeConfirmed?: boolean } }
+  | {
+      kind: 'item.reprint';
+      label: string;
+      reason: string;
+      identity?: { serialSeen?: string; skuSizeConfirmed?: boolean };
+      template?: LabelTemplateId;
+    }
+  | {
+      kind: 'label.print';
+      itemIds: Id[];
+      template?: LabelTemplateId;
+      symbols?: LabelSymbol[];
+      reason?: string;
+      identity?: { serialSeen?: string; skuSizeConfirmed?: boolean };
+    }
   | { kind: 'label.verify'; printId: Id; scan: ScanEntry }
   | { kind: 'item.replace'; label: string; note: string }
   | { kind: 'kit.assemble'; skuId: Id; partyId: Id; labels: string[] }
   | { kind: 'lot.add'; skuId: Id; partyId: Id; qty: number; note: string }
   | { kind: 'lot.issue'; lotId: Id; qty: number; personId?: Id; siteId?: Id; note?: string }
-  | { kind: 'move.create'; type: MovementType; fromPartyId: Id; toPartyId: Id; toSiteId?: Id; purpose: string; dueBackOn?: IsoDate; originalMovementId?: Id; expected?: { skuId: Id; qty: number }[] }
+  | {
+      kind: 'move.create';
+      type: MovementType;
+      fromPartyId: Id;
+      toPartyId: Id;
+      toSiteId?: Id;
+      purpose: string;
+      dueBackOn?: IsoDate;
+      originalMovementId?: Id;
+      expected?: { skuId: Id; qty: number }[];
+    }
   | ({ kind: 'move.add'; movementId: Id; overrideReason?: string } & Scanned)
   | { kind: 'move.cancel'; movementId: Id; reason: string }
   | { kind: 'move.addLot'; movementId: Id; lotId: Id; qty: number }
@@ -142,7 +199,14 @@ export type ItemAction =
       unexpected?: ScanEntry[];
     }
   | { kind: 'move.ownership'; movementId: Id; effectiveOn: IsoDate; basis: string }
-  | ({ kind: 'issue'; personId?: Id; siteId?: Id; expectedVersion?: number; reason?: string; paidByGuard?: { receiptRef: string; amount?: number | string; amountSen?: string } } & Scanned)
+  | ({
+      kind: 'issue';
+      personId?: Id;
+      siteId?: Id;
+      expectedVersion?: number;
+      reason?: string;
+      paidByGuard?: { receiptRef: string; amount?: number | string; amountSen?: string };
+    } & Scanned)
   | { kind: 'uniform.past'; companyId: Id; scope: { kind: UniformScopeKind; id: string }; on: IsoDate; pieces: number; reason: string }
   | ({ kind: 'confirm' } & Scanned)
   | { kind: 'dispute'; label: string; note: string }
@@ -165,20 +229,50 @@ export type ItemAction =
   | { kind: 'sku.care'; skuId: Id; everyDays: number | null; lifeMonths: number | null; reason: string }
   | { kind: 'item.service'; label: string; condition: 'good' | 'worn' | 'damaged'; note: string }
   | { kind: 'service.request'; label: string; note: string }
-  | { kind: 'move.paper'; movementId: Id; paper: 'invoice' | 'payment_slip'; ref: string; date: IsoDate; doc: { name: string; data: string }; reason?: string }
-  | { kind: 'move.acknowledge'; movementId: Id; ref: string; date: IsoDate; signedBy: string; doc?: { name: string; data: string } | null; reason?: string }
+  | {
+      kind: 'move.paper';
+      movementId: Id;
+      paper: 'invoice' | 'payment_slip';
+      ref: string;
+      date: IsoDate;
+      doc: { name: string; data: string };
+      reason?: string;
+    }
+  | {
+      kind: 'move.acknowledge';
+      movementId: Id;
+      ref: string;
+      date: IsoDate;
+      signedBy: string;
+      doc?: { name: string; data: string } | null;
+      reason?: string;
+    }
   | { kind: 'item.rfid'; label: string; tag: string; reason?: string }
   | { kind: 'settings.tagMethod'; partyId: Id; tagMethod: TagMethod; reason: string }
   | { kind: 'settings.config'; partyId: Id; config: Partial<ItemConfig>; reason: string }
   | { kind: 'laundry.out'; label: string; launderer: string; note?: string }
   | { kind: 'laundry.back'; label: string; note?: string }
   | { kind: 'item.swap'; returnLabel: string; issueLabel: string; personId: Id; condition: 'good' | 'worn' | 'damaged'; note: string }
-  | { kind: 'book.set'; partyId: Id; legalName: string; regNo: string; sqlBookId: string; counterparties?: { partyId: Id; role: 'customer' | 'supplier'; sqlCode: string }[]; periodLockedThrough?: IsoDate | null }
+  | {
+      kind: 'book.set';
+      partyId: Id;
+      legalName: string;
+      regNo: string;
+      sqlBookId: string;
+      counterparties?: { partyId: Id; role: 'customer' | 'supplier'; sqlCode: string }[];
+      periodLockedThrough?: IsoDate | null;
+    }
   | { kind: 'book.verify'; partyId: Id; evidence: { name: string; data: string } }
   | { kind: 'sync.refresh'; partyId: Id }
   | { kind: 'sync.batch'; partyId: Id; jobIds: Id[] }
   | { kind: 'sync.sent'; batchId: Id }
-  | { kind: 'sync.ack'; jobId: Id; docNo: string; totals?: { net: string; tax: string; gross: string } | null; evidence: { name: string; data: string } }
+  | {
+      kind: 'sync.ack';
+      jobId: Id;
+      docNo: string;
+      totals?: { net: string; tax: string; gross: string } | null;
+      evidence: { name: string; data: string };
+    }
   | { kind: 'sync.reject'; jobId: Id; reason: string }
   | { kind: 'sync.unknown'; jobId: Id; note: string }
   | { kind: 'sync.lookup'; jobId: Id; docNo: string | null; note: string; evidence: { name: string; data: string } }
@@ -241,7 +335,10 @@ function magicOk(mime: string, dataUrl: string): boolean {
 
 /** Where the read-only scope of an Operations user reaches: their sites, the people working there and their movements. */
 type Scope = { sites: Set<Id>; people: Set<Id>; moves: Set<Id> };
-const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+const clip = (v: unknown, n: number) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, n);
 const uniq = <T>(xs: T[]) => [...new Set(xs)];
 
 type Ctx = {
@@ -340,7 +437,8 @@ export class ItemService {
    */
   private addRights(ctx: Ctx): { types: boolean; parties: Id[] } {
     const owner = isOwnerAdmin(ctx.user);
-    const types = owner || [...ctx.roles.keys()].some((p) => this.has(ctx, p, 'store', 'manager')) || this.has(ctx, 'merdeka', 'it', 'manager');
+    const types =
+      owner || [...ctx.roles.keys()].some((p) => this.has(ctx, p, 'store', 'manager')) || this.has(ctx, 'merdeka', 'it', 'manager');
     const parties = ctx.parties.filter((p) => owner || this.has(ctx, p.id, 'store', 'manager', 'it')).map((p) => p.id);
     return { types, parties };
   }
@@ -381,7 +479,8 @@ export class ItemService {
     const roles = await this.rolesFor(user);
     const opsSites = new Set((await this.areaSites(user)).map((s) => s.id));
     const readScope = new Map<Id, Set<Id>>();
-    for (const [p, rs] of roles) if (rs.length && rs.every((r) => r === 'ops')) readScope.set(p, opsSites.size ? opsSites : new Set(user.siteIds));
+    for (const [p, rs] of roles)
+      if (rs.length && rs.every((r) => r === 'ops')) readScope.set(p, opsSites.size ? opsSites : new Set(user.siteIds));
     const settings = new Map((await this.store.list('itemSettings')).map((x) => [x.partyId, x] as const));
     return { user, requestId, roles, parties: await this.parties(), at: this.clock(), opsSites, readScope, settings };
   }
@@ -399,9 +498,12 @@ export class ItemService {
       if (!sites.size) return { sites, people: new Set<Id>(), moves: new Set<Id>() };
       const [shifts, moves] = await Promise.all([this.store.list('shifts'), this.store.list('itemMovements')]);
       const latest = new Map<Id, { siteId: Id; date: IsoDate }>();
-      for (const x of shifts) if (x.personId && (latest.get(x.personId)?.date ?? '') < x.date) latest.set(x.personId, { siteId: x.siteId, date: x.date });
+      for (const x of shifts)
+        if (x.personId && (latest.get(x.personId)?.date ?? '') < x.date) latest.set(x.personId, { siteId: x.siteId, date: x.date });
       const people = new Set([...latest].filter(([, v]) => sites.has(v.siteId)).map(([k]) => k));
-      const mv = new Set(moves.filter((m) => (m.to.kind === 'site' && sites.has(m.to.ref)) || m.createdById === ctx.user.id).map((m) => m.id));
+      const mv = new Set(
+        moves.filter((m) => (m.to.kind === 'site' && sites.has(m.to.ref)) || m.createdById === ctx.user.id).map((m) => m.id),
+      );
       return { sites, people, moves: mv };
     })());
   }
@@ -416,7 +518,12 @@ export class ItemService {
     if (ctx.user.personId && i.custody.kind === 'person' && i.custody.ref === ctx.user.personId) return true;
     if (!this.scoped(ctx, i.partyIds)) return false;
     const c = i.custody;
-    return (c.kind === 'site' && sc.sites.has(c.ref)) || (c.kind === 'transit' && sc.moves.has(c.ref)) || (c.kind === 'person' && sc.people.has(c.ref)) || (!!i.reservedFor && sc.moves.has(i.reservedFor));
+    return (
+      (c.kind === 'site' && sc.sites.has(c.ref)) ||
+      (c.kind === 'transit' && sc.moves.has(c.ref)) ||
+      (c.kind === 'person' && sc.people.has(c.ref)) ||
+      (!!i.reservedFor && sc.moves.has(i.reservedFor))
+    );
   }
 
   private async seesItem(ctx: Ctx, i: PhysicalItem): Promise<boolean> {
@@ -461,7 +568,11 @@ export class ItemService {
   private async areaSites(user: User): Promise<Site[]> {
     if (user.role !== 'pwvsb_officer' || user.department !== 'operations') return [];
     if (user.opsTier !== 'om' && user.opsTier !== 'regional') return [];
-    const states = new Set(user.opsTier === 'om' ? (user.areaStates ?? []) : REGIONS.filter((r) => (user.regionIds ?? []).includes(r.id)).flatMap((r) => r.states));
+    const states = new Set(
+      user.opsTier === 'om'
+        ? (user.areaStates ?? [])
+        : REGIONS.filter((r) => (user.regionIds ?? []).includes(r.id)).flatMap((r) => r.states),
+    );
     if (!states.size) return [];
     const branchState = new Map((await this.store.list('branches')).map((b) => [b.id, b.state]));
     return (await this.store.list('sites')).filter((s) => states.has(branchState.get(s.branchId) ?? ''));
@@ -497,13 +608,25 @@ export class ItemService {
   private maskCase(ctx: Ctx, c: ItemCase): ItemCase {
     const own = this.actorVisible(ctx, c.openedById, c.actorPartyIds);
     const r = c.resolution;
-    return { ...c, openedBy: own ? c.openedBy : 'Other company staff', openedById: own ? c.openedById : '(hidden)',
+    return {
+      ...c,
+      openedBy: own ? c.openedBy : 'Other company staff',
+      openedById: own ? c.openedById : '(hidden)',
       note: own ? c.note : '(private note)',
-      resolution: r && (this.actorVisible(ctx, r.byId, r.actorPartyIds) ? r : { ...r, by: 'Other company staff', byId: '(hidden)', note: '(private note)' }) };
+      resolution:
+        r &&
+        (this.actorVisible(ctx, r.byId, r.actorPartyIds)
+          ? r
+          : { ...r, by: 'Other company staff', byId: '(hidden)', note: '(private note)' }),
+    };
   }
 
   private maskItem(ctx: Ctx, i: PhysicalItem): PhysicalItem {
-    const out = { ...i, custody: this.mask(ctx, i.custody), pendingAck: i.pendingAck && !ctx.roles.has(i.custody.partyId) ? { ...i.pendingAck, personId: '(hidden)' } : i.pendingAck };
+    const out = {
+      ...i,
+      custody: this.mask(ctx, i.custody),
+      pendingAck: i.pendingAck && !ctx.roles.has(i.custody.partyId) ? { ...i.pendingAck, personId: '(hidden)' } : i.pendingAck,
+    };
     // P91: the old record's holder is a name from the owner's own list: shown only to the owner company's people.
     if (out.legacyFrom?.holder && !ctx.roles.has(i.ownerPartyId)) out.legacyFrom = { ...out.legacyFrom, holder: '(hidden)' };
     return out;
@@ -528,7 +651,9 @@ export class ItemService {
     ]);
     const mine = user.personId ? items.filter((i) => i.custody.kind === 'person' && i.custody.ref === user.personId) : [];
     if (!ctx.roles.size && !mine.length && user.role !== 'guard')
-      throw new ItemDenied('The item register is for stores, managers, operations, Finance, IT, audit and group leaders. Firearms are in the Arms Control vault records.');
+      throw new ItemDenied(
+        'The item register is for stores, managers, operations, Finance, IT, audit and group leaders. Firearms are in the Arms Control vault records.',
+      );
     const sc = await this.scopeOf(ctx);
     const itemOf = new Map(items.map((i) => [i.id, i] as const));
     // A guard's own items are under "mine"; the register lists are for the companies' roles.
@@ -537,33 +662,66 @@ export class ItemService {
     const vMoves = moves.filter((m) => this.seesMoveIn(ctx, sc, m));
     const vCases = cases.filter((c) => this.seesCaseIn(ctx, sc, c, itemOf)).map((c) => this.maskCase(ctx, c));
     // A blind count shows the counter nothing of what is expected until it is closed.
-    const vCounts = counts.filter((c) => this.seesCountIn(ctx, sc, c)).map((c) => ({ ...c, expectedCount: c.expected.length, expected: c.blind && !c.closed ? [] : c.expected }));
+    const vCounts = counts
+      .filter((c) => this.seesCountIn(ctx, sc, c))
+      .map((c) => ({ ...c, expectedCount: c.expected.length, expected: c.blind && !c.closed ? [] : c.expected }));
     const seesSync = [...ctx.roles.values()].some((rs) => rs.includes('finance') || rs.includes('manager') || rs.includes('view'));
     const vJobs = seesSync ? jobs.filter((j) => this.visibleTo(ctx, j.partyIds)) : [];
     const skuOf = new Map(skus.map((s) => [s.id, s]));
     // Balance: by owner, holder, SKU and condition. A kit itself is not stock; its components are.
-    const balance = new Map<string, { ownerPartyId: Id; holderPartyId: Id; where: string; skuId: Id; condition: string; state: string; qty: number }>();
+    const balance = new Map<
+      string,
+      { ownerPartyId: Id; holderPartyId: Id; where: string; skuId: Id; condition: string; state: string; qty: number }
+    >();
     for (const i of vItems) {
       if (i.componentIds.length) continue;
       if (i.state === 'disposed') continue;
       const where = i.custody.kind === 'store' || i.custody.kind === 'site' ? i.custody.label : i.custody.kind;
       const k = [i.ownerPartyId, i.custody.partyId, where, i.skuId, i.condition, i.state].join('|');
-      const row = balance.get(k) ?? { ownerPartyId: i.ownerPartyId, holderPartyId: i.custody.partyId, where, skuId: i.skuId, condition: i.condition, state: i.state, qty: 0 };
+      const row = balance.get(k) ?? {
+        ownerPartyId: i.ownerPartyId,
+        holderPartyId: i.custody.partyId,
+        where,
+        skuId: i.skuId,
+        condition: i.condition,
+        state: i.state,
+        qty: 0,
+      };
       row.qty += 1;
       balance.set(k, row);
     }
     for (const l of vLots) {
       const k = ['lot', l.id].join('|');
-      balance.set(k, { ownerPartyId: l.ownerPartyId, holderPartyId: l.custody.partyId, where: l.custody.label, skuId: l.skuId, condition: 'n/a', state: 'bulk', qty: l.qty });
+      balance.set(k, {
+        ownerPartyId: l.ownerPartyId,
+        holderPartyId: l.custody.partyId,
+        where: l.custody.label,
+        skuId: l.skuId,
+        condition: 'n/a',
+        state: 'bulk',
+        qty: l.qty,
+      });
     }
     const today = dateOf(ctx.at);
     // Care reads every check of a unit the user's company owns, holds or looks after; names are not part of it.
-    const careItems = items.filter((i) => this.visibleTo(ctx, i.partyIds) && (ctx.roles.has(i.ownerPartyId) || ctx.roles.has(i.custody.partyId) || this.follows(ctx, i)));
+    const careItems = items.filter(
+      (i) => this.visibleTo(ctx, i.partyIds) && (ctx.roles.has(i.ownerPartyId) || ctx.roles.has(i.custody.partyId) || this.follows(ctx, i)),
+    );
     const careIds = new Set(careItems.map((i) => i.id));
     const settings = new Map((await this.store.list('itemSettings')).map((x) => [x.partyId, x]));
     // P98: the old system's cost and price are for stores, managers, Finance, IT and leaders; Operations sees the item only.
-    const seesMoney = isOwnerAdmin(user) || [...ctx.roles.values()].some((rs) => rs.some((r) => r === 'store' || r === 'manager' || r === 'finance' || r === 'view' || r === 'it'));
-    const vSkus = seesMoney ? skus : skus.map((s) => (s.units?.length || s.lastCost ? { ...s, units: (s.units ?? []).map((u) => ({ ...u, cost: null, price: null })), lastCost: null } : s));
+    const seesMoney =
+      isOwnerAdmin(user) ||
+      [...ctx.roles.values()].some((rs) =>
+        rs.some((r) => r === 'store' || r === 'manager' || r === 'finance' || r === 'view' || r === 'it'),
+      );
+    const vSkus = seesMoney
+      ? skus
+      : skus.map((s) =>
+          s.units?.length || s.lastCost
+            ? { ...s, units: (s.units ?? []).map((u) => ({ ...u, cost: null, price: null })), lastCost: null }
+            : s,
+        );
     return {
       today,
       roles: [...ctx.roles.entries()].map(([partyId, roles]) => ({ partyId, roles })),
@@ -573,11 +731,20 @@ export class ItemService {
       /** How each of the user's companies tags its items. Scanning accepts all three whatever the choice. */
       tagMethods: [...ctx.roles.keys()].map((partyId) => {
         const x = settings.get(partyId);
-        return { partyId, tagMethod: (x?.tagMethod ?? 'barcode') as TagMethod, label: TAG_METHOD_LABEL[x?.tagMethod ?? 'barcode'], by: x?.by ?? null, at: x?.at ?? null, reason: x?.reason ?? null };
+        return {
+          partyId,
+          tagMethod: (x?.tagMethod ?? 'barcode') as TagMethod,
+          label: TAG_METHOD_LABEL[x?.tagMethod ?? 'barcode'],
+          by: x?.by ?? null,
+          at: x?.at ?? null,
+          reason: x?.reason ?? null,
+        };
       }),
       parties: ctx.parties.filter((p) => ctx.roles.has(p.id) || vMoves.some((m) => m.fromPartyId === p.id || m.toPartyId === p.id)),
       /** Site picker (3 Dec 2026: pickers instead of typed ids): the sites of every company in the register, names only. */
-      sites: (await this.store.list('sites', { companyId: ctx.parties.map((p) => p.id) })).map((x) => ({ id: x.id, name: x.name, companyId: x.companyId })).sort((a, b) => a.name.localeCompare(b.name)),
+      sites: (await this.store.list('sites', { companyId: ctx.parties.map((p) => p.id) }))
+        .map((x) => ({ id: x.id, name: x.name, companyId: x.companyId }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
       skus: vSkus,
       items: vItems,
       lots: vLots,
@@ -585,7 +752,9 @@ export class ItemService {
       cases: vCases.sort((a, b) => b.at.localeCompare(a.at)),
       counts: vCounts,
       syncJobs: vJobs,
-      balance: [...balance.values()].map((b) => ({ ...b, sku: skuOf.get(b.skuId)?.code ?? b.skuId })).sort((a, b) => a.sku.localeCompare(b.sku)),
+      balance: [...balance.values()]
+        .map((b) => ({ ...b, sku: skuOf.get(b.skuId)?.code ?? b.skuId }))
+        .sort((a, b) => a.sku.localeCompare(b.sku)),
       mine: mine.map((i) => ({ item: i, sku: skuOf.get(i.skuId) ?? null })),
       /** What is waiting for the signed-in person: handovers to confirm, and loans or rentals overdue. */
       mineWaiting: mine.filter((i) => i.pendingAck?.personId === user.personId).map((i) => i.id),
@@ -594,18 +763,51 @@ export class ItemService {
       config: [...ctx.roles.keys()].map((partyId) => ({ partyId, config: this.cfg(ctx, partyId) })),
       checks: this.reconcile(vItems, vLots, vMoves, vCases, vJobs, today),
       /** After-sale care (Fauzan, 6 Nov 2026): the seller and the owning company both watch health, service and life. */
-      care: this.care(ctx, careItems, skus, events.filter((e) => !!e.itemId && careIds.has(e.itemId)), cases, today),
+      care: this.care(
+        ctx,
+        careItems,
+        skus,
+        events.filter((e) => !!e.itemId && careIds.has(e.itemId)),
+        cases,
+        today,
+      ),
       /** Uniform allowance per guard (Fauzan, 6 Nov 2026): at least 2 and at most 3 pieces a year, usually 1 every 6 months. */
-      uniforms: this.uniforms(ctx, people, items, skus, events, uniformRecords, this.guardPlaces(people.filter((p) => p.role === 'guard'), shifts, sites, branches), today),
+      uniforms: this.uniforms(
+        ctx,
+        people,
+        items,
+        skus,
+        events,
+        uniformRecords,
+        this.guardPlaces(
+          people.filter((p) => p.role === 'guard'),
+          shifts,
+          sites,
+          branches,
+        ),
+        today,
+      ),
       /** Sites the user may open a site board for. */
-      siteChoices: sites.filter((s) => this.has(ctx, s.companyId, 'store', 'manager', 'view') || this.opsMay(ctx, s.companyId, s.id)).map((s) => ({ id: s.id, name: s.name, companyId: s.companyId })),
+      siteChoices: sites
+        .filter((s) => this.has(ctx, s.companyId, 'store', 'manager', 'view') || this.opsMay(ctx, s.companyId, s.id))
+        .map((s) => ({ id: s.id, name: s.name, companyId: s.companyId })),
       myUniform: user.personId
         ? (() => {
             const t = this.tallyFrom(user.personId!, events, uniformRecords, new Map(items.map((i) => [i.id, i])), skuOf, today);
-            return { free: t.free, paid: t.paid, pieces: t.pieces, last: t.last, nextDue: t.last ? addMonthsIso(t.last, UNIFORM_RULE.everyMonths) : null, rule: UNIFORM_RULE };
+            return {
+              free: t.free,
+              paid: t.paid,
+              pieces: t.pieces,
+              last: t.last,
+              nextDue: t.last ? addMonthsIso(t.last, UNIFORM_RULE.everyMonths) : null,
+              rule: UNIFORM_RULE,
+            };
           })()
         : null,
-      sqlConnection: { connected: false as const, note: 'SQL Account is not connected. Nothing is sent; Finance posts by hand until the connection is proved in both books (paper section 5).' },
+      sqlConnection: {
+        connected: false as const,
+        note: 'SQL Account is not connected. Nothing is sent; Finance posts by hand until the connection is proved in both books (paper section 5).',
+      },
       armsNote: 'Firearms, ammunition and other controlled items are not in this register. They stay in the Arms Control vault records.',
     };
   }
@@ -624,7 +826,11 @@ export class ItemService {
     const unconfirmed = items.filter((i) => i.pendingAck);
     const negativeLots = lots.filter((l) => l.qty < 0);
     return {
-      inTransit: transit.map((m) => ({ id: m.id, ref: m.ref, open: m.lines.filter((l) => l.result === 'pending' || l.result === 'missing').length })),
+      inTransit: transit.map((m) => ({
+        id: m.id,
+        ref: m.ref,
+        open: m.lines.filter((l) => l.result === 'pending' || l.result === 'missing').length,
+      })),
       ownershipPending: ownershipPending.map((m) => ({ id: m.id, ref: m.ref, missing: m.type === 'sale' ? this.papersMissing(m) : [] })),
       oneSidedDocuments: oneSided.map((m) => ({ id: m.id, ref: m.ref })),
       overdueReturns: overdueBack.map((i) => i.id),
@@ -678,10 +884,16 @@ export class ItemService {
       .map((c) => this.maskCase(ctx, c));
     const prints = (await this.store.list('itemLabelPrints', { itemId: item.id }))
       .filter((x) => seen(x.partyIds))
-      .map((x) => ({ ...x, by: this.actorVisible(ctx, x.byId, x.partyIds) ? x.by : 'Other company staff', byId: this.actorVisible(ctx, x.byId, x.partyIds) ? x.byId : '(hidden)' }))
+      .map((x) => ({
+        ...x,
+        by: this.actorVisible(ctx, x.byId, x.partyIds) ? x.by : 'Other company staff',
+        byId: this.actorVisible(ctx, x.byId, x.partyIds) ? x.byId : '(hidden)',
+      }))
       .sort((a, b) => a.at.localeCompare(b.at));
     const moveIds = uniq(events.map((e) => e.movementId).filter((x): x is Id => !!x));
-    const moves = (await Promise.all(moveIds.map((id) => this.store.get('itemMovements', id)))).filter((m): m is ItemMovement => !!m && seen(m.partyIds));
+    const moves = (await Promise.all(moveIds.map((id) => this.store.get('itemMovements', id)))).filter(
+      (m): m is ItemMovement => !!m && seen(m.partyIds),
+    );
     return {
       item: this.maskItem(ctx, item),
       label: labelDisplay(item.token),
@@ -701,7 +913,8 @@ export class ItemService {
   private async scanned(store: Store, raw: string): Promise<PhysicalItem | undefined> {
     const p = parseScan(raw);
     if (!p.ok) throw new BadRequest(LABEL_REFUSAL[p.reason]);
-    const [item] = p.by === 'label' ? await store.list('physicalItems', { token: p.token }) : await store.list('physicalItems', { rfidTag: p.tag });
+    const [item] =
+      p.by === 'label' ? await store.list('physicalItems', { token: p.token }) : await store.list('physicalItems', { rfidTag: p.tag });
     return item;
   }
 
@@ -720,11 +933,17 @@ export class ItemService {
    * Find and judge one scan for a write, by the same rules as items/scan-check. An unknown or unseen label is a miss
    * (recorded after the change is refused); an older copy of a label never moves the item; a typed ID needs its proof.
    */
-  private async scanItem(tx: Store, ctx: Ctx, entry: ScanEntry, purpose: ScanPurpose): Promise<{ item: PhysicalItem; manual: boolean; source: ScanSource }> {
+  private async scanItem(
+    tx: Store,
+    ctx: Ctx,
+    entry: ScanEntry,
+    purpose: ScanPurpose,
+  ): Promise<{ item: PhysicalItem; manual: boolean; source: ScanSource }> {
     const p = parseScan(entry.code);
     if (!p.ok) throw new BadRequest(LABEL_REFUSAL[p.reason]);
     await this.missGuard(ctx);
-    const [item] = p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
+    const [item] =
+      p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
     if (!item || !(await this.seesItem(ctx, item))) throw this.miss(entry.code, 'not_found');
     // A bare label from an older screen may still be a raw scanned code: its generation is checked all the same.
     const genSource: ScanSource = entry.source === 'list' && p.by === 'label' && p.gen != null ? 'wedge' : entry.source;
@@ -750,7 +969,9 @@ export class ItemService {
   }
 
   private supersededError(item: PhysicalItem) {
-    const e = new BadRequest('That is an older copy of this label: a newer label was printed. Use the current label. The old copy has been reported for a check.') as BadRequest & { superseded?: Id };
+    const e = new BadRequest(
+      'That is an older copy of this label: a newer label was printed. Use the current label. The old copy has been reported for a check.',
+    ) as BadRequest & { superseded?: Id };
     e.superseded = item.id;
     return e;
   }
@@ -761,7 +982,8 @@ export class ItemService {
     if (!row) return;
     const since = Date.parse(ctx.at) - MISS_WINDOW_MS;
     const recent = row.misses.filter((m) => Date.parse(m.at) > since).length;
-    if (recent > this.missLimit(ctx)) throw new ItemDenied('Too many unknown labels in a short time. Scanning is paused for 10 minutes; ask your supervisor.');
+    if (recent > this.missLimit(ctx))
+      throw new ItemDenied('Too many unknown labels in a short time. Scanning is paused for 10 minutes; ask your supervisor.');
   }
 
   private missLimit(ctx: Ctx) {
@@ -784,7 +1006,18 @@ export class ItemService {
         const blocked = misses.length > limit;
         if (row) await tx.update('itemScanDenials', user.id, { misses, blockedAt: blocked ? (row.blockedAt ?? at) : null });
         else await tx.insert('itemScanDenials', { id: user.id, userId: user.id, misses, blockedAt: blocked ? at : null, partyIds: [] });
-        await tx.audit({ at, actor: user.name, companyId: null, action: why === 'forged' ? 'item.resolve.forged' : blocked ? 'item.resolve.blocked' : 'item.resolve.miss', entity: 'item_scan', entityId: hash.slice(0, 16), summary: why === 'forged' ? `A label with an impossible print generation was scanned (fingerprint ${hash.slice(0, 12)}): suspected copy.` : `Unknown or not-visible label scanned (fingerprint ${hash.slice(0, 12)}).` });
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId: null,
+          action: why === 'forged' ? 'item.resolve.forged' : blocked ? 'item.resolve.blocked' : 'item.resolve.miss',
+          entity: 'item_scan',
+          entityId: hash.slice(0, 16),
+          summary:
+            why === 'forged'
+              ? `A label with an impossible print generation was scanned (fingerprint ${hash.slice(0, 12)}): suspected copy.`
+              : `Unknown or not-visible label scanned (fingerprint ${hash.slice(0, 12)}).`,
+        });
       });
     } catch {
       // The limiter table may not be installed yet; the refusal itself still stands.
@@ -798,7 +1031,13 @@ export class ItemService {
       const item = await tx.get('physicalItems', itemId);
       if (!item) return;
       if ((await tx.list('itemCases', { itemId })).some((c) => c.kind === 'label_superseded' && c.status === 'open')) return;
-      await this.openCase(tx, ctx, { kind: 'label_superseded', itemId, partyId: item.custody.partyId, note: `${labelDisplay(item.token)}: an older copy of the label (before print ${labelGenOf(item)}) was scanned. Check the object; withdraw the old copy or confirm the identity.`, partyIds: item.partyIds });
+      await this.openCase(tx, ctx, {
+        kind: 'label_superseded',
+        itemId,
+        partyId: item.custody.partyId,
+        note: `${labelDisplay(item.token)}: an older copy of the label (before print ${labelGenOf(item)}) was scanned. Check the object; withdraw the old copy or confirm the identity.`,
+        partyIds: item.partyIds,
+      });
     });
   }
 
@@ -826,7 +1065,13 @@ export class ItemService {
   /** A typed ID means the label could not be read: one open case per item drives a reprint. */
   private async noteUnreadable(tx: Store, ctx: Ctx, item: PhysicalItem, why: string) {
     if ((await tx.list('itemCases', { itemId: item.id })).some((c) => c.kind === 'label_unreadable' && c.status === 'open')) return;
-    await this.openCase(tx, ctx, { kind: 'label_unreadable', itemId: item.id, partyId: item.custody.partyId, note: `${labelDisplay(item.token)} was typed in, not scanned (${clip(why, 120) || 'no reason'}). Reprint the label.`, partyIds: item.partyIds });
+    await this.openCase(tx, ctx, {
+      kind: 'label_unreadable',
+      itemId: item.id,
+      partyId: item.custody.partyId,
+      note: `${labelDisplay(item.token)} was typed in, not scanned (${clip(why, 120) || 'no reason'}). Reprint the label.`,
+      partyIds: item.partyIds,
+    });
   }
 
   /**
@@ -843,17 +1088,33 @@ export class ItemService {
     if (!p.ok) throw new BadRequest(LABEL_REFUSAL[p.reason]);
     await this.missGuard(ctx);
     const base = { source: entry.source, manual: entry.source === 'typed' };
-    const [item] = p.by === 'label' ? await this.store.list('physicalItems', { token: p.token }) : await this.store.list('physicalItems', { rfidTag: p.tag });
+    const [item] =
+      p.by === 'label'
+        ? await this.store.list('physicalItems', { token: p.token })
+        : await this.store.list('physicalItems', { rfidTag: p.tag });
     const g = item ? genVerdict(p.by === 'label' ? p.gen : null, entry.source, item) : 'ok';
     if (!item || !(await this.seesItem(ctx, item)) || g === 'forged') {
       await this.noteMiss(user, entry.code, g === 'forged' ? 'forged' : 'not_found');
       return { ...base, outcome: 'not_found', message: 'Not found. This label is unknown, or not one you may see.' };
     }
     const sku = await this.store.get('itemSkus', item.skuId);
-    const info = { itemId: item.id, label: labelDisplay(item.token), sku: sku?.code ?? null, size: sku?.size ?? null, state: item.state, version: item.version, hasSerial: !!item.serial };
+    const info = {
+      itemId: item.id,
+      label: labelDisplay(item.token),
+      sku: sku?.code ?? null,
+      size: sku?.size ?? null,
+      state: item.state,
+      version: item.version,
+      hasSerial: !!item.serial,
+    };
     if (g === 'superseded') {
       if (MOVING_PURPOSES.includes(purpose)) await this.openSuperseded(user, item.id);
-      return { ...base, ...info, outcome: 'superseded_label', message: 'Old copy of this label: a newer label was printed. It cannot be used to move the item; a case is open.' };
+      return {
+        ...base,
+        ...info,
+        outcome: 'superseded_label',
+        message: 'Old copy of this label: a newer label was printed. It cannot be used to move the item; a case is open.',
+      };
     }
     const problem = manualProblem(entry, item);
     if (problem) return { ...base, ...info, outcome: 'needs_manual_proof', message: problem };
@@ -862,10 +1123,12 @@ export class ItemService {
     if (purpose === 'pick') {
       const m = contextId ? await this.store.get('itemMovements', contextId) : undefined;
       if (!m || !(await this.seesMove(ctx, m))) throw new NotFound('Movement');
-      if (m.lines.some((l) => l.itemId === item.id || (item.componentIds ?? []).includes(l.itemId))) return no('duplicate', 'Already on this list.');
+      if (m.lines.some((l) => l.itemId === item.id || (item.componentIds ?? []).includes(l.itemId)))
+        return no('duplicate', 'Already on this list.');
       if (item.kitId) return no('not_available', 'This unit is part of a set: scan the set.');
       if (item.custody.partyId !== m.fromPartyId) return no('held_elsewhere', 'Held by another company: it cannot be sent from here.');
-      if (NOT_MOVABLE.includes(item.state) || (item.state !== 'available' && !(m.type === 'transfer' && item.state === 'at_site'))) return no('not_available', `Not available to send: ${STATE_LABEL[item.state].toLowerCase()}.`);
+      if (NOT_MOVABLE.includes(item.state) || (item.state !== 'available' && !(m.type === 'transfer' && item.state === 'at_site')))
+        return no('not_available', `Not available to send: ${STATE_LABEL[item.state].toLowerCase()}.`);
       const exp = m.expected ?? [];
       if (exp.length) {
         const want = exp.find((x) => x.skuId === item.skuId);
@@ -880,8 +1143,12 @@ export class ItemService {
       if (!m || !(await this.seesMove(ctx, m))) throw new NotFound('Movement');
       const line = m.lines.find((l) => l.itemId === item.id);
       if (!line) {
-        const other = item.state === 'in_transit' && item.custody.ref !== m.id ? await this.store.get('itemMovements', item.custody.ref) : undefined;
-        return no('not_on_list', other && (await this.seesMove(ctx, other)) ? `Not on this delivery. It is in transit on ${other.ref}.` : 'Not on this delivery.');
+        const other =
+          item.state === 'in_transit' && item.custody.ref !== m.id ? await this.store.get('itemMovements', item.custody.ref) : undefined;
+        return no(
+          'not_on_list',
+          other && (await this.seesMove(ctx, other)) ? `Not on this delivery. It is in transit on ${other.ref}.` : 'Not on this delivery.',
+        );
       }
       if (line.result !== 'pending' && line.result !== 'missing') return no('duplicate', 'Already recorded on this delivery.');
       return ok();
@@ -890,19 +1157,27 @@ export class ItemService {
       const c = contextId ? await this.store.get('itemCounts', contextId) : undefined;
       if (!c || !this.seesCountIn(ctx, await this.scopeOf(ctx), c)) throw new NotFound('Count');
       if (c.found.includes(item.id) || c.extra.includes(item.id)) return no('duplicate', 'Already counted.');
-      if (c.snapshotAt !== null && !c.expected.includes(item.id)) return no('not_on_list', 'Not expected here: it will be listed as extra.');
+      if (c.snapshotAt !== null && !c.expected.includes(item.id))
+        return no('not_on_list', 'Not expected here: it will be listed as extra.');
       return ok();
     }
     if (purpose === 'verify_print') {
       const pr = contextId ? await this.store.get('itemLabelPrints', contextId) : undefined;
       if (!pr || !this.visibleTo(ctx, pr.partyIds)) throw new NotFound('Print');
       if (pr.itemId !== item.id) return no('not_on_list', 'Label applied to the wrong item: this is not the label printed for this slot.');
-      if (entry.source === 'typed' || entry.source === 'list') return no('needs_manual_proof', 'Scan the printed label with the camera or scanner; typing it is not a check of the print.');
+      if (entry.source === 'typed' || entry.source === 'list')
+        return no('needs_manual_proof', 'Scan the printed label with the camera or scanner; typing it is not a check of the print.');
       return ok();
     }
-    if (purpose === 'issue' && (NOT_MOVABLE.includes(item.state) || item.condition === 'damaged')) return no('not_available', `It cannot be handed over: ${STATE_LABEL[item.state].toLowerCase()}${item.condition === 'damaged' ? ', damaged' : ''}.`);
-    if (purpose === 'return' && item.custody.kind !== 'person' && item.custody.kind !== 'site') return no('not_available', 'It is not with a person or at a site.');
-    if (purpose === 'confirm' && item.pendingAck?.personId !== ctx.user.personId) return no('not_on_list', 'This item is not waiting for you.');
+    if (purpose === 'issue' && (NOT_MOVABLE.includes(item.state) || item.condition === 'damaged'))
+      return no(
+        'not_available',
+        `It cannot be handed over: ${STATE_LABEL[item.state].toLowerCase()}${item.condition === 'damaged' ? ', damaged' : ''}.`,
+      );
+    if (purpose === 'return' && item.custody.kind !== 'person' && item.custody.kind !== 'site')
+      return no('not_available', 'It is not with a person or at a site.');
+    if (purpose === 'confirm' && item.pendingAck?.personId !== ctx.user.personId)
+      return no('not_on_list', 'This item is not waiting for you.');
     return ok();
   }
 
@@ -931,21 +1206,48 @@ export class ItemService {
   async act(user: User, requestId: string, action: ItemAction): Promise<unknown> {
     const rid = clip(requestId, 80);
     if (!/^[A-Za-z0-9_-]{8,80}$/.test(rid)) throw new BadRequest('Missing request id.');
-    if (!action || typeof action !== 'object' || typeof (action as { kind?: unknown }).kind !== 'string') throw new BadRequest('Unknown action.');
+    if (!action || typeof action !== 'object' || typeof (action as { kind?: unknown }).kind !== 'string')
+      throw new BadRequest('Unknown action.');
     const raw = JSON.stringify(action);
     const paperKinds = ['move.paper', 'move.acknowledge'];
     const big = [...paperKinds, 'book.verify', 'sync.ack', 'sync.lookup', 'sync.snapshot'].includes((action as { kind: string }).kind);
-    const many = ['count.scanBatch', 'move.receive', 'move.receiveScan', 'count.scanMany', 'label.print'].includes((action as { kind: string }).kind);
+    const many = ['count.scanBatch', 'move.receive', 'move.receiveScan', 'count.scanMany', 'label.print'].includes(
+      (action as { kind: string }).kind,
+    );
     if (raw.length > (big ? PAPER_MAX_BYTES * 1.4 + 4000 : many ? 200_000 : 20000))
-      throw new BadRequest(paperKinds.includes((action as { kind: string }).kind) ? 'The paper is too large. Scan it smaller (under 2 MB).' : 'Too much in one request: send fewer items at a time.');
+      throw new BadRequest(
+        paperKinds.includes((action as { kind: string }).kind)
+          ? 'The paper is too large. Scan it smaller (under 2 MB).'
+          : 'Too much in one request: send fewer items at a time.',
+      );
     // A plain copy with list fields forced to lists, so a malformed request is refused, never half-applied.
     action = JSON.parse(raw) as ItemAction;
     const rec = action as unknown as Record<string, unknown>;
-    for (const k of ['lines', 'lotLines', 'labels', 'serials', 'components', 'supplierBarcodes', 'reads', 'scans', 'unexpected', 'itemIds', 'expected', 'jobIds', 'counterparties', 'skuIds', 'symbols', 'units'])
+    for (const k of [
+      'lines',
+      'lotLines',
+      'labels',
+      'serials',
+      'components',
+      'supplierBarcodes',
+      'reads',
+      'scans',
+      'unexpected',
+      'itemIds',
+      'expected',
+      'jobIds',
+      'counterparties',
+      'skuIds',
+      'symbols',
+      'units',
+    ])
       if (k in rec && rec[k] != null && !Array.isArray(rec[k])) throw new BadRequest(`${k} must be a list.`);
-    for (const k of ['scans', 'unexpected', 'reads', 'itemIds']) if (Array.isArray(rec[k]) && (rec[k] as unknown[]).length > SCAN_BATCH_MAX) throw new BadRequest(`Send at most ${SCAN_BATCH_MAX} at a time.`);
+    for (const k of ['scans', 'unexpected', 'reads', 'itemIds'])
+      if (Array.isArray(rec[k]) && (rec[k] as unknown[]).length > SCAN_BATCH_MAX)
+        throw new BadRequest(`Send at most ${SCAN_BATCH_MAX} at a time.`);
     for (const k of ['lines', 'lotLines', 'components', 'scans', 'unexpected', 'expected', 'counterparties'])
-      if (Array.isArray(rec[k]) && (rec[k] as unknown[]).some((x) => !x || typeof x !== 'object')) throw new BadRequest(`${k} must be a list of entries.`);
+      if (Array.isArray(rec[k]) && (rec[k] as unknown[]).some((x) => !x || typeof x !== 'object'))
+        throw new BadRequest(`${k} must be a list of entries.`);
     const hash = sha256Hex(raw);
     const once = async () => {
       const key = `${user.id}:${rid}`;
@@ -1010,12 +1312,29 @@ export class ItemService {
   private async event(tx: Store, ctx: Ctx, e: Omit<ItemEvent, 'id' | 'at' | 'by' | 'byId'>) {
     const id = this.newId('iev');
     const follow = e.itemId ? ((await tx.get('physicalItems', e.itemId))?.historyPartyIds ?? []) : [];
-    await tx.insert('itemEvents', { id, at: ctx.at, by: ctx.user.name, byId: ctx.user.id, ...e, actorPartyIds: ctx.user.companyIds, partyIds: uniq([...e.partyIds, ...follow]) });
+    await tx.insert('itemEvents', {
+      id,
+      at: ctx.at,
+      by: ctx.user.name,
+      byId: ctx.user.id,
+      ...e,
+      actorPartyIds: ctx.user.companyIds,
+      partyIds: uniq([...e.partyIds, ...follow]),
+    });
   }
 
-  private async openCase(tx: Store, ctx: Ctx, c: { kind: ItemCaseKind; itemId?: Id | null; lotId?: Id | null; movementId?: Id | null; partyId: Id; note: string; partyIds: Id[] }) {
+  private async openCase(
+    tx: Store,
+    ctx: Ctx,
+    c: { kind: ItemCaseKind; itemId?: Id | null; lotId?: Id | null; movementId?: Id | null; partyId: Id; note: string; partyIds: Id[] },
+  ) {
     const id = this.newId('icase');
-    const n = await this.nextRef(tx, 'IC', async () => ItemService.maxRef((await tx.list('itemCases')).map((x) => x.ref), 'IC'));
+    const n = await this.nextRef(tx, 'IC', async () =>
+      ItemService.maxRef(
+        (await tx.list('itemCases')).map((x) => x.ref),
+        'IC',
+      ),
+    );
     const follow = c.itemId ? ((await tx.get('physicalItems', c.itemId))?.historyPartyIds ?? []) : [];
     const row: ItemCase = {
       id,
@@ -1035,21 +1354,31 @@ export class ItemService {
       partyIds: uniq([...c.partyIds, ...follow]),
     };
     await tx.insert('itemCases', row);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: c.partyId, action: `item.case.${c.kind}`, entity: 'item_case', entityId: id, summary: `${row.ref} opened: ${c.kind.replace('_', ' ')}. ${row.note}` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: c.partyId,
+      action: `item.case.${c.kind}`,
+      entity: 'item_case',
+      entityId: id,
+      summary: `${row.ref} opened: ${c.kind.replace('_', ' ')}. ${row.note}`,
+    });
     return row;
   }
 
   private async lockItem(tx: Store, item: PhysicalItem, expectedVersion?: number) {
     await tx.lock?.('physicalItems', item.id);
     const fresh = (await tx.get('physicalItems', item.id))!;
-    if (expectedVersion != null && fresh.version !== expectedVersion) throw new ReviewConflict('Someone changed this item a moment ago. Reload it and check again.');
+    if (expectedVersion != null && fresh.version !== expectedVersion)
+      throw new ReviewConflict('Someone changed this item a moment ago. Reload it and check again.');
     return fresh;
   }
 
   /** An open count that froze moves of its units (P85: small scopes only) refuses any move of them until it closes. */
   private async assertNotFrozen(tx: Store, item: PhysicalItem) {
     const open = await tx.list('itemCounts', { closed: null } as never);
-    if (open.some((c) => c.freeze && c.snapshotAt !== null && c.expected.includes(item.id))) throw new BadRequest(`${labelDisplay(item.token)} is in a count that froze moves until it closes.`);
+    if (open.some((c) => c.freeze && c.snapshotAt !== null && c.expected.includes(item.id)))
+      throw new BadRequest(`${labelDisplay(item.token)} is in a count that froze moves until it closes.`);
   }
 
   private async setItem(tx: Store, item: PhysicalItem, patch: Partial<PhysicalItem>) {
@@ -1082,7 +1411,8 @@ export class ItemService {
 
   /** Who may physically handle an item held by a party (store staff, managers, and IT for IT devices). */
   private canHandle(ctx: Ctx, partyId: Id, sku?: ItemSku) {
-    if (this.has(ctx, partyId, 'store', 'manager')) return sku?.category !== 'it_device' || partyId !== 'merdeka' || this.has(ctx, partyId, 'manager');
+    if (this.has(ctx, partyId, 'store', 'manager'))
+      return sku?.category !== 'it_device' || partyId !== 'merdeka' || this.has(ctx, partyId, 'manager');
     if (this.has(ctx, partyId, 'it')) return sku?.category === 'it_device';
     return false;
   }
@@ -1235,11 +1565,16 @@ export class ItemService {
     if (!this.mayEditTypes(ctx, a.category)) throw new ItemDenied('Only store staff, managers (and IT for IT devices) add item types.');
     const code = clip(a.code, 40).toUpperCase();
     const name = clip(a.name, 120);
-    if (!/^[A-Z0-9][A-Z0-9-]{1,39}$/.test(code)) throw new BadRequest('Give a short code, letters, numbers and dashes (e.g. SHIRT-NAVY-L).');
+    if (!/^[A-Z0-9][A-Z0-9-]{1,39}$/.test(code))
+      throw new BadRequest('Give a short code, letters, numbers and dashes (e.g. SHIRT-NAVY-L).');
     if (name.length < 3) throw new BadRequest('Give the item name.');
-    if (isControlledItem(`${code} ${name}`)) throw new BadRequest('Firearms, ammunition and controlled items are not registered here. They stay in the Arms Control vault records.');
+    if (isControlledItem(`${code} ${name}`))
+      throw new BadRequest(
+        'Firearms, ammunition and controlled items are not registered here. They stay in the Arms Control vault records.',
+      );
     if (!ITEM_CATEGORIES.includes(a.category)) throw new BadRequest('Choose a category.');
-    if (!['SERIALIZED', 'BULK', 'KIT'].includes(a.tracking)) throw new BadRequest('Choose how it is tracked: each unit, by quantity, or as a set.');
+    if (!['SERIALIZED', 'BULK', 'KIT'].includes(a.tracking))
+      throw new BadRequest('Choose how it is tracked: each unit, by quantity, or as a set.');
     if (!BASE_UOMS.includes(a.uom)) throw new BadRequest('Choose the unit.');
     if ((await tx.list('itemSkus', { code })).length) throw new BadRequest('That code is already in the catalogue.');
     const extra = await this.skuCatalogue(tx, ctx, a, null);
@@ -1247,7 +1582,8 @@ export class ItemService {
     let components: ItemSku['components'] = [];
     if (a.tracking === 'KIT') {
       components = (a.components ?? []).map((c) => ({ skuId: String(c.skuId), qty: Math.round(Number(c.qty)) }));
-      if (!components.length || components.some((c) => !(c.qty >= 1 && c.qty <= 20))) throw new BadRequest('List the parts of the set and how many of each.');
+      if (!components.length || components.some((c) => !(c.qty >= 1 && c.qty <= 20)))
+        throw new BadRequest('List the parts of the set and how many of each.');
       for (const c of components) {
         const s = await tx.get('itemSkus', c.skuId);
         if (!s || s.tracking !== 'SERIALIZED') throw new BadRequest('A set is made of item types tracked one by one.');
@@ -1275,13 +1611,25 @@ export class ItemService {
       ...extra,
     };
     await tx.insert('itemSkus', row);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: null, action: 'item.sku.add', entity: 'item_sku', entityId: id, summary: `Item type ${code} (${name}) added, tracked ${a.tracking}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: null,
+      action: 'item.sku.add',
+      entity: 'item_sku',
+      entityId: id,
+      summary: `Item type ${code} (${name}) added, tracked ${a.tracking}.`,
+    });
     return row;
   }
 
   /** Who adds and changes item types: store staff or managers of any company, IT for IT devices, or the owner (P98). */
   private mayEditTypes(ctx: Ctx, category: ItemCategory) {
-    return isOwnerAdmin(ctx.user) || [...ctx.roles.entries()].some(([p]) => this.has(ctx, p, 'store', 'manager')) || (category === 'it_device' && this.has(ctx, 'merdeka', 'it', 'manager'));
+    return (
+      isOwnerAdmin(ctx.user) ||
+      [...ctx.roles.entries()].some(([p]) => this.has(ctx, p, 'store', 'manager')) ||
+      (category === 'it_device' && this.has(ctx, 'merdeka', 'it', 'manager'))
+    );
   }
 
   /**
@@ -1313,17 +1661,25 @@ export class ItemService {
         const uom = text(u?.uom, 20)?.toUpperCase();
         if (!uom) throw new BadRequest('Each unit needs its name (UOM).');
         const rate = u.rate == null ? null : Number(u.rate);
-        if (rate !== null && (!Number.isFinite(rate) || rate <= 0 || rate > 100000)) throw new BadRequest(`Unit ${uom}: the rate is the number of base units in it.`);
+        if (rate !== null && (!Number.isFinite(rate) || rate <= 0 || rate > 100000))
+          throw new BadRequest(`Unit ${uom}: the rate is the number of base units in it.`);
         return { uom, rate, cost: money(u.cost, `Unit ${uom} cost`), price: money(u.price, `Unit ${uom} price`) };
       });
     }
     if (a.lastCost !== undefined)
-      out.lastCost = a.lastCost ? { cost: money(a.lastCost.cost, 'Last cost') ?? '0.00', uom: text(a.lastCost.uom, 20)?.toUpperCase() ?? null, supplier: text(a.lastCost.supplier, 80) } : null;
+      out.lastCost = a.lastCost
+        ? {
+            cost: money(a.lastCost.cost, 'Last cost') ?? '0.00',
+            uom: text(a.lastCost.uom, 20)?.toUpperCase() ?? null,
+            supplier: text(a.lastCost.supplier, 80),
+          }
+        : null;
     if (a.legacy !== undefined) {
       const l = a.legacy;
       if (!l) out.legacy = null;
       else {
-        const n = (v: unknown) => (v == null || v === '' ? null : Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 1e9 ? Number(v) : NaN);
+        const n = (v: unknown) =>
+          v == null || v === '' ? null : Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 1e9 ? Number(v) : NaN;
         const d = (v: unknown) => (v == null || v === '' ? null : /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : 'bad');
         const c = l.card;
         const card = c
@@ -1335,16 +1691,29 @@ export class ItemService {
               out: n(c.out) ?? 0,
               balance: n(c.balance),
               lines: n(c.lines) ?? 0,
-              docs: Object.fromEntries(Object.entries(c.docs ?? {}).filter(([k, v]) => /^[A-Za-z]{1,5}$/.test(k) && Number.isInteger(v) && v >= 0).slice(0, 8)),
+              docs: Object.fromEntries(
+                Object.entries(c.docs ?? {})
+                  .filter(([k, v]) => /^[A-Za-z]{1,5}$/.test(k) && Number.isInteger(v) && v >= 0)
+                  .slice(0, 8),
+              ),
             }
           : null;
         const qty = n(l.qty);
         const nums = [qty, card?.opening, card?.in, card?.out, card?.balance, card?.lines];
-        if (nums.some((x) => typeof x === 'number' && Number.isNaN(x)) || d(l.qtyAsOf) === 'bad' || card?.from === 'bad' || card?.to === 'bad') throw new BadRequest('The old stock figures are not numbers and dates.');
+        if (
+          nums.some((x) => typeof x === 'number' && Number.isNaN(x)) ||
+          d(l.qtyAsOf) === 'bad' ||
+          card?.from === 'bad' ||
+          card?.to === 'bad'
+        )
+          throw new BadRequest('The old stock figures are not numbers and dates.');
         out.legacy = {
           qty,
           qtyAsOf: d(l.qtyAsOf),
-          stocked: l.stocked && typeof l.stocked === 'object' ? { partyId: clip(l.stocked.partyId, 80), qty: Math.max(0, Math.round(Number(l.stocked.qty) || 0)) } : null,
+          stocked:
+            l.stocked && typeof l.stocked === 'object'
+              ? { partyId: clip(l.stocked.partyId, 80), qty: Math.max(0, Math.round(Number(l.stocked.qty) || 0)) }
+              : null,
           card: card as ItemSkuLegacy['card'],
           location: text(l.location, 60),
           batch: text(l.batch, 40),
@@ -1361,8 +1730,10 @@ export class ItemService {
   private async skuUpdate(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'sku.update' }>) {
     await tx.lock?.('itemSkus', String(a.skuId ?? ''));
     const sku = this.skuCheck(await tx.get('itemSkus', String(a.skuId ?? '')));
-    if (!this.mayEditTypes(ctx, sku.category)) throw new ItemDenied('Only store staff, managers (and IT for IT devices) change item types.');
-    if (a.expectedVersion != null && a.expectedVersion !== sku.version) throw new ReviewConflict('Someone changed this item type a moment ago. Reload it and check again.');
+    if (!this.mayEditTypes(ctx, sku.category))
+      throw new ItemDenied('Only store staff, managers (and IT for IT devices) change item types.');
+    if (a.expectedVersion != null && a.expectedVersion !== sku.version)
+      throw new ReviewConflict('Someone changed this item type a moment ago. Reload it and check again.');
     // A type first added without its old code takes it on the first import that names it; an old code never changes.
     const given: SkuCatalogue = { ...a };
     if (sku.sourceCode) delete given.sourceCode;
@@ -1370,20 +1741,35 @@ export class ItemService {
     if (a.name !== undefined) {
       const name = clip(a.name, 120);
       if (name.length < 3) throw new BadRequest('Give the item name.');
-      if (isControlledItem(`${sku.code} ${name}`)) throw new BadRequest('Firearms, ammunition and controlled items are not registered here. They stay in the Arms Control vault records.');
+      if (isControlledItem(`${sku.code} ${name}`))
+        throw new BadRequest(
+          'Firearms, ammunition and controlled items are not registered here. They stay in the Arms Control vault records.',
+        );
       patch.name = name;
     }
     if (a.size !== undefined) patch.size = clip(a.size, 20) || null;
     if (a.colour !== undefined) patch.colour = clip(a.colour, 30) || null;
     // The old stock figure's date and author change with every import: compare what it says, not when it was read.
     const same = (k: string) => {
-      const strip = (v: unknown) => (k === 'legacy' && v && typeof v === 'object' ? { ...(v as Record<string, unknown>), at: null, by: null } : (v ?? null));
-      return JSON.stringify(strip((sku as unknown as Record<string, unknown>)[k])) === JSON.stringify(strip((patch as Record<string, unknown>)[k]));
+      const strip = (v: unknown) =>
+        k === 'legacy' && v && typeof v === 'object' ? { ...(v as Record<string, unknown>), at: null, by: null } : (v ?? null);
+      return (
+        JSON.stringify(strip((sku as unknown as Record<string, unknown>)[k])) ===
+        JSON.stringify(strip((patch as Record<string, unknown>)[k]))
+      );
     };
     const changed = Object.keys(patch).filter((k) => !same(k));
     if (!changed.length) return sku;
     const out = await tx.update('itemSkus', sku.id, { ...patch, version: sku.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: null, action: 'item.sku.update', entity: 'item_sku', entityId: sku.id, summary: `Item type ${sku.code} changed: ${changed.join(', ')}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: null,
+      action: 'item.sku.update',
+      entity: 'item_sku',
+      entityId: sku.id,
+      summary: `Item type ${sku.code} changed: ${changed.join(', ')}.`,
+    });
     return out;
   }
 
@@ -1391,18 +1777,42 @@ export class ItemService {
     if (!this.has(ctx, a.partyId, 'finance')) throw new ItemDenied("Only that company's Finance records its SQL Account item codes.");
     const sku = this.skuCheck(await tx.get('itemSkus', a.skuId));
     const itemCode = String(a.itemCode ?? '').trim();
-    if (!validItemCode(itemCode)) throw new BadRequest('SQL Account item codes are 1 to 30 letters, numbers, dots, dashes or slashes, kept as text.');
+    if (!validItemCode(itemCode))
+      throw new BadRequest('SQL Account item codes are 1 to 30 letters, numbers, dots, dashes or slashes, kept as text.');
     if (!BASE_UOMS.includes(a.uom)) throw new BadRequest('Choose the unit.');
     // A code may not point at two item types in one book: fuzzy or doubled mappings stop posting.
     for (const other of await tx.list('itemSkus'))
       if (other.id !== sku.id && other.sqlCodes.some((c) => c.partyId === a.partyId && c.itemCode.toUpperCase() === itemCode.toUpperCase()))
         throw new BadRequest(`That code is already used for ${other.code} in this company's book.`);
     const factor = a.factor == null ? 1 : Number(a.factor);
-    if (!Number.isInteger(factor) || factor < 1 || factor > 10000) throw new BadRequest('The factor is the whole number of base units in one SQL unit (1 for PCS, PAIR or SET).');
+    if (!Number.isInteger(factor) || factor < 1 || factor > 10000)
+      throw new BadRequest('The factor is the whole number of base units in one SQL unit (1 for PCS, PAIR or SET).');
     // A new or changed code waits for a second Finance person to approve it before anything is exported.
-    const sqlCodes = [...sku.sqlCodes.filter((c) => c.partyId !== a.partyId), { partyId: a.partyId, itemCode, uom: a.uom, by: ctx.user.name, byId: ctx.user.id, at: ctx.at, factor, approvedById: null, approvedBy: null, approvedAt: null }];
+    const sqlCodes = [
+      ...sku.sqlCodes.filter((c) => c.partyId !== a.partyId),
+      {
+        partyId: a.partyId,
+        itemCode,
+        uom: a.uom,
+        by: ctx.user.name,
+        byId: ctx.user.id,
+        at: ctx.at,
+        factor,
+        approvedById: null,
+        approvedBy: null,
+        approvedAt: null,
+      },
+    ];
     const out = await tx.update('itemSkus', sku.id, { sqlCodes, version: sku.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.sku.map', entity: 'item_sku', entityId: sku.id, summary: `${sku.code} mapped to SQL item code ${itemCode} (${a.uom}) for ${this.partyName(ctx, a.partyId)}. Not connected.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.sku.map',
+      entity: 'item_sku',
+      entityId: sku.id,
+      summary: `${sku.code} mapped to SQL item code ${itemCode} (${a.uom}) for ${this.partyName(ctx, a.partyId)}. Not connected.`,
+    });
     return out;
   }
 
@@ -1426,13 +1836,24 @@ export class ItemService {
    * receiving transaction. The purchase already checked that this storekeeper may receive; the units start in quarantine
    * at the buyer's store like any other registration, waiting to be checked. The store keeps the quantity and money.
    */
-  async registerReceived(tx: Store, user: User, a: { skuId: Id; partyId: Id; count: number; note: string; requestId: string }): Promise<PhysicalItem[]> {
+  async registerReceived(
+    tx: Store,
+    user: User,
+    a: { skuId: Id; partyId: Id; count: number; note: string; requestId: string },
+  ): Promise<PhysicalItem[]> {
     const sku = await tx.get('itemSkus', a.skuId);
     if (!sku || sku.tracking !== 'SERIALIZED') return [];
     const ctx = await this.ctx(user, a.requestId);
     const out: PhysicalItem[] = [];
     for (let left = Math.round(a.count), k = 0; left > 0; left -= 50, k++)
-      out.push(...((await this.register(tx, { ...ctx, requestId: `${a.requestId}:${k}` }, { kind: 'item.register', skuId: sku.id, partyId: a.partyId, count: Math.min(50, left), note: a.note }, true)) as PhysicalItem[]));
+      out.push(
+        ...((await this.register(
+          tx,
+          { ...ctx, requestId: `${a.requestId}:${k}` },
+          { kind: 'item.register', skuId: sku.id, partyId: a.partyId, count: Math.min(50, left), note: a.note },
+          true,
+        )) as PhysicalItem[]),
+      );
     return out;
   }
 
@@ -1440,21 +1861,27 @@ export class ItemService {
     const sku = this.skuCheck(await tx.get('itemSkus', a.skuId));
     if (sku.tracking === 'BULK') throw new BadRequest('That item type is counted by quantity: add stock instead.');
     if (sku.tracking === 'KIT') throw new BadRequest('A set is made from units already registered: assemble the set.');
-    if (!fromReceipt && !this.mayMake(ctx, a.partyId, sku)) throw new ItemDenied('Only store staff of that company (or IT for IT devices) register items.');
+    if (!fromReceipt && !this.mayMake(ctx, a.partyId, sku))
+      throw new ItemDenied('Only store staff of that company (or IT for IT devices) register items.');
     const count = Math.round(Number(a.count));
     if (!(count >= 1 && count <= 50)) throw new BadRequest('Register 1 to 50 units at a time.');
     const serials = (a.serials ?? []).map((s) => clip(s, 60));
     if (serials.length && serials.length !== count) throw new BadRequest('Give one maker serial per unit, or none.');
-    if (uniq(serials.filter(Boolean)).length !== serials.filter(Boolean).length) throw new BadRequest('The same maker serial is listed twice.');
-    for (const s of serials.filter(Boolean)) if ((await tx.list('physicalItems', { serial: s, skuId: sku.id })).length) throw new BadRequest(`Serial ${s} is already registered for this item type.`);
+    if (uniq(serials.filter(Boolean)).length !== serials.filter(Boolean).length)
+      throw new BadRequest('The same maker serial is listed twice.');
+    for (const s of serials.filter(Boolean))
+      if ((await tx.list('physicalItems', { serial: s, skuId: sku.id })).length)
+        throw new BadRequest(`Serial ${s} is already registered for this item type.`);
     let itAssetId: Id | null = null;
     if (sku.category === 'it_device') {
-      if (a.partyId !== 'merdeka') throw new BadRequest('IT devices are owned by Merdeka Network (IT). Register them under Merdeka Network.');
+      if (a.partyId !== 'merdeka')
+        throw new BadRequest('IT devices are owned by Merdeka Network (IT). Register them under Merdeka Network.');
       if (a.itAssetId) {
         if (count !== 1) throw new BadRequest('Link one IT asset at a time.');
         const asset = await tx.get('itAssets', a.itAssetId);
         if (!asset) throw new BadRequest('That IT asset is not in the IT register.');
-        if ((await tx.list('physicalItems', { itAssetId: asset.id })).length) throw new BadRequest('That IT asset already has an item label. One device, one record.');
+        if ((await tx.list('physicalItems', { itAssetId: asset.id })).length)
+          throw new BadRequest('That IT asset already has an item label. One device, one record.');
         itAssetId = asset.id;
         if (!serials.length && asset.serial) serials.push(asset.serial);
       }
@@ -1464,11 +1891,15 @@ export class ItemService {
     if (legacyRef) {
       if (count !== 1) throw new BadRequest('An old tag or ID names one unit: register that unit on its own.');
       if (!/^[!-~][ -~]*$/.test(legacyRef)) throw new BadRequest('Write the old tag or ID as it is printed (letters, numbers and signs).');
-      const same = (await tx.list('physicalItems', { legacyRef } as never)).find((x) => x.ownerPartyId === a.partyId && x.state !== 'disposed');
+      const same = (await tx.list('physicalItems', { legacyRef } as never)).find(
+        (x) => x.ownerPartyId === a.partyId && x.state !== 'disposed',
+      );
       if (same) throw new BadRequest(`Old tag ${legacyRef} is already registered as ${labelDisplay(same.token)}.`);
     }
     const lf = a.legacyFrom && typeof a.legacyFrom === 'object' && !Array.isArray(a.legacyFrom) ? a.legacyFrom : null;
-    const legacyFrom = lf ? { where: clip(lf.where, 120) || null, condition: clip(lf.condition, 60) || null, holder: clip(lf.holder, 120) || null } : null;
+    const legacyFrom = lf
+      ? { where: clip(lf.where, 120) || null, condition: clip(lf.condition, 60) || null, holder: clip(lf.holder, 120) || null }
+      : null;
     const out: PhysicalItem[] = [];
     for (let k = 0; k < count; k++) {
       let token = this.newToken(`${ctx.requestId}:${k}:0`);
@@ -1512,10 +1943,31 @@ export class ItemService {
         partyIds: [a.partyId],
       };
       await tx.insert('physicalItems', row);
-      await this.event(tx, ctx, { kind: 'register', itemId: id, lotId: null, qty: 1, from: null, to: custody, ownerFrom: null, ownerTo: a.partyId, movementId: null, caseId: null, note: clip(a.note, 200) || (a.legacyUnverified ? 'Opening balance, not yet verified' : 'Registered; label to print and scan back'), partyIds: [a.partyId] });
+      await this.event(tx, ctx, {
+        kind: 'register',
+        itemId: id,
+        lotId: null,
+        qty: 1,
+        from: null,
+        to: custody,
+        ownerFrom: null,
+        ownerTo: a.partyId,
+        movementId: null,
+        caseId: null,
+        note: clip(a.note, 200) || (a.legacyUnverified ? 'Opening balance, not yet verified' : 'Registered; label to print and scan back'),
+        partyIds: [a.partyId],
+      });
       out.push(row);
     }
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.register', entity: 'item', entityId: out[0].id, summary: `${count} x ${sku.code} registered at ${this.partyName(ctx, a.partyId)}: labels to print and scan back, then the check.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.register',
+      entity: 'item',
+      entityId: out[0].id,
+      summary: `${count} x ${sku.code} registered at ${this.partyName(ctx, a.partyId)}: labels to print and scan back, then the check.`,
+    });
     return out;
   }
 
@@ -1533,15 +1985,35 @@ export class ItemService {
     if (a.condition === 'damaged' && note.length < 3) throw new BadRequest('Say what is damaged.');
     const state = a.condition === 'damaged' ? 'quarantine' : 'available';
     const out = await this.setItem(tx, item, { state, condition: a.condition });
-    await this.event(tx, ctx, { kind: 'inspect', itemId: item.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `${a.condition}${note ? `: ${note}` : ''}`, partyIds: item.partyIds });
-    if (a.condition === 'damaged') await this.openCase(tx, ctx, { kind: 'damaged', itemId: item.id, partyId: item.custody.partyId, note, partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'inspect',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `${a.condition}${note ? `: ${note}` : ''}`,
+      partyIds: item.partyIds,
+    });
+    if (a.condition === 'damaged')
+      await this.openCase(tx, ctx, { kind: 'damaged', itemId: item.id, partyId: item.custody.partyId, note, partyIds: item.partyIds });
     return out;
   }
 
   /** The older reprint action: the same as printing one label again, with the reason and the identity check. */
   private async reprint(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'item.reprint' }>) {
     const item = await this.byLabel(ctx, a.label);
-    await this.labelPrint(tx, ctx, { kind: 'label.print', itemIds: [item.id], reason: a.reason, identity: a.identity, template: a.template });
+    await this.labelPrint(tx, ctx, {
+      kind: 'label.print',
+      itemIds: [item.id],
+      reason: a.reason,
+      identity: a.identity,
+      template: a.template,
+    });
     return (await tx.get('physicalItems', item.id))!;
   }
 
@@ -1555,28 +2027,44 @@ export class ItemService {
     if (!ids.length || ids.length > 200) throw new BadRequest('Print 1 to 200 labels at a time.');
     const reason = clip(a.reason, 200);
     const batchId = this.newId('ilb');
-    const labels: { printId: Id; itemId: Id; gen: number; payload: string; display: string; sku: string; size: string | null; kind: 'first' | 'reprint' }[] = [];
+    const labels: {
+      printId: Id;
+      itemId: Id;
+      gen: number;
+      payload: string;
+      display: string;
+      sku: string;
+      size: string | null;
+      kind: 'first' | 'reprint';
+    }[] = [];
     let template: LabelTemplateId | null = null;
     let symbols: LabelSymbol[] = [];
     for (const id of ids) {
       const found = await tx.get('physicalItems', id);
       if (!found || !(await this.seesItem(ctx, found))) throw new NotFound('Item');
       const sku = await tx.get('itemSkus', found.skuId);
-      if (!this.canHandle(ctx, found.custody.partyId, sku) && !(this.mayMake(ctx, found.custody.partyId, sku) && found.state === 'quarantine')) throw new ItemDenied('Only the store holding the item prints its label.');
+      if (
+        !this.canHandle(ctx, found.custody.partyId, sku) &&
+        !(this.mayMake(ctx, found.custody.partyId, sku) && found.state === 'quarantine')
+      )
+        throw new ItemDenied('Only the store holding the item prints its label.');
       if (found.state === 'disposed') throw new BadRequest('A disposed item keeps its ID retired; no new label.');
       const item = await this.lockItem(tx, found);
       const cfg = this.cfg(ctx, item.custody.partyId);
       template ??= a.template ?? cfg.labelTemplate;
       if (!LABEL_TEMPLATES.includes(template)) throw new BadRequest('Choose a label sheet.');
-      if (!symbols.length) symbols = uniq((a.symbols?.length ? a.symbols : cfg.labelSymbols).filter((x): x is LabelSymbol => x === 'qr' || x === 'code128'));
+      if (!symbols.length)
+        symbols = uniq((a.symbols?.length ? a.symbols : cfg.labelSymbols).filter((x): x is LabelSymbol => x === 'qr' || x === 'code128'));
       if (!symbols.length) throw new BadRequest('Choose the QR code, the Code 128 barcode or both.');
       const gen = labelGenOf(item);
       const first = gen === 0;
       if (!first) {
         if (reason.length < 5) throw new BadRequest('Say why the label is reprinted and how you checked it is the same item.');
         if (item.serial) {
-          if (clip(a.identity?.serialSeen, 60).toUpperCase() !== item.serial.toUpperCase()) throw new BadRequest('Type the maker serial you can see on the item: a reprint needs the identity checked.');
-        } else if (a.identity?.skuSizeConfirmed !== true) throw new BadRequest('Confirm the item type and size on the item match: a reprint needs the identity checked.');
+          if (clip(a.identity?.serialSeen, 60).toUpperCase() !== item.serial.toUpperCase())
+            throw new BadRequest('Type the maker serial you can see on the item: a reprint needs the identity checked.');
+        } else if (a.identity?.skuSizeConfirmed !== true)
+          throw new BadRequest('Confirm the item type and size on the item match: a reprint needs the identity checked.');
         if (gen >= 31) throw new BadRequest('This label has been printed too many times. Register a replacement with a new ID.');
         if (item.labelPrints >= cfg.reprintManagerAfter && !this.has(ctx, item.custody.partyId, 'manager'))
           throw new ItemDenied(`This label has already been printed ${item.labelPrints} times. A manager reprints it.`);
@@ -1591,7 +2079,12 @@ export class ItemService {
         symbols,
         batchId,
         reason: first ? null : reason,
-        identity: first ? null : { ...(a.identity?.serialSeen ? { serialSeen: clip(a.identity.serialSeen, 60) } : {}), skuSizeConfirmed: a.identity?.skuSizeConfirmed === true },
+        identity: first
+          ? null
+          : {
+              ...(a.identity?.serialSeen ? { serialSeen: clip(a.identity.serialSeen, 60) } : {}),
+              skuSizeConfirmed: a.identity?.skuSizeConfirmed === true,
+            },
         by: ctx.user.name,
         byId: ctx.user.id,
         at: ctx.at,
@@ -1602,14 +2095,50 @@ export class ItemService {
       await this.setItem(tx, item, { labelGen: next, labelPrints: item.labelPrints + 1, labelVerifiedAt: null });
       await this.event(tx, ctx, {
         kind: first ? 'label_print' : 'label_reprint',
-        itemId: item.id, lotId: null, qty: null, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null,
-        note: first ? 'Label printed (first print). To be scanned back.' : `Same ID reprinted (print ${next}): ${reason}. Older copies no longer move the item.`,
+        itemId: item.id,
+        lotId: null,
+        qty: null,
+        from: null,
+        to: null,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: null,
+        caseId: null,
+        note: first
+          ? 'Label printed (first print). To be scanned back.'
+          : `Same ID reprinted (print ${next}): ${reason}. Older copies no longer move the item.`,
         partyIds: item.partyIds,
       });
-      if (!first) await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: item.custody.partyId, action: 'item.label.reprint', entity: 'item', entityId: item.id, summary: `${labelDisplay(item.token)} reprinted (print ${next}): ${reason}` });
-      labels.push({ printId: print.id, itemId: item.id, gen: next, payload: labelPayload(item.token, next), display: labelDisplay(item.token), sku: sku?.code ?? '', size: sku?.size ?? null, kind: print.kind });
+      if (!first)
+        await tx.audit({
+          at: ctx.at,
+          actor: ctx.user.name,
+          companyId: item.custody.partyId,
+          action: 'item.label.reprint',
+          entity: 'item',
+          entityId: item.id,
+          summary: `${labelDisplay(item.token)} reprinted (print ${next}): ${reason}`,
+        });
+      labels.push({
+        printId: print.id,
+        itemId: item.id,
+        gen: next,
+        payload: labelPayload(item.token, next),
+        display: labelDisplay(item.token),
+        sku: sku?.code ?? '',
+        size: sku?.size ?? null,
+        kind: print.kind,
+      });
     }
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: null, action: 'item.label.print', entity: 'item_label_batch', entityId: batchId, summary: `${labels.length} label(s) printed on ${template}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: null,
+      action: 'item.label.print',
+      entity: 'item_label_batch',
+      entityId: batchId,
+      summary: `${labels.length} label(s) printed on ${template}.`,
+    });
     return { batchId, template, symbols, labels };
   }
 
@@ -1622,22 +2151,38 @@ export class ItemService {
     if (!pr || !this.visibleTo(ctx, pr.partyIds)) throw new NotFound('Print');
     const r = readEntry(a.scan);
     if (!r.ok) throw new BadRequest(r.message);
-    if (r.entry.source === 'typed' || r.entry.source === 'list') throw new BadRequest('Scan the printed label with the camera or scanner; typing it is not a check of the print.');
+    if (r.entry.source === 'typed' || r.entry.source === 'list')
+      throw new BadRequest('Scan the printed label with the camera or scanner; typing it is not a check of the print.');
     const p = parseScan(r.entry.code);
     if (!p.ok) throw new BadRequest(LABEL_REFUSAL[p.reason]);
     if (p.by !== 'label') throw new BadRequest('Scan the printed label, not an RFID tag.');
     let item = (await tx.get('physicalItems', pr.itemId))!;
-    if (p.token !== item.token) throw new BadRequest('Label applied to the wrong item: this is not the label printed for this slot. Stop and check the labels.');
+    if (p.token !== item.token)
+      throw new BadRequest('Label applied to the wrong item: this is not the label printed for this slot. Stop and check the labels.');
     if ((p.gen ?? 1) !== pr.gen) throw new BadRequest('This is not the copy just printed: it is from another print of the same ID.');
     if (labelGenOf(item) !== pr.gen) throw new BadRequest('A newer label was printed since: scan that one.');
     const sku = await tx.get('itemSkus', item.skuId);
-    if (!this.canHandle(ctx, item.custody.partyId, sku) && !(this.mayMake(ctx, item.custody.partyId, sku) && item.state === 'quarantine')) throw new ItemDenied('Only the store holding the item checks its label.');
+    if (!this.canHandle(ctx, item.custody.partyId, sku) && !(this.mayMake(ctx, item.custody.partyId, sku) && item.state === 'quarantine'))
+      throw new ItemDenied('Only the store holding the item checks its label.');
     if (pr.verified) return pr;
     item = await this.lockItem(tx, item);
     const verified = { at: ctx.at, byId: ctx.user.id, source: r.entry.source };
     const out = await tx.update('itemLabelPrints', pr.id, { verified });
     await this.setItem(tx, item, { labelVerifiedAt: ctx.at });
-    await this.event(tx, ctx, { kind: 'label_verify', itemId: item.id, lotId: null, qty: null, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `Printed label (print ${pr.gen}) scanned back and matched.`, partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'label_verify',
+      itemId: item.id,
+      lotId: null,
+      qty: null,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `Printed label (print ${pr.gen}) scanned back and matched.`,
+      partyIds: item.partyIds,
+    });
     return out;
   }
 
@@ -1646,13 +2191,33 @@ export class ItemService {
     const old = await this.byLabel(ctx, a.label);
     const sku = await tx.get('itemSkus', old.skuId);
     if (!this.canHandle(ctx, old.custody.partyId, sku)) throw new ItemDenied('Only the store registers a replacement.');
-    if (!['quarantine', 'lost', 'disposed', 'repair'].includes(old.state)) throw new BadRequest('Take the old item back (quarantine) or close it as lost before registering its replacement.');
+    if (!['quarantine', 'lost', 'disposed', 'repair'].includes(old.state))
+      throw new BadRequest('Take the old item back (quarantine) or close it as lost before registering its replacement.');
     if (old.replacedById) throw new BadRequest('That item already has a replacement.');
-    const [fresh] = (await this.register(tx, ctx, { kind: 'item.register', skuId: old.skuId, partyId: old.custody.partyId, count: 1, note: `Replacement for ${labelDisplay(old.token)}: ${clip(a.note, 150)}` })) as PhysicalItem[];
+    const [fresh] = (await this.register(tx, ctx, {
+      kind: 'item.register',
+      skuId: old.skuId,
+      partyId: old.custody.partyId,
+      count: 1,
+      note: `Replacement for ${labelDisplay(old.token)}: ${clip(a.note, 150)}`,
+    })) as PhysicalItem[];
     await tx.update('physicalItems', fresh.id, { replacesId: old.id });
     const locked = await this.lockItem(tx, old);
     await this.setItem(tx, locked, { replacedById: fresh.id });
-    await this.event(tx, ctx, { kind: 'replace', itemId: old.id, lotId: null, qty: null, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `Replaced by ${labelDisplay(fresh.token)}`, partyIds: old.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'replace',
+      itemId: old.id,
+      lotId: null,
+      qty: null,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `Replaced by ${labelDisplay(fresh.token)}`,
+      partyIds: old.partyIds,
+    });
     return { ...fresh, replacesId: old.id };
   }
 
@@ -1667,16 +2232,48 @@ export class ItemService {
       const have = parts.filter((p) => p.skuId === c.skuId).length;
       if (have !== c.qty) throw new BadRequest('The scanned units do not match the parts of the set.');
     }
-    if (parts.length !== sku.components.reduce((s, c) => s + c.qty, 0)) throw new BadRequest('The scanned units do not match the parts of the set.');
+    if (parts.length !== sku.components.reduce((s, c) => s + c.qty, 0))
+      throw new BadRequest('The scanned units do not match the parts of the set.');
     for (const p of parts)
-      if (p.state !== 'available' || p.custody.kind !== 'store' || p.custody.partyId !== a.partyId || p.ownerPartyId !== a.partyId || p.kitId) throw new BadRequest(`${labelDisplay(p.token)} is not an available unit in this store.`);
-    const [kit] = (await this.register(tx, ctx, { kind: 'item.register', skuId: sku.components[0].skuId, partyId: a.partyId, count: 1, note: `Set ${sku.code}` })) as PhysicalItem[];
-    await tx.update('physicalItems', kit.id, { skuId: sku.id, componentIds: parts.map((p) => p.id), state: 'available', condition: 'good' });
+      if (
+        p.state !== 'available' ||
+        p.custody.kind !== 'store' ||
+        p.custody.partyId !== a.partyId ||
+        p.ownerPartyId !== a.partyId ||
+        p.kitId
+      )
+        throw new BadRequest(`${labelDisplay(p.token)} is not an available unit in this store.`);
+    const [kit] = (await this.register(tx, ctx, {
+      kind: 'item.register',
+      skuId: sku.components[0].skuId,
+      partyId: a.partyId,
+      count: 1,
+      note: `Set ${sku.code}`,
+    })) as PhysicalItem[];
+    await tx.update('physicalItems', kit.id, {
+      skuId: sku.id,
+      componentIds: parts.map((p) => p.id),
+      state: 'available',
+      condition: 'good',
+    });
     for (const p of parts) {
       const locked = await this.lockItem(tx, p);
       await this.setItem(tx, locked, { kitId: kit.id });
     }
-    await this.event(tx, ctx, { kind: 'kit_assemble', itemId: kit.id, lotId: null, qty: parts.length, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `Set made of ${parts.map((p) => labelDisplay(p.token)).join(', ')}`, partyIds: [a.partyId] });
+    await this.event(tx, ctx, {
+      kind: 'kit_assemble',
+      itemId: kit.id,
+      lotId: null,
+      qty: parts.length,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `Set made of ${parts.map((p) => labelDisplay(p.token)).join(', ')}`,
+      partyIds: [a.partyId],
+    });
     return (await tx.get('physicalItems', kit.id))!;
   }
 
@@ -1700,10 +2297,31 @@ export class ItemService {
       out = await tx.update('itemLots', lot.id, { qty: fresh.qty + qty, version: fresh.version + 1 });
     } else {
       const id = this.newId('lot');
-      out = { id, skuId: sku.id, ownerPartyId: a.partyId, custody: this.storeOf(ctx, a.partyId, ctx.at), qty, version: 1, partyIds: [a.partyId] };
+      out = {
+        id,
+        skuId: sku.id,
+        ownerPartyId: a.partyId,
+        custody: this.storeOf(ctx, a.partyId, ctx.at),
+        qty,
+        version: 1,
+        partyIds: [a.partyId],
+      };
       await tx.insert('itemLots', out);
     }
-    await this.event(tx, ctx, { kind: 'lot_add', itemId: null, lotId: out.id, qty, from: null, to: out.custody, ownerFrom: null, ownerTo: a.partyId, movementId: null, caseId: null, note, partyIds: [a.partyId] });
+    await this.event(tx, ctx, {
+      kind: 'lot_add',
+      itemId: null,
+      lotId: out.id,
+      qty,
+      from: null,
+      to: out.custody,
+      ownerFrom: null,
+      ownerTo: a.partyId,
+      movementId: null,
+      caseId: null,
+      note,
+      partyIds: [a.partyId],
+    });
     return out;
   }
 
@@ -1728,21 +2346,39 @@ export class ItemService {
       to = { kind: 'site', partyId: s.companyId, ref: s.id, label: s.name, since: ctx.at };
     } else throw new BadRequest('Say who or which site gets it.');
     const out = await tx.update('itemLots', lot.id, { qty: fresh.qty - qty, version: fresh.version + 1 });
-    await this.event(tx, ctx, { kind: 'lot_issue', itemId: null, lotId: lot.id, qty, from: lot.custody, to, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: sku.consumable ? `Used up, not expected back. ${clip(a.note, 150)}` : clip(a.note, 200), partyIds: lot.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'lot_issue',
+      itemId: null,
+      lotId: lot.id,
+      qty,
+      from: lot.custody,
+      to,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: sku.consumable ? `Used up, not expected back. ${clip(a.note, 150)}` : clip(a.note, 200),
+      partyIds: lot.partyIds,
+    });
     return out;
   }
 
   // ----- Movements between entities, stores and sites -----
 
   private async moveCreate(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'move.create' }>) {
-    if (!['sale', 'rental', 'loan', 'transfer', 'supplier_return'].includes(a.type)) throw new BadRequest('Choose sale, rental, loan, transfer or supplier return.');
+    if (!['sale', 'rental', 'loan', 'transfer', 'supplier_return'].includes(a.type))
+      throw new BadRequest('Choose sale, rental, loan, transfer or supplier return.');
     const from = ctx.parties.find((p) => p.id === a.fromPartyId);
     const to = ctx.parties.find((p) => p.id === a.toPartyId);
     if (!from || !to) throw new BadRequest('Choose both companies.');
     if (!this.has(ctx, a.fromPartyId, 'store', 'manager', 'it') && !(a.type === 'transfer' && this.opsMay(ctx, a.fromPartyId)))
       throw new ItemDenied('Only the sending company’s store prepares a movement.');
     if (a.type === 'transfer' ? a.fromPartyId !== a.toPartyId : a.fromPartyId === a.toPartyId)
-      throw new BadRequest(a.type === 'transfer' ? 'A transfer stays inside one company (store or site to site). Between companies use sale, rental, loan or supplier return.' : 'A sale, rental, loan or return is between two different companies.');
+      throw new BadRequest(
+        a.type === 'transfer'
+          ? 'A transfer stays inside one company (store or site to site). Between companies use sale, rental, loan or supplier return.'
+          : 'A sale, rental, loan or return is between two different companies.',
+      );
     const purpose = clip(a.purpose, 200);
     if (purpose.length < 3) throw new BadRequest('Say what it is for (request, site or reason).');
     let dest: ItemMovement['to'] = { kind: 'store', ref: `store:${to.id}`, label: `${to.name} store` };
@@ -1753,27 +2389,35 @@ export class ItemService {
     }
     let dueBackOn: IsoDate | null = null;
     if (a.type === 'rental' || a.type === 'loan') {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dueBackOn ?? '') || a.dueBackOn! <= dateOf(ctx.at)) throw new BadRequest('Give the date it must come back.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(a.dueBackOn ?? '') || a.dueBackOn! <= dateOf(ctx.at))
+        throw new BadRequest('Give the date it must come back.');
       dueBackOn = a.dueBackOn!;
     }
     let originalMovementId: Id | null = null;
     if (a.type === 'supplier_return') {
       const orig = a.originalMovementId ? await tx.get('itemMovements', a.originalMovementId) : undefined;
-      if (!orig || orig.type !== 'sale' || orig.fromPartyId !== a.toPartyId || orig.toPartyId !== a.fromPartyId) throw new BadRequest('A supplier return must point at the original sale from that supplier.');
+      if (!orig || orig.type !== 'sale' || orig.fromPartyId !== a.toPartyId || orig.toPartyId !== a.fromPartyId)
+        throw new BadRequest('A supplier return must point at the original sale from that supplier.');
       originalMovementId = orig.id;
     }
     const expected: { skuId: Id; qty: number }[] = [];
     for (const e of a.expected ?? []) {
       const skuId = String(e?.skuId ?? '');
       const qty = Number(e?.qty);
-      if (!Number.isInteger(qty) || qty < 1 || qty > 500) throw new BadRequest('Each line of the pick list needs a whole quantity from 1 to 500.');
+      if (!Number.isInteger(qty) || qty < 1 || qty > 500)
+        throw new BadRequest('Each line of the pick list needs a whole quantity from 1 to 500.');
       if (!(await tx.get('itemSkus', skuId))) throw new BadRequest('Choose item types from the catalogue for the pick list.');
       if (expected.some((x) => x.skuId === skuId)) throw new BadRequest('An item type is listed twice on the pick list.');
       expected.push({ skuId, qty });
     }
     if (expected.length > 50) throw new BadRequest('A pick list has at most 50 lines.');
     const id = this.newId('imv');
-    const n = await this.nextRef(tx, 'MV', async () => ItemService.maxRef((await tx.list('itemMovements')).map((x) => x.ref), 'MV'));
+    const n = await this.nextRef(tx, 'MV', async () =>
+      ItemService.maxRef(
+        (await tx.list('itemMovements')).map((x) => x.ref),
+        'MV',
+      ),
+    );
     const ref = runningRef('MV', n);
     const row: ItemMovement = {
       id,
@@ -1801,7 +2445,15 @@ export class ItemService {
       partyIds: uniq([from.id, to.id]),
     };
     await tx.insert('itemMovements', row);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: from.id, action: 'item.move.create', entity: 'item_movement', entityId: id, summary: `${ref} ${a.type} from ${from.name} to ${dest.label} prepared: ${purpose}` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: from.id,
+      action: 'item.move.create',
+      entity: 'item_movement',
+      entityId: id,
+      summary: `${ref} ${a.type} from ${from.name} to ${dest.label} prepared: ${purpose}`,
+    });
     return row;
   }
 
@@ -1809,7 +2461,8 @@ export class ItemService {
     await tx.lock?.('itemMovements', id);
     const m = await tx.get('itemMovements', id);
     if (!m || !(await this.seesMove(ctx, m))) throw new NotFound('Movement');
-    if (!this.has(ctx, m.fromPartyId, 'store', 'manager', 'it') && !(m.type === 'transfer' && this.opsMay(ctx, m.fromPartyId))) throw new ItemDenied('Only the sending store changes this movement.');
+    if (!this.has(ctx, m.fromPartyId, 'store', 'manager', 'it') && !(m.type === 'transfer' && this.opsMay(ctx, m.fromPartyId)))
+      throw new ItemDenied('Only the sending store changes this movement.');
     if (m.status !== 'draft') throw new BadRequest('It has already left; open a new movement or a case.');
     return m;
   }
@@ -1825,36 +2478,82 @@ export class ItemService {
       const over = !want || (await this.pickedOf(m, first.skuId)) >= want.qty;
       if (over) {
         const why = clip(a.overrideReason, 200);
-        if (why.length < 5) throw new BadRequest(want ? `All ${want.qty} of this item type are already picked. A manager may add more with a reason.` : 'This item type is not on the pick list. A manager may add it with a reason.');
-        if (!this.has(ctx, m.fromPartyId, 'manager')) throw new ItemDenied('Only a manager of the sending company adds what is not on the pick list.');
+        if (why.length < 5)
+          throw new BadRequest(
+            want
+              ? `All ${want.qty} of this item type are already picked. A manager may add more with a reason.`
+              : 'This item type is not on the pick list. A manager may add it with a reason.',
+          );
+        if (!this.has(ctx, m.fromPartyId, 'manager'))
+          throw new ItemDenied('Only a manager of the sending company adds what is not on the pick list.');
         override = why;
       }
     }
-    const units = first.componentIds.length ? [first, ...(await Promise.all(first.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x)] : [first];
+    const units = first.componentIds.length
+      ? [first, ...(await Promise.all(first.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x)]
+      : [first];
     if (first.kitId) throw new BadRequest('This unit is part of a set: scan the set, or take it out of the set first.');
     const sku = await tx.get('itemSkus', first.skuId);
-    if (sku?.category === 'it_device' && m.type !== 'rental' && m.type !== 'transfer') throw new BadRequest('IT devices are rented by Merdeka Network, never sold here.');
+    if (sku?.category === 'it_device' && m.type !== 'rental' && m.type !== 'transfer')
+      throw new BadRequest('IT devices are rented by Merdeka Network, never sold here.');
     const added: Id[] = [];
     for (let unit of units) {
       unit = await this.lockItem(tx, unit);
       if (m.lines.some((l) => l.itemId === unit.id)) throw new BadRequest(`${labelDisplay(unit.token)} is already on this movement.`);
-      if (NOT_MOVABLE.includes(unit.state)) throw new BadRequest(`${labelDisplay(unit.token)} cannot be sent: ${unit.state.replace('_', ' ')}.`);
-      if (unit.state !== 'available' && !(m.type === 'transfer' && unit.state === 'at_site')) throw new BadRequest(`${labelDisplay(unit.token)} is not in the store.`);
+      if (NOT_MOVABLE.includes(unit.state))
+        throw new BadRequest(`${labelDisplay(unit.token)} cannot be sent: ${unit.state.replace('_', ' ')}.`);
+      if (unit.state !== 'available' && !(m.type === 'transfer' && unit.state === 'at_site'))
+        throw new BadRequest(`${labelDisplay(unit.token)} is not in the store.`);
       if (unit.custody.partyId !== m.fromPartyId) throw new BadRequest(`${labelDisplay(unit.token)} is held by another company.`);
-      if (m.type === 'sale' && unit.ownerPartyId !== m.fromPartyId) throw new BadRequest(`${labelDisplay(unit.token)} is not owned by the seller; it cannot be sold.`);
-      if ((m.type === 'rental' || m.type === 'loan') && unit.ownerPartyId !== m.fromPartyId) throw new BadRequest(`${labelDisplay(unit.token)} is not owned by the company lending it.`);
-      if (m.type === 'transfer' && unit.custody.kind === 'site' && !this.opsMay(ctx, m.fromPartyId, unit.custody.ref) && !this.has(ctx, m.fromPartyId, 'store', 'manager')) throw new ItemDenied('That site is not yours.');
+      if (m.type === 'sale' && unit.ownerPartyId !== m.fromPartyId)
+        throw new BadRequest(`${labelDisplay(unit.token)} is not owned by the seller; it cannot be sold.`);
+      if ((m.type === 'rental' || m.type === 'loan') && unit.ownerPartyId !== m.fromPartyId)
+        throw new BadRequest(`${labelDisplay(unit.token)} is not owned by the company lending it.`);
+      if (
+        m.type === 'transfer' &&
+        unit.custody.kind === 'site' &&
+        !this.opsMay(ctx, m.fromPartyId, unit.custody.ref) &&
+        !this.has(ctx, m.fromPartyId, 'store', 'manager')
+      )
+        throw new ItemDenied('That site is not yours.');
       if (m.type === 'supplier_return') {
         const orig = (await tx.get('itemMovements', m.originalMovementId!))!;
-        if (!orig.lines.some((l) => l.itemId === unit.id && l.result === 'received')) throw new BadRequest(`${labelDisplay(unit.token)} was not received on the original sale ${orig.ref}.`);
+        if (!orig.lines.some((l) => l.itemId === unit.id && l.result === 'received'))
+          throw new BadRequest(`${labelDisplay(unit.token)} was not received on the original sale ${orig.ref}.`);
       }
       await this.setItem(tx, unit, { state: 'reserved', reservedFor: m.id, partyIds: uniq([...unit.partyIds, m.toPartyId]) });
-      await this.event(tx, ctx, { kind: 'reserve', itemId: unit.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: `Picked for ${m.ref}`, partyIds: m.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'reserve',
+        itemId: unit.id,
+        lotId: null,
+        qty: 1,
+        from: null,
+        to: null,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: m.id,
+        caseId: null,
+        note: `Picked for ${m.ref}`,
+        partyIds: m.partyIds,
+      });
       added.push(unit.id);
     }
     // The set itself travels as a grouping; only its parts are lines to check one by one.
     const lineIds = first.componentIds.length ? added.filter((x) => x !== first.id) : added;
-    return tx.update('itemMovements', m.id, { lines: [...m.lines, ...lineIds.map((itemId) => ({ itemId, result: 'pending' as const, by: null, at: null, note: '', pick: { source: scan.source, manual: scan.manual, ...(override ? { override } : {}) } }))], version: m.version + 1 });
+    return tx.update('itemMovements', m.id, {
+      lines: [
+        ...m.lines,
+        ...lineIds.map((itemId) => ({
+          itemId,
+          result: 'pending' as const,
+          by: null,
+          at: null,
+          note: '',
+          pick: { source: scan.source, manual: scan.manual, ...(override ? { override } : {}) },
+        })),
+      ],
+      version: m.version + 1,
+    });
   }
 
   private async moveAddLot(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'move.addLot' }>) {
@@ -1866,7 +2565,10 @@ export class ItemService {
     const already = m.lotLines.filter((l) => l.lotId === lot.id).reduce((s, l) => s + l.qtySent, 0);
     if (already + qty > lot.qty) throw new BadRequest(`Only ${lot.qty - already} left to send.`);
     if (m.type === 'sale' && lot.ownerPartyId !== m.fromPartyId) throw new BadRequest('That stock is not owned by the seller.');
-    return tx.update('itemMovements', m.id, { lotLines: [...m.lotLines, { lotId: lot.id, skuId: lot.skuId, qtySent: qty, qtyReceived: null }], version: m.version + 1 });
+    return tx.update('itemMovements', m.id, {
+      lotLines: [...m.lotLines, { lotId: lot.id, skuId: lot.skuId, qtySent: qty, qtyReceived: null }],
+      version: m.version + 1,
+    });
   }
 
   private async moveRemove(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'move.remove' }>) {
@@ -1874,7 +2576,20 @@ export class ItemService {
     if (!m.lines.some((l) => l.itemId === a.itemId)) throw new BadRequest('That item is not on this movement.');
     const item = await this.lockItem(tx, (await tx.get('physicalItems', a.itemId))!);
     await this.setItem(tx, item, { state: item.custody.kind === 'site' ? 'at_site' : 'available', reservedFor: null });
-    await this.event(tx, ctx, { kind: 'unreserve', itemId: item.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: `Taken off ${m.ref}`, partyIds: m.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'unreserve',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: m.id,
+      caseId: null,
+      note: `Taken off ${m.ref}`,
+      partyIds: m.partyIds,
+    });
     return tx.update('itemMovements', m.id, { lines: m.lines.filter((l) => l.itemId !== a.itemId), version: m.version + 1 });
   }
 
@@ -1904,7 +2619,15 @@ export class ItemService {
    * and the outbox is export only. The key names the company's SQL book; the same key with a different payload is
    * refused, so a retry never makes a second document (paper section 7).
    */
-  private async queueSync(tx: Store, ctx: Ctx, m: ItemMovement, partyId: Id, docType: ItemSyncJob['docType'], payload: ItemSyncJob['payload'], revision = 1) {
+  private async queueSync(
+    tx: Store,
+    ctx: Ctx,
+    m: ItemMovement,
+    partyId: Id,
+    docType: ItemSyncJob['docType'],
+    payload: ItemSyncJob['payload'],
+    revision = 1,
+  ) {
     const book = (await tx.get('itemSqlBooks', partyId)) ?? null;
     // The book recorded on the item register (P85), else the company's SQL Account book Finance confirmed (Build 1).
     const bookId = book?.sqlBookId ?? sqlConfirmedBook(await tx.get('finStatus', `fin-${partyId}`).catch(() => undefined)) ?? BOOK_UNSET;
@@ -1912,7 +2635,8 @@ export class ItemService {
     const hash = payloadHash(payload);
     const [existing] = await tx.list('itemSyncJobs', { key });
     if (existing) {
-      if (existing.payloadHash !== hash) throw new BadRequest('A different document for this movement is already queued. Finance must choose an update or a reversal.');
+      if (existing.payloadHash !== hash)
+        throw new BadRequest('A different document for this movement is already queued. Finance must choose an update or a reversal.');
       return existing;
     }
     const docDate = dateOf(ctx.at);
@@ -1947,25 +2671,55 @@ export class ItemService {
   }
 
   private syncReasons(blockers: SyncBlocker[]) {
-    return ['SQL Account is not connected: documents go out as an export file only (paper section 5).', ...blockers.map((b) => SYNC_BLOCKER_LABEL[b])];
+    return [
+      'SQL Account is not connected: documents go out as an export file only (paper section 5).',
+      ...blockers.map((b) => SYNC_BLOCKER_LABEL[b]),
+    ];
   }
 
   private async moveDispatch(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'move.dispatch' }>) {
     const m = await this.draftMove(tx, ctx, a.movementId);
-    if (a.expectedVersion != null && m.version !== a.expectedVersion) throw new ReviewConflict('The movement changed. Reload and check the list again.');
+    if (a.expectedVersion != null && m.version !== a.expectedVersion)
+      throw new ReviewConflict('The movement changed. Reload and check the list again.');
     if (!m.lines.length && !m.lotLines.length) throw new BadRequest('Scan the items onto the movement first.');
     const carrier = clip(a.carrier, 120);
     if (carrier.length < 2) throw new BadRequest('Say who carries it (driver, officer or courier).');
-    const transit: Custody = { kind: 'transit', partyId: m.fromPartyId, ref: m.id, label: `In transit ${m.ref} with ${carrier}`, since: ctx.at };
+    const transit: Custody = {
+      kind: 'transit',
+      partyId: m.fromPartyId,
+      ref: m.id,
+      label: `In transit ${m.ref} with ${carrier}`,
+      since: ctx.at,
+    };
     for (const l of m.lines) {
       const item = await this.lockItem(tx, (await tx.get('physicalItems', l.itemId))!);
-      if (item.state !== 'reserved' || item.reservedFor !== m.id) throw new BadRequest(`${labelDisplay(item.token)} is no longer picked for this movement. Reload.`);
+      if (item.state !== 'reserved' || item.reservedFor !== m.id)
+        throw new BadRequest(`${labelDisplay(item.token)} is no longer picked for this movement. Reload.`);
       await this.setItem(tx, item, { state: 'in_transit', custody: transit, reservedFor: null });
-      await this.event(tx, ctx, { kind: 'dispatch', itemId: item.id, lotId: null, qty: 1, from: item.custody, to: transit, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: `Sent on ${m.ref} (${m.type})`, partyIds: m.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'dispatch',
+        itemId: item.id,
+        lotId: null,
+        qty: 1,
+        from: item.custody,
+        to: transit,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: m.id,
+        caseId: null,
+        note: `Sent on ${m.ref} (${m.type})`,
+        partyIds: m.partyIds,
+      });
       // A set's grouping travels with its parts.
       if (item.kitId) {
         const kit = (await tx.get('physicalItems', item.kitId))!;
-        if (kit.state !== 'in_transit') await this.setItem(tx, kit, { state: 'in_transit', custody: transit, reservedFor: null, partyIds: uniq([...kit.partyIds, m.toPartyId]) });
+        if (kit.state !== 'in_transit')
+          await this.setItem(tx, kit, {
+            state: 'in_transit',
+            custody: transit,
+            reservedFor: null,
+            partyIds: uniq([...kit.partyIds, m.toPartyId]),
+          });
       }
     }
     for (const l of m.lotLines) {
@@ -1973,15 +2727,46 @@ export class ItemService {
       const lot = (await tx.get('itemLots', l.lotId))!;
       if (lot.qty < l.qtySent) throw new BadRequest('Not enough stock left to send. Reload.');
       await tx.update('itemLots', lot.id, { qty: lot.qty - l.qtySent, version: lot.version + 1 });
-      await this.event(tx, ctx, { kind: 'dispatch', itemId: null, lotId: lot.id, qty: l.qtySent, from: lot.custody, to: transit, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: `Sent on ${m.ref}`, partyIds: m.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'dispatch',
+        itemId: null,
+        lotId: lot.id,
+        qty: l.qtySent,
+        from: lot.custody,
+        to: transit,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: m.id,
+        caseId: null,
+        note: `Sent on ${m.ref}`,
+        partyIds: m.partyIds,
+      });
     }
-    const out = await tx.update('itemMovements', m.id, { status: 'dispatched', dispatched: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, carrier }, version: m.version + 1 });
+    const out = await tx.update('itemMovements', m.id, {
+      status: 'dispatched',
+      dispatched: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, carrier },
+      version: m.version + 1,
+    });
     if (m.type !== 'transfer') {
-      const [skus, items] = await Promise.all([tx.list('itemSkus'), m.lines.length ? tx.list('physicalItems', { id: m.lines.map((l) => l.itemId) }) : Promise.resolve([] as PhysicalItem[])]);
+      const [skus, items] = await Promise.all([
+        tx.list('itemSkus'),
+        m.lines.length ? tx.list('physicalItems', { id: m.lines.map((l) => l.itemId) }) : Promise.resolve([] as PhysicalItem[]),
+      ]);
       const doc = m.type === 'sale' ? 'sales_delivery' : m.type === 'supplier_return' ? 'supplier_return_out' : 'rental_out';
-      await this.queueSync(tx, ctx, out, m.fromPartyId, doc, { commercialRef: m.commercialRef, lines: this.sqlLines(m, skus, items, m.fromPartyId) });
+      await this.queueSync(tx, ctx, out, m.fromPartyId, doc, {
+        commercialRef: m.commercialRef,
+        lines: this.sqlLines(m, skus, items, m.fromPartyId),
+      });
     }
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: m.fromPartyId, action: 'item.move.dispatch', entity: 'item_movement', entityId: m.id, summary: `${m.ref} sent: ${m.lines.length} units${m.lotLines.length ? ` and ${m.lotLines.length} stock lines` : ''}, carried by ${carrier}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: m.fromPartyId,
+      action: 'item.move.dispatch',
+      entity: 'item_movement',
+      entityId: m.id,
+      summary: `${m.ref} sent: ${m.lines.length} units${m.lotLines.length ? ` and ${m.lotLines.length} stock lines` : ''}, carried by ${carrier}.`,
+    });
     return out;
   }
 
@@ -1995,7 +2780,8 @@ export class ItemService {
     await tx.lock?.('itemMovements', a.movementId);
     const m = await tx.get('itemMovements', a.movementId);
     if (!m || !(await this.seesMove(ctx, m))) throw new NotFound('Movement');
-    if (m.status !== 'dispatched' && m.status !== 'partly_received') throw new BadRequest(m.status === 'draft' ? 'It has not been sent yet.' : 'This movement is closed.');
+    if (m.status !== 'dispatched' && m.status !== 'partly_received')
+      throw new BadRequest(m.status === 'draft' ? 'It has not been sent yet.' : 'This movement is closed.');
     const toSite = m.to.kind === 'site' ? m.to.ref : null;
     const may = this.has(ctx, m.toPartyId, 'store', 'manager', 'it') || (!!toSite && this.opsMay(ctx, m.toPartyId, toSite));
     if (!may) throw new ItemDenied('Only the receiving company’s store, or the supervisor of the receiving site, confirms what arrived.');
@@ -2003,50 +2789,73 @@ export class ItemService {
     const lines = a.lines ?? [];
     const lotLines = a.lotLines ?? [];
     const unexpected = a.unexpected ?? [];
-    if (!lines.length && !lotLines.length && !unexpected.length) throw new BadRequest('Scan or tick each item that arrived, and mark what is missing or damaged.');
+    if (!lines.length && !lotLines.length && !unexpected.length)
+      throw new BadRequest('Scan or tick each item that arrived, and mark what is missing or damaged.');
     if (uniq(lines.map((l) => l.itemId)).length !== lines.length) throw new BadRequest('The same item is listed twice.');
     const at = ctx.at;
     const dest: Custody =
-      m.to.kind === 'site' ? { kind: 'site', partyId: m.toPartyId, ref: m.to.ref, label: m.to.label, since: at } : { kind: 'store', partyId: m.toPartyId, ref: m.to.ref, label: m.to.label, since: at };
+      m.to.kind === 'site'
+        ? { kind: 'site', partyId: m.toPartyId, ref: m.to.ref, label: m.to.label, since: at }
+        : { kind: 'store', partyId: m.toPartyId, ref: m.to.ref, label: m.to.label, since: at };
     const nextLines = m.lines.map((l) => ({ ...l }));
     // 1. Check every line before anything changes.
     const conflicts: { itemId: Id; label: string; expectedVersion: number; currentVersion: number; state: string }[] = [];
-    const checked: { r: (typeof lines)[number]; line: (typeof nextLines)[number]; item: PhysicalItem; scan: { source: ScanSource; manual: boolean } }[] = [];
+    const checked: {
+      r: (typeof lines)[number];
+      line: (typeof nextLines)[number];
+      item: PhysicalItem;
+      scan: { source: ScanSource; manual: boolean };
+    }[] = [];
     for (const r of lines) {
       const line = nextLines.find((l) => l.itemId === r.itemId);
       if (!line) throw new BadRequest('An item that is not on this movement cannot be received here. Scan it as not on this delivery.');
       if (line.result !== 'pending' && line.result !== 'missing') throw new BadRequest('That item is already recorded.');
-      if (!['received', 'damaged', 'missing', 'wrong_item'].includes(r.result)) throw new BadRequest('Choose received, damaged, missing or wrong item.');
-      if (line.result === 'missing' && r.result === 'missing') throw new BadRequest('That item is already marked missing; its case stays open.');
+      if (!['received', 'damaged', 'missing', 'wrong_item'].includes(r.result))
+        throw new BadRequest('Choose received, damaged, missing or wrong item.');
+      if (line.result === 'missing' && r.result === 'missing')
+        throw new BadRequest('That item is already marked missing; its case stays open.');
       const item = (await tx.get('physicalItems', r.itemId))!;
       let scan: { source: ScanSource; manual: boolean } = { source: 'list', manual: false };
       if (r.scan) {
         const e = readEntry(r.scan);
         if (!e.ok) throw new BadRequest(e.message);
         const got = await this.scanItem(tx, ctx, e.entry, 'receive');
-        if (got.item.id !== item.id) throw new BadRequest(`The scanned label is not ${labelDisplay(item.token)}. Scan the item on this line.`);
+        if (got.item.id !== item.id)
+          throw new BadRequest(`The scanned label is not ${labelDisplay(item.token)}. Scan the item on this line.`);
         scan = { source: got.source, manual: got.manual };
       }
       if (r.baseVersion != null && Number(r.baseVersion) !== item.version)
-        conflicts.push({ itemId: item.id, label: labelDisplay(item.token), expectedVersion: Number(r.baseVersion), currentVersion: item.version, state: item.state });
+        conflicts.push({
+          itemId: item.id,
+          label: labelDisplay(item.token),
+          expectedVersion: Number(r.baseVersion),
+          currentVersion: item.version,
+          state: item.state,
+        });
       checked.push({ r, line, item, scan });
     }
     if (conflicts.length) {
-      const e = new ReviewConflict(`Someone changed ${conflicts.length === 1 ? 'this item' : `${conflicts.length} of these items`} since it was scanned: ${conflicts.map((c) => c.label).join(', ')}. Scan again or leave them out. Nothing was saved.`) as ReviewConflict & { details?: unknown };
+      const e = new ReviewConflict(
+        `Someone changed ${conflicts.length === 1 ? 'this item' : `${conflicts.length} of these items`} since it was scanned: ${conflicts.map((c) => c.label).join(', ')}. Scan again or leave them out. Nothing was saved.`,
+      ) as ReviewConflict & { details?: unknown };
       e.details = { lines: conflicts };
       throw e;
     }
     // Too many typed IDs in one receipt: a manager of the receiving company confirms it.
     const manualN = checked.filter((c) => c.scan.manual).length;
     const flagged = tooManyManual(manualN, checked.length, this.cfg(ctx, m.toPartyId));
-    if (flagged && !this.has(ctx, m.toPartyId, 'manager')) throw new ItemDenied(`${manualN} of ${checked.length} lines were typed, not scanned. A manager of the receiving company confirms this receipt.`);
+    if (flagged && !this.has(ctx, m.toPartyId, 'manager'))
+      throw new ItemDenied(
+        `${manualN} of ${checked.length} lines were typed, not scanned. A manager of the receiving company confirms this receipt.`,
+      );
     // 2. Apply.
     const outcomes: { itemId: Id; label: string; result: LineResult; caseRef: string | null; manual: boolean }[] = [];
     const received: Id[] = [];
     for (const { r, line, item: before, scan } of checked) {
       const note = clip(r.note, 300);
       const item = await this.lockItem(tx, before);
-      if (item.state !== 'in_transit' || item.custody.ref !== m.id) throw new BadRequest(`${labelDisplay(item.token)} is not in transit on this movement. Reload.`);
+      if (item.state !== 'in_transit' || item.custody.ref !== m.id)
+        throw new BadRequest(`${labelDisplay(item.token)} is not in transit on this movement. Reload.`);
       line.by = ctx.user.name;
       line.at = at;
       line.note = note;
@@ -2056,26 +2865,114 @@ export class ItemService {
       // Once it has arrived, the sender keeps seeing it only if it still owns it (rental, loan, sale before ownership passes).
       const keep = [item.ownerPartyId, m.toPartyId];
       if (r.result === 'received') {
-        const due = m.type === 'rental' || m.type === 'loan' ? { on: m.dueBackOn!, movementId: m.id } : m.type === 'supplier_return' ? null : item.dueBack;
-        await this.setItem(tx, item, { state: dest.kind === 'site' ? 'at_site' : 'available', custody: dest, dueBack: due, partyIds: keep });
+        const due =
+          m.type === 'rental' || m.type === 'loan'
+            ? { on: m.dueBackOn!, movementId: m.id }
+            : m.type === 'supplier_return'
+              ? null
+              : item.dueBack;
+        await this.setItem(tx, item, {
+          state: dest.kind === 'site' ? 'at_site' : 'available',
+          custody: dest,
+          dueBack: due,
+          partyIds: keep,
+        });
         if (item.kitId) {
           const kit = await this.lockItem(tx, (await tx.get('physicalItems', item.kitId))!);
           const parts = await Promise.all(kit.componentIds.map((id) => tx.get('physicalItems', id)));
-          const ready = parts.length > 0 && parts.every((p) => p && ['available', 'at_site'].includes(p.state) && p.condition !== 'damaged' && p.custody.kind === dest.kind && p.custody.ref === dest.ref && p.custody.partyId === dest.partyId);
-          if (ready && kit.state === 'in_transit') await this.setItem(tx, kit, { state: dest.kind === 'site' ? 'at_site' : 'available', custody: dest, partyIds: keep });
+          const ready =
+            parts.length > 0 &&
+            parts.every(
+              (p) =>
+                p &&
+                ['available', 'at_site'].includes(p.state) &&
+                p.condition !== 'damaged' &&
+                p.custody.kind === dest.kind &&
+                p.custody.ref === dest.ref &&
+                p.custody.partyId === dest.partyId,
+            );
+          if (ready && kit.state === 'in_transit')
+            await this.setItem(tx, kit, { state: dest.kind === 'site' ? 'at_site' : 'available', custody: dest, partyIds: keep });
         }
-        await this.event(tx, ctx, { kind: 'receive', itemId: item.id, lotId: null, qty: 1, from: item.custody, to: dest, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: `${note || `Received on ${m.ref}`}${scan.manual ? ' (typed, label unreadable)' : ''}`, partyIds: m.partyIds });
+        await this.event(tx, ctx, {
+          kind: 'receive',
+          itemId: item.id,
+          lotId: null,
+          qty: 1,
+          from: item.custody,
+          to: dest,
+          ownerFrom: null,
+          ownerTo: null,
+          movementId: m.id,
+          caseId: null,
+          note: `${note || `Received on ${m.ref}`}${scan.manual ? ' (typed, label unreadable)' : ''}`,
+          partyIds: m.partyIds,
+        });
         received.push(item.id);
       } else if (r.result === 'damaged' || r.result === 'wrong_item') {
         if (note.length < 3) throw new BadRequest('Say what is wrong with it.');
-        const q: Custody = { ...dest, kind: 'store', ref: `store:${m.toPartyId}`, label: `${this.partyName(ctx, m.toPartyId)} store (quarantine)` };
-        await this.setItem(tx, item, { state: 'quarantine', custody: q, condition: r.result === 'damaged' ? 'damaged' : item.condition, partyIds: keep });
-        await this.event(tx, ctx, { kind: 'receive_damaged', itemId: item.id, lotId: null, qty: 1, from: item.custody, to: q, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note, partyIds: m.partyIds });
-        caseRef = (await this.openCase(tx, ctx, { kind: r.result === 'damaged' ? 'damaged' : 'wrong_item', itemId: item.id, movementId: m.id, partyId: m.toPartyId, note: `${m.ref}: ${note}`, partyIds: m.partyIds })).ref;
+        const q: Custody = {
+          ...dest,
+          kind: 'store',
+          ref: `store:${m.toPartyId}`,
+          label: `${this.partyName(ctx, m.toPartyId)} store (quarantine)`,
+        };
+        await this.setItem(tx, item, {
+          state: 'quarantine',
+          custody: q,
+          condition: r.result === 'damaged' ? 'damaged' : item.condition,
+          partyIds: keep,
+        });
+        await this.event(tx, ctx, {
+          kind: 'receive_damaged',
+          itemId: item.id,
+          lotId: null,
+          qty: 1,
+          from: item.custody,
+          to: q,
+          ownerFrom: null,
+          ownerTo: null,
+          movementId: m.id,
+          caseId: null,
+          note,
+          partyIds: m.partyIds,
+        });
+        caseRef = (
+          await this.openCase(tx, ctx, {
+            kind: r.result === 'damaged' ? 'damaged' : 'wrong_item',
+            itemId: item.id,
+            movementId: m.id,
+            partyId: m.toPartyId,
+            note: `${m.ref}: ${note}`,
+            partyIds: m.partyIds,
+          })
+        ).ref;
       } else {
         // Missing: stays in transit under investigation, never available.
-        await this.event(tx, ctx, { kind: 'receive_missing', itemId: item.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: note || 'Did not arrive', partyIds: m.partyIds });
-        caseRef = (await this.openCase(tx, ctx, { kind: 'short', itemId: item.id, movementId: m.id, partyId: m.fromPartyId, note: `${m.ref}: ${labelDisplay(item.token)} did not arrive. ${note}`, partyIds: m.partyIds })).ref;
+        await this.event(tx, ctx, {
+          kind: 'receive_missing',
+          itemId: item.id,
+          lotId: null,
+          qty: 1,
+          from: null,
+          to: null,
+          ownerFrom: null,
+          ownerTo: null,
+          movementId: m.id,
+          caseId: null,
+          note: note || 'Did not arrive',
+          partyIds: m.partyIds,
+        });
+        caseRef = (
+          await this.openCase(tx, ctx, {
+            kind: 'short',
+            itemId: item.id,
+            movementId: m.id,
+            partyId: m.fromPartyId,
+            note: `${m.ref}: ${labelDisplay(item.token)} did not arrive. ${note}`,
+            partyIds: m.partyIds,
+          })
+        ).ref;
       }
       if (scan.manual) await this.noteUnreadable(tx, ctx, item, r.scan?.manual?.reason ?? '');
       outcomes.push({ itemId: item.id, label: labelDisplay(item.token), result: r.result, caseRef, manual: scan.manual });
@@ -2091,10 +2988,39 @@ export class ItemService {
       // Keep each receipt allocation separate, including rentals and other sellers of this SKU.
       // Its identity survives physical receipt until Finance records this movement's ownership.
       const lotId = this.newId('lot');
-      await tx.insert('itemLots', { id: lotId, skuId: line.skuId, ownerPartyId: src.ownerPartyId, custody: dest, qty, version: 1, partyIds: uniq([src.ownerPartyId, m.toPartyId]) });
+      await tx.insert('itemLots', {
+        id: lotId,
+        skuId: line.skuId,
+        ownerPartyId: src.ownerPartyId,
+        custody: dest,
+        qty,
+        version: 1,
+        partyIds: uniq([src.ownerPartyId, m.toPartyId]),
+      });
       line.receivedLotId = lotId;
-      await this.event(tx, ctx, { kind: 'lot_receive', itemId: null, lotId, qty, from: null, to: dest, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: `${qty} of ${line.qtySent} received`, partyIds: m.partyIds });
-      if (qty < line.qtySent) await this.openCase(tx, ctx, { kind: 'short', lotId: line.lotId, movementId: m.id, partyId: m.fromPartyId, note: `${m.ref}: ${line.qtySent - qty} short of ${line.qtySent}.`, partyIds: m.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'lot_receive',
+        itemId: null,
+        lotId,
+        qty,
+        from: null,
+        to: dest,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: m.id,
+        caseId: null,
+        note: `${qty} of ${line.qtySent} received`,
+        partyIds: m.partyIds,
+      });
+      if (qty < line.qtySent)
+        await this.openCase(tx, ctx, {
+          kind: 'short',
+          lotId: line.lotId,
+          movementId: m.id,
+          partyId: m.fromPartyId,
+          note: `${m.ref}: ${line.qtySent - qty} short of ${line.qtySent}.`,
+          partyIds: m.partyIds,
+        });
     }
     // Units that arrived but are not on this delivery: a case each; nothing is received and nothing moves.
     const unexpectedOut: { label: string | null; caseRef: string; note: string }[] = [];
@@ -2107,16 +3033,29 @@ export class ItemService {
       const key = p.by === 'label' ? p.token : `rfid:${p.tag}`;
       if (seenCodes.has(key)) continue;
       seenCodes.add(key);
-      const [u] = p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
+      const [u] =
+        p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
       const seen = !!u && (await this.seesItem(ctx, u));
       if (seen && m.lines.some((l) => l.itemId === u.id)) continue;
       let note: string;
       if (seen) {
         const other = u.state === 'in_transit' && u.custody.ref !== m.id ? await tx.get('itemMovements', u.custody.ref) : undefined;
         note = `${m.ref}: ${labelDisplay(u.token)} arrived but is not on this delivery. Recorded as ${this.stateText(ctx, u)}${other && (await this.seesMove(ctx, other)) ? `, in transit on ${other.ref}` : ''}. It was not received and stays where it is recorded.`;
-      } else note = `${m.ref}: a label that is not in this company's register arrived (fingerprint ${scanHash(e.entry.code).slice(0, 16)}). Keep the item aside.`;
-      const c = await this.openCase(tx, ctx, { kind: 'unexpected_item', itemId: seen ? u.id : null, movementId: m.id, partyId: m.toPartyId, note, partyIds: [m.toPartyId] });
-      unexpectedOut.push({ label: seen ? labelDisplay(u.token) : null, caseRef: c.ref, note: seen ? 'Not on this delivery' : 'Unknown label' });
+      } else
+        note = `${m.ref}: a label that is not in this company's register arrived (fingerprint ${scanHash(e.entry.code).slice(0, 16)}). Keep the item aside.`;
+      const c = await this.openCase(tx, ctx, {
+        kind: 'unexpected_item',
+        itemId: seen ? u.id : null,
+        movementId: m.id,
+        partyId: m.toPartyId,
+        note,
+        partyIds: [m.toPartyId],
+      });
+      unexpectedOut.push({
+        label: seen ? labelDisplay(u.token) : null,
+        caseRef: c.ref,
+        note: seen ? 'Not on this delivery' : 'Unknown label',
+      });
     }
     const touched = lines.length + lotLines.length;
     const open = nextLines.some((l) => l.result === 'pending' || l.result === 'missing') || nextLots.some((l) => l.qtyReceived == null);
@@ -2130,7 +3069,10 @@ export class ItemService {
         })
       : m;
     if (m.type !== 'transfer' && (received.length || lotLines.length)) {
-      const [skus, items] = await Promise.all([tx.list('itemSkus'), received.length ? tx.list('physicalItems', { id: received }) : Promise.resolve([] as PhysicalItem[])]);
+      const [skus, items] = await Promise.all([
+        tx.list('itemSkus'),
+        received.length ? tx.list('physicalItems', { id: received }) : Promise.resolve([] as PhysicalItem[]),
+      ]);
       const doc = m.type === 'sale' ? 'purchase_receipt' : m.type === 'supplier_return' ? 'supplier_return_in' : 'rental_in';
       const receivedNow = { ...m, lotLines: nextLots.filter((l) => lotLines.some((r) => r.lotId === l.lotId)) };
       // Each receipt is its own revision of the buyer's document, so a second receipt never doubles the first. The same
@@ -2138,7 +3080,15 @@ export class ItemService {
       const job = { commercialRef: m.commercialRef, lines: this.sqlLines(receivedNow, skus, items, m.toPartyId, received) };
       await this.queueSync(tx, ctx, m, m.toPartyId, doc, job, m.receipts.length + 1);
     }
-    await tx.audit({ at, actor: ctx.user.name, companyId: m.toPartyId, action: 'item.move.receive', entity: 'item_movement', entityId: m.id, summary: `${m.ref}: ${lines.filter((l) => l.result === 'received').length} received, ${lines.filter((l) => l.result === 'damaged' || l.result === 'wrong_item').length} to quarantine, ${lines.filter((l) => l.result === 'missing').length} missing${unexpectedOut.length ? `, ${unexpectedOut.length} not on the delivery` : ''}${manualN ? `, ${manualN} typed` : ''}.` });
+    await tx.audit({
+      at,
+      actor: ctx.user.name,
+      companyId: m.toPartyId,
+      action: 'item.move.receive',
+      entity: 'item_movement',
+      entityId: m.id,
+      summary: `${m.ref}: ${lines.filter((l) => l.result === 'received').length} received, ${lines.filter((l) => l.result === 'damaged' || l.result === 'wrong_item').length} to quarantine, ${lines.filter((l) => l.result === 'missing').length} missing${unexpectedOut.length ? `, ${unexpectedOut.length} not on the delivery` : ''}${manualN ? `, ${manualN} typed` : ''}.`,
+    });
     return { ...out, outcomes, unexpected: unexpectedOut, flagged };
   }
 
@@ -2176,7 +3126,8 @@ export class ItemService {
       const key = p.by === 'label' ? p.token : `rfid:${p.tag}`;
       if (seenKeys.has(key)) continue;
       seenKeys.add(key);
-      const [item] = p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
+      const [item] =
+        p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
       const g = item ? genVerdict(p.by === 'label' ? p.gen : null, entry.source, item) : 'ok';
       if (!item || g === 'forged' || (!(await this.seesItem(ctx, item)) && !this.follows(ctx, item))) {
         unknown.push(p.by === 'label' ? labelDisplay(p.token) : p.tag);
@@ -2185,7 +3136,13 @@ export class ItemService {
       if (g === 'superseded') {
         superseded.push(labelDisplay(item.token));
         if (!(await tx.list('itemCases', { itemId: item.id })).some((c) => c.kind === 'label_superseded' && c.status === 'open'))
-          await this.openCase(tx, ctx, { kind: 'label_superseded', itemId: item.id, partyId: item.custody.partyId, note: `${labelDisplay(item.token)}: an older copy of the label was scanned on arrival. Check the object.`, partyIds: item.partyIds });
+          await this.openCase(tx, ctx, {
+            kind: 'label_superseded',
+            itemId: item.id,
+            partyId: item.custody.partyId,
+            note: `${labelDisplay(item.token)}: an older copy of the label was scanned on arrival. Check the object.`,
+            partyIds: item.partyIds,
+          });
         continue;
       }
       const problem = manualProblem(entry, item);
@@ -2206,12 +3163,15 @@ export class ItemService {
       const m = await tx.get('itemMovements', movementId);
       if (!m) continue;
       const pending = new Set(m.lines.filter((l) => l.result === 'pending' || l.result === 'missing').map((l) => l.itemId));
-      const lines = scans.filter((x) => pending.has(x.itemId)).map((x) => ({ itemId: x.itemId, result: 'received' as const, note: 'Scanned on arrival', scan: x.entry }));
+      const lines = scans
+        .filter((x) => pending.has(x.itemId))
+        .map((x) => ({ itemId: x.itemId, result: 'received' as const, note: 'Scanned on arrival', scan: x.entry }));
       if (!lines.length) continue;
       await this.moveReceive(tx, ctx, { kind: 'move.receive', movementId, lines });
       received.push({ movementId, ref: m.ref, count: lines.length });
     }
-    if (!received.length && !notInTransit.length && !superseded.length && !needsProof.length) throw new BadRequest('None of these labels is on a delivery waiting for you.');
+    if (!received.length && !notInTransit.length && !superseded.length && !needsProof.length)
+      throw new BadRequest('None of these labels is on a delivery waiting for you.');
     return { received, notInTransit, unknown, superseded, needsProof };
   }
 
@@ -2231,15 +3191,27 @@ export class ItemService {
     const num = (v: unknown, max: number, what: string) => {
       if (v === null || v === undefined || v === '') return null;
       const n = Number(v);
-      if (!Number.isInteger(n) || n < 1 || n > max) throw new BadRequest(`${what} must be a whole number from 1 to ${max}, or empty for "not set".`);
+      if (!Number.isInteger(n) || n < 1 || n > max)
+        throw new BadRequest(`${what} must be a whole number from 1 to ${max}, or empty for "not set".`);
       return n;
     };
     const everyDays = num(a.everyDays, 3650, 'Days between checks');
     const lifeMonths = num(a.lifeMonths, 600, 'Expected life in months');
     const reason = clip(a.reason, 200);
     if (reason.length < 5) throw new BadRequest('Say where the figure comes from (maker manual, contract, policy).');
-    const out = await tx.update('itemSkus', sku.id, { care: { everyDays, lifeMonths, reason, by: ctx.user.name, at: ctx.at }, version: sku.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: GOODWILL_PARTY_ID, action: 'item.sku.care', entity: 'item_sku', entityId: sku.id, summary: `${sku.code}: check every ${everyDays ?? 'not set'} days, expected life ${lifeMonths ?? 'not set'} months (${reason}).` });
+    const out = await tx.update('itemSkus', sku.id, {
+      care: { everyDays, lifeMonths, reason, by: ctx.user.name, at: ctx.at },
+      version: sku.version + 1,
+    });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: GOODWILL_PARTY_ID,
+      action: 'item.sku.care',
+      entity: 'item_sku',
+      entityId: sku.id,
+      summary: `${sku.code}: check every ${everyDays ?? 'not set'} days, expected life ${lifeMonths ?? 'not set'} months (${reason}).`,
+    });
     return out;
   }
 
@@ -2253,34 +3225,76 @@ export class ItemService {
     const seller = this.sellerOf(item);
     const bySeller = !!seller && this.has(ctx, seller, 'store', 'manager', 'it');
     const byOwner = [item.ownerPartyId, item.custody.partyId].some((p) => this.has(ctx, p, 'store', 'manager', 'it', 'ops'));
-    if (!bySeller && !byOwner) throw new ItemDenied('Only the company that sold it (after-sale care), the owner or the holder records a service check.');
+    if (!bySeller && !byOwner)
+      throw new ItemDenied('Only the company that sold it (after-sale care), the owner or the holder records a service check.');
     if (!['good', 'worn', 'damaged'].includes(a.condition)) throw new BadRequest('Choose good, worn or damaged.');
-    if (['disposed', 'lost', 'in_transit'].includes(item.state)) throw new BadRequest('A service check needs the item in hand: not in transit, lost or disposed.');
+    if (['disposed', 'lost', 'in_transit'].includes(item.state))
+      throw new BadRequest('A service check needs the item in hand: not in transit, lost or disposed.');
     const note = clip(a.note, 300);
     if (note.length < 5) throw new BadRequest('Say what was checked or serviced.');
     item = await this.lockItem(tx, item);
     const out = await this.setItem(tx, item, { condition: a.condition });
     const who = bySeller && !byOwner ? `After-sale care by ${this.partyName(ctx, seller!)}` : 'Service check';
-    await this.event(tx, ctx, { kind: 'service', itemId: item.id, lotId: null, qty: null, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `${who}: ${a.condition}. ${note}`, partyIds: item.partyIds });
-    if (a.condition === 'damaged') await this.openCase(tx, ctx, { kind: 'damaged', itemId: item.id, partyId: item.custody.partyId, note: `${labelDisplay(item.token)} found damaged at a service check: ${note}`, partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'service',
+      itemId: item.id,
+      lotId: null,
+      qty: null,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `${who}: ${a.condition}. ${note}`,
+      partyIds: item.partyIds,
+    });
+    if (a.condition === 'damaged')
+      await this.openCase(tx, ctx, {
+        kind: 'damaged',
+        itemId: item.id,
+        partyId: item.custody.partyId,
+        note: `${labelDisplay(item.token)} found damaged at a service check: ${note}`,
+        partyIds: item.partyIds,
+      });
     // A service request for this unit is answered by the check.
     for (const c of await tx.list('itemCases', { itemId: item.id }))
       if (c.kind === 'service' && c.status === 'open' && bySeller)
-        await tx.update('itemCases', c.id, { status: 'resolved', resolution: { actorPartyIds: ctx.user.companyIds, outcome: a.condition === 'damaged' ? 'repair' : 'serviced', note, by: ctx.user.name, byId: ctx.user.id, at: ctx.at } });
+        await tx.update('itemCases', c.id, {
+          status: 'resolved',
+          resolution: {
+            actorPartyIds: ctx.user.companyIds,
+            outcome: a.condition === 'damaged' ? 'repair' : 'serviced',
+            note,
+            by: ctx.user.name,
+            byId: ctx.user.id,
+            at: ctx.at,
+          },
+        });
     return out;
   }
 
   /** The owning company asks the seller for service on a unit it bought. Opens a case the seller answers. */
   private async serviceRequest(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'service.request' }>) {
     const item = await this.byLabel(ctx, a.label);
-    if (![item.ownerPartyId, item.custody.partyId].some((p) => this.has(ctx, p, 'store', 'manager', 'it', 'ops'))) throw new ItemDenied('The owning or holding company asks for service.');
+    if (![item.ownerPartyId, item.custody.partyId].some((p) => this.has(ctx, p, 'store', 'manager', 'it', 'ops')))
+      throw new ItemDenied('The owning or holding company asks for service.');
     const seller = this.sellerOf(item);
-    if (!seller) throw new BadRequest('This item was not bought from another group company, so there is no after-sale care to ask. Record a service check instead.');
+    if (!seller)
+      throw new BadRequest(
+        'This item was not bought from another group company, so there is no after-sale care to ask. Record a service check instead.',
+      );
     const note = clip(a.note, 300);
     if (note.length < 5) throw new BadRequest('Say what is wrong or what service is needed.');
     const open = (await tx.list('itemCases', { itemId: item.id })).find((c) => c.kind === 'service' && c.status === 'open');
     if (open) throw new BadRequest(`A service request is already open (${open.ref}).`);
-    return this.openCase(tx, ctx, { kind: 'service', itemId: item.id, partyId: seller, note: `${labelDisplay(item.token)}: ${note}`, partyIds: uniq([...item.partyIds, seller]) });
+    return this.openCase(tx, ctx, {
+      kind: 'service',
+      itemId: item.id,
+      partyId: seller,
+      note: `${labelDisplay(item.token)}: ${note}`,
+      partyIds: uniq([...item.partyIds, seller]),
+    });
   }
 
   /**
@@ -2288,7 +3302,14 @@ export class ItemService {
    * pieces a manager entered) and ones the guard paid for. Each unit counts once even if handed over again; a uniform
    * set counts as one piece (its shirt and trousers are not counted on their own).
    */
-  private tallyFrom(personId: Id, events: ItemEvent[], records: UniformRecord[], itemOf: Map<Id, PhysicalItem>, skuOf: Map<Id, ItemSku>, today: IsoDate) {
+  private tallyFrom(
+    personId: Id,
+    events: ItemEvent[],
+    records: UniformRecord[],
+    itemOf: Map<Id, PhysicalItem>,
+    skuOf: Map<Id, ItemSku>,
+    today: IsoDate,
+  ) {
     const from = addMonthsIso(today, -12);
     const mine = records.filter((r) => r.personId === personId && r.on > from && r.on <= today);
     const paidItems = new Set(mine.filter((r) => r.kind === 'paid' && r.itemId).map((r) => r.itemId!));
@@ -2305,7 +3326,14 @@ export class ItemService {
     const free = got.size + past.reduce((n, r) => n + r.pieces, 0);
     const paid = mine.filter((r) => r.kind === 'paid').length;
     const last = [...got.values(), ...past.map((r) => r.on)].sort().at(-1) ?? null;
-    return { free, paid, countedItemIds: new Set([...got.keys(), ...paidItems]), pieces: free + paid, last, pastDates: past.map((r) => r.on) };
+    return {
+      free,
+      paid,
+      countedItemIds: new Set([...got.keys(), ...paidItems]),
+      pieces: free + paid,
+      last,
+      pastDates: past.map((r) => r.on),
+    };
   }
 
   /** Uniform handovers to people, grouped by person, so a list of thousands of guards reads each event once. */
@@ -2333,27 +3361,55 @@ export class ItemService {
   }
 
   private async uniformTally(tx: Store, personId: Id, today: IsoDate) {
-    const [events, items, skus, records] = await Promise.all([tx.list('itemEvents'), tx.list('physicalItems'), tx.list('itemSkus'), tx.list('uniformRecords')]);
+    const [events, items, skus, records] = await Promise.all([
+      tx.list('itemEvents'),
+      tx.list('physicalItems'),
+      tx.list('itemSkus'),
+      tx.list('uniformRecords'),
+    ]);
     return this.tallyFrom(personId, events, records, new Map(items.map((i) => [i.id, i])), new Map(skus.map((s) => [s.id, s])), today);
   }
 
   /** Where each guard works for bulk choices: the site of their latest shift, their branch's state (zone) and its region. */
-  private guardPlaces(people: Person[], shifts: { personId: Id | null; siteId: Id; date: IsoDate }[], sites: Site[], branches: { id: Id; state: string }[]) {
+  private guardPlaces(
+    people: Person[],
+    shifts: { personId: Id | null; siteId: Id; date: IsoDate }[],
+    sites: Site[],
+    branches: { id: Id; state: string }[],
+  ) {
     const latest = new Map<Id, { siteId: Id; date: IsoDate }>();
-    for (const s of shifts) if (s.personId && (latest.get(s.personId)?.date ?? '') < s.date) latest.set(s.personId, { siteId: s.siteId, date: s.date });
+    for (const s of shifts)
+      if (s.personId && (latest.get(s.personId)?.date ?? '') < s.date) latest.set(s.personId, { siteId: s.siteId, date: s.date });
     const siteOf = new Map(sites.map((s) => [s.id, s]));
     const stateOf = new Map(branches.map((b) => [b.id, b.state]));
     return new Map(
       people.map((p) => {
         const site = siteOf.get(latest.get(p.id)?.siteId ?? '');
         const state = stateOf.get(p.branchId) ?? null;
-        return [p.id, { siteId: site?.companyId === p.companyId ? site.id : null, siteName: site?.companyId === p.companyId ? site.name : null, zone: state, regionId: state ? (regionOfState(state)?.id ?? null) : null }];
+        return [
+          p.id,
+          {
+            siteId: site?.companyId === p.companyId ? site.id : null,
+            siteName: site?.companyId === p.companyId ? site.name : null,
+            zone: state,
+            regionId: state ? (regionOfState(state)?.id ?? null) : null,
+          },
+        ];
       }),
     );
   }
 
   /** Per guard: pieces in the last 12 months, last piece, when the next is usually due. For the store and managers of the guard's company. */
-  private uniforms(ctx: Ctx, people: Person[], items: PhysicalItem[], skus: ItemSku[], events: ItemEvent[], records: UniformRecord[], places: ReturnType<ItemService['guardPlaces']>, today: IsoDate) {
+  private uniforms(
+    ctx: Ctx,
+    people: Person[],
+    items: PhysicalItem[],
+    skus: ItemSku[],
+    events: ItemEvent[],
+    records: UniformRecord[],
+    places: ReturnType<ItemService['guardPlaces']>,
+    today: IsoDate,
+  ) {
     const itemOf = new Map(items.map((i) => [i.id, i]));
     const skuOf = new Map(skus.map((s) => [s.id, s]));
     const sees = (p: Id) => (ctx.roles.get(p) ?? []).some((r) => r === 'store' || r === 'manager' || r === 'view');
@@ -2365,7 +3421,23 @@ export class ItemService {
         const nextDue = t.last ? addMonthsIso(t.last, UNIFORM_RULE.everyMonths) : today;
         const status: 'at_max' | 'due' | 'ok' = t.free >= UNIFORM_RULE.maxPerYear ? 'at_max' : nextDue <= today ? 'due' : 'ok';
         const pl = places.get(p.id);
-        return { personId: p.id, name: p.name, staffNo: p.staffNo, companyId: p.companyId, free: t.free, paid: t.paid, pieces: t.pieces, last: t.last, nextDue, belowMin: t.free < UNIFORM_RULE.minPerYear, status, siteId: pl?.siteId ?? null, siteName: pl?.siteName ?? null, zone: pl?.zone ?? null, regionId: pl?.regionId ?? null };
+        return {
+          personId: p.id,
+          name: p.name,
+          staffNo: p.staffNo,
+          companyId: p.companyId,
+          free: t.free,
+          paid: t.paid,
+          pieces: t.pieces,
+          last: t.last,
+          nextDue,
+          belowMin: t.free < UNIFORM_RULE.minPerYear,
+          status,
+          siteId: pl?.siteId ?? null,
+          siteName: pl?.siteName ?? null,
+          zone: pl?.zone ?? null,
+          regionId: pl?.regionId ?? null,
+        };
       })
       .sort((a, b) => a.nextDue.localeCompare(b.nextDue) || a.staffNo.localeCompare(b.staffNo));
     const managed = [...ctx.roles.entries()].filter(([, rs]) => rs.includes('manager')).map(([p]) => p);
@@ -2380,15 +3452,23 @@ export class ItemService {
   private async uniformPast(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'uniform.past' }>) {
     if (!this.has(ctx, a.companyId, 'manager')) throw new ItemDenied("Only the company's manager records past uniform pieces.");
     const today = dateOf(ctx.at);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.on ?? '') || a.on > today) throw new BadRequest('Give the date the pieces were handed over (not in the future).');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.on ?? '') || a.on > today)
+      throw new BadRequest('Give the date the pieces were handed over (not in the future).');
     if (a.on <= addMonthsIso(today, -12)) throw new BadRequest('Pieces older than 12 months no longer count. Nothing to record.');
     const pieces = Number(a.pieces);
-    if (!Number.isInteger(pieces) || pieces < 1 || pieces > UNIFORM_RULE.maxPerYear) throw new BadRequest(`Pieces per guard: 1 to ${UNIFORM_RULE.maxPerYear}.`);
+    if (!Number.isInteger(pieces) || pieces < 1 || pieces > UNIFORM_RULE.maxPerYear)
+      throw new BadRequest(`Pieces per guard: 1 to ${UNIFORM_RULE.maxPerYear}.`);
     const reason = clip(a.reason, 200);
     if (reason.length < 5) throw new BadRequest('Say where this comes from (for example: store issue book, June 2026).');
     const kinds: UniformScopeKind[] = ['site', 'zone', 'region', 'person'];
     if (!a.scope || !kinds.includes(a.scope.kind) || !a.scope.id) throw new BadRequest('Choose a site, zone, region or one guard.');
-    const [people, shifts, sites, branches, records] = await Promise.all([tx.list('people'), tx.list('shifts'), tx.list('sites'), tx.list('branches'), tx.list('uniformRecords')]);
+    const [people, shifts, sites, branches, records] = await Promise.all([
+      tx.list('people'),
+      tx.list('shifts'),
+      tx.list('sites'),
+      tx.list('branches'),
+      tx.list('uniformRecords'),
+    ]);
     const guards = people.filter((p) => p.companyId === a.companyId && p.role === 'guard' && p.status === 'active');
     const places = this.guardPlaces(guards, shifts, sites, branches);
     let scope: string;
@@ -2427,15 +3507,45 @@ export class ItemService {
     for (const g of chosen) {
       const t = this.tallyFrom(g.id, by.ev(g.id), by.rec(g.id), itemOf, skuOf, today);
       if (t.pastDates.includes(a.on)) skipped.push({ personId: g.id, staffNo: g.staffNo, why: `already has past pieces on ${a.on}` });
-      else if (t.free + pieces > UNIFORM_RULE.maxPerYear) skipped.push({ personId: g.id, staffNo: g.staffNo, why: `would have ${t.free + pieces} free pieces, more than ${UNIFORM_RULE.maxPerYear}` });
+      else if (t.free + pieces > UNIFORM_RULE.maxPerYear)
+        skipped.push({
+          personId: g.id,
+          staffNo: g.staffNo,
+          why: `would have ${t.free + pieces} free pieces, more than ${UNIFORM_RULE.maxPerYear}`,
+        });
       else {
         n += 1;
-        const row: UniformRecord = { id: this.newId('uni'), kind: 'past', personId: g.id, companyId: a.companyId, on: a.on, pieces, itemId: null, receiptRef: null, amount: null, batchId, scope, reason, by: ctx.user.name, byId: ctx.user.id, at: ctx.at, partyIds: [a.companyId] };
+        const row: UniformRecord = {
+          id: this.newId('uni'),
+          kind: 'past',
+          personId: g.id,
+          companyId: a.companyId,
+          on: a.on,
+          pieces,
+          itemId: null,
+          receiptRef: null,
+          amount: null,
+          batchId,
+          scope,
+          reason,
+          by: ctx.user.name,
+          byId: ctx.user.id,
+          at: ctx.at,
+          partyIds: [a.companyId],
+        };
         await tx.insert('uniformRecords', row);
         recorded.push(g.id);
       }
     }
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.companyId, action: 'item.uniform.past', entity: 'uniform_batch', entityId: batchId, summary: `${scope}: ${pieces} past uniform piece(s) on ${a.on} recorded for ${recorded.length} guard(s), ${skipped.length} skipped. Source: ${reason}` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.companyId,
+      action: 'item.uniform.past',
+      entity: 'uniform_batch',
+      entityId: batchId,
+      summary: `${scope}: ${pieces} past uniform piece(s) on ${a.on} recorded for ${recorded.length} guard(s), ${skipped.length} skipped. Source: ${reason}`,
+    });
     return { batchId, scope, recorded: recorded.length, skipped };
   }
 
@@ -2453,7 +3563,9 @@ export class ItemService {
     const plusDays = (d: IsoDate, n: number) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
     return items
       .filter((i) => !i.componentIds.length && !['disposed'].includes(i.state))
-      .filter((i) => ctx.roles.has(i.ownerPartyId) || ctx.roles.has(i.custody.partyId) || (i.historyPartyIds ?? []).some((p) => ctx.roles.has(p)))
+      .filter(
+        (i) => ctx.roles.has(i.ownerPartyId) || ctx.roles.has(i.custody.partyId) || (i.historyPartyIds ?? []).some((p) => ctx.roles.has(p)),
+      )
       .map((i) => {
         const sku = skuOf.get(i.skuId);
         const last = lastCheck.get(i.id) ?? i.registeredAt;
@@ -2484,7 +3596,10 @@ export class ItemService {
           lastCheck: last,
           nextDue,
           lifeEnds,
-          ageMonths: Math.max(0, Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dateOf(i.registeredAt)}T00:00:00Z`)) / (30.44 * 86_400_000))),
+          ageMonths: Math.max(
+            0,
+            Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${dateOf(i.registeredAt)}T00:00:00Z`)) / (30.44 * 86_400_000)),
+          ),
           services: services.get(i.id) ?? 0,
           openServiceRequest: openCases.find((c) => c.kind === 'service')?.ref ?? null,
           openCases: openCases.length,
@@ -2506,15 +3621,22 @@ export class ItemService {
   papersMissing(m: ItemMovement): string[] {
     const cur = this.currentPapers(m);
     const out: string[] = [];
-    if (!m.lines.some((l) => l.result === 'received') && !m.lotLines.some((l) => (l.qtyReceived ?? 0) > 0)) out.push('receipt of the goods');
-    for (const k of ['invoice', 'payment_slip', 'acknowledgement'] as SalePaperKind[]) if (!cur.get(k)) out.push(SALE_PAPER_LABEL[k].toLowerCase());
+    if (!m.lines.some((l) => l.result === 'received') && !m.lotLines.some((l) => (l.qtyReceived ?? 0) > 0))
+      out.push('receipt of the goods');
+    for (const k of ['invoice', 'payment_slip', 'acknowledgement'] as SalePaperKind[])
+      if (!cur.get(k)) out.push(SALE_PAPER_LABEL[k].toLowerCase());
     const ack = cur.get('acknowledgement');
     if (ack?.letter && ack.letter.received !== m.lines.filter((l) => l.result === 'received').length)
       out.push('a new letter of acknowledgement (the receipt changed after it was signed)');
     return out;
   }
 
-  private paperDoc(ctx: Ctx, m: ItemMovement, kind: SalePaperKind, doc: { name?: unknown; data?: unknown } | null | undefined): ItemDoc | null {
+  private paperDoc(
+    ctx: Ctx,
+    m: ItemMovement,
+    kind: SalePaperKind,
+    doc: { name?: unknown; data?: unknown } | null | undefined,
+  ): ItemDoc | null {
     if (!doc) return null;
     const data = String(doc.data ?? '');
     const mm = /^data:(application\/pdf|image\/jpeg|image\/png);base64,[A-Za-z0-9+/=]+$/.exec(data);
@@ -2540,19 +3662,33 @@ export class ItemService {
 
   private async addPaper(tx: Store, ctx: Ctx, m: ItemMovement, p: Omit<SalePaper, 'by' | 'byId' | 'at' | 'docId'>, doc: ItemDoc | null) {
     const ref = clip(p.ref, 80);
-    if (ref.length < 2) throw new BadRequest('Type the reference printed on the paper (invoice number, payment reference or letter reference).');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date ?? '') || p.date > dateOf(ctx.at)) throw new BadRequest('Give the date on the paper (not in the future).');
+    if (ref.length < 2)
+      throw new BadRequest('Type the reference printed on the paper (invoice number, payment reference or letter reference).');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date ?? '') || p.date > dateOf(ctx.at))
+      throw new BadRequest('Give the date on the paper (not in the future).');
     const before = this.currentPapers(m).get(p.kind);
     const reason = clip(p.reason, 200);
-    if (before && reason.length < 5) throw new BadRequest(`A ${SALE_PAPER_LABEL[p.kind].toLowerCase()} is already recorded. Say why it is replaced.`);
+    if (before && reason.length < 5)
+      throw new BadRequest(`A ${SALE_PAPER_LABEL[p.kind].toLowerCase()} is already recorded. Say why it is replaced.`);
     if (doc) {
       const dup = await tx.get('itemDocs', doc.id);
-      if (dup) throw new BadRequest(`This file was already given as ${dup.kind in SALE_PAPER_LABEL ? SALE_PAPER_LABEL[dup.kind as SalePaperKind].toLowerCase() : "evidence"} on another record.`);
+      if (dup)
+        throw new BadRequest(
+          `This file was already given as ${dup.kind in SALE_PAPER_LABEL ? SALE_PAPER_LABEL[dup.kind as SalePaperKind].toLowerCase() : 'evidence'} on another record.`,
+        );
       await tx.insert('itemDocs', doc);
     }
     const row: SalePaper = { ...p, ref, reason, docId: doc?.id ?? null, by: ctx.user.name, byId: ctx.user.id, at: ctx.at };
     const out = await tx.update('itemMovements', m.id, { papers: [...(m.papers ?? []), row], version: m.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: p.partyId, action: `item.paper.${p.kind}`, entity: 'item_movement', entityId: m.id, summary: `${m.ref}: ${SALE_PAPER_LABEL[p.kind]} ${ref} dated ${p.date}${before ? ` replaces ${before.ref} (${reason})` : ''}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: p.partyId,
+      action: `item.paper.${p.kind}`,
+      entity: 'item_movement',
+      entityId: m.id,
+      summary: `${m.ref}: ${SALE_PAPER_LABEL[p.kind]} ${ref} dated ${p.date}${before ? ` replaces ${before.ref} (${reason})` : ''}.`,
+    });
     return out;
   }
 
@@ -2572,8 +3708,11 @@ export class ItemService {
     if (a.paper !== 'invoice' && a.paper !== 'payment_slip') throw new BadRequest('Choose the invoice or the payment slip.');
     const partyId = a.paper === 'invoice' ? m.fromPartyId : m.toPartyId;
     if (!this.has(ctx, partyId, 'finance'))
-      throw new ItemDenied(a.paper === 'invoice' ? "Only the seller's Finance attaches the invoice." : "Only the buyer's Finance attaches the payment slip.");
-    if (a.paper === 'payment_slip' && !this.currentPapers(m).get('invoice')) throw new BadRequest('Attach the payment slip after the invoice is recorded.');
+      throw new ItemDenied(
+        a.paper === 'invoice' ? "Only the seller's Finance attaches the invoice." : "Only the buyer's Finance attaches the payment slip.",
+      );
+    if (a.paper === 'payment_slip' && !this.currentPapers(m).get('invoice'))
+      throw new BadRequest('Attach the payment slip after the invoice is recorded.');
     if (!a.doc) throw new BadRequest('Attach the scanned paper (PDF or photo).');
     const doc = this.paperDoc(ctx, m, a.paper, a.doc);
     return this.addPaper(tx, ctx, m, { kind: a.paper, ref: a.ref, date: a.date, partyId, reason: a.reason ?? '', letter: null }, doc);
@@ -2586,10 +3725,14 @@ export class ItemService {
    */
   private async moveAcknowledge(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'move.acknowledge' }>) {
     const m = await this.saleFor(tx, ctx, a.movementId);
-    if (!this.has(ctx, m.toPartyId, 'manager')) throw new ItemDenied("Only the buying company's manager signs the letter of acknowledgement.");
+    if (!this.has(ctx, m.toPartyId, 'manager'))
+      throw new ItemDenied("Only the buying company's manager signs the letter of acknowledgement.");
     if (m.lines.some((l) => l.result === 'pending') || m.lotLines.some((l) => l.qtyReceived == null))
-      throw new BadRequest('Check every item first (received, damaged, missing or wrong item). The letter acknowledges the finished receipt.');
-    if (m.receipts.some((r) => r.byId === ctx.user.id)) throw new ItemDenied('The person who checked the goods in does not also sign the letter.');
+      throw new BadRequest(
+        'Check every item first (received, damaged, missing or wrong item). The letter acknowledges the finished receipt.',
+      );
+    if (m.receipts.some((r) => r.byId === ctx.user.id))
+      throw new ItemDenied('The person who checked the goods in does not also sign the letter.');
     const signedBy = clip(a.signedBy, 120);
     if (signedBy.length < 3) throw new BadRequest('Type the name and position of the person signing.');
     const count = (r: string) => m.lines.filter((l) => l.result === r).length;
@@ -2609,7 +3752,13 @@ export class ItemService {
         `Signed by ${signedBy}.`,
     };
     const doc = this.paperDoc(ctx, m, 'acknowledgement', a.doc ?? null);
-    return this.addPaper(tx, ctx, m, { kind: 'acknowledgement', ref: a.ref, date: a.date, partyId: m.toPartyId, reason: a.reason ?? '', letter }, doc);
+    return this.addPaper(
+      tx,
+      ctx,
+      m,
+      { kind: 'acknowledgement', ref: a.ref, date: a.date, partyId: m.toPartyId, reason: a.reason ?? '', letter },
+      doc,
+    );
   }
 
   /** A scanned sale paper, for either side of the sale. */
@@ -2626,18 +3775,25 @@ export class ItemService {
     const m = await tx.get('itemMovements', a.movementId);
     if (!m || !(await this.seesMove(ctx, m))) throw new NotFound('Movement');
     if (m.type !== 'sale' && m.type !== 'supplier_return') throw new BadRequest('Ownership never changes on a rental, loan or transfer.');
-    if (!this.has(ctx, m.fromPartyId, 'finance') && !this.has(ctx, m.toPartyId, 'finance')) throw new ItemDenied('Only Finance records when ownership passes.');
+    if (!this.has(ctx, m.fromPartyId, 'finance') && !this.has(ctx, m.toPartyId, 'finance'))
+      throw new ItemDenied('Only Finance records when ownership passes.');
     if (m.ownership) throw new BadRequest('Ownership is already recorded for this movement.');
-    if (m.receipts.some((r) => r.byId === ctx.user.id)) throw new ItemDenied('The person who received the goods does not also record the ownership.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.effectiveOn ?? '') || a.effectiveOn > dateOf(ctx.at)) throw new BadRequest('Give the date ownership passed (not in the future).');
+    if (m.receipts.some((r) => r.byId === ctx.user.id))
+      throw new ItemDenied('The person who received the goods does not also record the ownership.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.effectiveOn ?? '') || a.effectiveOn > dateOf(ctx.at))
+      throw new BadRequest('Give the date ownership passed (not in the future).');
     const basis = clip(a.basis, 200);
     if (basis.length < 5) throw new BadRequest('Name the sale terms or contract clause.');
     const ids = m.lines.filter((l) => l.result === 'received').map((l) => l.itemId);
-    if (!ids.length && !m.lotLines.some((l) => (l.qtyReceived ?? 0) > 0)) throw new BadRequest('Nothing has been received yet on this movement.');
+    if (!ids.length && !m.lotLines.some((l) => (l.qtyReceived ?? 0) > 0))
+      throw new BadRequest('Nothing has been received yet on this movement.');
     if (m.type === 'sale') {
       const missing = this.papersMissing(m);
       if (missing.length) throw new BadRequest(`Ownership passes only with every sale paper. Still missing: ${missing.join('; ')}.`);
-      const latest = [...this.currentPapers(m).values()].map((p) => p.date).sort().pop()!;
+      const latest = [...this.currentPapers(m).values()]
+        .map((p) => p.date)
+        .sort()
+        .pop()!;
       if (a.effectiveOn < latest) throw new BadRequest(`Ownership cannot pass before the last paper is dated (${latest}).`);
     }
     const newOwner = m.toPartyId;
@@ -2647,20 +3803,58 @@ export class ItemService {
       const before = item.ownerPartyId;
       // The buyer owns it from now on; seller and buyer both follow its whole life (read only for the seller).
       const historyPartyIds = uniq([...(item.historyPartyIds ?? []), before, newOwner]);
-      await this.setItem(tx, item, { ownerPartyId: newOwner, historyPartyIds, partyIds: uniq([newOwner, item.custody.partyId, ...historyPartyIds]) });
-      await this.event(tx, ctx, { kind: 'ownership', itemId: id, lotId: null, qty: 1, from: null, to: null, ownerFrom: before, ownerTo: newOwner, movementId: m.id, caseId: null, note: `From ${a.effectiveOn}: ${basis}`, partyIds: m.partyIds });
+      await this.setItem(tx, item, {
+        ownerPartyId: newOwner,
+        historyPartyIds,
+        partyIds: uniq([newOwner, item.custody.partyId, ...historyPartyIds]),
+      });
+      await this.event(tx, ctx, {
+        kind: 'ownership',
+        itemId: id,
+        lotId: null,
+        qty: 1,
+        from: null,
+        to: null,
+        ownerFrom: before,
+        ownerTo: newOwner,
+        movementId: m.id,
+        caseId: null,
+        note: `From ${a.effectiveOn}: ${basis}`,
+        partyIds: m.partyIds,
+      });
     }
     for (const l of m.lotLines.filter((x) => (x.qtyReceived ?? 0) > 0)) {
       // Older merged receipts have no provable allocation: fail closed rather than guess.
       if (!l.receivedLotId) throw new BadRequest('This receipt needs a verified lot allocation before ownership can pass.');
       await tx.lock?.('itemLots', l.receivedLotId);
       const lot = await tx.get('itemLots', l.receivedLotId);
-      if (!lot || lot.skuId !== l.skuId || lot.ownerPartyId !== m.fromPartyId || lot.custody.partyId !== m.toPartyId || lot.qty !== l.qtyReceived)
+      if (
+        !lot ||
+        lot.skuId !== l.skuId ||
+        lot.ownerPartyId !== m.fromPartyId ||
+        lot.custody.partyId !== m.toPartyId ||
+        lot.qty !== l.qtyReceived
+      )
         throw new BadRequest('The received stock allocation has changed. Reconcile it before ownership passes.');
-      await tx.update('itemLots', lot.id, { ownerPartyId: newOwner, partyIds: uniq([...lot.partyIds, newOwner]), version: lot.version + 1 });
+      await tx.update('itemLots', lot.id, {
+        ownerPartyId: newOwner,
+        partyIds: uniq([...lot.partyIds, newOwner]),
+        version: lot.version + 1,
+      });
     }
-    const out = await tx.update('itemMovements', m.id, { ownership: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, effectiveOn: a.effectiveOn, basis, itemIds: ids }, version: m.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: newOwner, action: 'item.ownership', entity: 'item_movement', entityId: m.id, summary: `${m.ref}: ownership of ${ids.length} units passes to ${this.partyName(ctx, newOwner)} from ${a.effectiveOn} (${basis}).` });
+    const out = await tx.update('itemMovements', m.id, {
+      ownership: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, effectiveOn: a.effectiveOn, basis, itemIds: ids },
+      version: m.version + 1,
+    });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: newOwner,
+      action: 'item.ownership',
+      entity: 'item_movement',
+      entityId: m.id,
+      summary: `${m.ref}: ownership of ${ids.length} units passes to ${this.partyName(ctx, newOwner)} from ${a.effectiveOn} (${basis}).`,
+    });
     return out;
   }
 
@@ -2673,7 +3867,8 @@ export class ItemService {
     let to: Custody;
     if (a.personId) {
       const p = await this.person(tx, a.personId);
-      if (p.companyId !== holder) throw new BadRequest('Hand over only to staff of the company that holds the item. Between companies use a movement.');
+      if (p.companyId !== holder)
+        throw new BadRequest('Hand over only to staff of the company that holds the item. Between companies use a movement.');
       to = { kind: 'person', partyId: holder, ref: p.id, label: p.name, since: ctx.at };
     } else if (a.siteId) {
       const s = await this.site(tx, a.siteId);
@@ -2681,14 +3876,18 @@ export class ItemService {
       to = { kind: 'site', partyId: holder, ref: s.id, label: s.name, since: ctx.at };
     } else throw new BadRequest('Say who or which site gets it.');
     // A supervisor hands over what is at their own site or in their own hands, to their own site or a person of the company.
-    const opsFrom = item.custody.kind === 'site' ? this.opsMay(ctx, holder, item.custody.ref) : item.custody.kind === 'person' && item.custody.ref === ctx.user.personId && this.has(ctx, holder, 'ops');
+    const opsFrom =
+      item.custody.kind === 'site'
+        ? this.opsMay(ctx, holder, item.custody.ref)
+        : item.custody.kind === 'person' && item.custody.ref === ctx.user.personId && this.has(ctx, holder, 'ops');
     const opsTo = to.kind === 'site' ? this.opsMay(ctx, holder, to.ref) : this.has(ctx, holder, 'ops');
     const may = this.canHandle(ctx, holder, sku) || (opsFrom && opsTo);
     if (!may) throw new ItemDenied('Only the store, or the supervisor of that site, hands this item over.');
     item = await this.lockItem(tx, item, a.expectedVersion);
     if (item.kitId) throw new BadRequest('This unit is part of a set: hand over the set.');
     if (NOT_MOVABLE.includes(item.state)) throw new BadRequest(`It cannot be handed over: ${item.state.replace('_', ' ')}.`);
-    if (item.condition === 'damaged') throw new BadRequest('A damaged item is not issued again. Send it for repair or ask to dispose of it.');
+    if (item.condition === 'damaged')
+      throw new BadRequest('A damaged item is not issued again. Send it for repair or ask to dispose of it.');
     if (item.custody.kind === 'person' && item.pendingAck) throw new BadRequest('The current holder has not confirmed it yet.');
     if (item.custody.kind === to.kind && item.custody.ref === to.ref) throw new BadRequest('They already hold it.');
     // Uniform allowance (Fauzan, 6 Nov 2026): 3 free pieces in 12 months, usually one every 6 months; a 4th or 5th is paid by the guard.
@@ -2705,21 +3904,53 @@ export class ItemService {
         uniformNote = ' Previously counted garment returned to the same person.';
       } else if (t.free >= R.maxPerYear) {
         if (R.paidMaxPerYear !== null && t.free + t.paid >= R.paidMaxPerYear)
-          throw new BadRequest(`${to.label} already had ${t.free + t.paid} uniform pieces in the last 12 months (${t.paid} paid by the guard). The most is ${R.paidMaxPerYear}.`);
+          throw new BadRequest(
+            `${to.label} already had ${t.free + t.paid} uniform pieces in the last 12 months (${t.paid} paid by the guard). The most is ${R.paidMaxPerYear}.`,
+          );
         const pay = a.paidByGuard;
         const ref = clip(pay?.receiptRef ?? '', 60);
         // Money as whole sen, never a floating-point number (paper section 6).
-        const sen = pay?.amountSen != null ? (/^\d{1,9}$/.test(String(pay.amountSen)) ? BigInt(String(pay.amountSen)).toString() : null) : senFromText(pay?.amount);
+        const sen =
+          pay?.amountSen != null
+            ? /^\d{1,9}$/.test(String(pay.amountSen))
+              ? BigInt(String(pay.amountSen)).toString()
+              : null
+            : senFromText(pay?.amount);
         if (!pay || ref.length < 2 || sen == null || BigInt(sen) <= 0n || BigInt(sen) > 1_000_000n)
-          throw new BadRequest(`${to.label} already had ${t.free} free uniform pieces in the last 12 months. The most is ${R.maxPerYear} a year. A ${t.free + t.paid === 3 ? '4th' : '5th'} piece is paid by the guard: enter the receipt number and the amount on it.`);
-        paidRecord = { id: this.newId('uni'), kind: 'paid', personId: to.ref, companyId: holder, on: today, pieces: 1, itemId: item.id, receiptRef: ref, amount: null, amountSen: sen, batchId: null, scope: null, reason: 'Paid by the guard', by: ctx.user.name, byId: ctx.user.id, at: ctx.at, partyIds: [holder] };
+          throw new BadRequest(
+            `${to.label} already had ${t.free} free uniform pieces in the last 12 months. The most is ${R.maxPerYear} a year. A ${t.free + t.paid === 3 ? '4th' : '5th'} piece is paid by the guard: enter the receipt number and the amount on it.`,
+          );
+        paidRecord = {
+          id: this.newId('uni'),
+          kind: 'paid',
+          personId: to.ref,
+          companyId: holder,
+          on: today,
+          pieces: 1,
+          itemId: item.id,
+          receiptRef: ref,
+          amount: null,
+          amountSen: sen,
+          batchId: null,
+          scope: null,
+          reason: 'Paid by the guard',
+          by: ctx.user.name,
+          byId: ctx.user.id,
+          at: ctx.at,
+          partyIds: [holder],
+        };
         uniformNote = ` Piece ${t.free + t.paid + 1} in 12 months, paid by the guard: receipt ${ref}, ${senLabel(sen)}. Not taken from pay.`;
       } else {
-        if (a.paidByGuard) throw new BadRequest(`${to.label} still has free uniform pieces this year (${t.free} of ${R.maxPerYear} used). The company pays for this one.`);
+        if (a.paidByGuard)
+          throw new BadRequest(
+            `${to.label} still has free uniform pieces this year (${t.free} of ${R.maxPerYear} used). The company pays for this one.`,
+          );
         const next = t.last ? addMonthsIso(t.last, R.everyMonths) : null;
         const why = clip(a.reason ?? '', 200);
         if (next && today < next && why.length < 5)
-          throw new BadRequest(`${to.label} last received a uniform piece on ${t.last}. The next one is usually from ${next}. Give a reason to hand one over early.`);
+          throw new BadRequest(
+            `${to.label} last received a uniform piece on ${t.last}. The next one is usually from ${next}. Give a reason to hand one over early.`,
+          );
         uniformNote = ` Uniform piece ${t.free + 1} of ${R.maxPerYear} free in 12 months${next && today < next ? `, early (usual from ${next}): ${why}` : ''}.`;
       }
     }
@@ -2728,30 +3959,79 @@ export class ItemService {
       const part = await tx.get('physicalItems', id);
       if (!part) throw new BadRequest('A required set component is missing.');
       const fresh = await this.lockItem(tx, part);
-      if (fresh.kitId !== item.id || NOT_MOVABLE.includes(fresh.state) || fresh.condition === 'damaged' || fresh.pendingAck ||
-          fresh.custody.kind !== item.custody.kind || fresh.custody.ref !== item.custody.ref || fresh.custody.partyId !== holder)
+      if (
+        fresh.kitId !== item.id ||
+        NOT_MOVABLE.includes(fresh.state) ||
+        fresh.condition === 'damaged' ||
+        fresh.pendingAck ||
+        fresh.custody.kind !== item.custody.kind ||
+        fresh.custody.ref !== item.custody.ref ||
+        fresh.custody.partyId !== holder
+      )
         throw new BadRequest('Every set component must be received, checked and held together before handover.');
       units.push(fresh);
     }
     for (const fresh of units) {
       const u = fresh;
-      await this.setItem(tx, fresh, { custody: to, state: to.kind === 'person' ? 'with_person' : 'at_site', pendingAck: to.kind === 'person' ? { personId: to.ref, since: ctx.at } : null });
-      await this.event(tx, ctx, { kind: 'issue', itemId: u.id, lotId: null, qty: 1, from: u.custody, to, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: to.kind === 'person' ? 'Waiting for the person to confirm in their own sign-in' : `Placed at ${to.label}`, partyIds: u.partyIds });
+      await this.setItem(tx, fresh, {
+        custody: to,
+        state: to.kind === 'person' ? 'with_person' : 'at_site',
+        pendingAck: to.kind === 'person' ? { personId: to.ref, since: ctx.at } : null,
+      });
+      await this.event(tx, ctx, {
+        kind: 'issue',
+        itemId: u.id,
+        lotId: null,
+        qty: 1,
+        from: u.custody,
+        to,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: null,
+        caseId: null,
+        note: to.kind === 'person' ? 'Waiting for the person to confirm in their own sign-in' : `Placed at ${to.label}`,
+        partyIds: u.partyIds,
+      });
     }
     if (paidRecord) await tx.insert('uniformRecords', paidRecord);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: holder, action: 'item.issue', entity: 'item', entityId: item.id, summary: `${labelDisplay(item.token)} (${sku?.code ?? ''}) handed to ${to.label}.${paidRecord ? '' : ' Never charged to them.'}${uniformNote}` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: holder,
+      action: 'item.issue',
+      entity: 'item',
+      entityId: item.id,
+      summary: `${labelDisplay(item.token)} (${sku?.code ?? ''}) handed to ${to.label}.${paidRecord ? '' : ' Never charged to them.'}${uniformNote}`,
+    });
     return (await tx.get('physicalItems', item.id))!;
   }
 
   /** Only the person holding it confirms, in their own sign-in. Nobody confirms for someone else. */
   private async confirm(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'confirm' }>) {
     let item = (await this.byScan(tx, ctx, a, 'confirm')).item;
-    if (!ctx.user.personId || item.pendingAck?.personId !== ctx.user.personId) throw new ItemDenied('Only the person it was handed to confirms it, in their own sign-in.');
+    if (!ctx.user.personId || item.pendingAck?.personId !== ctx.user.personId)
+      throw new ItemDenied('Only the person it was handed to confirms it, in their own sign-in.');
     item = await this.lockItem(tx, item);
-    const units = [item, ...(await Promise.all(item.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x)];
+    const units = [
+      item,
+      ...(await Promise.all(item.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x),
+    ];
     for (const u of units) {
       await this.setItem(tx, u.id === item.id ? item : await this.lockItem(tx, u), { pendingAck: null });
-      await this.event(tx, ctx, { kind: 'confirm', itemId: u.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: 'Receipt confirmed by the holder', partyIds: u.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'confirm',
+        itemId: u.id,
+        lotId: null,
+        qty: 1,
+        from: null,
+        to: null,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: null,
+        caseId: null,
+        note: 'Receipt confirmed by the holder',
+        partyIds: u.partyIds,
+      });
     }
     return (await tx.get('physicalItems', item.id))!;
   }
@@ -2772,7 +4052,12 @@ export class ItemService {
     if (!no) throw new BadRequest('Type your staff number and look at the camera.');
     const [person] = await store.list('people', { companyId: site.companyId, staffNo: no });
     // Only a well-formed face result counts; anything else is treated as no picture.
-    const capture = face && typeof face === 'object' && typeof face.score === 'number' && Number.isFinite(face.score) && face.live === true ? { score: face.score, live: true } : face && typeof face === 'object' && (face as FaceCapture).live === false ? { score: 0, live: false } : null;
+    const capture =
+      face && typeof face === 'object' && typeof face.score === 'number' && Number.isFinite(face.score) && face.live === true
+        ? { score: face.score, live: true }
+        : face && typeof face === 'object' && (face as FaceCapture).live === false
+          ? { score: 0, live: false }
+          : null;
     const flags = evaluateFace(capture, !!person?.faceEnrolledOn);
     // One answer for an unknown number, a person who has left and a face that does not match.
     if (!person || person.status !== 'active' || flags.length)
@@ -2801,26 +4086,72 @@ export class ItemService {
     const { person, site } = await this.deviceGuard(tx, ctx.user, a.staffNo, a.face);
     const found = await this.scanned(tx, a.label);
     // Same answer whether the label is unknown, someone else's or already confirmed: nothing about another guard leaks.
-    if (!found || found.pendingAck?.personId !== person.id) throw new ItemDenied('This item is not waiting for you. Only the guard it was handed to can confirm it.');
+    if (!found || found.pendingAck?.personId !== person.id)
+      throw new ItemDenied('This item is not waiting for you. Only the guard it was handed to can confirm it.');
     let item = await this.lockItem(tx, found.kitId ? (await tx.get('physicalItems', found.kitId))! : found);
-    if (item.pendingAck?.personId !== person.id) throw new ItemDenied('This item is not waiting for you. Only the guard it was handed to can confirm it.');
-    const units = [item, ...(await Promise.all(item.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x)];
+    if (item.pendingAck?.personId !== person.id)
+      throw new ItemDenied('This item is not waiting for you. Only the guard it was handed to can confirm it.');
+    const units = [
+      item,
+      ...(await Promise.all(item.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x),
+    ];
     for (const u of units) {
       await this.setItem(tx, u.id === item.id ? item : await this.lockItem(tx, u), { pendingAck: null });
-      await this.event(tx, ctx, { kind: 'confirm', itemId: u.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `Receipt confirmed by ${person.staffNo} with face check on the shared device at ${site.name}`, partyIds: u.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'confirm',
+        itemId: u.id,
+        lotId: null,
+        qty: 1,
+        from: null,
+        to: null,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: null,
+        caseId: null,
+        note: `Receipt confirmed by ${person.staffNo} with face check on the shared device at ${site.name}`,
+        partyIds: u.partyIds,
+      });
     }
-    await tx.audit({ at: ctx.at, actor: `${person.name} (${person.staffNo}) on ${ctx.user.name}`, companyId: site.companyId, action: 'item.confirm.device', entity: 'item', entityId: item.id, summary: `${labelDisplay(item.token)} receipt confirmed with face check at ${site.name}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: `${person.name} (${person.staffNo}) on ${ctx.user.name}`,
+      companyId: site.companyId,
+      action: 'item.confirm.device',
+      entity: 'item',
+      entityId: item.id,
+      summary: `${labelDisplay(item.token)} receipt confirmed with face check at ${site.name}.`,
+    });
     item = (await tx.get('physicalItems', item.id))!;
     return { label: labelDisplay(item.token), confirmed: true };
   }
 
   private async dispute(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'dispute' }>) {
     const item = await this.byLabel(ctx, a.label);
-    if (!ctx.user.personId || item.pendingAck?.personId !== ctx.user.personId) throw new ItemDenied('Only the person it was handed to can say they did not get it.');
+    if (!ctx.user.personId || item.pendingAck?.personId !== ctx.user.personId)
+      throw new ItemDenied('Only the person it was handed to can say they did not get it.');
     const note = clip(a.note, 300);
     if (note.length < 3) throw new BadRequest('Say what is wrong (not received, wrong size, damaged).');
-    await this.event(tx, ctx, { kind: 'dispute', itemId: item.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note, partyIds: item.partyIds });
-    return this.openCase(tx, ctx, { kind: 'dispute', itemId: item.id, partyId: item.custody.partyId, note: `${labelDisplay(item.token)}: ${note}`, partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'dispute',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note,
+      partyIds: item.partyIds,
+    });
+    return this.openCase(tx, ctx, {
+      kind: 'dispute',
+      itemId: item.id,
+      partyId: item.custody.partyId,
+      note: `${labelDisplay(item.token)}: ${note}`,
+      partyIds: item.partyIds,
+    });
   }
 
   /** Back into the holding company's store. The owner never changes on a return (a guard returning a Sasa-bought item stays Sasa's). */
@@ -2829,7 +4160,8 @@ export class ItemService {
     const sku = await tx.get('itemSkus', item.skuId);
     const holder = item.custody.partyId;
     const fromSite = item.custody.kind === 'site' ? item.custody.ref : null;
-    if (!this.canHandle(ctx, holder, sku) && !(this.opsMay(ctx, holder, fromSite) && item.custody.kind === 'site')) throw new ItemDenied('Only the store (or the site supervisor for site items) takes items back.');
+    if (!this.canHandle(ctx, holder, sku) && !(this.opsMay(ctx, holder, fromSite) && item.custody.kind === 'site'))
+      throw new ItemDenied('Only the store (or the site supervisor for site items) takes items back.');
     if (item.kitId) throw new BadRequest('This unit is part of a set: take back the set.');
     if (item.custody.kind !== 'person' && item.custody.kind !== 'site') throw new BadRequest('It is not with a person or at a site.');
     if (!['good', 'worn', 'damaged'].includes(a.condition)) throw new BadRequest('Choose the condition.');
@@ -2837,13 +4169,30 @@ export class ItemService {
     if (a.condition === 'damaged' && note.length < 3) throw new BadRequest('Say what is damaged.');
     item = await this.lockItem(tx, item);
     const to = this.storeOf(ctx, holder, ctx.at);
-    const units = [item, ...(await Promise.all(item.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x)];
+    const units = [
+      item,
+      ...(await Promise.all(item.componentIds.map((c) => tx.get('physicalItems', c)))).filter((x): x is PhysicalItem => !!x),
+    ];
     for (const u of units) {
       const fresh = u.id === item.id ? item : await this.lockItem(tx, u);
       await this.setItem(tx, fresh, { custody: to, state: 'quarantine', condition: a.condition, pendingAck: null });
-      await this.event(tx, ctx, { kind: 'return', itemId: u.id, lotId: null, qty: 1, from: u.custody, to, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `${a.condition}${note ? `: ${note}` : ''}. Checked before it is issued again.`, partyIds: u.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'return',
+        itemId: u.id,
+        lotId: null,
+        qty: 1,
+        from: u.custody,
+        to,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: null,
+        caseId: null,
+        note: `${a.condition}${note ? `: ${note}` : ''}. Checked before it is issued again.`,
+        partyIds: u.partyIds,
+      });
     }
-    if (a.condition === 'damaged') await this.openCase(tx, ctx, { kind: 'damaged', itemId: item.id, partyId: holder, note, partyIds: item.partyIds });
+    if (a.condition === 'damaged')
+      await this.openCase(tx, ctx, { kind: 'damaged', itemId: item.id, partyId: holder, note, partyIds: item.partyIds });
     return (await tx.get('physicalItems', item.id))!;
   }
 
@@ -2852,14 +4201,34 @@ export class ItemService {
     const holder = item.custody.partyId;
     const sku = await tx.get('itemSkus', item.skuId);
     const own = ctx.user.personId && item.custody.kind === 'person' && item.custody.ref === ctx.user.personId;
-    if (!own && !this.canHandle(ctx, holder, sku) && !this.has(ctx, holder, 'ops')) throw new ItemDenied('Only the holder, the store or operations reports an item missing.');
+    if (!own && !this.canHandle(ctx, holder, sku) && !this.has(ctx, holder, 'ops'))
+      throw new ItemDenied('Only the holder, the store or operations reports an item missing.');
     const note = clip(a.note, 300);
     if (note.length < 5) throw new BadRequest('Say when and where it was last seen.');
     item = await this.lockItem(tx, item);
     if (['missing', 'lost', 'disposed'].includes(item.state)) throw new BadRequest('It is already reported.');
     await this.setItem(tx, item, { state: 'missing' });
-    await this.event(tx, ctx, { kind: 'report_missing', itemId: item.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note, partyIds: item.partyIds });
-    return this.openCase(tx, ctx, { kind: 'missing', itemId: item.id, partyId: holder, note: `${labelDisplay(item.token)}: ${note}. No pay deduction is made automatically.`, partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'report_missing',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note,
+      partyIds: item.partyIds,
+    });
+    return this.openCase(tx, ctx, {
+      kind: 'missing',
+      itemId: item.id,
+      partyId: holder,
+      note: `${labelDisplay(item.token)}: ${note}. No pay deduction is made automatically.`,
+      partyIds: item.partyIds,
+    });
   }
 
   private async repairOut(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'repair.out' }>) {
@@ -2872,7 +4241,20 @@ export class ItemService {
     if (repairer.length < 2) throw new BadRequest('Name the repairer.');
     const to: Custody = { kind: 'repairer', partyId: item.custody.partyId, ref: repairer, label: `Repair: ${repairer}`, since: ctx.at };
     await this.setItem(tx, item, { state: 'repair', custody: to });
-    await this.event(tx, ctx, { kind: 'repair_out', itemId: item.id, lotId: null, qty: 1, from: item.custody, to, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: clip(a.note, 300), partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'repair_out',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: item.custody,
+      to,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: clip(a.note, 300),
+      partyIds: item.partyIds,
+    });
     return (await tx.get('physicalItems', item.id))!;
   }
 
@@ -2884,7 +4266,20 @@ export class ItemService {
     if (item.state !== 'repair') throw new BadRequest('It is not at repair.');
     const to = this.storeOf(ctx, item.custody.partyId, ctx.at);
     await this.setItem(tx, item, { state: 'quarantine', custody: to, condition: 'unknown' });
-    await this.event(tx, ctx, { kind: 'repair_back', itemId: item.id, lotId: null, qty: 1, from: item.custody, to, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `${clip(a.note, 300)} To be checked before issue.`, partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'repair_back',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: item.custody,
+      to,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `${clip(a.note, 300)} To be checked before issue.`,
+      partyIds: item.partyIds,
+    });
     return (await tx.get('physicalItems', item.id))!;
   }
 
@@ -2893,30 +4288,64 @@ export class ItemService {
     const sku = await tx.get('itemSkus', item.skuId);
     if (!this.canHandle(ctx, item.custody.partyId, sku)) throw new ItemDenied('Only the store asks to dispose of an item.');
     // One device, one disposal record (Merdeka IT-POL-005, Part Q16): an IT device is disposed through IT's disposal record.
-    if (item.itAssetId) throw new BadRequest('An IT device is disposed through the IT disposal record (Borang Pelupusan); its label retires with it.');
+    if (item.itAssetId)
+      throw new BadRequest('An IT device is disposed through the IT disposal record (Borang Pelupusan); its label retires with it.');
     if (item.state !== 'quarantine') throw new BadRequest('Only items taken back and checked (quarantine) can be put up for disposal.');
     if (item.ownerPartyId !== item.custody.partyId) throw new BadRequest('It belongs to another company: return it to the owner instead.');
     const reason = clip(a.reason, 300);
     if (reason.length < 5) throw new BadRequest('Say why it cannot be used or repaired.');
-    if ((await tx.list('itemCases', { itemId: item.id, kind: 'dispose', status: 'open' })).length) throw new BadRequest('A disposal request is already open.');
-    return this.openCase(tx, ctx, { kind: 'dispose', itemId: item.id, partyId: item.ownerPartyId, note: `${labelDisplay(item.token)}: ${reason}`, partyIds: item.partyIds });
+    if ((await tx.list('itemCases', { itemId: item.id, kind: 'dispose', status: 'open' })).length)
+      throw new BadRequest('A disposal request is already open.');
+    return this.openCase(tx, ctx, {
+      kind: 'dispose',
+      itemId: item.id,
+      partyId: item.ownerPartyId,
+      note: `${labelDisplay(item.token)}: ${reason}`,
+      partyIds: item.partyIds,
+    });
   }
 
   /** A site check records what was seen. It never moves stock, changes the owner or bills anyone. */
   private async observe(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'observe' }>) {
     const item = (await this.byScan(tx, ctx, a, 'observe')).item;
     const site = await this.site(tx, a.siteId);
-    if (!this.opsMay(ctx, site.companyId, site.id) && !this.has(ctx, site.companyId, 'store', 'manager')) throw new ItemDenied('Check items only at your own sites.');
+    if (!this.opsMay(ctx, site.companyId, site.id) && !this.has(ctx, site.companyId, 'store', 'manager'))
+      throw new ItemDenied('Check items only at your own sites.');
     const serialSeen = clip(a.serialSeen, 60);
     const where: Custody = { kind: 'site', partyId: site.companyId, ref: site.id, label: site.name, since: ctx.at };
-    await this.event(tx, ctx, { kind: 'observe', itemId: item.id, lotId: null, qty: null, from: null, to: where, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `Seen at ${site.name}${serialSeen ? `, serial ${serialSeen}` : ''}. ${clip(a.note, 200)}`.trim(), partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'observe',
+      itemId: item.id,
+      lotId: null,
+      qty: null,
+      from: null,
+      to: where,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `Seen at ${site.name}${serialSeen ? `, serial ${serialSeen}` : ''}. ${clip(a.note, 200)}`.trim(),
+      partyIds: item.partyIds,
+    });
     const expectedHere = item.custody.kind === 'site' && item.custody.ref === site.id;
     const withSitePerson = item.custody.kind === 'person' && item.custody.partyId === site.companyId;
     let opened: ItemCase | null = null;
     if (item.serial && serialSeen && serialSeen.toUpperCase() !== item.serial.toUpperCase())
-      opened = await this.openCase(tx, ctx, { kind: 'label_mismatch', itemId: item.id, partyId: item.custody.partyId, note: `${labelDisplay(item.token)} scanned on an object with serial ${serialSeen}; recorded serial differs. Label may be on the wrong object.`, partyIds: item.partyIds });
+      opened = await this.openCase(tx, ctx, {
+        kind: 'label_mismatch',
+        itemId: item.id,
+        partyId: item.custody.partyId,
+        note: `${labelDisplay(item.token)} scanned on an object with serial ${serialSeen}; recorded serial differs. Label may be on the wrong object.`,
+        partyIds: item.partyIds,
+      });
     else if (!expectedHere && !withSitePerson)
-      opened = await this.openCase(tx, ctx, { kind: 'wrong_place', itemId: item.id, partyId: item.custody.partyId, note: `${labelDisplay(item.token)} seen at ${site.name}, recorded as ${this.stateText(ctx, item)}.`, partyIds: uniq([...item.partyIds, site.companyId]) });
+      opened = await this.openCase(tx, ctx, {
+        kind: 'wrong_place',
+        itemId: item.id,
+        partyId: item.custody.partyId,
+        note: `${labelDisplay(item.token)} seen at ${site.name}, recorded as ${this.stateText(ctx, item)}.`,
+        partyIds: uniq([...item.partyIds, site.companyId]),
+      });
     return { expectedHere: expectedHere || withSitePerson, case: opened };
   }
 
@@ -2926,7 +4355,8 @@ export class ItemService {
     await tx.lock?.('itemCases', a.caseId);
     const c = await tx.get('itemCases', a.caseId);
     const cItem = c?.itemId ? await tx.get('physicalItems', c.itemId) : undefined;
-    if (!c || !this.seesCaseIn(ctx, await this.scopeOf(ctx), c, new Map(cItem ? [[cItem.id, cItem] as const] : []))) throw new NotFound('Case');
+    if (!c || !this.seesCaseIn(ctx, await this.scopeOf(ctx), c, new Map(cItem ? [[cItem.id, cItem] as const] : [])))
+      throw new NotFound('Case');
     if (c.status !== 'open') throw new BadRequest('This case is already closed.');
     const rule = CASE_OUTCOMES[c.kind];
     if (!rule.outcomes.includes(a.outcome)) throw new BadRequest(`Choose: ${rule.outcomes.join(', ').replace(/_/g, ' ')}.`);
@@ -2936,28 +4366,56 @@ export class ItemService {
     if (needsManager) {
       if (!this.has(ctx, c.partyId, 'manager')) throw new ItemDenied('A manager of that company decides this.');
       if (c.openedById === ctx.user.id) throw new ItemDenied('The person who opened the case does not decide it.');
-    } else if (FINANCE_CASES.includes(c.kind) ? !this.has(ctx, c.partyId, 'finance') : !this.has(ctx, c.partyId, 'store', 'manager', 'ops', 'it') && !(c.kind === 'short' && c.movementId))
-      throw new ItemDenied(FINANCE_CASES.includes(c.kind) ? 'Only that company’s Finance closes this case.' : 'Only that company’s store, operations or manager closes this case.');
+    } else if (
+      FINANCE_CASES.includes(c.kind)
+        ? !this.has(ctx, c.partyId, 'finance')
+        : !this.has(ctx, c.partyId, 'store', 'manager', 'ops', 'it') && !(c.kind === 'short' && c.movementId)
+    )
+      throw new ItemDenied(
+        FINANCE_CASES.includes(c.kind)
+          ? 'Only that company’s Finance closes this case.'
+          : 'Only that company’s store, operations or manager closes this case.',
+      );
     // Closing a shortage as arrived or found needs the item's label scanned, never a typed ID (paper section 10).
     if (SHORTAGE_CLOSE[c.kind] === a.outcome && c.itemId) {
       if (!a.scan) throw new BadRequest('Scan the item’s label to show it is here. A typed ID cannot close a shortage.');
       const e = readEntry(a.scan);
       if (!e.ok) throw new BadRequest(e.message);
-      if (e.entry.source === 'typed' || e.entry.source === 'list') throw new BadRequest('Scan the item’s label with the camera or scanner. A typed ID cannot close a shortage.');
+      if (e.entry.source === 'typed' || e.entry.source === 'list')
+        throw new BadRequest('Scan the item’s label with the camera or scanner. A typed ID cannot close a shortage.');
       const got = await this.scanItem(tx, ctx, e.entry, 'view');
       if (got.item.id !== c.itemId) throw new BadRequest('That label is not the item of this case.');
     }
     const item = c.itemId ? await this.lockItem(tx, (await tx.get('physicalItems', c.itemId))!) : null;
     const ev = (kind: ItemEventKind, n: string, to: Custody | null = null) =>
-      this.event(tx, ctx, { kind, itemId: item?.id ?? null, lotId: c.lotId, qty: 1, from: null, to, ownerFrom: null, ownerTo: null, movementId: c.movementId, caseId: c.id, note: n, partyIds: c.partyIds });
+      this.event(tx, ctx, {
+        kind,
+        itemId: item?.id ?? null,
+        lotId: c.lotId,
+        qty: 1,
+        from: null,
+        to,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: c.movementId,
+        caseId: c.id,
+        note: n,
+        partyIds: c.partyIds,
+      });
     if (item) {
-      if ((c.kind === 'short' && a.outcome === 'arrived') || (c.kind === 'missing' && a.outcome === 'found') || (c.kind === 'count_not_found' && a.outcome === 'found')) {
+      if (
+        (c.kind === 'short' && a.outcome === 'arrived') ||
+        (c.kind === 'missing' && a.outcome === 'found') ||
+        (c.kind === 'count_not_found' && a.outcome === 'found')
+      ) {
         if (c.kind === 'short' && c.movementId) {
           const m = (await tx.get('itemMovements', c.movementId))!;
           if (!this.has(ctx, m.toPartyId, 'store', 'manager')) throw new ItemDenied('The receiving store confirms a late arrival.');
           const q = this.storeOf(ctx, m.toPartyId, ctx.at);
           await this.setItem(tx, item, { state: 'quarantine', custody: { ...q, label: `${q.label} (quarantine)` } });
-          const lines = m.lines.map((l) => (l.itemId === item.id ? { ...l, result: 'received' as const, by: ctx.user.name, at: ctx.at, note } : l));
+          const lines = m.lines.map((l) =>
+            l.itemId === item.id ? { ...l, result: 'received' as const, by: ctx.user.name, at: ctx.at, note } : l,
+          );
           const open = lines.some((l) => l.result === 'pending' || l.result === 'missing') || m.lotLines.some((l) => l.qtyReceived == null);
           await tx.update('itemMovements', m.id, { lines, status: open ? 'partly_received' : 'received', version: m.version + 1 });
           await ev('receive', `Arrived late on ${m.ref}: ${note}`, q);
@@ -2968,7 +4426,10 @@ export class ItemService {
         }
       } else if ((c.kind === 'short' && a.outcome === 'lost') || (c.kind === 'missing' && a.outcome === 'confirmed_lost')) {
         await this.setItem(tx, item, { state: 'lost', writeOff: 'finance_to_decide', pendingAck: null });
-        await ev('lost', `${note}. Write-off for Finance to decide under the approved policy. No automatic pay deduction; if a manager finds negligence or misuse, the store's damage charge rule (Part U) applies, with HR's review.`);
+        await ev(
+          'lost',
+          `${note}. Write-off for Finance to decide under the approved policy. No automatic pay deduction; if a manager finds negligence or misuse, the store's damage charge rule (Part U) applies, with HR's review.`,
+        );
       } else if (c.kind === 'damaged' && a.outcome === 'usable') {
         await this.setItem(tx, item, { state: item.custody.kind === 'store' ? 'available' : item.state, condition: 'worn' });
         await ev('inspect', `Checked usable: ${note}`);
@@ -2982,11 +4443,23 @@ export class ItemService {
       } else if (c.kind === 'dispute' && a.outcome === 'missing') {
         await this.setItem(tx, item, { state: 'missing', pendingAck: null });
         await ev('report_missing', note);
-        await this.openCase(tx, ctx, { kind: 'missing', itemId: item.id, partyId: c.partyId, note: `From dispute ${c.ref}: ${note}`, partyIds: c.partyIds });
+        await this.openCase(tx, ctx, {
+          kind: 'missing',
+          itemId: item.id,
+          partyId: c.partyId,
+          note: `From dispute ${c.ref}: ${note}`,
+          partyIds: c.partyIds,
+        });
       } else if (c.kind === 'count_not_found' && a.outcome === 'report_missing') {
         await this.setItem(tx, item, { state: 'missing' });
         await ev('report_missing', note);
-        await this.openCase(tx, ctx, { kind: 'missing', itemId: item.id, partyId: c.partyId, note: `From count: ${note}`, partyIds: c.partyIds });
+        await this.openCase(tx, ctx, {
+          kind: 'missing',
+          itemId: item.id,
+          partyId: c.partyId,
+          note: `From count: ${note}`,
+          partyIds: c.partyIds,
+        });
       } else if (c.kind === 'wrong_item' && a.outcome === 'kept_with_approval') {
         await this.setItem(tx, item, { state: 'available', condition: item.condition === 'unknown' ? 'good' : item.condition });
         await ev('inspect', `Kept with approval: ${note}`);
@@ -2995,8 +4468,19 @@ export class ItemService {
         await ev('found', `Label withdrawn for identity check: ${note}`);
       }
     }
-    const out = await tx.update('itemCases', c.id, { status: 'resolved', resolution: { actorPartyIds: ctx.user.companyIds, by: ctx.user.name, byId: ctx.user.id, at: ctx.at, outcome: a.outcome, note } });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: c.partyId, action: 'item.case.resolve', entity: 'item_case', entityId: c.id, summary: `${c.ref} closed: ${a.outcome.replace(/_/g, ' ')}. ${note}` });
+    const out = await tx.update('itemCases', c.id, {
+      status: 'resolved',
+      resolution: { actorPartyIds: ctx.user.companyIds, by: ctx.user.name, byId: ctx.user.id, at: ctx.at, outcome: a.outcome, note },
+    });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: c.partyId,
+      action: 'item.case.resolve',
+      entity: 'item_case',
+      entityId: c.id,
+      summary: `${c.ref} closed: ${a.outcome.replace(/_/g, ' ')}. ${note}`,
+    });
     return out;
   }
 
@@ -3012,7 +4496,8 @@ export class ItemService {
     if (a.siteId) {
       const s = await this.site(tx, a.siteId);
       if (s.companyId !== a.partyId) throw new BadRequest('That site is not this company’s.');
-      if (!this.opsMay(ctx, a.partyId, s.id) && !this.has(ctx, a.partyId, 'store', 'manager')) throw new ItemDenied('Count only at your own sites.');
+      if (!this.opsMay(ctx, a.partyId, s.id) && !this.has(ctx, a.partyId, 'store', 'manager'))
+        throw new ItemDenied('Count only at your own sites.');
       where = { kind: 'site', ref: s.id, label: s.name };
     } else {
       if (!this.has(ctx, a.partyId, 'store', 'manager', 'it')) throw new ItemDenied('Only the store counts the store.');
@@ -3022,14 +4507,18 @@ export class ItemService {
     let cutoffAt = ctx.at;
     if (a.cutoffAt) {
       const t = Date.parse(String(a.cutoffAt));
-      if (!Number.isFinite(t) || t < now - 60_000 || t > now + 7 * 86_400_000) throw new BadRequest('The cut-off is now or within the next 7 days.');
+      if (!Number.isFinite(t) || t < now - 60_000 || t > now + 7 * 86_400_000)
+        throw new BadRequest('The cut-off is now or within the next 7 days.');
       cutoffAt = String(a.cutoffAt);
     }
     const skuIds = uniq((a.skuIds ?? []).map((x) => String(x)));
     for (const id of skuIds) if (!(await tx.get('itemSkus', id))) throw new BadRequest('Choose item types from the catalogue.');
     const planned = Date.parse(cutoffAt) > now;
     const scope = await this.countScope(tx, where.ref, skuIds);
-    if (a.freeze && scope.length > 200) throw new BadRequest(`Freezing moves is for small counts (at most 200 units); this one has ${scope.length}. Count without freezing: moves after the cut-off are listed.`);
+    if (a.freeze && scope.length > 200)
+      throw new BadRequest(
+        `Freezing moves is for small counts (at most 200 units); this one has ${scope.length}. Count without freezing: moves after the cut-off are listed.`,
+      );
     const row: ItemCount = {
       id: this.newId('icount'),
       partyId: a.partyId,
@@ -3051,12 +4540,24 @@ export class ItemService {
       partyIds: [a.partyId],
     };
     await tx.insert('itemCounts', row);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.count.start', entity: 'item_count', entityId: row.id, summary: `Count at ${where.label} started${planned ? `, cut-off ${cutoffAt}` : ''}${row.freeze ? ', moves frozen' : ''}${row.blind ? ', blind' : ''}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.count.start',
+      entity: 'item_count',
+      entityId: row.id,
+      summary: `Count at ${where.label} started${planned ? `, cut-off ${cutoffAt}` : ''}${row.freeze ? ', moves frozen' : ''}${row.blind ? ', blind' : ''}.`,
+    });
     return this.countView(row);
   }
 
   private async countScope(tx: Store, ref: Id, skuIds: Id[]) {
-    return (await tx.list('physicalItems')).filter((i) => i.custody.ref === ref && !i.componentIds.length && i.state !== 'disposed' && (!skuIds.length || skuIds.includes(i.skuId))).map((i) => i.id);
+    return (await tx.list('physicalItems'))
+      .filter(
+        (i) => i.custody.ref === ref && !i.componentIds.length && i.state !== 'disposed' && (!skuIds.length || skuIds.includes(i.skuId)),
+      )
+      .map((i) => i.id);
   }
 
   /** What the counter sees: nothing of what is expected in a blind count until it closes. */
@@ -3069,9 +4570,11 @@ export class ItemService {
     let c = await tx.get('itemCounts', countId);
     if (!c || !this.seesCountIn(ctx, await this.scopeOf(ctx), c)) throw new NotFound('Count');
     if (c.closed) throw new BadRequest('This count is closed.');
-    if (c.startedById !== ctx.user.id && !this.has(ctx, c.partyId, 'store', 'manager', 'ops')) throw new ItemDenied('Only the counting team scans.');
+    if (c.startedById !== ctx.user.id && !this.has(ctx, c.partyId, 'store', 'manager', 'ops'))
+      throw new ItemDenied('Only the counting team scans.');
     if (c.snapshotAt === null) {
-      if (Date.parse(ctx.at) < Date.parse(c.cutoffAt)) throw new BadRequest(`This count starts at its cut-off (${c.cutoffAt.slice(0, 16).replace('T', ' ')}).`);
+      if (Date.parse(ctx.at) < Date.parse(c.cutoffAt))
+        throw new BadRequest(`This count starts at its cut-off (${c.cutoffAt.slice(0, 16).replace('T', ' ')}).`);
       c = await tx.update('itemCounts', c.id, { expected: await this.countScope(tx, c.where.ref, c.skuIds ?? []), snapshotAt: ctx.at });
     }
     return c;
@@ -3082,39 +4585,96 @@ export class ItemService {
    * gets a case with a fingerprint only, and the item's holder only learns it was seen during another company's count.
    * Nothing about the other company's item, holder or person ever reaches the counter.
    */
-  private async countEntry(tx: Store, ctx: Ctx, c: ItemCount, entry: ScanEntry): Promise<{ count: ItemCount; status: 'expected' | 'extra' | 'already' | 'not_found' | 'needs_proof'; message?: string; itemId?: Id }> {
+  private async countEntry(
+    tx: Store,
+    ctx: Ctx,
+    c: ItemCount,
+    entry: ScanEntry,
+  ): Promise<{ count: ItemCount; status: 'expected' | 'extra' | 'already' | 'not_found' | 'needs_proof'; message?: string; itemId?: Id }> {
     const p = parseScan(entry.code);
     if (!p.ok) throw new BadRequest(LABEL_REFUSAL[p.reason]);
-    const [item] = p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
+    const [item] =
+      p.by === 'label' ? await tx.list('physicalItems', { token: p.token }) : await tx.list('physicalItems', { rfidTag: p.tag });
     const g = item ? genVerdict(p.by === 'label' ? p.gen : null, entry.source, item) : 'ok';
     if (!item || g === 'forged' || !(await this.seesItem(ctx, item))) {
       const hash = scanHash(entry.code).slice(0, 16);
       const tag = c.id.slice(-8);
       const open = await tx.list('itemCases', { kind: 'count_unknown_label', status: 'open' });
       if (!open.some((x) => x.partyId === c.partyId && x.note.includes(hash) && x.note.includes(tag)))
-        await this.openCase(tx, ctx, { kind: 'count_unknown_label', partyId: c.partyId, note: `Count ${tag} at ${c.where.label}: a label not in this company's register was scanned (fingerprint ${hash}). Keep the item aside and check where it belongs.`, partyIds: [c.partyId] });
-      if (item && g !== 'forged' && !(await tx.list('itemCases', { itemId: item.id })).some((x) => x.kind === 'seen_elsewhere' && x.status === 'open'))
-        await this.openCase(tx, ctx, { kind: 'seen_elsewhere', itemId: item.id, partyId: item.custody.partyId, note: `Seen during another company's count on ${dateOf(ctx.at)}.`, partyIds: [item.custody.partyId] });
+        await this.openCase(tx, ctx, {
+          kind: 'count_unknown_label',
+          partyId: c.partyId,
+          note: `Count ${tag} at ${c.where.label}: a label not in this company's register was scanned (fingerprint ${hash}). Keep the item aside and check where it belongs.`,
+          partyIds: [c.partyId],
+        });
+      if (
+        item &&
+        g !== 'forged' &&
+        !(await tx.list('itemCases', { itemId: item.id })).some((x) => x.kind === 'seen_elsewhere' && x.status === 'open')
+      )
+        await this.openCase(tx, ctx, {
+          kind: 'seen_elsewhere',
+          itemId: item.id,
+          partyId: item.custody.partyId,
+          note: `Seen during another company's count on ${dateOf(ctx.at)}.`,
+          partyIds: [item.custody.partyId],
+        });
       return { count: c, status: 'not_found' };
     }
     const problem = manualProblem(entry, item);
     if (problem) return { count: c, status: 'needs_proof', message: problem, itemId: item.id };
-    if (g === 'superseded' && !(await tx.list('itemCases', { itemId: item.id })).some((x) => x.kind === 'label_superseded' && x.status === 'open'))
-      await this.openCase(tx, ctx, { kind: 'label_superseded', itemId: item.id, partyId: item.custody.partyId, note: `${labelDisplay(item.token)}: an older copy of the label was scanned in a count at ${c.where.label}. Check the object.`, partyIds: item.partyIds });
+    if (
+      g === 'superseded' &&
+      !(await tx.list('itemCases', { itemId: item.id })).some((x) => x.kind === 'label_superseded' && x.status === 'open')
+    )
+      await this.openCase(tx, ctx, {
+        kind: 'label_superseded',
+        itemId: item.id,
+        partyId: item.custody.partyId,
+        note: `${labelDisplay(item.token)}: an older copy of the label was scanned in a count at ${c.where.label}. Check the object.`,
+        partyIds: item.partyIds,
+      });
     if (c.found.includes(item.id) || c.extra.includes(item.id)) return { count: c, status: 'already', itemId: item.id };
     const manual = entry.source === 'typed';
     if (manual) await this.noteUnreadable(tx, ctx, item, entry.manual?.reason ?? '');
     const expected = c.expected.includes(item.id);
-    await this.event(tx, ctx, { kind: 'count_found', itemId: item.id, lotId: null, qty: null, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `Counted at ${c.where.label}${expected ? '' : ' (not expected here)'}${manual ? ' (typed, label unreadable)' : ''}`, partyIds: uniq([...item.partyIds, c.partyId]) });
-    const scans = [...(c.scans ?? []), { itemId: item.id, byId: ctx.user.id, at: ctx.at, deviceAt: entry.deviceAt ?? null, source: entry.source, manual }];
-    const out = await tx.update('itemCounts', c.id, expected ? { found: [...c.found, item.id], scans } : { extra: [...c.extra, item.id], scans });
+    await this.event(tx, ctx, {
+      kind: 'count_found',
+      itemId: item.id,
+      lotId: null,
+      qty: null,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `Counted at ${c.where.label}${expected ? '' : ' (not expected here)'}${manual ? ' (typed, label unreadable)' : ''}`,
+      partyIds: uniq([...item.partyIds, c.partyId]),
+    });
+    const scans = [
+      ...(c.scans ?? []),
+      { itemId: item.id, byId: ctx.user.id, at: ctx.at, deviceAt: entry.deviceAt ?? null, source: entry.source, manual },
+    ];
+    const out = await tx.update(
+      'itemCounts',
+      c.id,
+      expected ? { found: [...c.found, item.id], scans } : { extra: [...c.extra, item.id], scans },
+    );
     return { count: out, status: expected ? 'expected' : 'extra', itemId: item.id };
   }
 
   private async countScan(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'count.scan' }>) {
     const c = await this.countFor(tx, ctx, a.countId);
     const r = await this.countEntry(tx, ctx, c, this.entryOf(a));
-    return { status: r.status, message: r.message ?? null, already: r.status === 'already', expected: r.status === 'expected', notFound: r.status === 'not_found', count: this.countView(r.count) };
+    return {
+      status: r.status,
+      message: r.message ?? null,
+      already: r.status === 'already',
+      expected: r.status === 'expected',
+      notFound: r.status === 'not_found',
+      count: this.countView(r.count),
+    };
   }
 
   /**
@@ -3127,7 +4687,9 @@ export class ItemService {
     const keys = new Map<string, ScanEntry>();
     let unreadable = 0;
     for (const raw of a.reads ?? []) {
-      const v = String(raw ?? '').trim().slice(0, 80);
+      const v = String(raw ?? '')
+        .trim()
+        .slice(0, 80);
       const p = parseScan(v);
       if (!p.ok) {
         unreadable++;
@@ -3186,7 +4748,26 @@ export class ItemService {
     if (open) throw new BadRequest('A recount of this count is already open.');
     const expected = uniq([...c.closed.notFound, ...c.extra]);
     if (!expected.length) throw new BadRequest('Nothing to recount: every expected unit was found and nothing extra.');
-    const row: ItemCount = { id: this.newId('icount'), partyId: c.partyId, where: c.where, cutoffAt: ctx.at, expected, found: [], extra: [], startedBy: ctx.user.name, startedById: ctx.user.id, closed: null, skuIds: [], snapshotAt: ctx.at, freeze: false, blind: c.blind ?? false, scans: [], parentCountId: c.id, review: null, partyIds: c.partyIds };
+    const row: ItemCount = {
+      id: this.newId('icount'),
+      partyId: c.partyId,
+      where: c.where,
+      cutoffAt: ctx.at,
+      expected,
+      found: [],
+      extra: [],
+      startedBy: ctx.user.name,
+      startedById: ctx.user.id,
+      closed: null,
+      skuIds: [],
+      snapshotAt: ctx.at,
+      freeze: false,
+      blind: c.blind ?? false,
+      scans: [],
+      parentCountId: c.id,
+      review: null,
+      partyIds: c.partyIds,
+    };
     await tx.insert('itemCounts', row);
     return this.countView(row);
   }
@@ -3203,26 +4784,48 @@ export class ItemService {
     if (c.review) throw new BadRequest('This count has already been reviewed.');
     if (c.parentCountId) throw new BadRequest('Review the original count; its recounts are taken into account.');
     if (!this.has(ctx, c.partyId, 'manager')) throw new ItemDenied('A manager of the company reviews the count.');
-    if (c.startedById === ctx.user.id || (c.scans ?? []).some((x) => x.byId === ctx.user.id)) throw new ItemDenied('Someone who did not count reviews it.');
+    if (c.startedById === ctx.user.id || (c.scans ?? []).some((x) => x.byId === ctx.user.id))
+      throw new ItemDenied('Someone who did not count reviews it.');
     const note = clip(a.note, 300);
     if (note.length < 3) throw new BadRequest('Say what you checked.');
     const children = (await tx.list('itemCounts', { parentCountId: c.id })).filter((x) => x.closed);
-    if ((await tx.list('itemCounts', { parentCountId: c.id })).some((x) => !x.closed)) throw new BadRequest('A recount is still open: close it first.');
+    if ((await tx.list('itemCounts', { parentCountId: c.id })).some((x) => !x.closed))
+      throw new BadRequest('A recount is still open: close it first.');
     const notFound = c.closed.notFound.filter((id) => !children.some((ch) => ch.found.includes(id)));
     const extras = c.extra.filter((id) => !children.some((ch) => ch.closed!.notFound.includes(id)));
     let n = 0;
     for (const id of notFound) {
       const item = (await tx.get('physicalItems', id))!;
-      await this.openCase(tx, ctx, { kind: 'count_not_found', itemId: id, partyId: c.partyId, note: `${labelDisplay(item.token)} not found in the count at ${c.where.label}${children.length ? ' or its recount' : ''}. Nothing is adjusted until this case is decided.`, partyIds: uniq([...item.partyIds, c.partyId]) });
+      await this.openCase(tx, ctx, {
+        kind: 'count_not_found',
+        itemId: id,
+        partyId: c.partyId,
+        note: `${labelDisplay(item.token)} not found in the count at ${c.where.label}${children.length ? ' or its recount' : ''}. Nothing is adjusted until this case is decided.`,
+        partyIds: uniq([...item.partyIds, c.partyId]),
+      });
       n++;
     }
     for (const id of extras) {
       const item = (await tx.get('physicalItems', id))!;
-      await this.openCase(tx, ctx, { kind: 'count_extra', itemId: id, partyId: c.partyId, note: `${labelDisplay(item.token)} found at ${c.where.label} but recorded as ${this.stateText(ctx, item)}.`, partyIds: uniq([...item.partyIds, c.partyId]) });
+      await this.openCase(tx, ctx, {
+        kind: 'count_extra',
+        itemId: id,
+        partyId: c.partyId,
+        note: `${labelDisplay(item.token)} found at ${c.where.label} but recorded as ${this.stateText(ctx, item)}.`,
+        partyIds: uniq([...item.partyIds, c.partyId]),
+      });
       n++;
     }
     const out = await tx.update('itemCounts', c.id, { review: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, note, cases: n } });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: c.partyId, action: 'item.count.review', entity: 'item_count', entityId: c.id, summary: `Count at ${c.where.label} reviewed: ${notFound.length} not found, ${extras.length} extra, ${n} case(s) opened${c.closed.flagged ? '; many typed entries' : ''}. ${note}` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: c.partyId,
+      action: 'item.count.review',
+      entity: 'item_count',
+      entityId: c.id,
+      summary: `Count at ${c.where.label} reviewed: ${notFound.length} not found, ${extras.length} extra, ${n} case(s) opened${c.closed.flagged ? '; many typed entries' : ''}. ${note}`,
+    });
     return this.countView(out);
   }
 
@@ -3237,13 +4840,18 @@ export class ItemService {
     item = await this.lockItem(tx, item);
     const mayTag = [item.custody.partyId, item.ownerPartyId].some((p) => this.has(ctx, p, 'store', 'manager', 'it'));
     if (!mayTag) throw new ItemDenied('Only the store, manager or IT team holding or owning the item records its RFID tag.');
-    if (item.state === 'disposed' || item.state === 'in_transit') throw new BadRequest('Tag the item when it is in a store or at a site, not in transit or disposed.');
+    if (item.state === 'disposed' || item.state === 'in_transit')
+      throw new BadRequest('Tag the item when it is in a store or at a site, not in transit or disposed.');
     const reason = clip(a.reason, 200);
     const remove = !String(a.tag ?? '').trim();
     const tag = remove ? null : parseRfid(a.tag);
-    if (!remove && !tag) throw new BadRequest('That is not an RFID tag code. Read the tag with the reader, or type the code printed on it (16 to 64 letters and numbers, 0-9 and A-F).');
+    if (!remove && !tag)
+      throw new BadRequest(
+        'That is not an RFID tag code. Read the tag with the reader, or type the code printed on it (16 to 64 letters and numbers, 0-9 and A-F).',
+      );
     if (tag && tag === item.rfidTag) return item;
-    if (item.rfidTag && reason.length < 5) throw new BadRequest('Say why the tag is being replaced or removed (damaged, fell off, read error).');
+    if (item.rfidTag && reason.length < 5)
+      throw new BadRequest('Say why the tag is being replaced or removed (damaged, fell off, read error).');
     if (remove && !item.rfidTag) throw new BadRequest('This item has no RFID tag.');
     if (tag) {
       const [other] = await tx.list('physicalItems', { rfidTag: tag });
@@ -3252,26 +4860,61 @@ export class ItemService {
     const out = await this.setItem(tx, item, { rfidTag: tag });
     await this.event(tx, ctx, {
       kind: remove ? 'rfid_remove' : 'rfid_bind',
-      itemId: item.id, lotId: null, qty: null, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null,
+      itemId: item.id,
+      lotId: null,
+      qty: null,
+      from: null,
+      to: null,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
       note: remove ? `RFID tag removed: ${reason}` : item.rfidTag ? `RFID tag replaced: ${reason}` : 'RFID tag added',
       partyIds: item.partyIds,
     });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: item.custody.partyId, action: 'item.rfid', entity: 'item', entityId: item.id, summary: `${labelDisplay(item.token)}: RFID tag ${remove ? 'removed' : item.rfidTag ? 'replaced' : 'added'}${reason ? ` (${reason})` : ''}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: item.custody.partyId,
+      action: 'item.rfid',
+      entity: 'item',
+      entityId: item.id,
+      summary: `${labelDisplay(item.token)}: RFID tag ${remove ? 'removed' : item.rfidTag ? 'replaced' : 'added'}${reason ? ` (${reason})` : ''}.`,
+    });
     return out;
   }
 
   /** The company's manager chooses barcode, QR or RFID. Scanning still accepts all three. */
   private async setTagMethod(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'settings.tagMethod' }>) {
     if (!TAG_METHODS.includes(a.tagMethod)) throw new BadRequest('Choose barcode, QR or RFID.');
-    if (!this.has(ctx, a.partyId, 'manager') && !(a.partyId === 'merdeka' && this.has(ctx, a.partyId, 'it'))) throw new ItemDenied("Only the company's manager chooses how its items are tagged.");
+    if (!this.has(ctx, a.partyId, 'manager') && !(a.partyId === 'merdeka' && this.has(ctx, a.partyId, 'it')))
+      throw new ItemDenied("Only the company's manager chooses how its items are tagged.");
     const reason = clip(a.reason, 200);
     if (reason.length < 5) throw new BadRequest('Give a short reason (for example: readers bought for the main store).');
     await tx.lock?.('itemSettings', a.partyId);
     const cur = await tx.get('itemSettings', a.partyId);
     if (cur?.tagMethod === a.tagMethod) return cur;
-    const row: ItemSettings = { id: a.partyId, partyId: a.partyId, tagMethod: a.tagMethod, reason, by: ctx.user.name, byId: ctx.user.id, at: ctx.at, version: (cur?.version ?? 0) + 1, partyIds: [a.partyId] };
+    const row: ItemSettings = {
+      id: a.partyId,
+      partyId: a.partyId,
+      tagMethod: a.tagMethod,
+      reason,
+      by: ctx.user.name,
+      byId: ctx.user.id,
+      at: ctx.at,
+      version: (cur?.version ?? 0) + 1,
+      partyIds: [a.partyId],
+    };
     const out = cur ? await tx.update('itemSettings', a.partyId, row) : await tx.insert('itemSettings', row);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.settings.tagMethod', entity: 'item_settings', entityId: a.partyId, summary: `${this.partyName(ctx, a.partyId)} now tags items with: ${TAG_METHOD_LABEL[a.tagMethod]} (was ${TAG_METHOD_LABEL[cur?.tagMethod ?? 'barcode']}). ${reason}` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.settings.tagMethod',
+      entity: 'item_settings',
+      entityId: a.partyId,
+      summary: `${this.partyName(ctx, a.partyId)} now tags items with: ${TAG_METHOD_LABEL[a.tagMethod]} (was ${TAG_METHOD_LABEL[cur?.tagMethod ?? 'barcode']}). ${reason}`,
+    });
     return out;
   }
 
@@ -3289,12 +4932,29 @@ export class ItemService {
     const cut = Date.parse(c.snapshotAt ?? c.cutoffAt);
     const unfound = c.expected.filter((id) => !c.found.includes(id));
     const events = unfound.length ? await tx.list('itemEvents', { itemId: unfound }) : [];
-    const movedAfter = unfound.filter((id) => events.some((e) => e.itemId === id && Date.parse(e.at) > cut && ['dispatch', 'issue', 'return', 'receive', 'repair_out', 'laundry_out', 'reserve'].includes(e.kind)));
+    const movedAfter = unfound.filter((id) =>
+      events.some(
+        (e) =>
+          e.itemId === id &&
+          Date.parse(e.at) > cut &&
+          ['dispatch', 'issue', 'return', 'receive', 'repair_out', 'laundry_out', 'reserve'].includes(e.kind),
+      ),
+    );
     const notFound = unfound.filter((id) => !movedAfter.includes(id));
     const scans = c.scans ?? [];
     const flagged = tooManyManual(scans.filter((x) => x.manual).length, scans.length, this.cfg(ctx, c.partyId));
-    const out = await tx.update('itemCounts', c.id, { closed: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, notFound, movedAfterCutoff: movedAfter, flagged } });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: c.partyId, action: 'item.count.close', entity: 'item_count', entityId: c.id, summary: `Count at ${c.where.label} closed: ${c.found.length} found, ${notFound.length} not found yet, ${c.extra.length} extra, ${movedAfter.length} moved after the cut-off${flagged ? ', many typed entries (flagged)' : ''}.` });
+    const out = await tx.update('itemCounts', c.id, {
+      closed: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, notFound, movedAfterCutoff: movedAfter, flagged },
+    });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: c.partyId,
+      action: 'item.count.close',
+      entity: 'item_count',
+      entityId: c.id,
+      summary: `Count at ${c.where.label} closed: ${c.found.length} found, ${notFound.length} not found yet, ${c.extra.length} extra, ${movedAfter.length} moved after the cut-off${flagged ? ', many typed entries (flagged)' : ''}.`,
+    });
     return this.countView(out);
   }
 
@@ -3308,10 +4968,35 @@ export class ItemService {
       if (!it || it.state !== 'reserved' || it.reservedFor !== m.id) continue;
       const fresh = await this.lockItem(tx, it);
       await this.setItem(tx, fresh, { state: fresh.custody.kind === 'site' ? 'at_site' : 'available', reservedFor: null });
-      await this.event(tx, ctx, { kind: 'unreserve', itemId: fresh.id, lotId: null, qty: 1, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: m.id, caseId: null, note: `${m.ref} cancelled: ${reason}`, partyIds: m.partyIds });
+      await this.event(tx, ctx, {
+        kind: 'unreserve',
+        itemId: fresh.id,
+        lotId: null,
+        qty: 1,
+        from: null,
+        to: null,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: m.id,
+        caseId: null,
+        note: `${m.ref} cancelled: ${reason}`,
+        partyIds: m.partyIds,
+      });
     }
-    const out = await tx.update('itemMovements', m.id, { status: 'cancelled', cancelled: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, reason }, version: m.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: m.fromPartyId, action: 'item.move.cancel', entity: 'item_movement', entityId: m.id, summary: `${m.ref} cancelled before it left: ${reason}` });
+    const out = await tx.update('itemMovements', m.id, {
+      status: 'cancelled',
+      cancelled: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, reason },
+      version: m.version + 1,
+    });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: m.fromPartyId,
+      action: 'item.move.cancel',
+      entity: 'item_movement',
+      entityId: m.id,
+      summary: `${m.ref} cancelled before it left: ${reason}`,
+    });
     return out;
   }
 
@@ -3326,7 +5011,20 @@ export class ItemService {
     if (who.length < 2) throw new BadRequest('Name the laundry.');
     const to: Custody = { kind: 'laundry', partyId: item.custody.partyId, ref: who, label: `Laundry: ${who}`, since: ctx.at };
     await this.setItem(tx, item, { state: 'laundry', custody: to });
-    await this.event(tx, ctx, { kind: 'laundry_out', itemId: item.id, lotId: null, qty: 1, from: item.custody, to, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: clip(a.note, 300), partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'laundry_out',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: item.custody,
+      to,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: clip(a.note, 300),
+      partyIds: item.partyIds,
+    });
     return (await tx.get('physicalItems', item.id))!;
   }
 
@@ -3338,7 +5036,20 @@ export class ItemService {
     if (item.state !== 'laundry') throw new BadRequest('It is not at the laundry.');
     const to = this.storeOf(ctx, item.custody.partyId, ctx.at);
     await this.setItem(tx, item, { state: 'quarantine', custody: to });
-    await this.event(tx, ctx, { kind: 'laundry_back', itemId: item.id, lotId: null, qty: 1, from: item.custody, to, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `${clip(a.note, 300)} Back from the laundry; checked before it is issued again.`.trim(), partyIds: item.partyIds });
+    await this.event(tx, ctx, {
+      kind: 'laundry_back',
+      itemId: item.id,
+      lotId: null,
+      qty: 1,
+      from: item.custody,
+      to,
+      ownerFrom: null,
+      ownerTo: null,
+      movementId: null,
+      caseId: null,
+      note: `${clip(a.note, 300)} Back from the laundry; checked before it is issued again.`.trim(),
+      partyIds: item.partyIds,
+    });
     return (await tx.get('physicalItems', item.id))!;
   }
 
@@ -3352,11 +5063,33 @@ export class ItemService {
     const back = await this.byLabel(ctx, a.returnLabel);
     const next = await this.byLabel(ctx, a.issueLabel);
     if (back.id === next.id) throw new BadRequest('Scan two different items.');
-    if (back.custody.kind !== 'person' || back.custody.ref !== a.personId) throw new BadRequest('The item given back is not held by that person.');
+    if (back.custody.kind !== 'person' || back.custody.ref !== a.personId)
+      throw new BadRequest('The item given back is not held by that person.');
     const returned = await this.giveBack(tx, ctx, { kind: 'return', label: back.token, condition: a.condition, note: `Swap: ${note}` });
-    const issued = await this.issue(tx, ctx, { kind: 'issue', label: next.token, personId: a.personId, reason: `Swap for ${labelDisplay(back.token)}: ${note}` });
-    for (const [x, y] of [[returned, issued], [issued, returned]] as const)
-      await this.event(tx, ctx, { kind: 'swap', itemId: x.id, lotId: null, qty: null, from: null, to: null, ownerFrom: null, ownerTo: null, movementId: null, caseId: null, note: `Swapped with ${labelDisplay(y.token)}: ${note}`, partyIds: x.partyIds });
+    const issued = await this.issue(tx, ctx, {
+      kind: 'issue',
+      label: next.token,
+      personId: a.personId,
+      reason: `Swap for ${labelDisplay(back.token)}: ${note}`,
+    });
+    for (const [x, y] of [
+      [returned, issued],
+      [issued, returned],
+    ] as const)
+      await this.event(tx, ctx, {
+        kind: 'swap',
+        itemId: x.id,
+        lotId: null,
+        qty: null,
+        from: null,
+        to: null,
+        ownerFrom: null,
+        ownerTo: null,
+        movementId: null,
+        caseId: null,
+        note: `Swapped with ${labelDisplay(y.token)}: ${note}`,
+        partyIds: x.partyIds,
+      });
     return { returned, issued };
   }
 
@@ -3397,10 +5130,29 @@ export class ItemService {
     const config = { ...(cur?.config ?? {}), ...clean };
     const out: ItemSettings = cur
       ? { ...cur, config, version: cur.version + 1 }
-      : { id: a.partyId, partyId: a.partyId, tagMethod: 'barcode', reason, by: ctx.user.name, byId: ctx.user.id, at: ctx.at, version: 1, config, partyIds: [a.partyId] };
+      : {
+          id: a.partyId,
+          partyId: a.partyId,
+          tagMethod: 'barcode',
+          reason,
+          by: ctx.user.name,
+          byId: ctx.user.id,
+          at: ctx.at,
+          version: 1,
+          config,
+          partyIds: [a.partyId],
+        };
     if (cur) await tx.update('itemSettings', a.partyId, { config, version: cur.version + 1 });
     else await tx.insert('itemSettings', out);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.settings.config', entity: 'item_settings', entityId: a.partyId, summary: `${this.partyName(ctx, a.partyId)} item settings changed (${Object.keys(clean).join(', ')}): ${reason}` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.settings.config',
+      entity: 'item_settings',
+      entityId: a.partyId,
+      summary: `${this.partyName(ctx, a.partyId)} item settings changed (${Object.keys(clean).join(', ')}): ${reason}`,
+    });
     return out;
   }
 
@@ -3414,15 +5166,32 @@ export class ItemService {
     const map = sku.sqlCodes.find((c) => c.partyId === a.partyId);
     if (!map) throw new BadRequest('This item type has no SQL item code for that company yet.');
     if (map.approvedById) return sku;
-    if (map.byId ? map.byId === ctx.user.id : map.by === ctx.user.name) throw new ItemDenied('A second Finance person approves the code, not the one who entered it.');
-    const sqlCodes = sku.sqlCodes.map((c) => (c.partyId === a.partyId ? { ...c, approvedById: ctx.user.id, approvedBy: ctx.user.name, approvedAt: ctx.at } : c));
+    if (map.byId ? map.byId === ctx.user.id : map.by === ctx.user.name)
+      throw new ItemDenied('A second Finance person approves the code, not the one who entered it.');
+    const sqlCodes = sku.sqlCodes.map((c) =>
+      c.partyId === a.partyId ? { ...c, approvedById: ctx.user.id, approvedBy: ctx.user.name, approvedAt: ctx.at } : c,
+    );
     const out = await tx.update('itemSkus', sku.id, { sqlCodes, version: sku.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.sku.mapApprove', entity: 'item_sku', entityId: sku.id, summary: `${sku.code}: SQL item code ${map.itemCode} approved for ${this.partyName(ctx, a.partyId)}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.sku.mapApprove',
+      entity: 'item_sku',
+      entityId: sku.id,
+      summary: `${sku.code}: SQL item code ${map.itemCode} approved for ${this.partyName(ctx, a.partyId)}.`,
+    });
     return out;
   }
 
   /** Evidence attached by Finance (book proof, SQL screen or receipt): PDF, JPEG or PNG, checked by its first bytes. */
-  private evidenceDoc(ctx: Ctx, ownerRef: Id, kind: 'sql_receipt' | 'book_evidence', doc: { name?: unknown; data?: unknown } | null | undefined, partyIds: Id[]): ItemDoc {
+  private evidenceDoc(
+    ctx: Ctx,
+    ownerRef: Id,
+    kind: 'sql_receipt' | 'book_evidence',
+    doc: { name?: unknown; data?: unknown } | null | undefined,
+    partyIds: Id[],
+  ): ItemDoc {
     const data = String(doc?.data ?? '');
     const mm = /^data:(application\/pdf|image\/jpeg|image\/png);base64,[A-Za-z0-9+/=]+$/.exec(data);
     if (!mm) throw new BadRequest('Attach the evidence as a PDF, JPEG or PNG file.');
@@ -3430,7 +5199,19 @@ export class ItemService {
     if (bytes > PAPER_MAX_BYTES) throw new BadRequest('The file is too large (under 2 MB).');
     if (!magicOk(mm[1], data)) throw new BadRequest('The file is not what it says it is: attach a real PDF, JPEG or PNG.');
     const sha256 = sha256Hex(data);
-    return { id: `idoc-${sha256.slice(0, 20)}`, movementId: ownerRef, kind, name: clip(doc?.name, 120) || 'Evidence', mime: mm[1] as ItemDoc['mime'], bytes, sha256, data, uploadedBy: ctx.user.name, at: ctx.at, partyIds };
+    return {
+      id: `idoc-${sha256.slice(0, 20)}`,
+      movementId: ownerRef,
+      kind,
+      name: clip(doc?.name, 120) || 'Evidence',
+      mime: mm[1] as ItemDoc['mime'],
+      bytes,
+      sha256,
+      data,
+      uploadedBy: ctx.user.name,
+      at: ctx.at,
+      partyIds,
+    };
   }
 
   private async keepDoc(tx: Store, d: ItemDoc) {
@@ -3447,15 +5228,19 @@ export class ItemService {
     const sqlBookId = clip(a.sqlBookId, 60);
     if (legalName.length < 3) throw new BadRequest('Type the legal name as registered.');
     if (regNo.length < 3) throw new BadRequest('Type the registration number.');
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,59}$/.test(sqlBookId)) throw new BadRequest('The SQL book id is 2 to 60 letters, numbers, dots, dashes or underscores (as named in SQL Account).');
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{1,59}$/.test(sqlBookId))
+      throw new BadRequest('The SQL book id is 2 to 60 letters, numbers, dots, dashes or underscores (as named in SQL Account).');
     const counterparties: ItemSqlBook['counterparties'] = [];
     for (const c of a.counterparties ?? []) {
       const partyId = String(c?.partyId ?? '');
       const role = c?.role === 'customer' || c?.role === 'supplier' ? c.role : null;
       const sqlCode = String(c?.sqlCode ?? '').trim();
-      if (!ctx.parties.some((p) => p.id === partyId) || partyId === a.partyId || !role) throw new BadRequest('Each customer or supplier code names another group company and its role.');
-      if (!/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,29}$/.test(sqlCode)) throw new BadRequest('Customer and supplier codes are 1 to 30 letters, numbers, dots, dashes or slashes, kept as text.');
-      if (counterparties.some((x) => x.partyId === partyId && x.role === role)) throw new BadRequest('A company is listed twice with the same role.');
+      if (!ctx.parties.some((p) => p.id === partyId) || partyId === a.partyId || !role)
+        throw new BadRequest('Each customer or supplier code names another group company and its role.');
+      if (!/^[A-Za-z0-9][A-Za-z0-9._\-/]{0,29}$/.test(sqlCode))
+        throw new BadRequest('Customer and supplier codes are 1 to 30 letters, numbers, dots, dashes or slashes, kept as text.');
+      if (counterparties.some((x) => x.partyId === partyId && x.role === role))
+        throw new BadRequest('A company is listed twice with the same role.');
       counterparties.push({ partyId, role, sqlCode });
     }
     const lock = a.periodLockedThrough == null || a.periodLockedThrough === '' ? null : String(a.periodLockedThrough);
@@ -3483,7 +5268,15 @@ export class ItemService {
     };
     if (cur) await tx.update('itemSqlBooks', a.partyId, row);
     else await tx.insert('itemSqlBooks', row);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.book.set', entity: 'item_sql_book', entityId: a.partyId, summary: `SQL book ${sqlBookId} recorded for ${legalName}${changed ? ': to be verified by a second Finance person' : ''}. Export only; nothing is posted.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.book.set',
+      entity: 'item_sql_book',
+      entityId: a.partyId,
+      summary: `SQL book ${sqlBookId} recorded for ${legalName}${changed ? ': to be verified by a second Finance person' : ''}. Export only; nothing is posted.`,
+    });
     return row;
   }
 
@@ -3495,8 +5288,19 @@ export class ItemService {
     if (book.setById === ctx.user.id) throw new ItemDenied('A second Finance person verifies the book, not the one who recorded it.');
     const doc = this.evidenceDoc(ctx, `book:${a.partyId}`, 'book_evidence', a.evidence, [a.partyId]);
     const evidenceDocId = await this.keepDoc(tx, doc);
-    const out = await tx.update('itemSqlBooks', a.partyId, { verified: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, evidenceDocId }, version: book.version + 1 });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.book.verify', entity: 'item_sql_book', entityId: a.partyId, summary: `SQL book ${book.sqlBookId} verified with evidence (${doc.name}).` });
+    const out = await tx.update('itemSqlBooks', a.partyId, {
+      verified: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at, evidenceDocId },
+      version: book.version + 1,
+    });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.book.verify',
+      entity: 'item_sql_book',
+      entityId: a.partyId,
+      summary: `SQL book ${book.sqlBookId} verified with evidence (${doc.name}).`,
+    });
     return out;
   }
 
@@ -3508,9 +5312,22 @@ export class ItemService {
     return j;
   }
 
-  private async moveJob(tx: Store, ctx: Ctx, j: ItemSyncJob, to: SyncStatus, patch: Partial<ItemSyncJob>, attempt: { result: NonNullable<ItemSyncJob['attempts']>[number]['result']; note: string }) {
-    if (!canMove(j.status, to)) throw new BadRequest(`A document that is "${SYNC_STATUS_LABEL[j.status]}" cannot become "${SYNC_STATUS_LABEL[to]}".`);
-    return tx.update('itemSyncJobs', j.id, { ...patch, status: to, attempts: [...(j.attempts ?? []), { at: ctx.at, byId: ctx.user.id, by: ctx.user.name, channel: 'export', ...attempt }], version: (j.version ?? 1) + 1 });
+  private async moveJob(
+    tx: Store,
+    ctx: Ctx,
+    j: ItemSyncJob,
+    to: SyncStatus,
+    patch: Partial<ItemSyncJob>,
+    attempt: { result: NonNullable<ItemSyncJob['attempts']>[number]['result']; note: string },
+  ) {
+    if (!canMove(j.status, to))
+      throw new BadRequest(`A document that is "${SYNC_STATUS_LABEL[j.status]}" cannot become "${SYNC_STATUS_LABEL[to]}".`);
+    return tx.update('itemSyncJobs', j.id, {
+      ...patch,
+      status: to,
+      attempts: [...(j.attempts ?? []), { at: ctx.at, byId: ctx.user.id, by: ctx.user.name, channel: 'export', ...attempt }],
+      version: (j.version ?? 1) + 1,
+    });
   }
 
   /** Blockers, book and codes worked out again for documents that have not left yet. */
@@ -3524,7 +5341,10 @@ export class ItemService {
       }),
     };
     const bookId = book?.sqlBookId ?? BOOK_UNSET;
-    const blockers = syncBlockers({ partyId: j.partyId, payload, docDate: j.docDate ?? dateOf(j.at), docType: j.docType }, { book, skus, counterpartyId: counterpartyOf(j, m) });
+    const blockers = syncBlockers(
+      { partyId: j.partyId, payload, docDate: j.docDate ?? dateOf(j.at), docType: j.docType },
+      { book, skus, counterpartyId: counterpartyOf(j, m) },
+    );
     let key = syncKey(j.partyId, j.docType, j.sourceId, j.revision, bookId);
     if (key !== j.key && (await tx.list('itemSyncJobs', { key })).length) key = j.key;
     const status: SyncStatus = blockers.includes('period_locked') ? 'manual_review' : blockers.length ? 'not_ready' : 'ready';
@@ -3534,7 +5354,11 @@ export class ItemService {
   /** Work out again what stops each document that has not left yet: ready ones can go into an export file. */
   private async syncRefresh(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'sync.refresh' }>) {
     if (!this.has(ctx, a.partyId, 'finance')) throw new ItemDenied("Only that company's Finance refreshes its SQL documents.");
-    const [jobs, skus, book] = await Promise.all([tx.list('itemSyncJobs', { partyId: a.partyId }), tx.list('itemSkus'), tx.get('itemSqlBooks', a.partyId)]);
+    const [jobs, skus, book] = await Promise.all([
+      tx.list('itemSyncJobs', { partyId: a.partyId }),
+      tx.list('itemSkus'),
+      tx.get('itemSqlBooks', a.partyId),
+    ]);
     let ready = 0;
     let blocked = 0;
     for (const j of jobs.filter((x) => x.status === 'not_ready' || x.status === 'ready')) {
@@ -3578,10 +5402,33 @@ export class ItemService {
       return u ? labelDisplay(u.token) : id;
     });
     if (built.problems.length) throw new BadRequest(`The export did not pass its pre-check: ${built.problems.join(' ')}`);
-    const batch: ItemSyncBatch = { id: this.newId('iexp'), ref, partyId: a.partyId, book: book.sqlBookId, format: 'prima_csv_v1', jobIds: jobs.map((j) => j.id), files: built.files, preCheck: { ok: true, problems: [] }, status: 'generated', createdBy: ctx.user.name, createdById: ctx.user.id, at: ctx.at, sent: null, partyIds: [a.partyId] };
+    const batch: ItemSyncBatch = {
+      id: this.newId('iexp'),
+      ref,
+      partyId: a.partyId,
+      book: book.sqlBookId,
+      format: 'prima_csv_v1',
+      jobIds: jobs.map((j) => j.id),
+      files: built.files,
+      preCheck: { ok: true, problems: [] },
+      status: 'generated',
+      createdBy: ctx.user.name,
+      createdById: ctx.user.id,
+      at: ctx.at,
+      sent: null,
+      partyIds: [a.partyId],
+    };
     await tx.insert('itemSyncBatches', batch);
     for (const j of jobs) await this.moveJob(tx, ctx, j, 'queued', { batchId: batch.id }, { result: 'generated', note: ref });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.export.batch', entity: 'item_sync_batch', entityId: batch.id, summary: `${ref}: ${jobs.length} document(s) in an export file for SQL book ${book.sqlBookId}. Not sent; Finance imports it by hand.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.export.batch',
+      entity: 'item_sync_batch',
+      entityId: batch.id,
+      summary: `${ref}: ${jobs.length} document(s) in an export file for SQL book ${book.sqlBookId}. Not sent; Finance imports it by hand.`,
+    });
     return { ...batch, files: batch.files.map(({ content: _content, ...f }) => f) };
   }
 
@@ -3597,20 +5444,38 @@ export class ItemService {
       if (j.status === 'queued') await this.moveJob(tx, ctx, j, 'sent', {}, { result: 'sent', note: `${b.ref} imported by hand` });
     }
     const out = await tx.update('itemSyncBatches', b.id, { status: 'sent', sent: { by: ctx.user.name, byId: ctx.user.id, at: ctx.at } });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: b.partyId, action: 'item.export.sent', entity: 'item_sync_batch', entityId: b.id, summary: `${b.ref} marked as imported into SQL Account by hand. Each document waits for its SQL number.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: b.partyId,
+      action: 'item.export.sent',
+      entity: 'item_sync_batch',
+      entityId: b.id,
+      summary: `${b.ref} marked as imported into SQL Account by hand. Each document waits for its SQL number.`,
+    });
     return { ...out, files: out.files.map(({ content: _content, ...f }) => f) };
   }
 
-  private async ackChecks(tx: Store, j: ItemSyncJob, docNoRaw: unknown, totals: { net?: unknown; tax?: unknown; gross?: unknown } | null | undefined) {
+  private async ackChecks(
+    tx: Store,
+    j: ItemSyncJob,
+    docNoRaw: unknown,
+    totals: { net?: unknown; tax?: unknown; gross?: unknown } | null | undefined,
+  ) {
     const docNo = clip(docNoRaw, 40);
-    if (!/^[A-Za-z0-9][A-Za-z0-9._\-/ ]{0,39}$/.test(docNo)) throw new BadRequest('Type the SQL document number exactly as SQL Account shows it.');
-    const dup = (await tx.list('itemSyncJobs', { partyId: j.partyId })).find((x) => x.id !== j.id && x.book === j.book && x.docType === j.docType && x.dest && x.dest.docNo.toUpperCase() === docNo.toUpperCase());
+    if (!/^[A-Za-z0-9][A-Za-z0-9._\-/ ]{0,39}$/.test(docNo))
+      throw new BadRequest('Type the SQL document number exactly as SQL Account shows it.');
+    const dup = (await tx.list('itemSyncJobs', { partyId: j.partyId })).find(
+      (x) => x.id !== j.id && x.book === j.book && x.docType === j.docType && x.dest && x.dest.docNo.toUpperCase() === docNo.toUpperCase(),
+    );
     if (dup) throw new BadRequest(`SQL document ${docNo} is already recorded for another document in this book.`);
     let t: { net: string; tax: string; gross: string } | null = null;
     if (totals) {
       const ok = (v: unknown) => /^-?\d{1,12}$/.test(String(v ?? ''));
-      if (!ok(totals.net) || !ok(totals.tax) || !ok(totals.gross)) throw new BadRequest('Totals are whole sen (for example 12345 for RM123.45).');
-      if (BigInt(String(totals.net)) + BigInt(String(totals.tax)) !== BigInt(String(totals.gross))) throw new BadRequest('Net plus tax must equal the gross total.');
+      if (!ok(totals.net) || !ok(totals.tax) || !ok(totals.gross))
+        throw new BadRequest('Totals are whole sen (for example 12345 for RM123.45).');
+      if (BigInt(String(totals.net)) + BigInt(String(totals.tax)) !== BigInt(String(totals.gross)))
+        throw new BadRequest('Net plus tax must equal the gross total.');
       t = { net: String(totals.net), tax: String(totals.tax), gross: String(totals.gross) };
     }
     return { docNo, totals: t };
@@ -3622,11 +5487,31 @@ export class ItemService {
    */
   private async syncAck(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'sync.ack' }>) {
     const j = await this.jobFor(tx, ctx, a.jobId);
-    if (j.status !== 'sent') throw new BadRequest(j.status === 'outcome_unknown' ? 'Look the document up first (outcome unknown).' : 'Only a document imported into SQL Account gets its SQL number.');
+    if (j.status !== 'sent')
+      throw new BadRequest(
+        j.status === 'outcome_unknown'
+          ? 'Look the document up first (outcome unknown).'
+          : 'Only a document imported into SQL Account gets its SQL number.',
+      );
     const { docNo, totals } = await this.ackChecks(tx, j, a.docNo, a.totals);
     const evidenceDocId = await this.keepDoc(tx, this.evidenceDoc(ctx, j.sourceId, 'sql_receipt', a.evidence, [j.partyId]));
-    const out = await this.moveJob(tx, ctx, j, 'acknowledged', { dest: { docNo, totals, evidenceDocId, by: ctx.user.name, byId: ctx.user.id, at: ctx.at } }, { result: 'acknowledged', note: `SQL ${docNo}` });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: j.partyId, action: 'item.sync.ack', entity: 'item_sync_job', entityId: j.id, summary: `SQL document ${docNo} recorded with evidence for ${j.docType.replace(/_/g, ' ')} (${j.payload.commercialRef ?? 'no shared ref'}).` });
+    const out = await this.moveJob(
+      tx,
+      ctx,
+      j,
+      'acknowledged',
+      { dest: { docNo, totals, evidenceDocId, by: ctx.user.name, byId: ctx.user.id, at: ctx.at } },
+      { result: 'acknowledged', note: `SQL ${docNo}` },
+    );
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: j.partyId,
+      action: 'item.sync.ack',
+      entity: 'item_sync_job',
+      entityId: j.id,
+      summary: `SQL document ${docNo} recorded with evidence for ${j.docType.replace(/_/g, ' ')} (${j.payload.commercialRef ?? 'no shared ref'}).`,
+    });
     return out;
   }
 
@@ -3653,7 +5538,14 @@ export class ItemService {
     const evidenceDocId = await this.keepDoc(tx, this.evidenceDoc(ctx, j.sourceId, 'sql_receipt', a.evidence, [j.partyId]));
     if (a.docNo) {
       const { docNo } = await this.ackChecks(tx, j, a.docNo, null);
-      return this.moveJob(tx, ctx, j, 'acknowledged', { dest: { docNo, totals: null, evidenceDocId, by: ctx.user.name, byId: ctx.user.id, at: ctx.at } }, { result: 'acknowledged', note: `Found in SQL as ${docNo}: ${note}` });
+      return this.moveJob(
+        tx,
+        ctx,
+        j,
+        'acknowledged',
+        { dest: { docNo, totals: null, evidenceDocId, by: ctx.user.name, byId: ctx.user.id, at: ctx.at } },
+        { result: 'acknowledged', note: `Found in SQL as ${docNo}: ${note}` },
+      );
     }
     // Confirmed absent, with evidence: it may go into a new export file, under the same key and payload.
     return this.moveJob(tx, ctx, j, 'ready', { batchId: null }, { result: 'absent', note: `Not in SQL Account: ${note}` });
@@ -3672,38 +5564,93 @@ export class ItemService {
       if (j.status !== 'rejected' && j.status !== 'manual_review') throw new BadRequest('Only a rejected or held document is put back.');
       const book = (await tx.get('itemSqlBooks', j.partyId)) ?? null;
       const next = await this.refreshJob(tx, j, book, await tx.list('itemSkus'));
-      if (next.payloadHash !== j.payloadHash && j.status === 'rejected') throw new BadRequest('The document changed since it was exported: make a new revision instead.');
+      if (next.payloadHash !== j.payloadHash && j.status === 'rejected')
+        throw new BadRequest('The document changed since it was exported: make a new revision instead.');
       const to: SyncStatus = next.status === 'ready' ? 'ready' : 'not_ready';
       return this.moveJob(tx, ctx, j, to, { ...next, status: to, batchId: null }, { result: 'review', note: `Put back: ${reason}` });
     }
     if (a.decision !== 'new_revision' && a.decision !== 'reverse') throw new BadRequest('Choose hold, put back, new revision or reverse.');
-    if (a.decision === 'new_revision' && j.status !== 'rejected' && j.status !== 'manual_review') throw new BadRequest('A new revision replaces a rejected or held document.');
-    if (a.decision === 'reverse' && j.status !== 'acknowledged' && j.status !== 'reconciled') throw new BadRequest('Only a document SQL Account acknowledged is reversed.');
+    if (a.decision === 'new_revision' && j.status !== 'rejected' && j.status !== 'manual_review')
+      throw new BadRequest('A new revision replaces a rejected or held document.');
+    if (a.decision === 'reverse' && j.status !== 'acknowledged' && j.status !== 'reconciled')
+      throw new BadRequest('Only a document SQL Account acknowledged is reversed.');
     const all = await tx.list('itemSyncJobs', { partyId: j.partyId, docType: j.docType, sourceId: j.sourceId });
     const revision = Math.max(...all.map((x) => x.revision)) + 1;
     const book = (await tx.get('itemSqlBooks', j.partyId)) ?? null;
-    const base: ItemSyncJob = { ...j, id: this.newId('isync'), revision, revisionAction: a.decision === 'reverse' ? 'reverse' : 'update', supersedesJobId: j.id, batchId: null, attempts: [], dest: null, reconciledAt: null, version: 1, at: ctx.at, docDate: dateOf(ctx.at) };
+    const base: ItemSyncJob = {
+      ...j,
+      id: this.newId('isync'),
+      revision,
+      revisionAction: a.decision === 'reverse' ? 'reverse' : 'update',
+      supersedesJobId: j.id,
+      batchId: null,
+      attempts: [],
+      dest: null,
+      reconciledAt: null,
+      version: 1,
+      at: ctx.at,
+      docDate: dateOf(ctx.at),
+    };
     const next = await this.refreshJob(tx, base, book, await tx.list('itemSkus'));
     const row: ItemSyncJob = { ...base, ...next, key: syncKey(j.partyId, j.docType, j.sourceId, revision, next.book) };
     await tx.insert('itemSyncJobs', row);
-    if (a.decision === 'new_revision') await this.moveJob(tx, ctx, j, 'manual_review' === j.status ? 'not_ready' : 'manual_review', {}, { result: 'review', note: `Replaced by revision ${revision}: ${reason}` });
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: j.partyId, action: `item.sync.${a.decision}`, entity: 'item_sync_job', entityId: row.id, summary: `${a.decision === 'reverse' ? 'Reversal' : 'New revision'} ${revision} of ${j.docType.replace(/_/g, ' ')} made from ${j.id}: ${reason}` });
+    if (a.decision === 'new_revision')
+      await this.moveJob(
+        tx,
+        ctx,
+        j,
+        'manual_review' === j.status ? 'not_ready' : 'manual_review',
+        {},
+        { result: 'review', note: `Replaced by revision ${revision}: ${reason}` },
+      );
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: j.partyId,
+      action: `item.sync.${a.decision}`,
+      entity: 'item_sync_job',
+      entityId: row.id,
+      summary: `${a.decision === 'reverse' ? 'Reversal' : 'New revision'} ${revision} of ${j.docType.replace(/_/g, ' ')} made from ${j.id}: ${reason}`,
+    });
     return row;
   }
 
   /** Finance loads a stock balance or a document listing exported from SQL Account, for the reconciliation. */
   private async syncSnapshot(tx: Store, ctx: Ctx, a: Extract<ItemAction, { kind: 'sync.snapshot' }>) {
     if (!this.has(ctx, a.partyId, 'finance')) throw new ItemDenied("Only that company's Finance loads its SQL exports.");
-    if (a.snapshot !== 'stock_balance' && a.snapshot !== 'doc_listing') throw new BadRequest('Choose a stock balance or a document listing.');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.asOf ?? '') || a.asOf > dateOf(ctx.at)) throw new BadRequest('Give the date the SQL export is as of (not in the future).');
+    if (a.snapshot !== 'stock_balance' && a.snapshot !== 'doc_listing')
+      throw new BadRequest('Choose a stock balance or a document listing.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(a.asOf ?? '') || a.asOf > dateOf(ctx.at))
+      throw new BadRequest('Give the date the SQL export is as of (not in the future).');
     const csv = String(a.csv ?? '');
-    if (!csv.trim() || csv.length > PAPER_MAX_BYTES) throw new BadRequest('Paste or upload the CSV exported from SQL Account (under 2 MB).');
+    if (!csv.trim() || csv.length > PAPER_MAX_BYTES)
+      throw new BadRequest('Paste or upload the CSV exported from SQL Account (under 2 MB).');
     const parsed = parseSnapshot(a.snapshot, csv);
     if (!parsed.rows.length) throw new BadRequest(parsed.problems.join(' ') || 'No rows were read from the file.');
     const book = await tx.get('itemSqlBooks', a.partyId);
-    const row: ItemSqlSnapshot = { id: this.newId('isnap'), partyId: a.partyId, book: book?.sqlBookId ?? BOOK_UNSET, kind: a.snapshot, asOf: a.asOf, sha256: sha256Hex(csv), rows: parsed.rows, by: ctx.user.name, byId: ctx.user.id, at: ctx.at, partyIds: [a.partyId] };
+    const row: ItemSqlSnapshot = {
+      id: this.newId('isnap'),
+      partyId: a.partyId,
+      book: book?.sqlBookId ?? BOOK_UNSET,
+      kind: a.snapshot,
+      asOf: a.asOf,
+      sha256: sha256Hex(csv),
+      rows: parsed.rows,
+      by: ctx.user.name,
+      byId: ctx.user.id,
+      at: ctx.at,
+      partyIds: [a.partyId],
+    };
     await tx.insert('itemSqlSnapshots', row);
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.sync.snapshot', entity: 'item_sql_snapshot', entityId: row.id, summary: `SQL ${a.snapshot.replace('_', ' ')} as of ${a.asOf} loaded: ${parsed.rows.length} rows${parsed.problems.length ? `, ${parsed.problems.length} skipped` : ''}.` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.sync.snapshot',
+      entity: 'item_sql_snapshot',
+      entityId: row.id,
+      summary: `SQL ${a.snapshot.replace('_', ' ')} as of ${a.asOf} loaded: ${parsed.rows.length} rows${parsed.problems.length ? `, ${parsed.problems.length} skipped` : ''}.`,
+    });
     return { id: row.id, rows: parsed.rows.length, problems: parsed.problems };
   }
 
@@ -3722,11 +5669,17 @@ export class ItemService {
     const mine = moves.filter((m) => m.fromPartyId === partyId || m.toPartyId === partyId);
     const refs = new Set(mine.map((m) => m.commercialRef).filter((x): x is string => !!x));
     const otherSide = jobsAll
-      .filter((j) => j.partyId !== partyId && j.payload.commercialRef && refs.has(j.payload.commercialRef) && this.visibleTo(ctx, j.partyIds))
+      .filter(
+        (j) => j.partyId !== partyId && j.payload.commercialRef && refs.has(j.payload.commercialRef) && this.visibleTo(ctx, j.partyIds),
+      )
       .map((j) => ({ commercialRef: j.payload.commercialRef!, partyId: j.partyId, status: j.status, docType: j.docType }));
     const ours = items.filter((i) => i.ownerPartyId === partyId || (i.historyPartyIds ?? []).includes(partyId));
     const ourIds = new Set(ours.map((i) => i.id));
-    const latest = (k: ItemSqlSnapshot['kind']) => snaps.filter((x) => x.kind === k).sort((a, b) => (a.asOf + a.at).localeCompare(b.asOf + b.at)).at(-1) ?? null;
+    const latest = (k: ItemSqlSnapshot['kind']) =>
+      snaps
+        .filter((x) => x.kind === k)
+        .sort((a, b) => (a.asOf + a.at).localeCompare(b.asOf + b.at))
+        .at(-1) ?? null;
     return reconcileBook({
       partyId,
       period,
@@ -3755,17 +5708,28 @@ export class ItemService {
     for (const id of r.docCompare.matched) {
       const j = await this.jobFor(tx, ctx, id);
       if (j.status === 'acknowledged') {
-        await this.moveJob(tx, ctx, j, 'reconciled', { reconciledAt: ctx.at }, { result: 'acknowledged', note: `Matched to the SQL listing of ${r.docCompare.asOf}` });
+        await this.moveJob(
+          tx,
+          ctx,
+          j,
+          'reconciled',
+          { reconciledAt: ctx.at },
+          { result: 'acknowledged', note: `Matched to the SQL listing of ${r.docCompare.asOf}` },
+        );
         reconciled++;
       }
     }
     const diffs: string[] = [];
     if (r.docCompare.asOf) {
-      for (const x of r.docCompare.missing) diffs.push(`SQL document ${x.docNo} (${x.jobId}) is not in the SQL listing of ${r.docCompare.asOf}.`);
-      for (const x of r.docCompare.differs) diffs.push(`SQL document ${x.docNo} (${x.jobId}) has different totals in the SQL listing of ${r.docCompare.asOf}.`);
+      for (const x of r.docCompare.missing)
+        diffs.push(`SQL document ${x.docNo} (${x.jobId}) is not in the SQL listing of ${r.docCompare.asOf}.`);
+      for (const x of r.docCompare.differs)
+        diffs.push(`SQL document ${x.docNo} (${x.jobId}) has different totals in the SQL listing of ${r.docCompare.asOf}.`);
     }
-    for (const x of r.rollForward.filter((y) => y.difference !== 0)) diffs.push(`Roll-forward of ${x.sku}: ${x.live} units on record but ${x.closing} from the history. Integrity check.`);
-    for (const ref of r.oneSided) diffs.push(`${ref}: posted in one book only for more than ${this.cfg(ctx, a.partyId).oneSidedDays} days.`);
+    for (const x of r.rollForward.filter((y) => y.difference !== 0))
+      diffs.push(`Roll-forward of ${x.sku}: ${x.live} units on record but ${x.closing} from the history. Integrity check.`);
+    for (const ref of r.oneSided)
+      diffs.push(`${ref}: posted in one book only for more than ${this.cfg(ctx, a.partyId).oneSidedDays} days.`);
     const open = await tx.list('itemCases', { kind: 'recon_diff', status: 'open' });
     let opened = 0;
     for (const d of diffs) {
@@ -3773,7 +5737,15 @@ export class ItemService {
       await this.openCase(tx, ctx, { kind: 'recon_diff', partyId: a.partyId, note: d, partyIds: [a.partyId] });
       opened++;
     }
-    await tx.audit({ at: ctx.at, actor: ctx.user.name, companyId: a.partyId, action: 'item.sync.reconcile', entity: 'item_sql_book', entityId: a.partyId, summary: `Reconciliation run: ${reconciled} document(s) matched, ${diffs.length} difference(s), ${opened} new case(s).` });
+    await tx.audit({
+      at: ctx.at,
+      actor: ctx.user.name,
+      companyId: a.partyId,
+      action: 'item.sync.reconcile',
+      entity: 'item_sql_book',
+      entityId: a.partyId,
+      summary: `Reconciliation run: ${reconciled} document(s) matched, ${diffs.length} difference(s), ${opened} new case(s).`,
+    });
     return { reconciled, differences: diffs.length, opened, recon: r };
   }
 
@@ -3782,7 +5754,9 @@ export class ItemService {
   /** The labels of one print run, to print or print again on the chosen sheet. No names, prices or owner. */
   async labelBatch(user: User, batchId: Id) {
     const ctx = await this.ctx(user);
-    const prints = (await this.store.list('itemLabelPrints', { batchId: String(batchId ?? '').slice(0, 80) })).filter((p) => this.visibleTo(ctx, p.partyIds));
+    const prints = (await this.store.list('itemLabelPrints', { batchId: String(batchId ?? '').slice(0, 80) })).filter((p) =>
+      this.visibleTo(ctx, p.partyIds),
+    );
     if (!prints.length) throw new NotFound('Print run');
     const skus = await this.store.list('itemSkus');
     const labels = [];
@@ -3790,7 +5764,18 @@ export class ItemService {
       const i = await this.store.get('physicalItems', p.itemId);
       if (!i) continue;
       const s = skus.find((x) => x.id === i.skuId);
-      labels.push({ printId: p.id, itemId: i.id, gen: p.gen, payload: labelPayload(i.token, p.gen), display: labelDisplay(i.token), sku: s?.code ?? '', size: s?.size ?? null, kind: p.kind, verified: !!p.verified, current: labelGenOf(i) === p.gen });
+      labels.push({
+        printId: p.id,
+        itemId: i.id,
+        gen: p.gen,
+        payload: labelPayload(i.token, p.gen),
+        display: labelDisplay(i.token),
+        sku: s?.code ?? '',
+        size: s?.size ?? null,
+        kind: p.kind,
+        verified: !!p.verified,
+        current: labelGenOf(i) === p.gen,
+      });
     }
     return { batchId, template: prints[0].template, symbols: prints[0].symbols, at: prints[0].at, labels };
   }
@@ -3803,26 +5788,67 @@ export class ItemService {
     const ctx = await this.ctx(user);
     const site = await this.store.get('sites', String(siteId ?? '').slice(0, 80));
     if (!site) throw new NotFound('Site');
-    if (!this.opsMay(ctx, site.companyId, site.id) && !this.has(ctx, site.companyId, 'store', 'manager', 'view')) throw new ItemDenied('Open the board of your own sites only.');
-    const [items, skus, shifts, lots, cases] = await Promise.all([this.store.list('physicalItems'), this.store.list('itemSkus'), this.store.list('shifts'), this.store.list('itemLots'), this.store.list('itemCases', { status: 'open' })]);
+    if (!this.opsMay(ctx, site.companyId, site.id) && !this.has(ctx, site.companyId, 'store', 'manager', 'view'))
+      throw new ItemDenied('Open the board of your own sites only.');
+    const [items, skus, shifts, lots, cases] = await Promise.all([
+      this.store.list('physicalItems'),
+      this.store.list('itemSkus'),
+      this.store.list('shifts'),
+      this.store.list('itemLots'),
+      this.store.list('itemCases', { status: 'open' }),
+    ]);
     const latest = new Map<Id, { siteId: Id; date: IsoDate }>();
-    for (const x of shifts) if (x.personId && (latest.get(x.personId)?.date ?? '') < x.date) latest.set(x.personId, { siteId: x.siteId, date: x.date });
+    for (const x of shifts)
+      if (x.personId && (latest.get(x.personId)?.date ?? '') < x.date) latest.set(x.personId, { siteId: x.siteId, date: x.date });
     const people = new Set([...latest].filter(([, v]) => v.siteId === site.id).map(([k]) => k));
-    const here = items.filter((i) => !i.componentIds.length && i.state !== 'disposed' && i.custody.partyId === site.companyId && ((i.custody.kind === 'site' && i.custody.ref === site.id) || (i.custody.kind === 'person' && people.has(i.custody.ref))));
+    const here = items.filter(
+      (i) =>
+        !i.componentIds.length &&
+        i.state !== 'disposed' &&
+        i.custody.partyId === site.companyId &&
+        ((i.custody.kind === 'site' && i.custody.ref === site.id) || (i.custody.kind === 'person' && people.has(i.custody.ref))),
+    );
     const events = here.length ? await this.store.list('itemEvents', { itemId: here.map((i) => i.id) }) : [];
     const today = dateOf(ctx.at);
     const rows = here.map((i) => {
       const s = skus.find((x) => x.id === i.skuId);
-      const seen = events.filter((e) => e.itemId === i.id && ['confirm', 'observe', 'count_found', 'issue', 'receive'].includes(e.kind)).map((e) => e.at).sort().at(-1) ?? null;
+      const seen =
+        events
+          .filter((e) => e.itemId === i.id && ['confirm', 'observe', 'count_found', 'issue', 'receive'].includes(e.kind))
+          .map((e) => e.at)
+          .sort()
+          .at(-1) ?? null;
       const c = this.mask(ctx, i.custody);
-      return { itemId: i.id, token: i.token, label: labelDisplay(i.token), sku: s?.code ?? i.skuId, size: s?.size ?? null, holder: c.kind === 'site' ? 'At the site' : c.label, state: i.state, condition: i.condition, lastConfirmed: seen, waiting: !!i.pendingAck, overdue: !!i.dueBack && i.dueBack.on < today, openCases: cases.filter((x) => x.itemId === i.id).length };
+      return {
+        itemId: i.id,
+        token: i.token,
+        label: labelDisplay(i.token),
+        sku: s?.code ?? i.skuId,
+        size: s?.size ?? null,
+        holder: c.kind === 'site' ? 'At the site' : c.label,
+        state: i.state,
+        condition: i.condition,
+        lastConfirmed: seen,
+        waiting: !!i.pendingAck,
+        overdue: !!i.dueBack && i.dueBack.on < today,
+        openCases: cases.filter((x) => x.itemId === i.id).length,
+      };
     });
     return {
       site: { id: site.id, name: site.name, companyId: site.companyId },
       today,
       rows: rows.sort((a, b) => a.sku.localeCompare(b.sku) || a.label.localeCompare(b.label)),
-      lots: lots.filter((l) => l.custody.kind === 'site' && l.custody.ref === site.id).map((l) => ({ id: l.id, sku: skus.find((x) => x.id === l.skuId)?.code ?? l.skuId, qty: l.qty })),
-      totals: { units: rows.length, waiting: rows.filter((r) => r.waiting).length, overdue: rows.filter((r) => r.overdue).length, damaged: rows.filter((r) => r.condition === 'damaged').length, cases: rows.reduce((n, r) => n + r.openCases, 0), notSeen30: rows.filter((r) => !r.lastConfirmed || Date.parse(r.lastConfirmed) < Date.parse(ctx.at) - 30 * 86_400_000).length },
+      lots: lots
+        .filter((l) => l.custody.kind === 'site' && l.custody.ref === site.id)
+        .map((l) => ({ id: l.id, sku: skus.find((x) => x.id === l.skuId)?.code ?? l.skuId, qty: l.qty })),
+      totals: {
+        units: rows.length,
+        waiting: rows.filter((r) => r.waiting).length,
+        overdue: rows.filter((r) => r.overdue).length,
+        damaged: rows.filter((r) => r.condition === 'damaged').length,
+        cases: rows.reduce((n, r) => n + r.openCases, 0),
+        notSeen30: rows.filter((r) => !r.lastConfirmed || Date.parse(r.lastConfirmed) < Date.parse(ctx.at) - 30 * 86_400_000).length,
+      },
       canCheck: this.opsMay(ctx, site.companyId, site.id) || this.has(ctx, site.companyId, 'store', 'manager'),
       note: 'An audit scan records what was seen; it never moves anything, changes the owner or bills anyone.',
     };
@@ -3835,7 +5861,11 @@ export class ItemService {
     if (!c || !this.seesCountIn(ctx, await this.scopeOf(ctx), c)) throw new NotFound('Count');
     const hidden = !!c.blind && !c.closed;
     const ids = uniq([...(hidden ? [] : c.expected), ...c.found, ...c.extra]);
-    const [items, skus, children] = await Promise.all([ids.length ? this.store.list('physicalItems', { id: ids }) : Promise.resolve([] as PhysicalItem[]), this.store.list('itemSkus'), this.store.list('itemCounts', { parentCountId: c.id })]);
+    const [items, skus, children] = await Promise.all([
+      ids.length ? this.store.list('physicalItems', { id: ids }) : Promise.resolve([] as PhysicalItem[]),
+      this.store.list('itemSkus'),
+      this.store.list('itemCounts', { parentCountId: c.id }),
+    ]);
     const row = (id: Id) => {
       const i = items.find((x) => x.id === id);
       const s = i ? skus.find((x) => x.id === i.skuId) : undefined;
@@ -3853,7 +5883,13 @@ export class ItemService {
       manual,
       flagged: tooManyManual(manual, scans.length, this.cfg(ctx, c.partyId)),
       recounts: children.map((x) => this.countView(x)),
-      canReview: !!c.closed && !c.review && !c.parentCountId && this.has(ctx, c.partyId, 'manager') && c.startedById !== user.id && !scans.some((x) => x.byId === user.id),
+      canReview:
+        !!c.closed &&
+        !c.review &&
+        !c.parentCountId &&
+        this.has(ctx, c.partyId, 'manager') &&
+        c.startedById !== user.id &&
+        !scans.some((x) => x.byId === user.id),
     };
   }
 
@@ -3867,14 +5903,29 @@ export class ItemService {
     if (!ctx.roles.size) throw new ItemDenied('Reports are for stores, managers, operations, Finance, audit and group leaders.');
     if (partyId && !ctx.roles.has(partyId)) throw new ItemDenied('Choose one of your companies.');
     const sc = await this.scopeOf(ctx);
-    const [items, lots, moves, cases, skus, prints] = await Promise.all([this.store.list('physicalItems'), this.store.list('itemLots'), this.store.list('itemMovements'), this.store.list('itemCases'), this.store.list('itemSkus'), this.store.list('itemLabelPrints')]);
+    const [items, lots, moves, cases, skus, prints] = await Promise.all([
+      this.store.list('physicalItems'),
+      this.store.list('itemLots'),
+      this.store.list('itemMovements'),
+      this.store.list('itemCases'),
+      this.store.list('itemSkus'),
+      this.store.list('itemLabelPrints'),
+    ]);
     const itemOf = new Map(items.map((i) => [i.id, i] as const));
     const inParty = (ids: Id[]) => !partyId || ids.includes(partyId);
     const vItems = items.filter((i) => this.seesItemIn(ctx, sc, i) && inParty([i.ownerPartyId, i.custody.partyId]));
     const vIds = new Set(vItems.map((i) => i.id));
-    const events = vIds.size && ['history', 'returns_repairs_losses'].includes(kind) ? (await this.store.list('itemEvents', { itemId: [...vIds] })).map((e) => (this.actorVisible(ctx, e.byId, e.actorPartyIds) ? e : { ...e, by: 'Other company staff', note: '(private note)' })) : [];
+    const events =
+      vIds.size && ['history', 'returns_repairs_losses'].includes(kind)
+        ? (await this.store.list('itemEvents', { itemId: [...vIds] })).map((e) =>
+            this.actorVisible(ctx, e.byId, e.actorPartyIds) ? e : { ...e, by: 'Other company staff', note: '(private note)' },
+          )
+        : [];
     const today = dateOf(ctx.at);
-    const care = kind === 'usage_life' ? this.care(ctx, vItems, skus, vIds.size ? await this.store.list('itemEvents', { itemId: [...vIds] }) : [], cases, today) : [];
+    const care =
+      kind === 'usage_life'
+        ? this.care(ctx, vItems, skus, vIds.size ? await this.store.list('itemEvents', { itemId: [...vIds] }) : [], cases, today)
+        : [];
     const r = buildReport({
       kind,
       asOf: ctx.at,
@@ -3886,12 +5937,22 @@ export class ItemService {
       moves: moves.filter((m) => this.seesMoveIn(ctx, sc, m) && inParty([m.fromPartyId, m.toPartyId])),
       cases: cases.filter((c) => this.seesCaseIn(ctx, sc, c, itemOf)),
       events,
-      prints: prints.filter((p) => vIds.has(p.itemId)).map((p) => (this.actorVisible(ctx, p.byId, p.partyIds) ? p : { ...p, by: 'Other company staff' })),
+      prints: prints
+        .filter((p) => vIds.has(p.itemId))
+        .map((p) => (this.actorVisible(ctx, p.byId, p.partyIds) ? p : { ...p, by: 'Other company staff' })),
       skus,
       care,
     });
     if (format === 'csv') {
-      await this.store.audit({ at: ctx.at, actor: user.name, companyId: partyId, action: 'item.report.export', entity: 'item_report', entityId: kind, summary: `${r.title} exported: ${r.rows.length} rows, scope ${r.scope}, data as of ${r.asOf}.` });
+      await this.store.audit({
+        at: ctx.at,
+        actor: user.name,
+        companyId: partyId,
+        action: 'item.report.export',
+        entity: 'item_report',
+        entityId: kind,
+        summary: `${r.title} exported: ${r.rows.length} rows, scope ${r.scope}, data as of ${r.asOf}.`,
+      });
       return { ...r, csv: reportCsv(r) };
     }
     return r;
@@ -3903,10 +5964,18 @@ export class ItemService {
    */
   async finance(user: User, partyId: Id | null) {
     const ctx = await this.ctx(user);
-    const parties = [...ctx.roles.entries()].filter(([, rs]) => rs.some((r) => r === 'finance' || r === 'manager' || r === 'view')).map(([p]) => p);
+    const parties = [...ctx.roles.entries()]
+      .filter(([, rs]) => rs.some((r) => r === 'finance' || r === 'manager' || r === 'view'))
+      .map(([p]) => p);
     if (!parties.length) throw new ItemDenied('Finance, managers, audit and group leaders see the SQL outbox.');
     const pid = partyId && parties.includes(partyId) ? partyId : parties.includes(GOODWILL_PARTY_ID) ? GOODWILL_PARTY_ID : parties[0];
-    const [jobs, batches, book, snaps, skus] = await Promise.all([this.store.list('itemSyncJobs', { partyId: pid }), this.store.list('itemSyncBatches', { partyId: pid }), this.store.get('itemSqlBooks', pid), this.store.list('itemSqlSnapshots', { partyId: pid }), this.store.list('itemSkus')]);
+    const [jobs, batches, book, snaps, skus] = await Promise.all([
+      this.store.list('itemSyncJobs', { partyId: pid }),
+      this.store.list('itemSyncBatches', { partyId: pid }),
+      this.store.get('itemSqlBooks', pid),
+      this.store.list('itemSqlSnapshots', { partyId: pid }),
+      this.store.list('itemSkus'),
+    ]);
     return {
       partyId: pid,
       parties: parties.map((p) => ({ id: p, name: this.partyName(ctx, p), finance: this.has(ctx, p, 'finance') })),
@@ -3917,10 +5986,25 @@ export class ItemService {
       jobs: jobs
         .filter((j) => this.visibleTo(ctx, j.partyIds))
         .sort((a, b) => b.at.localeCompare(a.at))
-        .map((j) => ({ ...j, statusLabel: SYNC_STATUS_LABEL[j.status], blockerLabels: (j.blockers ?? []).map((b) => SYNC_BLOCKER_LABEL[b]) })),
-      batches: batches.filter((b) => this.visibleTo(ctx, b.partyIds)).sort((a, b) => b.at.localeCompare(a.at)).map((b) => ({ ...b, files: b.files.map(({ content: _content, ...f }) => f) })),
-      snapshots: snaps.filter((x) => this.visibleTo(ctx, x.partyIds)).map((x) => ({ id: x.id, kind: x.kind, asOf: x.asOf, rows: x.rows.length, sha256: x.sha256, by: x.by, at: x.at })),
-      mappings: skus.map((s) => ({ skuId: s.id, code: s.code, name: s.name, uom: s.uom, map: s.sqlCodes.find((c) => c.partyId === pid) ?? null })),
+        .map((j) => ({
+          ...j,
+          statusLabel: SYNC_STATUS_LABEL[j.status],
+          blockerLabels: (j.blockers ?? []).map((b) => SYNC_BLOCKER_LABEL[b]),
+        })),
+      batches: batches
+        .filter((b) => this.visibleTo(ctx, b.partyIds))
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .map((b) => ({ ...b, files: b.files.map(({ content: _content, ...f }) => f) })),
+      snapshots: snaps
+        .filter((x) => this.visibleTo(ctx, x.partyIds))
+        .map((x) => ({ id: x.id, kind: x.kind, asOf: x.asOf, rows: x.rows.length, sha256: x.sha256, by: x.by, at: x.at })),
+      mappings: skus.map((s) => ({
+        skuId: s.id,
+        code: s.code,
+        name: s.name,
+        uom: s.uom,
+        map: s.sqlCodes.find((c) => c.partyId === pid) ?? null,
+      })),
       recon: await this.reconFor(this.store, ctx, pid, dateOf(ctx.at).slice(0, 7)),
     };
   }
@@ -3932,8 +6016,15 @@ export class ItemService {
     if (!b || !this.visibleTo(ctx, b.partyIds) || !this.has(ctx, b.partyId, 'finance')) throw new NotFound('Export file');
     const f = b.files.find((x) => x.name === name);
     if (!f) throw new NotFound('Export file');
-    await this.store.audit({ at: ctx.at, actor: user.name, companyId: b.partyId, action: 'item.export.download', entity: 'item_sync_batch', entityId: b.id, summary: `${f.name} downloaded (${f.rows} rows, SHA-256 ${f.sha256.slice(0, 12)}).` });
+    await this.store.audit({
+      at: ctx.at,
+      actor: user.name,
+      companyId: b.partyId,
+      action: 'item.export.download',
+      entity: 'item_sync_batch',
+      entityId: b.id,
+      summary: `${f.name} downloaded (${f.rows} rows, SHA-256 ${f.sha256.slice(0, 12)}).`,
+    });
     return { name: f.name, sha256: f.sha256, content: f.content };
   }
 }
-

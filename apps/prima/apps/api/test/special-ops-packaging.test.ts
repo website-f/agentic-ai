@@ -42,20 +42,26 @@ describe('Special Ops module packaging proposal (files)', () => {
     assert.equal(sha(read(proposal.base.path)), proposal.base.sha256);
     for (const m of proposal.modules) assert.equal(sha(read(m.path)), m.sha256, `${m.id} bytes differ from the proposal`);
   });
-  it('is on the release list (A3, Fauzan 11 Nov 2026) with the proposal\'s bytes, dependencies and order', () => {
+  it("is on the release list (A3, Fauzan 11 Nov 2026) with the proposal's bytes, dependencies and order", () => {
     const order = manifest.modules.map((m) => m.id);
     for (const m of proposal.modules) {
-      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find((x) => x.id === m.id);
+      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find(
+        (x) => x.id === m.id,
+      );
       assert.ok(entry, `${m.id} is on the release list`);
       assert.equal(entry.path, m.path);
       assert.equal(entry.sha256, m.sha256);
       assert.deepEqual(entry.requires, m.requires);
-      for (const a of (proposal as { after?: string[] }).after ?? []) assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
+      for (const a of (proposal as { after?: string[] }).after ?? [])
+        assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
     }
   });
   it('has no destructive or grant-widening statement', () => {
     const text = read(proposal.modules[0].path).toString().replace(/--.*$/gm, '');
-    assert.doesNotMatch(text, /\b(DROP\s+TABLE|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|SECURITY\s+DEFINER|ALTER\s+ROLE|CREATE\s+ROLE)\b/i);
+    assert.doesNotMatch(
+      text,
+      /\b(DROP\s+TABLE|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|SECURITY\s+DEFINER|ALTER\s+ROLE|CREATE\s+ROLE)\b/i,
+    );
   });
 });
 
@@ -106,7 +112,9 @@ describe('Special Ops module packaging proposal (throwaway database)', () => {
     assert.deepEqual(await problems(), []);
   });
   it('notices inherited boundary changes: wall functions, function owner, table owner, role membership, schema create', async () => {
-    const original = await withClient(async (c) => (await c.query(`SELECT pg_get_functiondef('prima.has_wall(text)'::regprocedure) d`)).rows[0].d as string);
+    const original = await withClient(
+      async (c) => (await c.query(`SELECT pg_get_functiondef('prima.has_wall(text)'::regprocedure) d`)).rows[0].d as string,
+    );
     await withClient((c) =>
       sql(
         c,
@@ -155,7 +163,9 @@ describe('Special Ops module packaging proposal (throwaway database)', () => {
     let p = await problems();
     assert.ok(p.includes('SPECIAL_OPS_FUNCTION_CONFIG:has_wall'), p.join('; '));
     assert.ok(!p.includes('SPECIAL_OPS_FUNCTION_CHANGED:has_wall'), 'the body is unchanged, so only the configuration check can catch it');
-    await withClient((c) => sql(c, `ALTER FUNCTION prima.has_wall(text) RESET ALL; ALTER FUNCTION prima.visible_companies() SET search_path = public`));
+    await withClient((c) =>
+      sql(c, `ALTER FUNCTION prima.has_wall(text) RESET ALL; ALTER FUNCTION prima.visible_companies() SET search_path = public`),
+    );
     p = await problems();
     assert.ok(p.includes('SPECIAL_OPS_FUNCTION_CONFIG:visible_companies'), p.join('; '));
     await withClient((c) => sql(c, `ALTER FUNCTION prima.visible_companies() RESET ALL; ALTER FUNCTION prima.has_wall(text) VOLATILE`));

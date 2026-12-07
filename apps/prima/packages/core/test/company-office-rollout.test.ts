@@ -31,9 +31,18 @@ describe('company office rollout', () => {
     );
     expect(refused.length).toBeGreaterThan(0);
     for (const u of refused) expect(rolloutAdmits(u, on), u.id).toBe(false);
-    expect(inCompanyOfficeRollout({ id: 'x', name: 'X', role: 'admin_exec', companyIds: ['co-sasa'], siteIds: [], branchId: 'br-x' } as unknown as User)).toBe(
+    expect(
+      inCompanyOfficeRollout({
+        id: 'x',
+        name: 'X',
+        role: 'admin_exec',
+        companyIds: ['co-sasa'],
+        siteIds: [],
+        branchId: 'br-x',
+      } as unknown as User),
+    ).toBe(false);
+    expect(inCompanyOfficeRollout({ id: 'x', name: 'X', role: 'company_manager', companyIds: [], siteIds: [] } as unknown as User)).toBe(
       false,
     );
-    expect(inCompanyOfficeRollout({ id: 'x', name: 'X', role: 'company_manager', companyIds: [], siteIds: [] } as unknown as User)).toBe(false);
   });
 });

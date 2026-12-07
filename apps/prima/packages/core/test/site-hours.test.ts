@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, attendanceHours, generateDataset, myt, postCover, postHoursProblem, postShiftTimes, siteAllowedHours, siteHoursCheck, type User } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  attendanceHours,
+  generateDataset,
+  myt,
+  postCover,
+  postHoursProblem,
+  postShiftTimes,
+  siteAllowedHours,
+  siteHoursCheck,
+  type User,
+} from '../src';
 
 // Site man-hours (Fauzan, 6 Nov 2026). Synthetic data only.
 const TODAY = '2026-11-06';
@@ -9,15 +21,33 @@ const fresh = () => {
   return { ds, svc: new PrimaService(new MemoryStore(ds), () => NOW) };
 };
 const user = (ds: ReturnType<typeof generateDataset>, id: string) => ds.users.find((u) => u.id === id) as User;
-const post = (shiftStructure: 'A' | 'B' | 'C' | 'D' | 'E', guardsPerShift: number) => ({ id: `p-${shiftStructure}`, name: 'Post', shiftStructure, guardsPerShift });
+const post = (shiftStructure: 'A' | 'B' | 'C' | 'D' | 'E', guardsPerShift: number) => ({
+  id: `p-${shiftStructure}`,
+  name: 'Post',
+  shiftStructure,
+  guardsPerShift,
+});
 
 describe('site man-hours (rule SITE-HOURS)', () => {
   it('a post with its own hours (3 Dec 2026: 8, 11, 13, 14, 16, 19 hours) counts its own length', () => {
-    const own = (shiftHours: number, shiftsPerDay = 1, restHours = 0) => ({ id: `p-${shiftHours}`, name: 'Post', shiftStructure: 'X' as const, guardsPerShift: 1, shiftHours, shiftsPerDay, restHours });
-    for (const h of [8, 11, 13, 14, 16, 19]) expect(siteAllowedHours([own(h)], '2026-11')).toMatchObject({ people: 1, allowedHours: h * 30 });
+    const own = (shiftHours: number, shiftsPerDay = 1, restHours = 0) => ({
+      id: `p-${shiftHours}`,
+      name: 'Post',
+      shiftStructure: 'X' as const,
+      guardsPerShift: 1,
+      shiftHours,
+      shiftsPerDay,
+      restHours,
+    });
+    for (const h of [8, 11, 13, 14, 16, 19])
+      expect(siteAllowedHours([own(h)], '2026-11')).toMatchObject({ people: 1, allowedHours: h * 30 });
     expect(siteAllowedHours([own(8, 3)], '2026-11')).toMatchObject({ people: 3, allowedHours: 720 });
     expect(postCover(own(16, 1, 2)).label).toBe('16 h, 2 h rest');
-    expect(postShiftTimes({ ...own(8, 3), firstStart: '06:00' })).toEqual([['06:00', '14:00'], ['14:00', '22:00'], ['22:00', '06:00']]);
+    expect(postShiftTimes({ ...own(8, 3), firstStart: '06:00' })).toEqual([
+      ['06:00', '14:00'],
+      ['14:00', '22:00'],
+      ['22:00', '06:00'],
+    ]);
     expect(postShiftTimes({ ...own(19), firstStart: '06:00' })).toEqual([['06:00', '01:00']]);
     expect(postHoursProblem(own(24))).toBeNull();
     expect(postHoursProblem(own(25))).toMatch(/1 to 24/);
@@ -30,7 +60,13 @@ describe('site man-hours (rule SITE-HOURS)', () => {
     const cm = await svc.user('u-cm-sasa');
     const C = 'co-sasa';
     const site = ds.sites.find((s) => s.companyId === C)!;
-    const base = { siteId: site.id, name: 'Gate 19h (mock)', shiftStructure: 'X', guardsPerShift: 1, creditReason: 'UAT synthetic post for the hours check' };
+    const base = {
+      siteId: site.id,
+      name: 'Gate 19h (mock)',
+      shiftStructure: 'X',
+      guardsPerShift: 1,
+      creditReason: 'UAT synthetic post for the hours check',
+    };
     await expect(svc.saveRecord(cm, 'post', null, C, { ...base, shiftHours: 25 })).rejects.toThrow(/24/);
     await expect(svc.saveRecord(cm, 'post', null, C, base)).rejects.toThrow(/shift length/);
     await svc.saveRecord(cm, 'post', null, C, { ...base, shiftHours: 19, restHours: 2 });
@@ -50,7 +86,14 @@ describe('site man-hours (rule SITE-HOURS)', () => {
   });
 
   it('flags hours over the total; an OD/OGM approval raises the ceiling', () => {
-    const base = { allowedHours: 1440, hoursPerDay: 48, month: '2026-10', now: myt('2026-11-06', '10:00'), rosteredHours: 1440, approvals: [] as { extraHours: number }[] };
+    const base = {
+      allowedHours: 1440,
+      hoursPerDay: 48,
+      month: '2026-10',
+      now: myt('2026-11-06', '10:00'),
+      rosteredHours: 1440,
+      approvals: [] as { extraHours: number }[],
+    };
     expect(siteHoursCheck({ ...base, workedHours: 1440 }).status).toBe('within');
     const over = siteHoursCheck({ ...base, workedHours: 1476 });
     expect(over).toMatchObject({ status: 'over', overBy: 36, needsApproval: 36 });
@@ -62,7 +105,14 @@ describe('site man-hours (rule SITE-HOURS)', () => {
 
   it('a month still running is checked against the hours allowed so far', () => {
     // 5 Nov 2026 at 00:00 Malaysia time: 4 full days so far, 48 h a day = 192 h allowed so far.
-    const base = { allowedHours: 1440, hoursPerDay: 48, month: '2026-11', now: myt('2026-11-05', '00:00'), rosteredHours: 1000, approvals: [] as { extraHours: number }[] };
+    const base = {
+      allowedHours: 1440,
+      hoursPerDay: 48,
+      month: '2026-11',
+      now: myt('2026-11-05', '00:00'),
+      rosteredHours: 1000,
+      approvals: [] as { extraHours: number }[],
+    };
     expect(siteHoursCheck({ ...base, workedHours: 190 })).toMatchObject({ status: 'within', allowedSoFar: 192 });
     expect(siteHoursCheck({ ...base, workedHours: 216 })).toMatchObject({ status: 'pace', paceOverBy: 24, needsApproval: 24 });
     expect(siteHoursCheck({ ...base, workedHours: 216, approvals: [{ extraHours: 24 }] }).status).toBe('approved');
@@ -94,7 +144,13 @@ describe('site man-hours (rule SITE-HOURS)', () => {
   it('only the OD approves a private site, only the OGM a government site, always with a reason', async () => {
     const { ds, svc } = fresh();
     const site = ds.sites.find((s) => s.companyId === 'co-sasa' && s.sector !== 'government')!;
-    const input = { siteId: site.id, month: '2026-11', extraHours: 36, cause: 'annual_leave' as const, reason: 'Relief for two guards on annual leave' };
+    const input = {
+      siteId: site.id,
+      month: '2026-11',
+      extraHours: 36,
+      cause: 'annual_leave' as const,
+      reason: 'Relief for two guards on annual leave',
+    };
     await expect(svc.approveSiteHours(user(ds, 'u-ogm'), input)).rejects.toThrow(/Operations Director/);
     // The COO covers the OD (Fauzan, 23 Nov 2026), with a reason like the OD.
     await expect(svc.approveSiteHours(user(ds, 'u-coo'), { ...input, reason: '' })).rejects.toThrow(/reason/);
@@ -134,18 +190,42 @@ describe('site man-hours (rule SITE-HOURS)', () => {
     // Make a private site 100 hours over in October with no approval: the OD and the COO both see it.
     const priv = ds.sites.find((s) => s.companyId === 'co-sasa' && s.sector !== 'government' && ds.posts.some((p) => p.siteId === s.id))!;
     const guard = ds.people.find((p) => p.companyId === 'co-sasa')!;
-    const allowed = siteAllowedHours(ds.posts.filter((p) => p.siteId === priv.id), '2026-10').allowedHours;
+    const allowed = siteAllowedHours(
+      ds.posts.filter((p) => p.siteId === priv.id),
+      '2026-10',
+    ).allowedHours;
     expect(allowed).toBeGreaterThan(0);
     // Long unrostered clock-ins push the site over its October total.
     const need = Math.ceil((allowed + 100) / 23);
-    for (let i = 0; i < need; i++) ds.attendance.push({ ...ojt, id: `at-over-x-${i}`, siteId: priv.id, personId: guard.id, shiftId: null, clockIn: `2026-10-${String(1 + (i % 28)).padStart(2, '0')}T00:00:00.000Z`, clockOut: `2026-10-${String(1 + (i % 28)).padStart(2, '0')}T23:00:00.000Z` } as never);
+    for (let i = 0; i < need; i++)
+      ds.attendance.push({
+        ...ojt,
+        id: `at-over-x-${i}`,
+        siteId: priv.id,
+        personId: guard.id,
+        shiftId: null,
+        clockIn: `2026-10-${String(1 + (i % 28)).padStart(2, '0')}T00:00:00.000Z`,
+        clockOut: `2026-10-${String(1 + (i % 28)).padStart(2, '0')}T23:00:00.000Z`,
+      } as never);
     const svc2 = new PrimaService(new MemoryStore(ds), () => NOW);
-    expect((await svc2.siteHoursHome(user(ds, 'u-opsdir'))).some((t) => t.go.siteId === priv.id && t.tone === 'crit' && t.title.includes('2026-10'))).toBe(true);
+    expect(
+      (await svc2.siteHoursHome(user(ds, 'u-opsdir'))).some(
+        (t) => t.go.siteId === priv.id && t.tone === 'crit' && t.title.includes('2026-10'),
+      ),
+    ).toBe(true);
     expect((await svc2.siteHoursHome(user(ds, 'u-coo'))).some((t) => t.go.siteId === priv.id)).toBe(true);
     expect((await svc2.home(user(ds, 'u-coo'))).todo.some((t) => t.tag === 'Site hours' && t.go.siteId === priv.id)).toBe(true);
     // Once approved with a reason, it is off both lists.
-    const over = (await svc2.siteHoursBoard(user(ds, 'u-opsdir'), { companyId: 'co-sasa', month: '2026-10' })).rows.find((r) => r.siteId === priv.id)!.check.overBy;
-    await svc2.approveSiteHours(user(ds, 'u-opsdir'), { siteId: priv.id, month: '2026-10', extraHours: over, cause: 'on_job_training', reason: 'Synthetic test: training hours' });
+    const over = (await svc2.siteHoursBoard(user(ds, 'u-opsdir'), { companyId: 'co-sasa', month: '2026-10' })).rows.find(
+      (r) => r.siteId === priv.id,
+    )!.check.overBy;
+    await svc2.approveSiteHours(user(ds, 'u-opsdir'), {
+      siteId: priv.id,
+      month: '2026-10',
+      extraHours: over,
+      cause: 'on_job_training',
+      reason: 'Synthetic test: training hours',
+    });
     expect((await svc2.siteHoursHome(user(ds, 'u-coo'))).some((t) => t.go.siteId === priv.id)).toBe(false);
     // Not the COO before the 4th.
     const early = new PrimaService(new MemoryStore(ds), () => myt('2026-11-03', '10:00'));

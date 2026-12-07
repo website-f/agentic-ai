@@ -59,7 +59,12 @@ const IMPORT_KINDS: [ImportKind, string][] = [
   ['hostelStay', 'Hostel residents'],
 ];
 
-const STATUS = { live: 'Ready', in_pr: 'Waits for its department PR', direct: 'Already linked; notice added', waits: 'Waits for an outside system' } as const;
+const STATUS = {
+  live: 'Ready',
+  in_pr: 'Waits for its department PR',
+  direct: 'Already linked; notice added',
+  waits: 'Waits for an outside system',
+} as const;
 const STATUS_TONE = { live: 'ok', in_pr: 'info', direct: 'ok', waits: 'warn' } as const;
 
 export function HandoversView() {
@@ -72,8 +77,8 @@ export function HandoversView() {
         actions={<SopHelp id="hr-handover" />}
         sub={
           <>
-            Key it once. When one department records something another needs, the right people get it here with a link to the record, so nobody types it
-            again. A hand-over tells and links: it never approves, pays or changes the other department&apos;s records.
+            Key it once. When one department records something another needs, the right people get it here with a link to the record, so
+            nobody types it again. A hand-over tells and links: it never approves, pays or changes the other department&apos;s records.
           </>
         }
       >
@@ -132,7 +137,11 @@ function Mine() {
         <Stat label="Late" value={data.overdue} tone={data.overdue ? 'crit' : 'ok'} icon={<ClockCountdownIcon size={16} />} />
         <Stat label="Unread" value={data.unread} tone={data.unread ? 'info' : 'ok'} icon={<BellIcon size={16} />} />
       </Stats>
-      {data.off && <p className="notice" data-tone="warn">Hand-overs are switched off here: other departments are not told automatically yet.</p>}
+      {data.off && (
+        <p className="notice" data-tone="warn">
+          Hand-overs are switched off here: other departments are not told automatically yet.
+        </p>
+      )}
       <Card
         title="From other departments"
         footer={
@@ -254,7 +263,10 @@ function HandOver({ row }: { row: Item }) {
             </span>
           ) : link.exact ? (
             // A link only: the screen it opens checks the person's own permissions on the server.
-            <button className="btn btn-sm btn-ghost" onClick={() => go({ view: link.view as ViewName, caseId: link.caseId, personId: link.personId })}>
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => go({ view: link.view as ViewName, caseId: link.caseId, personId: link.personId })}
+            >
               <ArrowSquareOutIcon size={16} aria-hidden="true" />
               Open this record in {link.screen}
             </button>
@@ -298,14 +310,16 @@ function HandOver({ row }: { row: Item }) {
           <div className="ho-close">
             {t.kind === 'todo' ? (
               <>
-                <Named label="What was done"><input
-                  className="input"
-                  aria-label="What was done"
-                  placeholder="What was done (a reference helps)"
-                  value={note}
-                  maxLength={500}
-                  onChange={(e) => setNote(e.target.value)}
-                /></Named>
+                <Named label="What was done">
+                  <input
+                    className="input"
+                    aria-label="What was done"
+                    placeholder="What was done (a reference helps)"
+                    value={note}
+                    maxLength={500}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </Named>
                 <button
                   className="btn btn-primary btn-sm"
                   disabled={busy || note.trim().length < 3 || (!!row.joining && !joiningAllows(t.desk, 'done', row.joining.state))}
@@ -350,7 +364,11 @@ function OrgMapView() {
       {data.oversee && data.late.length > 0 && (
         <Card
           title={`Late or with nobody to receive (${data.lateTotal})`}
-          sub={data.lateTotal > data.late.length ? `The ${data.late.length} latest are listed; the counts per link above include all ${data.lateTotal}.` : undefined}
+          sub={
+            data.lateTotal > data.late.length
+              ? `The ${data.late.length} latest are listed; the counts per link above include all ${data.lateTotal}.`
+              : undefined
+          }
           flush
         >
           <div className="hx-dt-pad">
@@ -391,7 +409,11 @@ function OrgMapView() {
                   label: 'Late',
                   value: (r) => (r.task.unassigned ? null : r.overdueDays),
                   sort: 'number',
-                  render: (r) => <span className="hx-row-meta">{r.task.unassigned ? 'Nobody in this desk has an account yet.' : `${r.overdueDays} day(s) late.`}</span>,
+                  render: (r) => (
+                    <span className="hx-row-meta">
+                      {r.task.unassigned ? 'Nobody in this desk has an account yet.' : `${r.overdueDays} day(s) late.`}
+                    </span>
+                  ),
                 },
               ]}
             />
@@ -436,7 +458,13 @@ function OrgMapView() {
                 </span>
               ),
             },
-            { id: 'status', label: 'Status', value: (f) => STATUS[f.status], translate: true, render: (f) => <Chip tone={STATUS_TONE[f.status]}>{STATUS[f.status]}</Chip> },
+            {
+              id: 'status',
+              label: 'Status',
+              value: (f) => STATUS[f.status],
+              translate: true,
+              render: (f) => <Chip tone={STATUS_TONE[f.status]}>{STATUS[f.status]}</Chip>,
+            },
             { id: 'open', label: 'Open', value: (f) => f.counts?.open ?? null, sort: 'number' },
             { id: 'late', label: 'Late', value: (f) => f.counts?.overdue ?? null, sort: 'number' },
             { id: 'total', label: 'In all', value: (f) => f.counts?.total ?? null, sort: 'number', hideBelow: 1200 },
@@ -447,7 +475,8 @@ function OrgMapView() {
                 {f.targets.map((t, i) => (
                   <li key={i}>
                     <strong>{t.desk}</strong>{' '}
-                    {t.kind === 'todo' ? `to do${t.dueDays ? ` within ${t.dueDays} day${t.dueDays === 1 ? '' : 's'}` : ''}` : 'is told'}: {t.task}
+                    {t.kind === 'todo' ? `to do${t.dueDays ? ` within ${t.dueDays} day${t.dueDays === 1 ? '' : 's'}` : ''}` : 'is told'}:{' '}
+                    {t.task}
                   </li>
                 ))}
               </ul>
@@ -486,7 +515,11 @@ function ImportView() {
         footer={
           <>
             <ImportButton kind={kind} companyId={companyId || null} label="Excel or any sheet, step by step" />
-            <button className="btn" disabled={busy || !csv.trim()} onClick={() => run(async () => setPreview(await api.org.importPreview(kind, companyId || null, csv)))}>
+            <button
+              className="btn"
+              disabled={busy || !csv.trim()}
+              onClick={() => run(async () => setPreview(await api.org.importPreview(kind, companyId || null, csv)))}
+            >
               Check the file
             </button>
             <button
@@ -508,7 +541,12 @@ function ImportView() {
           <div className="hx-form-grid">
             <label className="field">
               <span className="label">Kind</span>
-              <Select className="select" aria-label="Kind of record" value={kind} onChange={(e) => (setKind(e.target.value as ImportKind), reset())}>
+              <Select
+                className="select"
+                aria-label="Kind of record"
+                value={kind}
+                onChange={(e) => (setKind(e.target.value as ImportKind), reset())}
+              >
                 {IMPORT_KINDS.map(([k, l]) => (
                   <option key={k} value={k}>
                     {l}
@@ -547,12 +585,24 @@ function ImportView() {
           )}
           <label className="field">
             <span className="label">Or paste the CSV</span>
-            <textarea className="textarea ho-csv" aria-label="CSV" rows={6} value={csv} onChange={(e) => (setCsv(e.target.value), reset())} />
+            <textarea
+              className="textarea ho-csv"
+              aria-label="CSV"
+              rows={6}
+              value={csv}
+              onChange={(e) => (setCsv(e.target.value), reset())}
+            />
           </label>
           <ColumnHelper csv={csv} kind={kind as RecordKind} onKind={(k) => (setKind(k), reset())} onCsv={(c) => (setCsv(c), reset())} />
           <label className="field">
             <span className="label">Backup checked before this load (its date or reference)</span>
-            <input className="input" aria-label="Backup checked before this load" value={backup} onChange={(e) => setBackup(e.target.value)} placeholder="e.g. nightly backup 14 Nov restored on test" />
+            <input
+              className="input"
+              aria-label="Backup checked before this load"
+              value={backup}
+              onChange={(e) => setBackup(e.target.value)}
+              placeholder="e.g. nightly backup 14 Nov restored on test"
+            />
           </label>
           <ErrorNotice error={error} />
         </div>
@@ -648,11 +698,25 @@ function ImportLoads() {
               </div>
             )}
             {l.ok ? (
-              <div className="small">OK by {l.ok.by}: {l.ok.comment}</div>
+              <div className="small">
+                OK by {l.ok.by}: {l.ok.comment}
+              </div>
             ) : l.mayOk ? (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <Named label="Comment with the OK"><input className="input" aria-label="Comment with the OK" value={why[l.id] ?? ''} onChange={(e) => setWhy((m) => ({ ...m, [l.id]: e.target.value }))} placeholder="Comment (needed)" /></Named>
-                <button className="btn btn-sm" disabled={busy} onClick={() => run(() => api.org.importOk(l.id, why[l.id] ?? ''), 'Load OK.').then((r) => r && v.reload())}>
+                <Named label="Comment with the OK">
+                  <input
+                    className="input"
+                    aria-label="Comment with the OK"
+                    value={why[l.id] ?? ''}
+                    onChange={(e) => setWhy((m) => ({ ...m, [l.id]: e.target.value }))}
+                    placeholder="Comment (needed)"
+                  />
+                </Named>
+                <button
+                  className="btn btn-sm"
+                  disabled={busy}
+                  onClick={() => run(() => api.org.importOk(l.id, why[l.id] ?? ''), 'Load OK.').then((r) => r && v.reload())}
+                >
                   OK this load
                 </button>
               </div>

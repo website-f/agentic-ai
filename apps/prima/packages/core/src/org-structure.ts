@@ -1,20 +1,20 @@
 import { isOgm, isOpsDirector } from './ops-access';
-import { AccessDenied } from "./access";
-import { accessClosed } from "./access";
-import { isGroupLeader } from "./access";
-import { isHrDirector } from "./access";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { Store } from "./store";
-import { dateOf } from "./time";
-import type { Id, IsoDate, IsoDateTime, User } from "./types";
-import { CENTRAL_EMPLOYER_IDS } from "./access";
-import { UNIT_DEPARTMENTS } from "./unit-heads";
-import { UNIT_HEAD_KEYS } from "./unit-heads";
-import { unitHeadsOf as markedUnitHeadsOf } from "./unit-heads";
-import { lineManagerOf } from "./work";
-import { applySectors } from "./sectors";
-import type { PostSector } from "./sectors";
+import { AccessDenied } from './access';
+import { accessClosed } from './access';
+import { isGroupLeader } from './access';
+import { isHrDirector } from './access';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { Store } from './store';
+import { dateOf } from './time';
+import type { Id, IsoDate, IsoDateTime, User } from './types';
+import { CENTRAL_EMPLOYER_IDS } from './access';
+import { UNIT_DEPARTMENTS } from './unit-heads';
+import { UNIT_HEAD_KEYS } from './unit-heads';
+import { unitHeadsOf as markedUnitHeadsOf } from './unit-heads';
+import { lineManagerOf } from './work';
+import { applySectors } from './sectors';
+import type { PostSector } from './sectors';
 
 /**
  * Org chart and reporting lines (Fauzan, 23 Nov 2026: "Recheck and rethink the organizational structure and also
@@ -216,8 +216,12 @@ export function applyOrgLines<U extends User>(users: U[], allLines: OrgLine[], t
 
 function applyOne<U extends User>(u: U, manager: Map<Id, Id>, head: Map<string, Id | null>, deputy: Map<string, Id | null>): U {
   const reportsToId = manager.get(u.id);
-  const headOf = [...new Set([...(u.headOf ?? []).filter((k) => !head.has(k)), ...[...head].filter(([, id]) => id === u.id).map(([k]) => k)])].sort();
-  const deputyOf = [...new Set([...(u.deputyOf ?? []).filter((k) => !deputy.has(k)), ...[...deputy].filter(([, id]) => id === u.id).map(([k]) => k)])].sort();
+  const headOf = [
+    ...new Set([...(u.headOf ?? []).filter((k) => !head.has(k)), ...[...head].filter(([, id]) => id === u.id).map(([k]) => k)]),
+  ].sort();
+  const deputyOf = [
+    ...new Set([...(u.deputyOf ?? []).filter((k) => !deputy.has(k)), ...[...deputy].filter(([, id]) => id === u.id).map(([k]) => k)]),
+  ].sort();
   if (u.reportsToId === reportsToId && sameList(u.headOf, headOf) && sameList(u.deputyOf, deputyOf)) return u;
   const next = { ...u, headOf: headOf.length ? headOf : undefined, deputyOf: deputyOf.length ? deputyOf : undefined, reportsToId };
   if (!next.headOf) delete next.headOf;
@@ -227,7 +231,12 @@ function applyOne<U extends User>(u: U, manager: Map<Id, Id>, head: Map<string, 
 }
 
 /** One user read on their own: the manager on their line is read too, so a closed manager is still not used. */
-export async function overlayOne<U extends User>(u: U, allLines: OrgLine[], today: IsoDate, getUser: (id: Id) => Promise<User | undefined>): Promise<U> {
+export async function overlayOne<U extends User>(
+  u: U,
+  allLines: OrgLine[],
+  today: IsoDate,
+  getUser: (id: Id) => Promise<User | undefined>,
+): Promise<U> {
   const lines = activeOrgLines(allLines, today);
   if (!lines.length) return u;
   const line = lines.find((l) => l.kind === 'line' && l.userId === u.id && l.managerId);
@@ -282,7 +291,9 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
           const out = await (target.get as (...a: unknown[]) => Promise<unknown>).call(proxy, table, id);
           if (table !== 'users' || !out) return out;
           const today = dateOf(clock());
-          const one = await overlayOne(out as User, await lines(), today, (mid) => (target.get as (...a: unknown[]) => Promise<User | undefined>).call(proxy, 'users', mid));
+          const one = await overlayOne(out as User, await lines(), today, (mid) =>
+            (target.get as (...a: unknown[]) => Promise<User | undefined>).call(proxy, 'users', mid),
+          );
           return applySectors([one], await sectors(), today)[0];
         };
       // A unit of work runs on this wrapper too (the store below may bind its own wrapper as the unit), so users read
@@ -391,7 +402,10 @@ export class OrgStructureService {
         return fn(tx);
       }),
     );
-    CHART_QUEUE.set(this.store, run.catch(() => undefined));
+    CHART_QUEUE.set(
+      this.store,
+      run.catch(() => undefined),
+    );
     return run;
   }
 
@@ -480,7 +494,9 @@ export class OrgStructureService {
     const known = new Set(users.map((u) => u.id));
     const added = unitRows.filter((r) => r.custom && !r.removed && isCustomUnitKey(r.key));
     const inAdded = (r: OrgUnit) => (r.memberIds ?? []).filter((id) => known.has(id));
-    const mineAdded = added.filter((r) => inAdded(r).includes(me.id) || headRows.get(r.key)?.headId === me.id || headRows.get(r.key)?.deputyId === me.id);
+    const mineAdded = added.filter(
+      (r) => inAdded(r).includes(me.id) || headRows.get(r.key)?.headId === me.id || headRows.get(r.key)?.deputyId === me.id,
+    );
     const unitKeys = whole
       ? [...UNIT_DEPARTMENTS.map((d) => `d_${d}`), ...UNIT_COMPANIES.map((c) => `c_${c}`), ...added.map((r) => r.key)]
       : [...new Set([...myHeads, ...unitsOfMember(me), ...mineAdded.map((r) => r.key)])];
@@ -494,7 +510,12 @@ export class OrgStructureService {
       return {
         key,
         label: own?.label || unitLabel(key),
-        heads: heads.map((h) => ({ id: h.id, name: h.name, title: h.title, how: !custom && jobHeadsOf(h).includes(key) ? ('job' as const) : ('named' as const) })),
+        heads: heads.map((h) => ({
+          id: h.id,
+          name: h.name,
+          title: h.title,
+          how: !custom && jobHeadsOf(h).includes(key) ? ('job' as const) : ('named' as const),
+        })),
         deputy: deputy ? { id: deputy.id, name: deputy.name, title: deputy.title } : null,
         members: memberIds ? memberIds.length : users.filter((u) => unitsOfMember(u).includes(key)).length,
         named: row ? { by: row.by, at: row.at, reason: row.reason, until: row.until ?? null } : null,
@@ -506,8 +527,12 @@ export class OrgStructureService {
     });
     const gaps: string[] = [];
     if (whole) {
-      for (const u of units) if (!u.heads.length && u.members) gaps.push(`${u.label}: no head named (${u.members} staff). Their heads cannot see the team's items until one is named.`);
-      for (const p of people) if (p.how === 'assumed') gaps.push(`${p.name} (${p.title}): no line from the job, so the Chief of Staff is shown. Put them under the right head.`);
+      for (const u of units)
+        if (!u.heads.length && u.members)
+          gaps.push(`${u.label}: no head named (${u.members} staff). Their heads cannot see the team's items until one is named.`);
+      for (const p of people)
+        if (p.how === 'assumed')
+          gaps.push(`${p.name} (${p.title}): no line from the job, so the Chief of Staff is shown. Put them under the right head.`);
     }
     // Sasa Team and Goodwill have separate staff (Fauzan, 2 Nov 2026): an OM or Regional OM not tied to a side works
     // both sides' sites (private operations study, 23 Nov 2026). Shown to the CEO, the HR Director, the OGM and the
@@ -515,7 +540,9 @@ export class OrgStructureService {
     if (whole || headSide(me)) {
       for (const u of users)
         if (u.role === 'pwvsb_officer' && u.department === 'operations' && (u.opsTier === 'om' || u.opsTier === 'regional') && !u.opsSector)
-          gaps.push(`${u.name} (${u.title}): not tied to a side, so they work both government and private sites. Set Government (Goodwill Empire) or Private (Sasa Team) in Accounts and access.`);
+          gaps.push(
+            `${u.name} (${u.title}): not tied to a side, so they work both government and private sites. Set Government (Goodwill Empire) or Private (Sasa Team) in Accounts and access.`,
+          );
     }
     const choices = installed ? this.managerChoices(me, users) : [];
     return {
@@ -531,7 +558,12 @@ export class OrgStructureService {
       gaps,
       managerChoices: choices.map((u) => ({ id: u.id, name: u.name, title: u.title })),
       // People the actor may bring under themselves, who are not already directly under them.
-      canBring: installed && me.role !== 'supervisor' ? users.filter((u) => this.reaches(me, u, users) && lineManagerOf(u, users).manager?.id !== me.id).map((u) => ({ id: u.id, name: u.name, title: u.title })) : [],
+      canBring:
+        installed && me.role !== 'supervisor'
+          ? users
+              .filter((u) => this.reaches(me, u, users) && lineManagerOf(u, users).manager?.id !== me.id)
+              .map((u) => ({ id: u.id, name: u.name, title: u.title }))
+          : [],
       officeUnits: whole ? null : myHeads,
     };
   }
@@ -539,7 +571,9 @@ export class OrgStructureService {
   /** Put a staff member under a manager (or back to the standard line with managerId null). */
   async setLine(user: User, input: { userId?: unknown; managerId?: unknown; reason?: unknown; until?: unknown }) {
     if (!(await this.installed())) throw new BadRequest(ORG_LINES_MISSING);
-    const reason = String(input.reason ?? '').trim().slice(0, 300);
+    const reason = String(input.reason ?? '')
+      .trim()
+      .slice(0, 300);
     if (reason.length < 3) throw new BadRequest('Give the reason (a few words is enough).');
     const until = this.untilOf(input.until);
     return this.oneAtATime(async (tx) => {
@@ -554,9 +588,13 @@ export class OrgStructureService {
       const manager = managerId ? users.find((u) => u.id === managerId) : null;
       if (managerId && !manager) throw new NotFound('Manager');
       if (manager && manager.id === target.id) throw new BadRequest('Nobody reports to themselves.');
-      if (manager && manager.role === 'supervisor' && manager.opsTier !== 'patrol') throw new BadRequest('A site officer cannot have staff under them.');
+      if (manager && manager.role === 'supervisor' && manager.opsTier !== 'patrol')
+        throw new BadRequest('A site officer cannot have staff under them.');
       if (!this.reaches(me, target, users))
-        throw new AccessDenied('hr.monitor', '(you can move only people in your own line or your unit; ask the HR Director for a move between heads)');
+        throw new AccessDenied(
+          'hr.monitor',
+          '(you can move only people in your own line or your unit; ask the HR Director for a move between heads)',
+        );
       if (manager && !setsWholeChart(me) && headSide(me)) {
         const inMyLine = manager.id === me.id || chainOf(manager, users).some((x) => x.id === me.id);
         const omPick = manager.opsTier === 'om' || manager.opsTier === 'regional';
@@ -565,7 +603,10 @@ export class OrgStructureService {
         if (target.opsTier === 'patrol' && omPick && !onSide(manager, side))
           throw new AccessDenied('hr.monitor', '(a patrolling officer goes under an OM or a Regional OM of your own side)');
         if (target.opsTier === 'patrol' && !omPick && manager.id !== me.id)
-          throw new AccessDenied('hr.monitor', '(the OGM or the Operations Director puts a patrolling officer under an OM or a Regional OM)');
+          throw new AccessDenied(
+            'hr.monitor',
+            '(the OGM or the Operations Director puts a patrolling officer under an OM or a Regional OM)',
+          );
         if (!inMyLine && omPick && target.opsTier !== 'patrol')
           throw new AccessDenied('hr.monitor', '(you can put people only under yourself or under someone already in your line)');
       }
@@ -575,20 +616,32 @@ export class OrgStructureService {
         throw new BadRequest(`${manager.name} already reports to ${target.name}; that would make a loop.`);
       const id = `line-${target.id}`;
       const at = this.now();
-      const row: OrgLine = { id, kind: 'line', userId: target.id, managerId, until: managerId ? until : null, reason, by: me.name, byId: me.id, at };
+      const row: OrgLine = {
+        id,
+        kind: 'line',
+        userId: target.id,
+        managerId,
+        until: managerId ? until : null,
+        reason,
+        by: me.name,
+        byId: me.id,
+        at,
+      };
       const before = await tx.get('orgLines', id);
       // P138 (office): the database store refuses an update that names the row's id; send the fields only.
       if (before) await tx.update('orgLines', id, withoutId(row));
       else await tx.insert('orgLines', row);
       await tx.audit({
-          at,
-          actor: me.name,
-          companyId: null,
-          action: 'org.line_set',
-          entity: 'hr.monitor',
-          entityId: id,
-          summary: manager ? `${target.name} now reports to ${manager.name}${until ? ` until ${until}` : ''}. Reason: ${reason}` : `${target.name} back to the standard line from the job. Reason: ${reason}`,
-        });
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'org.line_set',
+        entity: 'hr.monitor',
+        entityId: id,
+        summary: manager
+          ? `${target.name} now reports to ${manager.name}${until ? ` until ${until}` : ''}. Reason: ${reason}`
+          : `${target.name} back to the standard line from the job. Reason: ${reason}`,
+      });
       return row;
     });
   }
@@ -602,7 +655,9 @@ export class OrgStructureService {
     if (!isUnitKey(unit) && !unitRows.some((r) => r.key === unit && r.custom && !r.removed && isCustomUnitKey(r.key)))
       throw new BadRequest('Choose the department or central company.');
     const unitName = unitRows.find((r) => r.key === unit)?.label || unitLabel(unit);
-    const reason = String(input.reason ?? '').trim().slice(0, 300);
+    const reason = String(input.reason ?? '')
+      .trim()
+      .slice(0, 300);
     if (reason.length < 3) throw new BadRequest('Give the reason (a few words is enough).');
     const until = this.untilOf(input.until);
     return this.oneAtATime(async (tx) => {
@@ -616,24 +671,36 @@ export class OrgStructureService {
       };
       const head = pick(input.headId, 'Head');
       const deputy = pick(input.deputyId, 'Deputy');
-      if ((head && head.id === user.id) || (deputy && deputy.id === user.id)) throw new AccessDenied('hr.monitor', '(nobody names themselves; another of the CEO or HR Director does)');
+      if ((head && head.id === user.id) || (deputy && deputy.id === user.id))
+        throw new AccessDenied('hr.monitor', '(nobody names themselves; another of the CEO or HR Director does)');
       if (head && deputy && head.id === deputy.id) throw new BadRequest('The head and the deputy must be different people.');
       const id = `head-${unit}`;
       const at = this.now();
-      const row: OrgLine = { id, kind: 'head', unit, headId: head?.id ?? null, deputyId: deputy?.id ?? null, until: head || deputy ? until : null, reason, by: user.name, byId: user.id, at };
+      const row: OrgLine = {
+        id,
+        kind: 'head',
+        unit,
+        headId: head?.id ?? null,
+        deputyId: deputy?.id ?? null,
+        until: head || deputy ? until : null,
+        reason,
+        by: user.name,
+        byId: user.id,
+        at,
+      };
       const before = await tx.get('orgLines', id);
       // P138 (office): the database store refuses an update that names the row's id; send the fields only.
       if (before) await tx.update('orgLines', id, withoutId(row));
       else await tx.insert('orgLines', row);
       await tx.audit({
-          at,
-          actor: user.name,
-          companyId: null,
-          action: 'org.head_set',
-          entity: 'hr.monitor',
-          entityId: id,
-          summary: `${unitName}: head ${head?.name ?? 'not named'}, deputy ${deputy?.name ?? 'none'}${until ? `, until ${until}` : ''}. Reason: ${reason}`,
-        });
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'org.head_set',
+        entity: 'hr.monitor',
+        entityId: id,
+        summary: `${unitName}: head ${head?.name ?? 'not named'}, deputy ${deputy?.name ?? 'none'}${until ? `, until ${until}` : ''}. Reason: ${reason}`,
+      });
       return row;
     });
   }
@@ -644,13 +711,22 @@ export class OrgStructureService {
    * A department Prima comes with keeps its rights and its people (they join it through their account); only its name
    * changes. The reason may be left empty: the chart says where the change was made.
    */
-  async setUnit(user: User, input: { action?: unknown; unit?: unknown; label?: unknown; reason?: unknown; add?: unknown; remove?: unknown }) {
+  async setUnit(
+    user: User,
+    input: { action?: unknown; unit?: unknown; label?: unknown; reason?: unknown; add?: unknown; remove?: unknown },
+  ) {
     if (!(await this.unitsInstalled())) throw new BadRequest(ORG_UNITS_MISSING);
     if (!setsWholeChart(user)) throw new AccessDenied('hr.monitor', '(the CEO or the HR Director changes departments)');
     const action = String(input.action ?? '');
-    if (!['add', 'rename', 'remove', 'members'].includes(action)) throw new BadRequest('Choose what to do: add, rename, remove or change the people.');
-    const reason = String(input.reason ?? '').trim().slice(0, 300) || 'Changed in the org chart';
-    const label = String(input.label ?? '').replace(/\s+/g, ' ').trim();
+    if (!['add', 'rename', 'remove', 'members'].includes(action))
+      throw new BadRequest('Choose what to do: add, rename, remove or change the people.');
+    const reason =
+      String(input.reason ?? '')
+        .trim()
+        .slice(0, 300) || 'Changed in the org chart';
+    const label = String(input.label ?? '')
+      .replace(/\s+/g, ' ')
+      .trim();
     const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String))].slice(0, 300) : []);
     return this.oneAtATime(async (tx) => {
       const rows = await this.unitRows(tx);
@@ -663,13 +739,19 @@ export class OrgStructureService {
       ];
       const checkLabel = (except?: string) => {
         if (label.length < 2 || label.length > 80) throw new BadRequest('Give the department a name of 2 to 80 characters.');
-        if (names.some((x) => x.key !== except && x.label.toLowerCase() === label.toLowerCase())) throw new BadRequest(`There is already a department called ${label}.`);
+        if (names.some((x) => x.key !== except && x.label.toLowerCase() === label.toLowerCase()))
+          throw new BadRequest(`There is already a department called ${label}.`);
       };
       let row: OrgUnit;
       let summary: string;
       if (action === 'add') {
         checkLabel();
-        const slug = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 36) || 'dept';
+        const slug =
+          label
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 36) || 'dept';
         let key = `x_${slug}`;
         for (let n = 2; rows.some((r) => r.key === key); n++) key = `x_${slug}_${n}`;
         row = { id: `unit-${key}`, key, label, custom: true, removed: false, memberIds: [], ...base };
@@ -704,7 +786,15 @@ export class OrgStructureService {
         if (before) await tx.update('orgUnits', row.id, withoutId(row));
         else await tx.insert('orgUnits', row);
       }
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'org.unit_set', entity: 'hr.monitor', entityId: row.id, summary: `${summary} Reason: ${reason}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'org.unit_set',
+        entity: 'hr.monitor',
+        entityId: row.id,
+        summary: `${summary} Reason: ${reason}`,
+      });
       return row;
     });
   }

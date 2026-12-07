@@ -1,13 +1,37 @@
 // Home to-do folding and Malay lines (staff ease recheck, Fauzan 29 Nov 2026). Synthetic lines only; no browser or data.
-const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict'), path = require('node:path'), ts = require('typescript');
+const fs = require('node:fs'),
+  vm = require('node:vm'),
+  assert = require('node:assert/strict'),
+  path = require('node:path'),
+  ts = require('typescript');
 const load = (file, req) => {
   const src = fs.readFileSync(path.join(__dirname, '../src', file), 'utf8');
-  const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 } }).outputText;
+  const js = ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
   const out = {};
-  vm.runInNewContext(js, { exports: out, require: req, console, Node: { TEXT_NODE: 3 }, MutationObserver: class {}, document: {}, localStorage: { getItem: () => null, setItem() {} } });
+  vm.runInNewContext(js, {
+    exports: out,
+    require: req,
+    console,
+    Node: { TEXT_NODE: 3 },
+    MutationObserver: class {},
+    document: {},
+    localStorage: { getItem: () => null, setItem() {} },
+  });
   return out;
 };
-const stub = (id) => (id === 'react' ? { useState: (x) => [x, () => {}], useEffect: () => {}, createContext: () => ({}), useContext: () => ({}), useMemo: (f) => f(), useCallback: (f) => f } : {});
+const stub = (id) =>
+  id === 'react'
+    ? {
+        useState: (x) => [x, () => {}],
+        useEffect: () => {},
+        createContext: () => ({}),
+        useContext: () => ({}),
+        useMemo: (f) => f(),
+        useCallback: (f) => f,
+      }
+    : {};
 
 // 1. Three or more lines of one kind fold into one, where the first stood; fewer stay as they are; nothing is cut.
 const { groupHome, homeKind, groupTitle } = load('views/Home.tsx', stub);
@@ -23,9 +47,19 @@ const items = [
 ];
 assert.equal(homeKind(items[0]), 'Alert');
 const rows = groupHome(items);
-assert.deepEqual(JSON.parse(JSON.stringify(rows.map((r) => (r.kind === 'one' ? r.item.title : `${r.key}×${r.items.length}`)))), ['Alert×3', 'KDN licence expires in 58 days', 'C is rostered but not allowed to work', 'E is rostered but not allowed to work', 'Guard papers×50']);
+assert.deepEqual(JSON.parse(JSON.stringify(rows.map((r) => (r.kind === 'one' ? r.item.title : `${r.key}×${r.items.length}`)))), [
+  'Alert×3',
+  'KDN licence expires in 58 days',
+  'C is rostered but not allowed to work',
+  'E is rostered but not allowed to work',
+  'Guard papers×50',
+]);
 assert.equal(rows[0].tone, 'crit', 'a folded line takes its most urgent tone');
-assert.equal(rows.reduce((n, r) => n + (r.kind === 'one' ? 1 : r.items.length), 0), items.length, 'every line can still be reached');
+assert.equal(
+  rows.reduce((n, r) => n + (r.kind === 'one' ? 1 : r.items.length), 0),
+  items.length,
+  'every line can still be reached',
+);
 assert.equal(groupTitle('Rostered', 10), 'Guards rostered who cannot work (10)');
 assert.equal(groupTitle('Something new', 4), 'Something new (4)');
 

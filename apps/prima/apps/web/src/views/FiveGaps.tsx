@@ -41,7 +41,8 @@ export function ActingPanel() {
       </div>
       {data.actingNow && (
         <p className="small">
-          You act as {data.actingNow.post} for {data.actingNow.holderName} until {data.actingNow.to}. You approve what they would approve, never your own work.
+          You act as {data.actingNow.post} for {data.actingNow.holderName} until {data.actingNow.to}. You approve what they would approve,
+          never your own work.
         </p>
       )}
       {live.map((r) => (
@@ -62,7 +63,12 @@ export function ActingPanel() {
               <Named label="Why it ends early">
                 <input className="input" aria-label="Why it ends early" value={endNote} onChange={(e) => setEndNote(e.target.value)} />
               </Named>
-              <button className="btn btn-sm" disabled={act.busy || endNote.trim().length < 3} onClick={() => act.run(() => api.endActing(r.line.id, endNote), 'Acting ended.')}>
+              <button
+                data-step="final"
+                className="btn btn-sm"
+                disabled={act.busy || endNote.trim().length < 3}
+                onClick={() => act.run(() => api.endActing(r.line.id, endNote), 'Acting ended.')}
+              >
                 End now
               </button>
             </div>
@@ -89,9 +95,19 @@ export function ActingPanel() {
             <input className="input" type="date" aria-label="Last day" value={to} onChange={(e) => setTo(e.target.value)} />
           </Named>
           <Named label="Why">
-            <input className="input" aria-label="Why" placeholder="Annual leave 1-5 Dec" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Why"
+              placeholder="Annual leave 1-5 Dec"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || !who || reason.trim().length < 5} onClick={() => act.run(() => api.nameActing(who, from, to, reason), 'Acting head named.')}>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || !who || reason.trim().length < 5}
+            onClick={() => act.run(() => api.nameActing(who, from, to, reason), 'Acting head named.')}
+          >
             Name acting
           </button>
         </div>
@@ -147,10 +163,25 @@ export function MandatoryLeavePanel() {
       {open && data.canSet && (
         <div style={{ display: 'grid', gap: 8 }}>
           <Named label="Days in a row">
-            <input className="input" type="number" min={3} max={15} aria-label="Days in a row" value={days} onChange={(e) => setDays(Number(e.target.value))} />
+            <input
+              className="input"
+              type="number"
+              min={3}
+              max={15}
+              aria-label="Days in a row"
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+            />
           </Named>
           <Named label="Staff in money posts">
-            <select className="input" multiple size={8} aria-label="Staff in money posts" value={pick} onChange={(e) => setPick([...e.target.selectedOptions].map((o) => o.value))}>
+            <select
+              className="input"
+              multiple
+              size={8}
+              aria-label="Staff in money posts"
+              value={pick}
+              onChange={(e) => setPick([...e.target.selectedOptions].map((o) => o.value))}
+            >
               {data.people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -165,7 +196,18 @@ export function MandatoryLeavePanel() {
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || reason.trim().length < 5}
-            onClick={() => act.run(() => api.setMandatoryLeave(data.year, days, pick.map((userId) => ({ userId, post: '' })), reason), 'Mandatory leave saved.')}
+            onClick={() =>
+              act.run(
+                () =>
+                  api.setMandatoryLeave(
+                    data.year,
+                    days,
+                    pick.map((userId) => ({ userId, post: '' })),
+                    reason,
+                  ),
+                'Mandatory leave saved.',
+              )
+            }
           >
             Save
           </button>
@@ -176,7 +218,12 @@ export function MandatoryLeavePanel() {
   );
 }
 
-const KEY_TONE: Record<string, [Tone, string]> = { in_office: ['ok', 'In the office'], out: ['info', 'Out'], lost: ['crit', 'Lost'], retired: ['neutral', 'Off the register'] };
+const KEY_TONE: Record<string, [Tone, string]> = {
+  in_office: ['ok', 'In the office'],
+  out: ['info', 'Out'],
+  lost: ['crit', 'Lost'],
+  retired: ['neutral', 'Off the register'],
+};
 
 /** 4. The keys register: who holds each site or office key. */
 export function KeysPanel({ companyId }: { companyId: string }) {
@@ -217,34 +264,64 @@ export function KeysPanel({ companyId }: { companyId: string }) {
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {r.key.status === 'in_office' && (
                   <Named label="Hand to">
-                    <input className="input" aria-label="Hand to" value={s(r.key.id).to} onChange={(e) => setStep({ ...step, [r.key.id]: { ...s(r.key.id), to: e.target.value } })} />
+                    <input
+                      className="input"
+                      aria-label="Hand to"
+                      value={s(r.key.id).to}
+                      onChange={(e) => setStep({ ...step, [r.key.id]: { ...s(r.key.id), to: e.target.value } })}
+                    />
                   </Named>
                 )}
                 <Named label="Note">
-                  <input className="input" aria-label="Note" value={s(r.key.id).note} onChange={(e) => setStep({ ...step, [r.key.id]: { ...s(r.key.id), note: e.target.value } })} />
+                  <input
+                    className="input"
+                    aria-label="Note"
+                    value={s(r.key.id).note}
+                    onChange={(e) => setStep({ ...step, [r.key.id]: { ...s(r.key.id), note: e.target.value } })}
+                  />
                 </Named>
                 {r.key.status === 'in_office' && (
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.keyStep(r.key.id, 'hand_over', s(r.key.id).to, s(r.key.id).note), 'Key handed over.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api.keyStep(r.key.id, 'hand_over', s(r.key.id).to, s(r.key.id).note), 'Key handed over.')}
+                  >
                     Hand over
                   </button>
                 )}
                 {r.key.status === 'out' && (
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.keyStep(r.key.id, 'return', '', s(r.key.id).note), 'Key returned.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api.keyStep(r.key.id, 'return', '', s(r.key.id).note), 'Key returned.')}
+                  >
                     Returned
                   </button>
                 )}
                 {(r.key.status === 'out' || r.key.status === 'in_office') && (
-                  <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.keyStep(r.key.id, 'lost', '', s(r.key.id).note), 'Key reported lost.')}>
+                  <button
+                    className="btn btn-sm btn-decide-no"
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api.keyStep(r.key.id, 'lost', '', s(r.key.id).note), 'Key reported lost.')}
+                  >
                     Lost
                   </button>
                 )}
                 {r.key.status === 'lost' && (
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.keyStep(r.key.id, 'found', '', s(r.key.id).note), 'Key found.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api.keyStep(r.key.id, 'found', '', s(r.key.id).note), 'Key found.')}
+                  >
                     Found
                   </button>
                 )}
                 {(r.key.status === 'in_office' || r.key.status === 'lost') && (
-                  <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => act.run(() => api.keyStep(r.key.id, 'retire', '', s(r.key.id).note), 'Key taken off the register.')}>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api.keyStep(r.key.id, 'retire', '', s(r.key.id).note), 'Key taken off the register.')}
+                  >
                     Take off
                   </button>
                 )}
@@ -266,12 +343,30 @@ export function KeysPanel({ companyId }: { companyId: string }) {
             </select>
           </Named>
           <Named label="Which key">
-            <input className="input" aria-label="Which key" placeholder="Main gate padlock" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Which key"
+              placeholder="Main gate padlock"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+            />
           </Named>
           <Named label="Copies">
-            <input className="input" type="number" min={1} max={20} aria-label="Copies" value={copies} onChange={(e) => setCopies(Number(e.target.value))} />
+            <input
+              className="input"
+              type="number"
+              min={1}
+              max={20}
+              aria-label="Copies"
+              value={copies}
+              onChange={(e) => setCopies(Number(e.target.value))}
+            />
           </Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || label.trim().length < 2} onClick={() => act.run(() => api.addKey(companyId, siteId || null, label, copies), 'Key added.')}>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || label.trim().length < 2}
+            onClick={() => act.run(() => api.addKey(companyId, siteId || null, label, copies), 'Key added.')}
+          >
             Add key
           </button>
         </div>
@@ -281,7 +376,12 @@ export function KeysPanel({ companyId }: { companyId: string }) {
   );
 }
 
-const LOST_TONE: Record<string, [Tone, string]> = { held: ['warn', 'Held'], returned: ['ok', 'Returned'], to_police: ['info', 'To the police'], disposed: ['neutral', 'Disposed'] };
+const LOST_TONE: Record<string, [Tone, string]> = {
+  held: ['warn', 'Held'],
+  returned: ['ok', 'Returned'],
+  to_police: ['info', 'To the police'],
+  disposed: ['neutral', 'Disposed'],
+};
 
 /** 5. Lost and found: logged with a photo, handed back against the owner's signed slip. */
 export function LostFoundPanel({ companyId }: { companyId: string }) {
@@ -327,7 +427,12 @@ export function LostFoundPanel({ companyId }: { companyId: string }) {
             {closing === r.item.id && (
               <div style={{ display: 'grid', gap: 6 }}>
                 <Named label="What happened">
-                  <select className="input" aria-label="What happened" value={c.action} onChange={(e) => setC({ ...c, action: e.target.value })}>
+                  <select
+                    className="input"
+                    aria-label="What happened"
+                    value={c.action}
+                    onChange={(e) => setC({ ...c, action: e.target.value })}
+                  >
                     <option value="returned">Handed back to the owner</option>
                     <option value="to_police">Handed to the police</option>
                     <option value="disposed">Disposed of (company head, after the hold)</option>
@@ -343,7 +448,12 @@ export function LostFoundPanel({ companyId }: { companyId: string }) {
                 <button
                   className="btn btn-primary btn-sm"
                   disabled={act.busy}
-                  onClick={() => act.run(() => api.closeLostItem(r.item.id, c.action, c.to, c.note, slip).then((x) => (setSlip([]), setClosing(null), x)), 'Saved.')}
+                  onClick={() =>
+                    act.run(
+                      () => api.closeLostItem(r.item.id, c.action, c.to, c.note, slip).then((x) => (setSlip([]), setClosing(null), x)),
+                      'Saved.',
+                    )
+                  }
                 >
                   Save
                 </button>
@@ -381,7 +491,16 @@ export function LostFoundPanel({ companyId }: { companyId: string }) {
             <input className="input" aria-label="Kept at" value={f.keptAt} onChange={set('keptAt')} />
           </Named>
           <ProofPicker site={null} refText="Found item" items={photo} onChange={setPhoto} required />
-          <button className="btn btn-primary btn-sm" disabled={act.busy || !photo.length} onClick={() => act.run(() => api.logLostItem(companyId, { ...f, siteId: f.siteId || null }, photo).then((x) => (setPhoto([]), x)), 'Item logged.')}>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || !photo.length}
+            onClick={() =>
+              act.run(
+                () => api.logLostItem(companyId, { ...f, siteId: f.siteId || null }, photo).then((x) => (setPhoto([]), x)),
+                'Item logged.',
+              )
+            }
+          >
             Log item
           </button>
         </div>

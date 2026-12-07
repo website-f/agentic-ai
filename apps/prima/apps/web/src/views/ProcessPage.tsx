@@ -43,7 +43,9 @@ export function ProcessPanel() {
           {open ? 'Tutup' : `Lihat ${data.rows.length} proses`}
         </button>
       </div>
-      <Help className="muted small">Pemilik, pelulus, sasaran masa dan tempoh simpanan rekod bagi setiap proses, daripada peraturan dalam Prima. Baca sahaja.</Help>
+      <Help className="muted small">
+        Pemilik, pelulus, sasaran masa dan tempoh simpanan rekod bagi setiap proses, daripada peraturan dalam Prima. Baca sahaja.
+      </Help>
       {open && (
         <>
           <DataTable

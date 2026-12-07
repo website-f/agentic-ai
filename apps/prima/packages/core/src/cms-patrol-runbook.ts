@@ -16,7 +16,18 @@ import type { Id, IsoDate, IsoDateTime } from './types';
 import type { DutyPlan } from './security-plan';
 import { dateOf, toMs } from './time';
 
-export const RUNBOOK_EVENTS = ['GUARD_SOS', 'PANIC', 'INTRUSION', 'FIRE', 'CAMERA_TAMPER', 'LINK_LOST', 'AI_CCTV', 'AI_SENSOR', 'VEHICLE_WATCH', 'GENERAL'] as const;
+export const RUNBOOK_EVENTS = [
+  'GUARD_SOS',
+  'PANIC',
+  'INTRUSION',
+  'FIRE',
+  'CAMERA_TAMPER',
+  'LINK_LOST',
+  'AI_CCTV',
+  'AI_SENSOR',
+  'VEHICLE_WATCH',
+  'GENERAL',
+] as const;
 export type RunbookEvent = (typeof RUNBOOK_EVENTS)[number];
 export const RUNBOOK_EVENT_LABEL: Record<RunbookEvent, string> = {
   GUARD_SOS: 'Guard SOS',
@@ -84,9 +95,7 @@ export function checkRunbookEntries(input: unknown, limits: { maxSteps: number; 
     if (!RUNBOOK_EVENTS.includes(event)) throw new Error('Unknown kind of alarm.');
     if (seen.has(event)) throw new Error(`${RUNBOOK_EVENT_LABEL[event]} is written twice.`);
     seen.add(event);
-    const steps = (Array.isArray(raw.steps) ? raw.steps : [])
-      .map((s) => String(s ?? '').trim())
-      .filter(Boolean);
+    const steps = (Array.isArray(raw.steps) ? raw.steps : []).map((s) => String(s ?? '').trim()).filter(Boolean);
     if (!steps.length) throw new Error(`${RUNBOOK_EVENT_LABEL[event]}: write at least one step.`);
     if (steps.length > limits.maxSteps) throw new Error(`${RUNBOOK_EVENT_LABEL[event]}: keep it to ${limits.maxSteps} steps.`);
     for (const s of steps) {
@@ -111,7 +120,11 @@ export function runbookAllows(
 ): { ok: true; entry: RunbookEntry | null; version: number | null } | { ok: false; why: string } {
   if (!rb?.approved) return { ok: true, entry: null, version: null };
   const entry = rb.approved.entries.find((e) => e.event === event) ?? null;
-  if (!entry) return { ok: false, why: `The site runbook the company approved says nothing for ${RUNBOOK_EVENT_LABEL[event]}. Phone the company; the company decides.` };
+  if (!entry)
+    return {
+      ok: false,
+      why: `The site runbook the company approved says nothing for ${RUNBOOK_EVENT_LABEL[event]}. Phone the company; the company decides.`,
+    };
   if (RUNBOOK_LEVEL_RANK[level] > RUNBOOK_LEVEL_RANK[entry.maxLevel])
     return {
       ok: false,
@@ -175,7 +188,8 @@ export function visitWatch(input: {
   for (const { r, t } of planned) {
     const from = toMs(t.start) - input.earlyMin * 60_000;
     const lateAfter = toMs(t.end) + input.graceMin * 60_000;
-    const v = dayVisits.find((x) => !used.has(x.id) && x.userId === r.officerId && x.siteId === t.siteId && toMs(x.startedAt) >= from) ?? null;
+    const v =
+      dayVisits.find((x) => !used.has(x.id) && x.userId === r.officerId && x.siteId === t.siteId && toMs(x.startedAt) >= from) ?? null;
     if (v) used.add(v.id);
     const state: VisitState = v
       ? toMs(v.startedAt) > lateAfter

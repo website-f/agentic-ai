@@ -19,7 +19,8 @@ import '../../packages/core/src/special-ops';
 
 const rules: unknown[] = [];
 for (const [key, r] of Object.entries(RULES) as [string, { id: string; label: string; value: unknown; source: string }][]) {
-  if (r && typeof r === 'object' && 'id' in r && 'source' in r) rules.push({ key, id: r.id, label: r.label, value: r.value, source: r.source });
+  if (r && typeof r === 'object' && 'id' in r && 'source' in r)
+    rules.push({ key, id: r.id, label: r.label, value: r.value, source: r.source });
 }
 const records = Object.entries(RECORD_KINDS).map(([kind, spec]) => ({ kind, ...spec }));
 const extra: Record<string, unknown[]> = {};

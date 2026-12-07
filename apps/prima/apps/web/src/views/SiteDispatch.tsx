@@ -39,29 +39,50 @@ const secs = (s: number) => (s < 90 ? `${s} s` : `${Math.round(s / 60)} min`);
 
 export function CmsDevicesTab() {
   const { data, error, reload } = useLoad(() => api.cmsDispatches(), []);
-  const [draft, setDraft] = useState<{ siteId: string; alarmId: string | null; title: string; message: string; level: Level; proof: Proof } | null>(null);
+  const [draft, setDraft] = useState<{
+    siteId: string;
+    alarmId: string | null;
+    title: string;
+    message: string;
+    level: Level;
+    proof: Proof;
+  } | null>(null);
   useEffect(() => {
     const t = setInterval(reload, 15_000);
     return () => clearInterval(t);
   }, [reload]);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="site device messages" />;
-  const blank = { siteId: data.sites[0]?.id ?? '', alarmId: null, title: '', message: '', level: 'alert' as Level, proof: 'photo_or_video' as Proof };
+  const blank = {
+    siteId: data.sites[0]?.id ?? '',
+    alarmId: null,
+    title: '',
+    message: '',
+    level: 'alert' as Level,
+    proof: 'photo_or_video' as Proof,
+  };
   return (
     <>
       <div className="notice" data-tone="info">
-        Send an instruction, alert or urgent alert to a site's shared device. The guard takes it with staff number and PIN, then sends a photo or video stamped
-        with the time and location. AI detections are never proof by themselves: a person checks. A real event opens the company's own case; the company
-        decides the response.
+        Send an instruction, alert or urgent alert to a site's shared device. The guard takes it with staff number and PIN, then sends a
+        photo or video stamped with the time and location. AI detections are never proof by themselves: a person checks. A real event opens
+        the company's own case; the company decides the response.
       </div>
       <Detections data={data} onSend={(d) => setDraft(d)} />
-      {data.canDesk && <SendForm data={data} draft={draft ?? blank} key={draft ? `${draft.alarmId}-${draft.siteId}` : 'blank'} onSent={() => setDraft(null)} />}
+      {data.canDesk && (
+        <SendForm
+          data={data}
+          draft={draft ?? blank}
+          key={draft ? `${draft.alarmId}-${draft.siteId}` : 'blank'}
+          onSent={() => setDraft(null)}
+        />
+      )}
       <section className="panel">
         <div className="panel-head">
           <h2>Open messages</h2>
           <span className="muted small">
-            Take within {data.rule.value.ackSec.urgent} s (urgent), {secs(data.rule.value.ackSec.alert)} (alert), {secs(data.rule.value.ackSec.instruction)}{' '}
-            (instruction). Rule {data.rule.id}, values proposed.
+            Take within {data.rule.value.ackSec.urgent} s (urgent), {secs(data.rule.value.ackSec.alert)} (alert),{' '}
+            {secs(data.rule.value.ackSec.instruction)} (instruction). Rule {data.rule.id}, values proposed.
           </span>
         </div>
         <div className="list">
@@ -94,14 +115,16 @@ function DutyLogPicker({ sites }: { sites: CmsDispatches['sites'] }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Site duty logs</h2>
-        <Named label="Site duty log"><Select className="select" aria-label="Site duty log" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-          <option value="">Choose a site</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.code} {s.name}
-            </option>
-          ))}
-        </Select></Named>
+        <Named label="Site duty log">
+          <Select className="select" aria-label="Site duty log" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+            <option value="">Choose a site</option>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.code} {s.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
       </div>
       {siteId && (
         <div className="panel-body">
@@ -112,7 +135,13 @@ function DutyLogPicker({ sites }: { sites: CmsDispatches['sites'] }) {
   );
 }
 
-function Detections({ data, onSend }: { data: CmsDispatches; onSend: (d: { siteId: string; alarmId: string; title: string; message: string; level: Level; proof: Proof }) => void }) {
+function Detections({
+  data,
+  onSend,
+}: {
+  data: CmsDispatches;
+  onSend: (d: { siteId: string; alarmId: string; title: string; message: string; level: Level; proof: Proof }) => void;
+}) {
   const act = useAction();
   const [simSite, setSimSite] = useState(data.sites[0]?.id ?? '');
   return (
@@ -171,14 +200,38 @@ function Detections({ data, onSend }: { data: CmsDispatches; onSend: (d: { siteI
           <button
             className="btn btn-sm"
             disabled={act.busy}
-            onClick={() => act.run(() => api.simulateDetection!({ siteId: simSite, system: 'cctv', device: 'CAM-03 main gate', label: 'Vehicle stopped at gate for 10 min', confidence: 0.78 }), 'Test detection received')}
+            onClick={() =>
+              act.run(
+                () =>
+                  api.simulateDetection!({
+                    siteId: simSite,
+                    system: 'cctv',
+                    device: 'CAM-03 main gate',
+                    label: 'Vehicle stopped at gate for 10 min',
+                    confidence: 0.78,
+                  }),
+                'Test detection received',
+              )
+            }
           >
             CCTV detection
           </button>
           <button
             className="btn btn-sm"
             disabled={act.busy}
-            onClick={() => act.run(() => api.simulateDetection!({ siteId: simSite, system: 'sensor', device: 'Smoke sensor store', label: 'Smoke detected', confidence: 0.9 }), 'Test detection received')}
+            onClick={() =>
+              act.run(
+                () =>
+                  api.simulateDetection!({
+                    siteId: simSite,
+                    system: 'sensor',
+                    device: 'Smoke sensor store',
+                    label: 'Smoke detected',
+                    confidence: 0.9,
+                  }),
+                'Test detection received',
+              )
+            }
           >
             Sensor detection
           </button>
@@ -207,7 +260,9 @@ function RunbookNote({ data, siteId, alarmId }: { data: CmsDispatches; siteId: s
       <strong>Site runbook v{rb.version}</strong> (approved by {rb.approvedBy}) · {label}:{' '}
       {e ? (
         <>
-          {e.maxLevel === 'none' ? 'phone the company, not the site device' : `up to ${e.maxLevel === 'instruction' ? 'an instruction' : `an ${e.maxLevel}`}`}
+          {e.maxLevel === 'none'
+            ? 'phone the company, not the site device'
+            : `up to ${e.maxLevel === 'instruction' ? 'an instruction' : `an ${e.maxLevel}`}`}
           {e.cmsCallsAuthorities ? '; CMS may call the police or Bomba' : '; the company calls the police'}
           <ol className="small" style={{ margin: '4px 0 0 18px' }}>
             {e.steps.map((s, i) => (
@@ -222,11 +277,24 @@ function RunbookNote({ data, siteId, alarmId }: { data: CmsDispatches; siteId: s
   );
 }
 
-function SendForm({ data, draft, onSent }: { data: CmsDispatches; draft: { siteId: string; alarmId: string | null; title: string; message: string; level: Level; proof: Proof }; onSent: () => void }) {
+function SendForm({
+  data,
+  draft,
+  onSent,
+}: {
+  data: CmsDispatches;
+  draft: { siteId: string; alarmId: string | null; title: string; message: string; level: Level; proof: Proof };
+  onSent: () => void;
+}) {
   const [f, setF] = useState(draft);
   const act = useAction();
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
-  if (!data.sites.length) return <div className="notice" data-tone="warn">No site has a shared device yet.</div>;
+  if (!data.sites.length)
+    return (
+      <div className="notice" data-tone="warn">
+        No site has a shared device yet.
+      </div>
+    );
   return (
     <section className="panel">
       <div className="panel-head">
@@ -249,7 +317,11 @@ function SendForm({ data, draft, onSent }: { data: CmsDispatches; draft: { siteI
           <span className="label">Level</span>
           <div className="seg" style={{ alignSelf: 'flex-start' }}>
             {(['instruction', 'alert', 'urgent'] as Level[]).map((l) => (
-              <button key={l} aria-pressed={f.level === l} onClick={() => set({ level: l, proof: l === 'instruction' ? f.proof : f.proof === 'none' ? 'photo_or_video' : f.proof })}>
+              <button
+                key={l}
+                aria-pressed={f.level === l}
+                onClick={() => set({ level: l, proof: l === 'instruction' ? f.proof : f.proof === 'none' ? 'photo_or_video' : f.proof })}
+              >
                 {LEVEL[l].label}
               </button>
             ))}
@@ -269,7 +341,13 @@ function SendForm({ data, draft, onSent }: { data: CmsDispatches; draft: { siteI
         </div>
         <label className="field">
           <span className="label">Title</span>
-          <input className="input" value={f.title} maxLength={120} onChange={(e) => set({ title: e.target.value })} placeholder="e.g. Check the rear fence" />
+          <input
+            className="input"
+            value={f.title}
+            maxLength={120}
+            onChange={(e) => set({ title: e.target.value })}
+            placeholder="e.g. Check the rear fence"
+          />
         </label>
         <label className="field">
           <span className="label">What the guard must do</span>
@@ -315,7 +393,13 @@ function DispatchRow({ r, canDesk }: { r: CmsDispatches['open'][number]; canDesk
           </div>
           <div className="muted small">
             {r.siteCode} {r.siteName} · {r.companyName} · sent {hhmm(d.sentAt)} by {d.sentBy}
-            {d.origin === 'ai_cctv' ? ' · after AI on CCTV' : d.origin === 'ai_sensor' ? ' · after AI on sensor' : d.origin === 'alarm' ? ' · after an alarm' : ''}
+            {d.origin === 'ai_cctv'
+              ? ' · after AI on CCTV'
+              : d.origin === 'ai_sensor'
+                ? ' · after AI on sensor'
+                : d.origin === 'alarm'
+                  ? ' · after an alarm'
+                  : ''}
           </div>
           <div className="small">{d.message}</div>
           {d.ack && (
@@ -349,26 +433,56 @@ function DispatchRow({ r, canDesk }: { r: CmsDispatches['open'][number]; canDesk
           ))}
         </div>
       )}
-      {r.ackLate && <div className="notice" data-tone="crit">Nobody has taken this at the site. Phone the guard on duty or the site officer now.</div>}
+      {r.ackLate && (
+        <div className="notice" data-tone="crit">
+          Nobody has taken this at the site. Phone the guard on duty or the site officer now.
+        </div>
+      )}
       {canDesk && (
         <div className="row" style={{ flexWrap: 'wrap' }}>
-          <Named label={`Note for ${d.ref}`}><input className="input" style={{ flex: 1, minWidth: 180 }} aria-label={`Note for ${d.ref}`} placeholder="What the proof shows, or why it is withdrawn" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label={`Note for ${d.ref}`}>
+            <input
+              className="input"
+              style={{ flex: 1, minWidth: 180 }}
+              aria-label={`Note for ${d.ref}`}
+              placeholder="What the proof shows, or why it is withdrawn"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           {d.ack && (
-            <button className="btn btn-sm btn-danger" disabled={act.busy} onClick={() => act.run(() => api.closeDispatch(d.id, 'real', note), 'Real: incident opened for the company')}>
+            <button
+              className="btn btn-sm btn-danger"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.closeDispatch(d.id, 'real', note), 'Real: incident opened for the company')}
+            >
               Real: open incident
             </button>
           )}
           {d.ack && d.level !== 'instruction' && (
-            <button className="btn btn-sm" disabled={act.busy || !r.proofDone} onClick={() => act.run(() => api.closeDispatch(d.id, 'nothing_found', note), 'Closed: nothing found')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || !r.proofDone}
+              onClick={() => act.run(() => api.closeDispatch(d.id, 'nothing_found', note), 'Closed: nothing found')}
+            >
               Nothing found
             </button>
           )}
           {d.ack && d.level === 'instruction' && (
-            <button className="btn btn-sm" disabled={act.busy || !r.proofDone} onClick={() => act.run(() => api.closeDispatch(d.id, 'done', note), 'Closed as done')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || !r.proofDone}
+              onClick={() => act.run(() => api.closeDispatch(d.id, 'done', note), 'Closed as done')}
+            >
               Done
             </button>
           )}
-          <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => act.run(() => api.cancelDispatch(d.id, note), 'Withdrawn')}>
+          <button
+            data-step="final"
+            className="btn btn-sm btn-ghost"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.cancelDispatch(d.id, note), 'Withdrawn')}
+          >
             Withdraw
           </button>
         </div>
@@ -495,7 +609,15 @@ export function DeviceInbox({ site, onOpen }: { site: { id: string; code: string
 }
 
 /** One CMS message on the device: take it with staff number and PIN, send photo or video proof, say what was found. */
-export function DeviceDispatch({ id, site, onDone }: { id: string; site: { id: string; code: string; lat: number; lng: number }; onDone: () => void }) {
+export function DeviceDispatch({
+  id,
+  site,
+  onDone,
+}: {
+  id: string;
+  site: { id: string; code: string; lat: number; lng: number };
+  onDone: () => void;
+}) {
   const { data, reload } = useLoad(() => api.deviceDispatches(), [id]);
   const [staffNo, setStaffNo] = useState('');
   const [pin, setPin] = useState('');
@@ -538,7 +660,13 @@ export function DeviceDispatch({ id, site, onDone }: { id: string; site: { id: s
           <>
             <label className="field">
               <span className="label">Staff number</span>
-              <input className="input mono" value={staffNo} onChange={(e) => setStaffNo(e.target.value.toUpperCase())} placeholder="e.g. SASA0002" autoComplete="off" />
+              <input
+                className="input mono"
+                value={staffNo}
+                onChange={(e) => setStaffNo(e.target.value.toUpperCase())}
+                placeholder="e.g. SASA0002"
+                autoComplete="off"
+              />
             </label>
             <div className="field">
               <span className="label">PIN</span>
@@ -575,8 +703,12 @@ export function DeviceDispatch({ id, site, onDone }: { id: string; site: { id: s
           <>
             <div className="row" style={{ gap: 6 }}>
               <Chip tone="info">Taken by {m.ack.name}</Chip>
-              <Chip tone={m.photos ? 'ok' : 'neutral'}>{m.photos} photo{m.photos === 1 ? '' : 's'}</Chip>
-              <Chip tone={m.videos ? 'ok' : 'neutral'}>{m.videos} video{m.videos === 1 ? '' : 's'}</Chip>
+              <Chip tone={m.photos ? 'ok' : 'neutral'}>
+                {m.photos} photo{m.photos === 1 ? '' : 's'}
+              </Chip>
+              <Chip tone={m.videos ? 'ok' : 'neutral'}>
+                {m.videos} video{m.videos === 1 ? '' : 's'}
+              </Chip>
             </div>
             {m.proof !== 'none' && !mode && (
               <div className="big-actions">
@@ -627,7 +759,12 @@ export function DeviceDispatch({ id, site, onDone }: { id: string; site: { id: s
               <>
                 <label className="field">
                   <span className="label">What you found</span>
-                  <textarea className="textarea" value={reply} onChange={(e) => setReply(e.target.value)} placeholder="e.g. Two men at the fence ran away, fence not cut" />
+                  <textarea
+                    className="textarea"
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                    placeholder="e.g. Two men at the fence ran away, fence not cut"
+                  />
                 </label>
                 <ErrorNotice error={act.error} />
                 <button
@@ -642,11 +779,16 @@ export function DeviceDispatch({ id, site, onDone }: { id: string; site: { id: s
                 {!proofOk && <span className="muted small">Send the {PROOF[m.proof].toLowerCase()} first.</span>}
               </>
             )}
-            {m.status === 'proof_sent' && <div className="notice" data-tone="ok">Sent to CMS: {m.reply}. You can add more photos or videos.</div>}
+            {m.status === 'proof_sent' && (
+              <div className="notice" data-tone="ok">
+                Sent to CMS: {m.reply}. You can add more photos or videos.
+              </div>
+            )}
           </>
         )}
         <span className="muted small">
-          Video records people's faces and voices. Record only what CMS asked about. Clips are kept {data.rule.videoKeepDays} days unless a case needs them (proposed, PDPA).
+          Video records people's faces and voices. Record only what CMS asked about. Clips are kept {data.rule.videoKeepDays} days unless a
+          case needs them (proposed, PDPA).
         </span>
       </div>
     </section>
@@ -743,7 +885,13 @@ function VideoCapture({
       const raw = await toDataUrl(new Blob(chunks, { type }));
       // The server takes a plain video/webm or video/mp4 data URL, without codec details.
       const video = `data:${type};base64,${raw.slice(raw.indexOf(',') + 1)}`;
-      setClip({ video, durationSec: Math.max(1, Math.round((Date.now() - begun) / 1000)), capturedAt: fromMs(begun), ...f, source: 'device_camera' });
+      setClip({
+        video,
+        durationSec: Math.max(1, Math.round((Date.now() - begun) / 1000)),
+        capturedAt: fromMs(begun),
+        ...f,
+        source: 'device_camera',
+      });
     };
     rec.current = r;
     r.start();
@@ -754,7 +902,14 @@ function VideoCapture({
   const fromBodycam = async () => {
     // Mock bridge: the paired bodycam's last clip, with the site device's own GPS.
     const f = await fix();
-    setClip({ video: testClip(bodycam!.name), durationSec: 15, capturedAt: fromMs(Date.now() - 20_000), ...f, source: 'bodycam', bodycamId: bodycam!.id });
+    setClip({
+      video: testClip(bodycam!.name),
+      durationSec: 15,
+      capturedAt: fromMs(Date.now() - 20_000),
+      ...f,
+      source: 'bodycam',
+      bodycamId: bodycam!.id,
+    });
   };
 
   return (
@@ -790,14 +945,19 @@ function VideoCapture({
       )}
       {clip && (
         <div className="notice" data-tone="ok">
-          {clip.source === 'bodycam' ? 'Bodycam clip' : clip.source === 'test_clip' ? 'Test clip' : 'Video'} ready: {clip.durationSec} s, taken {dateTimeLabel(clip.capturedAt)}
+          {clip.source === 'bodycam' ? 'Bodycam clip' : clip.source === 'test_clip' ? 'Test clip' : 'Video'} ready: {clip.durationSec} s,
+          taken {dateTimeLabel(clip.capturedAt)}
           {clip.lat == null ? ', no GPS' : `, ${clip.lat.toFixed(5)}, ${clip.lng!.toFixed(5)}`}.
         </div>
       )}
       <ErrorNotice error={act.error} />
       <div className="row">
         {!clip && !recording && (
-          <button className="btn btn-primary" disabled={api.mode !== 'demo' && (!!bodycam || !stream)} onClick={bodycam ? fromBodycam : start}>
+          <button
+            className="btn btn-primary"
+            disabled={api.mode !== 'demo' && (!!bodycam || !stream)}
+            onClick={bodycam ? fromBodycam : start}
+          >
             {bodycam ? 'Get last bodycam clip' : `Record (up to ${maxSec} s)`}
           </button>
         )}

@@ -1,58 +1,58 @@
-import { AccessDenied } from "./access";
-import { assetRole } from "./access";
-import { AM_AD_CHANNELS } from "./am-extras";
-import { AM_LOST_REASONS } from "./am-extras";
-import { AM_RESORT_TYPES as AM_STAY_TYPES } from "./am-extras";
-import { AM_TRADES } from "./am-extras";
-import { CIDB_GRADES } from "./am-extras";
-import { bookingHolds } from "./am-extras";
-import { bookingBill } from "./am-extras";
-import { bookingPaid } from "./am-extras";
-import { bookingTotal } from "./am-extras";
-import { isSleepType } from "./am-extras";
-import { roomsOut } from "./am-extras";
-import { sellable } from "./am-extras";
-import { harvestLeft } from "./am-extras";
-import { isDate } from "./am-extras";
-import { maskPhone } from "./am-extras";
-import { nights } from "./am-extras";
-import { nightsTaken } from "./am-extras";
-import { pmEffective } from "./am-extras";
-import { usageBaseline } from "./am-extras";
-import type { AmBooking } from "./am-extras";
-import type { AmContractor } from "./am-extras";
-import type { AmContractorStatus } from "./am-extras";
-import type { AmEnquiry } from "./am-extras";
-import type { AmHarvest } from "./am-extras";
-import type { AmLetting } from "./am-extras";
-import type { AmMeter } from "./am-extras";
-import type { AmPmPlan } from "./am-extras";
-import type { AmStayType } from "./am-extras";
-import type { AmRoom } from "./am-extras";
-import type { AmHousekeeping } from "./am-extras";
-import type { AmStaySetup } from "./am-extras";
-import type { AmStayTaxes } from "./am-extras";
-import type { AmStayPolicy } from "./am-extras";
-import { cancelSettlement } from "./am-extras";
-import { isHhmm } from "./am-extras";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { dateOf } from "./time";
-import { daysBetween } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import type { AmWorkOrder } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-
+import { AccessDenied } from './access';
+import { assetRole } from './access';
+import { AM_AD_CHANNELS } from './am-extras';
+import { AM_LOST_REASONS } from './am-extras';
+import { AM_RESORT_TYPES as AM_STAY_TYPES } from './am-extras';
+import { AM_TRADES } from './am-extras';
+import { CIDB_GRADES } from './am-extras';
+import { bookingHolds } from './am-extras';
+import { bookingBill } from './am-extras';
+import { bookingPaid } from './am-extras';
+import { bookingTotal } from './am-extras';
+import { isSleepType } from './am-extras';
+import { roomsOut } from './am-extras';
+import { sellable } from './am-extras';
+import { harvestLeft } from './am-extras';
+import { isDate } from './am-extras';
+import { maskPhone } from './am-extras';
+import { nights } from './am-extras';
+import { nightsTaken } from './am-extras';
+import { pmEffective } from './am-extras';
+import { usageBaseline } from './am-extras';
+import type { AmBooking } from './am-extras';
+import type { AmContractor } from './am-extras';
+import type { AmContractorStatus } from './am-extras';
+import type { AmEnquiry } from './am-extras';
+import type { AmHarvest } from './am-extras';
+import type { AmLetting } from './am-extras';
+import type { AmMeter } from './am-extras';
+import type { AmPmPlan } from './am-extras';
+import type { AmStayType } from './am-extras';
+import type { AmRoom } from './am-extras';
+import type { AmHousekeeping } from './am-extras';
+import type { AmStaySetup } from './am-extras';
+import type { AmStayTaxes } from './am-extras';
+import type { AmStayPolicy } from './am-extras';
+import { cancelSettlement } from './am-extras';
+import { isHhmm } from './am-extras';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { Store } from './store';
+import { addDays } from './time';
+import { dateOf } from './time';
+import { daysBetween } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import type { AmWorkOrder } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
 
 type Body = Record<string, unknown>;
-const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v).slice(0, max) : '');
+const text = (v: unknown, max: number) =>
+  typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v).slice(0, max) : '';
 const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
 const money = (v: unknown) => Math.round(num(v) * 100) / 100;
 const pick = <T extends string>(list: readonly T[], v: unknown): T | undefined => list.find((x) => x === v);
@@ -85,7 +85,9 @@ export class AmExtrasService {
     if (this.role(user) !== 'team' || user.assetRole !== 'director') throw new AccessDenied('view', `(the Asset Director ${what})`);
   }
   private finance(user: User) {
-    return !user.integration && (user.leadership === 'finance_director' || (user.role === 'pwvsb_officer' && user.department === 'finance'));
+    return (
+      !user.integration && (user.leadership === 'finance_director' || (user.role === 'pwvsb_officer' && user.department === 'finance'))
+    );
   }
 
   /** Lock, read and check the version, then write with one audit entry, all in one transaction. */
@@ -100,7 +102,8 @@ export class AmExtrasService {
       await tx.lock?.(table, id);
       const row = (await tx.get(table, id)) as unknown as (Record<string, unknown> & { version: number }) | undefined;
       if (!row) throw new NotFound('Record');
-      if (version != null && Number.isFinite(version) && version !== row.version) throw new BadRequest('Someone changed this record a moment ago. Reload and try again.');
+      if (version != null && Number.isFinite(version) && version !== row.version)
+        throw new BadRequest('Someone changed this record a moment ago. Reload and try again.');
       const { patch, action, summary } = fn(row);
       await tx.update(table, id, { ...patch, version: row.version + 1 } as never);
       await tx.audit({ at: this.now(), actor: user.name, companyId: null, action, entity: table, entityId: id, summary });
@@ -153,7 +156,9 @@ export class AmExtrasService {
     const unitOf = new Map(units.map((u) => [u.id, u]));
     const propOf = new Map(props.map((p) => [p.id, p]));
     const placeName = (unitId: Id | null, propertyId: Id | null) =>
-      unitId ? `${unitOf.get(unitId)?.code ?? unitId} ${unitOf.get(unitId)?.name ?? ''}`.trim() : (propOf.get(propertyId ?? '')?.name ?? '');
+      unitId
+        ? `${unitOf.get(unitId)?.code ?? unitId} ${unitOf.get(unitId)?.name ?? ''}`.trim()
+        : (propOf.get(propertyId ?? '')?.name ?? '');
 
     // ---- Contractors ----
     const lc = (s: string) => s.trim().toLowerCase();
@@ -167,9 +172,12 @@ export class AmExtrasService {
         const flags: string[] = [];
         if (cidbDays != null && cidbDays < 0) flags.push('CIDB registration has ended');
         else if (cidbDays != null && cidbDays <= rule.cidbWarnDays) flags.push(`CIDB registration ends in ${cidbDays} days`);
-        if (avg != null && c.ratings.length >= rule.minRatings && avg < rule.lowRating) flags.push(`Low rating ${avg} over ${c.ratings.length} jobs: review`);
+        if (avg != null && c.ratings.length >= rule.minRatings && avg < rule.lowRating)
+          flags.push(`Low rating ${avg} over ${c.ratings.length} jobs: review`);
         if (c.status !== 'active' && jobs.some((w) => w.status !== 'done')) flags.push(`Has open work while ${c.status}`);
-        const unrated = done.filter((w) => !c.ratings.some((x) => x.workOrderId === w.id)).map((w) => ({ id: w.id, title: w.title, doneOn: w.doneOn, place: placeName(w.unitId, w.propertyId) }));
+        const unrated = done
+          .filter((w) => !c.ratings.some((x) => x.workOrderId === w.id))
+          .map((w) => ({ id: w.id, title: w.title, doneOn: w.doneOn, place: placeName(w.unitId, w.propertyId) }));
         return {
           ...c,
           phone: phone(c.phone),
@@ -185,7 +193,11 @@ export class AmExtrasService {
           canDecide: user.assetRole === 'director' && team,
         };
       })
-      .sort((a, b) => ['pending', 'active', 'suspended', 'blacklisted'].indexOf(a.status) - ['pending', 'active', 'suspended', 'blacklisted'].indexOf(b.status) || a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          ['pending', 'active', 'suspended', 'blacklisted'].indexOf(a.status) -
+            ['pending', 'active', 'suspended', 'blacklisted'].indexOf(b.status) || a.name.localeCompare(b.name),
+      );
     const knownNames = new Set(contractors.map((c) => lc(c.name)));
     const unlisted = [...new Set(orders.filter((w) => w.contractor && !knownNames.has(lc(w.contractor))).map((w) => w.contractor!))];
 
@@ -194,7 +206,10 @@ export class AmExtrasService {
     const rumahSewa = await this.inRumahSewa();
     const toLet = units
       .filter((u) => !(u.type === 'RESIDENTIAL' && !u.office && rumahSewa.has(u.id)))
-      .filter((u) => u.status === 'vacant' || (u.tenancy && daysBetween(today, u.tenancy.endOn) <= rule.letBeforeEndDays && u.tenancy.endOn >= today))
+      .filter(
+        (u) =>
+          u.status === 'vacant' || (u.tenancy && daysBetween(today, u.tenancy.endOn) <= rule.letBeforeEndDays && u.tenancy.endOn >= today),
+      )
       .map((u) => {
         const l = lettingOf.get(u.id) ?? null;
         const enquiries = (l?.enquiries ?? []).map((e) => ({
@@ -206,7 +221,8 @@ export class AmExtrasService {
         const open = enquiries.filter((e) => !['signed', 'lost'].includes(e.status));
         const vacantDays = u.vacantSince ? daysBetween(u.vacantSince, today) : null;
         const flags: string[] = [];
-        if (u.status === 'vacant' && !(l?.adverts.length) && (vacantDays ?? 0) > rule.advertWithinDays) flags.push(`Not advertised, empty ${vacantDays} days`);
+        if (u.status === 'vacant' && !l?.adverts.length && (vacantDays ?? 0) > rule.advertWithinDays)
+          flags.push(`Not advertised, empty ${vacantDays} days`);
         if (enquiries.some((e) => e.stale)) flags.push('Enquiry waiting for a next step');
         return {
           unitId: u.id,
@@ -227,9 +243,13 @@ export class AmExtrasService {
           flags,
         };
       })
-      .sort((a, b) => b.offersToApprove - a.offersToApprove || b.flags.length - a.flags.length || (b.vacantDays ?? 0) - (a.vacantDays ?? 0));
+      .sort(
+        (a, b) => b.offersToApprove - a.offersToApprove || b.flags.length - a.flags.length || (b.vacantDays ?? 0) - (a.vacantDays ?? 0),
+      );
     const allEnq = lettings.flatMap((l) => l.enquiries);
-    const lostWhy = AM_LOST_REASONS.map((reason) => ({ reason, count: allEnq.filter((e) => e.lost?.reason === reason).length })).filter((x) => x.count);
+    const lostWhy = AM_LOST_REASONS.map((reason) => ({ reason, count: allEnq.filter((e) => e.lost?.reason === reason).length })).filter(
+      (x) => x.count,
+    );
 
     // ---- Meters ----
     const meterRows = meters.map((m) => {
@@ -239,9 +259,11 @@ export class AmExtrasService {
       const days = last ? daysBetween(last.on, today) : null;
       if (!last) flags.push('Never read');
       else if (days! > rule.meterReadDays) flags.push(`Not read for ${days} days`);
-      if (last?.usage != null && base != null && base > 0 && last.usage > base * rule.meterSpikeX) flags.push(`Used ${Math.round(last.usage / base)}x the usual: check for a leak or fault`);
+      if (last?.usage != null && base != null && base > 0 && last.usage > base * rule.meterSpikeX)
+        flags.push(`Used ${Math.round(last.usage / base)}x the usual: check for a leak or fault`);
       const unit = m.unitId ? unitOf.get(m.unitId) : undefined;
-      if (unit?.status === 'vacant' && last?.usage != null && last.usage > (m.kind === 'ELECTRICITY' ? 30 : 5)) flags.push('Usage at an empty unit');
+      if (unit?.status === 'vacant' && last?.usage != null && last.usage > (m.kind === 'ELECTRICITY' ? 30 : 5))
+        flags.push('Usage at an empty unit');
       return {
         id: m.id,
         unitId: m.unitId,
@@ -295,14 +317,32 @@ export class AmExtrasService {
             if (b.status === 'confirmed' && b.checkIn < today) flags.push('Check-in date passed: check in or mark no-show');
             if (b.status === 'checked_in' && b.checkOut < today) flags.push('Check-out date passed: check the guest out or extend');
             if (b.status === 'checked_in' && !b.register) flags.push('No guest register entry');
-            if (b.status === 'checked_in' && b.checkOut === today && b.terms && nowHm > b.terms.checkOutTime) flags.push(`Past check-out time (${b.terms.checkOutTime})`);
-            if (b.settlement && b.settlement.refundDue > b.settlement.refunded) flags.push(`RM${round2(b.settlement.refundDue - b.settlement.refunded)} to pay back under the terms`);
+            if (b.status === 'checked_in' && b.checkOut === today && b.terms && nowHm > b.terms.checkOutTime)
+              flags.push(`Past check-out time (${b.terms.checkOutTime})`);
+            if (b.settlement && b.settlement.refundDue > b.settlement.refunded)
+              flags.push(`RM${round2(b.settlement.refundDue - b.settlement.refunded)} to pay back under the terms`);
             const reg = b.register
               ? team
                 ? b.register
-                : { idType: b.register.idType, idNo: maskPhone(b.register.idNo), nationality: b.register.nationality, by: b.register.by, at: b.register.at }
+                : {
+                    idType: b.register.idType,
+                    idNo: maskPhone(b.register.idNo),
+                    nationality: b.register.nationality,
+                    by: b.register.by,
+                    at: b.register.at,
+                  }
               : null;
-            return { ...b, register: reg, phone: phone(b.phone), nights: nights(b), bill, total, paid, balance: round2(total - paid), flags };
+            return {
+              ...b,
+              register: reg,
+              phone: phone(b.phone),
+              nights: nights(b),
+              bill,
+              total,
+              paid,
+              balance: round2(total - paid),
+              flags,
+            };
           })
           .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
 
@@ -311,7 +351,12 @@ export class AmExtrasService {
           const guest = rows.find((b) => b.status === 'checked_in' && (b.roomNos ?? []).includes(r.no));
           const outNow = !!r.out && r.out.from <= today && today <= r.out.until;
           const state = outNow ? 'out' : guest ? 'occupied' : 'vacant';
-          return { ...r, state, guest: guest ? { bookingId: guest.id, ref: guest.ref, name: guest.guest, checkOut: guest.checkOut } : null, departsToday: guest?.checkOut === today };
+          return {
+            ...r,
+            state,
+            guest: guest ? { bookingId: guest.id, ref: guest.ref, name: guest.guest, checkOut: guest.checkOut } : null,
+            departsToday: guest?.checkOut === today,
+          };
         });
         const hk = {
           dirty: rooms.filter((r) => r.state !== 'out' && r.hk === 'dirty').length,
@@ -340,12 +385,20 @@ export class AmExtrasService {
           adr: sold ? round2(roomRev / sold) : 0,
           revpar: avail ? round2(roomRev / avail) : 0,
           roomRevenue: roomRev,
-          arrivals: rows.filter((b) => b.checkIn === today && (b.status === 'confirmed' || b.status === 'held' || b.status === 'checked_in')).map((b) => ({ id: b.id, ref: b.ref, guest: b.guest, status: b.status })),
-          departures: rows.filter((b) => b.checkOut === today && (b.status === 'checked_in' || b.status === 'checked_out')).map((b) => ({ id: b.id, ref: b.ref, guest: b.guest, status: b.status, balance: b.balance })),
+          arrivals: rows
+            .filter((b) => b.checkIn === today && (b.status === 'confirmed' || b.status === 'held' || b.status === 'checked_in'))
+            .map((b) => ({ id: b.id, ref: b.ref, guest: b.guest, status: b.status })),
+          departures: rows
+            .filter((b) => b.checkOut === today && (b.status === 'checked_in' || b.status === 'checked_out'))
+            .map((b) => ({ id: b.id, ref: b.ref, guest: b.guest, status: b.status, balance: b.balance })),
           inHouse: rows.filter((b) => b.status === 'checked_in').length,
-          noShowsToMark: rows.filter((b) => b.status === 'confirmed' && b.checkIn < today).map((b) => ({ id: b.id, ref: b.ref, guest: b.guest, checkIn: b.checkIn })),
+          noShowsToMark: rows
+            .filter((b) => b.status === 'confirmed' && b.checkIn < today)
+            .map((b) => ({ id: b.id, ref: b.ref, guest: b.guest, checkIn: b.checkIn })),
           paymentsToday: { total: round2(paysToday.reduce((n, x) => n + x.amount, 0)), byMethod },
-          openBalances: round2(rows.filter((b) => b.status === 'checked_in' && !b.internal).reduce((n, b) => n + Math.max(0, b.balance), 0)),
+          openBalances: round2(
+            rows.filter((b) => b.status === 'checked_in' && !b.internal).reduce((n, b) => n + Math.max(0, b.balance), 0),
+          ),
           monthToDate: {
             stays: closed.length,
             sst: round2(closed.reduce((n, b) => n + b.bill.sst, 0)),
@@ -359,10 +412,16 @@ export class AmExtrasService {
         const pol = stay?.policy;
         const flags: string[] = [];
         const training = p.kind === 'TRAINING';
-        if (stay && !pol) flags.push(training ? 'House rules not set: times and cancellation terms' : 'House rules not set: service tax, MOTAC, times and cancellation terms');
+        if (stay && !pol)
+          flags.push(
+            training
+              ? 'House rules not set: times and cancellation terms'
+              : 'House rules not set: service tax, MOTAC, times and cancellation terms',
+          );
         if (pol && !pol.motacNo && !training) flags.push('No MOTAC registration recorded');
         if (pol?.motacExpiresOn && pol.motacExpiresOn < today) flags.push(`MOTAC registration ended ${pol.motacExpiresOn}`);
-        else if (pol?.motacExpiresOn && daysBetween(today, pol.motacExpiresOn) <= rule.motacWarnDays) flags.push(`MOTAC registration ends ${pol.motacExpiresOn}`);
+        else if (pol?.motacExpiresOn && daysBetween(today, pol.motacExpiresOn) <= rule.motacWarnDays)
+          flags.push(`MOTAC registration ends ${pol.motacExpiresOn}`);
         return {
           id: p.id,
           name: p.name,
@@ -378,12 +437,18 @@ export class AmExtrasService {
           arrivingToday: rows.filter((b) => b.checkIn === today && (b.status === 'confirmed' || b.status === 'held')).length,
         };
       });
-    const stayPayments = bookings.flatMap((b) => b.payments.map((p) => ({ ...p, bookingId: b.id, bookingRef: b.ref, guest: b.guest, propertyId: b.propertyId })));
+    const stayPayments = bookings.flatMap((b) =>
+      b.payments.map((p) => ({ ...p, bookingId: b.id, bookingRef: b.ref, guest: b.guest, propertyId: b.propertyId })),
+    );
 
     // ---- Harvest ----
-    const sales = harvests.flatMap((h) => h.sales.map((s) => ({ ...s, harvestId: h.id, crop: h.crop, propertyId: h.propertyId, on: dateOf(s.at) })));
+    const sales = harvests.flatMap((h) =>
+      h.sales.map((s) => ({ ...s, harvestId: h.id, crop: h.crop, propertyId: h.propertyId, on: dateOf(s.at) })),
+    );
     const avgPrice = (crop: string, before: IsoDate, except: Id) => {
-      const xs = sales.filter((s) => s.crop === crop && s.id !== except && s.on < before && s.on >= addDays(before, -rule.priceLookbackDays) && s.kg > 0);
+      const xs = sales.filter(
+        (s) => s.crop === crop && s.id !== except && s.on < before && s.on >= addDays(before, -rule.priceLookbackDays) && s.kg > 0,
+      );
       const kg = xs.reduce((n, s) => n + s.kg, 0);
       return kg ? xs.reduce((n, s) => n + s.amount, 0) / kg : null;
     };
@@ -392,15 +457,24 @@ export class AmExtrasService {
         const left = harvestLeft(h);
         const flags: string[] = [];
         if (left > 0 && daysBetween(h.on, today) > 2) flags.push(`${left} kg not yet accounted for`);
-        if (h.pickedKg && h.spoiledKg / h.pickedKg > rule.spoilPct / 100) flags.push(`${Math.round((h.spoiledKg / h.pickedKg) * 100)}% spoiled`);
-        if (h.pickedKg && h.keptKg / h.pickedKg > rule.keptPct / 100) flags.push(`${Math.round((h.keptKg / h.pickedKg) * 100)}% kept or given: ${h.keptNote}`);
+        if (h.pickedKg && h.spoiledKg / h.pickedKg > rule.spoilPct / 100)
+          flags.push(`${Math.round((h.spoiledKg / h.pickedKg) * 100)}% spoiled`);
+        if (h.pickedKg && h.keptKg / h.pickedKg > rule.keptPct / 100)
+          flags.push(`${Math.round((h.keptKg / h.pickedKg) * 100)}% kept or given: ${h.keptNote}`);
         const saleRows = h.sales.map((s) => {
           const avg = avgPrice(h.crop, dateOf(s.at), s.id);
           const drop = avg && s.pricePerKg < avg * (1 - rule.priceDropPct / 100) ? Math.round((1 - s.pricePerKg / avg) * 100) : null;
           if (drop) flags.push(`${s.buyer} paid RM${s.pricePerKg}/kg, ${drop}% under the recent RM${round2(avg!)}`);
           return { ...s, recentAvg: avg == null ? null : round2(avg), dropPct: drop };
         });
-        return { ...h, place: placeName(null, h.propertyId), left, sales: saleRows, amount: round2(h.sales.reduce((n, s) => n + s.amount, 0)), flags };
+        return {
+          ...h,
+          place: placeName(null, h.propertyId),
+          left,
+          sales: saleRows,
+          amount: round2(h.sales.reduce((n, s) => n + s.amount, 0)),
+          flags,
+        };
       })
       .sort((a, b) => b.on.localeCompare(a.on));
     const orchards = props
@@ -423,14 +497,52 @@ export class AmExtrasService {
         const p = pmEffective(raw, orders);
         const wo = raw.openWorkOrderId ? orders.find((o) => o.id === raw.openWorkOrderId) : undefined;
         const days = daysBetween(today, p.nextDueOn);
-        const state = p.paused ? 'paused' : days < 0 ? 'overdue' : p.openWorkOrderId ? 'ordered' : days <= rule.pmLeadDays ? 'due' : 'planned';
-        return { ...p, place: placeName(p.unitId, p.propertyId), days, state, workOrder: wo ? { id: wo.id, status: wo.status, dueOn: wo.dueOn } : null };
+        const state = p.paused
+          ? 'paused'
+          : days < 0
+            ? 'overdue'
+            : p.openWorkOrderId
+              ? 'ordered'
+              : days <= rule.pmLeadDays
+                ? 'due'
+                : 'planned';
+        return {
+          ...p,
+          place: placeName(p.unitId, p.propertyId),
+          days,
+          state,
+          workOrder: wo ? { id: wo.id, status: wo.status, dueOn: wo.dueOn } : null,
+        };
       })
       .sort((a, b) => Number(!!a.paused) - Number(!!b.paused) || a.nextDueOn.localeCompare(b.nextDueOn));
 
     const bankList = [
-      ...stayPayments.filter((p) => !p.banked).map((p) => ({ kind: 'stay' as const, id: p.id, parentId: p.bookingId, label: `${p.bookingRef} ${p.guest}`, on: p.on, amount: p.amount, method: p.method, receiptNo: p.receiptNo, ref: p.ref })),
-      ...sales.filter((s) => !s.banked && s.method !== 'CREDIT').map((s) => ({ kind: 'harvest' as const, id: s.id, parentId: s.harvestId, label: `${s.crop}, ${s.buyer}`, on: s.on, amount: s.amount, method: s.method, receiptNo: s.receiptNo, ref: s.ref })),
+      ...stayPayments
+        .filter((p) => !p.banked)
+        .map((p) => ({
+          kind: 'stay' as const,
+          id: p.id,
+          parentId: p.bookingId,
+          label: `${p.bookingRef} ${p.guest}`,
+          on: p.on,
+          amount: p.amount,
+          method: p.method,
+          receiptNo: p.receiptNo,
+          ref: p.ref,
+        })),
+      ...sales
+        .filter((s) => !s.banked && s.method !== 'CREDIT')
+        .map((s) => ({
+          kind: 'harvest' as const,
+          id: s.id,
+          parentId: s.harvestId,
+          label: `${s.crop}, ${s.buyer}`,
+          on: s.on,
+          amount: s.amount,
+          method: s.method,
+          receiptNo: s.receiptNo,
+          ref: s.ref,
+        })),
     ].sort((a, b) => a.on.localeCompare(b.on));
 
     return {
@@ -463,7 +575,9 @@ export class AmExtrasService {
       resorts,
       harvests: harvestRows,
       orchards,
-      credit: sales.filter((s) => s.method === 'CREDIT').map((s) => ({ ...s, place: placeName(null, s.propertyId), days: daysBetween(s.on, today) })),
+      credit: sales
+        .filter((s) => s.method === 'CREDIT')
+        .map((s) => ({ ...s, place: placeName(null, s.propertyId), days: daysBetween(s.on, today) })),
       plans: pmRows,
       toBank: bankList,
       units: units.map((u) => ({ id: u.id, code: u.code, name: u.name })),
@@ -476,7 +590,9 @@ export class AmExtrasService {
    * showed only inside their own tab. The team sees what needs doing; the Asset Director also sees what waits for a
    * decision; Finance sees money to confirm in the bank. Read-only: it adds no authority.
    */
-  async homeItems(user: User): Promise<{ tone: 'crit' | 'warn'; tag: string; title: string; detail: string; go: { view: 'assets'; tab: string } }[]> {
+  async homeItems(
+    user: User,
+  ): Promise<{ tone: 'crit' | 'warn'; tag: string; title: string; detail: string; go: { view: 'assets'; tab: string } }[]> {
     const role = this.role(user);
     const fin = this.finance(user);
     if (role !== 'team' && !fin) return [];
@@ -486,21 +602,39 @@ export class AmExtrasService {
     const out: Item[] = [];
     // Fauzan, 1 Dec 2026: each line opens the Asset Management tab where the work is done.
     const tabOf = (title: string, detail: string): string =>
-      /Contractor/.test(`${title} ${detail}`) ? 'contractors'
-        : /tenancy offer|Finding tenants/.test(`${title} ${detail}`) ? 'letting'
-          : /Planned maintenance|planned job/.test(`${title} ${detail}`) ? 'planned'
-            : /meter/i.test(title) ? 'meters'
-              : /[Hh]arvest/.test(`${title} ${detail}`) && !/Resort/.test(detail) ? 'orchards'
+      /Contractor/.test(`${title} ${detail}`)
+        ? 'contractors'
+        : /tenancy offer|Finding tenants/.test(`${title} ${detail}`)
+          ? 'letting'
+          : /Planned maintenance|planned job/.test(`${title} ${detail}`)
+            ? 'planned'
+            : /meter/i.test(title)
+              ? 'meters'
+              : /[Hh]arvest/.test(`${title} ${detail}`) && !/Resort/.test(detail)
+                ? 'orchards'
                 : 'resorts';
-    const add = (tone: Item['tone'], title: string, detail: string) => out.push({ tone, tag: 'Asset Management', title, detail, go: { view: 'assets', tab: tabOf(title, detail) } });
+    const add = (tone: Item['tone'], title: string, detail: string) =>
+      out.push({ tone, tag: 'Asset Management', title, detail, go: { view: 'assets', tab: tabOf(title, detail) } });
     if (role === 'team') {
       const dir = user.assetRole === 'director';
-      for (const c of b.contractors.filter((x) => x.status !== 'blacklisted' && x.flags.some((f) => f.startsWith('CIDB') || f.startsWith('Has open work'))))
-        add(c.flags.some((f) => f.includes('has ended') || f.startsWith('Has open work')) ? 'crit' : 'warn', `Contractor ${c.name}: ${c.flags.join(', ')}`, 'Contractors tab');
-      if (dir && b.kpis.contractorsToApprove) add('warn', `${b.kpis.contractorsToApprove} contractor(s) waiting for your approval`, 'Contractors tab');
-      if (dir && b.kpis.offersToApprove) add('warn', `${b.kpis.offersToApprove} tenancy offer(s) waiting for your approval`, 'Finding tenants tab');
+      for (const c of b.contractors.filter(
+        (x) => x.status !== 'blacklisted' && x.flags.some((f) => f.startsWith('CIDB') || f.startsWith('Has open work')),
+      ))
+        add(
+          c.flags.some((f) => f.includes('has ended') || f.startsWith('Has open work')) ? 'crit' : 'warn',
+          `Contractor ${c.name}: ${c.flags.join(', ')}`,
+          'Contractors tab',
+        );
+      if (dir && b.kpis.contractorsToApprove)
+        add('warn', `${b.kpis.contractorsToApprove} contractor(s) waiting for your approval`, 'Contractors tab');
+      if (dir && b.kpis.offersToApprove)
+        add('warn', `${b.kpis.offersToApprove} tenancy offer(s) waiting for your approval`, 'Finding tenants tab');
       for (const p of b.plans.filter((x) => !x.paused && x.statutory && (x.state === 'overdue' || x.state === 'due')))
-        add(p.state === 'overdue' ? 'crit' : 'warn', `Required by law: ${p.task} at ${p.place} ${p.state === 'overdue' ? `overdue ${-p.days} days` : `due in ${p.days} days`}`, p.state === 'due' ? 'Raise due work orders on Planned maintenance' : 'Planned maintenance tab');
+        add(
+          p.state === 'overdue' ? 'crit' : 'warn',
+          `Required by law: ${p.task} at ${p.place} ${p.state === 'overdue' ? `overdue ${-p.days} days` : `due in ${p.days} days`}`,
+          p.state === 'due' ? 'Raise due work orders on Planned maintenance' : 'Planned maintenance tab',
+        );
       const pmOther = b.plans.filter((x) => !x.paused && !x.statutory && x.state === 'overdue').length;
       if (pmOther) add('warn', `${pmOther} planned job(s) overdue`, 'Planned maintenance tab');
       const unread = b.meters.filter((m) => m.flags.some((f) => f === 'Never read' || f.startsWith('Not read'))).length;
@@ -508,17 +642,26 @@ export class AmExtrasService {
       const spikes = b.meters.filter((m) => m.flags.some((f) => f.startsWith('Used') || f.startsWith('Usage at an empty'))).length;
       if (spikes) add('crit', `${spikes} meter(s) with unusual use: check for a leak or fault`, 'Meters tab');
       for (const r of b.resorts) {
-        for (const f of r.flags) add(f.includes('ended') ? 'crit' : 'warn', `${r.name}: ${f}`, dir ? 'Resort bookings: house rules' : 'Tell the Asset Director');
+        for (const f of r.flags)
+          add(f.includes('ended') ? 'crit' : 'warn', `${r.name}: ${f}`, dir ? 'Resort bookings: house rules' : 'Tell the Asset Director');
         const lapsed = r.bookings.filter((k) => k.flags.includes('Hold lapsed: no deposit')).length;
         if (lapsed) add('warn', `${r.name}: ${lapsed} hold(s) lapsed without a deposit`, 'Release or confirm the rooms');
-        const passed = r.bookings.filter((k) => k.flags.some((f) => f.startsWith('Check-in date passed') || f.startsWith('Check-out date passed'))).length;
+        const passed = r.bookings.filter((k) =>
+          k.flags.some((f) => f.startsWith('Check-in date passed') || f.startsWith('Check-out date passed')),
+        ).length;
         if (passed) add('crit', `${r.name}: ${passed} booking(s) past their dates`, 'Check in, check out or mark no-show');
       }
-      if (b.kpis.harvestFlags) add('warn', `${b.kpis.harvestFlags} harvest record(s) flagged`, 'Harvest tab: spoilage, kept, low price or kg not accounted for');
+      if (b.kpis.harvestFlags)
+        add('warn', `${b.kpis.harvestFlags} harvest record(s) flagged`, 'Harvest tab: spoilage, kept, low price or kg not accounted for');
       const credit = b.credit.filter((s) => !s.banked && s.days > 30).length;
       if (credit) add('warn', `${credit} harvest credit sale(s) unpaid over 30 days`, 'Harvest tab');
     }
-    if (fin && b.toBank.length) add('warn', `${b.toBank.length} resort or harvest payment(s) to confirm in the bank`, 'Asset Management > Resort bookings or Harvest');
+    if (fin && b.toBank.length)
+      add(
+        'warn',
+        `${b.toBank.length} resort or harvest payment(s) to confirm in the bank`,
+        'Asset Management > Resort bookings or Harvest',
+      );
     return out;
   }
 
@@ -580,7 +723,9 @@ export class AmExtrasService {
     this.team(user, 'adds contractors');
     const name = text(b.name, 120);
     const ssmNo = text(b.ssmNo, 40);
-    const trades = Array.isArray(b.trades) ? [...new Set(b.trades.map((t) => pick(AM_TRADES, t)).filter((t): t is (typeof AM_TRADES)[number] => !!t))] : [];
+    const trades = Array.isArray(b.trades)
+      ? [...new Set(b.trades.map((t) => pick(AM_TRADES, t)).filter((t): t is (typeof AM_TRADES)[number] => !!t))]
+      : [];
     const cidbGrade = b.cidbGrade ? (pick(CIDB_GRADES, b.cidbGrade) ?? null) : null;
     const cidbExpiry = b.cidbExpiry ? text(b.cidbExpiry, 10) : null;
     if (name.length < 3) throw new BadRequest('Give the contractor’s registered name.');
@@ -598,7 +743,12 @@ export class AmExtrasService {
       trades,
       cidbGrade,
       cidbExpiry: cidbGrade ? cidbExpiry : null,
-      states: Array.isArray(b.states) ? b.states.map((s) => text(s, 40)).filter(Boolean).slice(0, 16) : [],
+      states: Array.isArray(b.states)
+        ? b.states
+            .map((s) => text(s, 40))
+            .filter(Boolean)
+            .slice(0, 16)
+        : [],
       contactName: text(b.contactName, 120),
       phone: text(b.phone, 30),
       email: text(b.email, 120),
@@ -621,11 +771,20 @@ export class AmExtrasService {
     return this.change(user, 'amContractors', id, version, (row) => {
       const c = row as unknown as AmContractor;
       if (c.status === to) throw new BadRequest(`Already ${to}.`);
-      if (to === 'active' && c.status === 'pending' && c.addedById === user.id) throw new BadRequest('You added this contractor, so someone else approves it.');
-      if (c.status === 'blacklisted' && to === 'active' && reason.length < 10) throw new BadRequest('Taking a contractor off the blacklist needs a full reason.');
+      if (to === 'active' && c.status === 'pending' && c.addedById === user.id)
+        throw new BadRequest('You added this contractor, so someone else approves it.');
+      if (c.status === 'blacklisted' && to === 'active' && reason.length < 10)
+        throw new BadRequest('Taking a contractor off the blacklist needs a full reason.');
       if ((to !== 'active' || c.status !== 'pending') && reason.length < 5) throw new BadRequest('Say why.');
-      const decisions = [...c.decisions, { status: to as AmContractorStatus, by: user.name, byId: user.id, at: this.now(), reason: reason || 'Approved for use' }];
-      return { patch: { status: to, decisions }, action: `asset.contractor.${to}`, summary: `${c.name}: ${c.status} → ${to}${reason ? `: ${reason}` : ''}` };
+      const decisions = [
+        ...c.decisions,
+        { status: to as AmContractorStatus, by: user.name, byId: user.id, at: this.now(), reason: reason || 'Approved for use' },
+      ];
+      return {
+        patch: { status: to, decisions },
+        action: `asset.contractor.${to}`,
+        summary: `${c.name}: ${c.status} → ${to}${reason ? `: ${reason}` : ''}`,
+      };
     });
   }
 
@@ -641,10 +800,26 @@ export class AmExtrasService {
     if (wo.status !== 'done') throw new BadRequest('Rate the work once the job is done.');
     return this.change(user, 'amContractors', id, version, (row) => {
       const c = row as unknown as AmContractor;
-      if (!wo.contractor || wo.contractor.trim().toLowerCase() !== c.name.trim().toLowerCase()) throw new BadRequest('That job was not done by this contractor.');
+      if (!wo.contractor || wo.contractor.trim().toLowerCase() !== c.name.trim().toLowerCase())
+        throw new BadRequest('That job was not done by this contractor.');
       if (c.ratings.some((r) => r.workOrderId === woId)) throw new BadRequest('That job is already rated.');
-      const ratings = [...c.ratings, { workOrderId: woId, quality: quality as 1 | 2 | 3 | 4 | 5, onTime: b.onTime === true, note, by: user.name, byId: user.id, at: this.now() }];
-      return { patch: { ratings }, action: 'asset.contractor.rate', summary: `${c.name} rated ${quality}/5 for ${wo.title} (${b.onTime === true ? 'on time' : 'late'})` };
+      const ratings = [
+        ...c.ratings,
+        {
+          workOrderId: woId,
+          quality: quality as 1 | 2 | 3 | 4 | 5,
+          onTime: b.onTime === true,
+          note,
+          by: user.name,
+          byId: user.id,
+          at: this.now(),
+        },
+      ];
+      return {
+        patch: { ratings },
+        action: 'asset.contractor.rate',
+        summary: `${c.name} rated ${quality}/5 for ${wo.title} (${b.onTime === true ? 'on time' : 'late'})`,
+      };
     });
   }
 
@@ -660,7 +835,8 @@ export class AmExtrasService {
   private async lettingFor(user: User, unitId: Id) {
     const u = await this.store.get('amUnits', unitId);
     if (!u) throw new NotFound('Unit');
-    if (u.type === 'RESIDENTIAL' && !u.office && (await this.inRumahSewa()).has(u.id)) throw new BadRequest(`${u.code} is handled in Rumah sewa: advertise it and log enquiries there.`);
+    if (u.type === 'RESIDENTIAL' && !u.office && (await this.inRumahSewa()).has(u.id))
+      throw new BadRequest(`${u.code} is handled in Rumah sewa: advertise it and log enquiries there.`);
     const ending = u.tenancy && u.tenancy.endOn >= this.today() && daysBetween(this.today(), u.tenancy.endOn) <= this.rule.letBeforeEndDays;
     if (u.status !== 'vacant' && !ending) throw new BadRequest(`${u.code} is not empty and its tenancy is not ending soon.`);
     const id = `let-${u.id}`;
@@ -703,7 +879,8 @@ export class AmExtrasService {
     const today = this.today();
     return this.change(user, 'amLettings', id, undefined, (row) => {
       const l = row as unknown as AmLetting;
-      if (l.enquiries.some((x) => x.status === 'signed')) throw new BadRequest(`${u.code} is already let. Add the tenancy on the unit; a new letting starts when it is empty again.`);
+      if (l.enquiries.some((x) => x.status === 'signed'))
+        throw new BadRequest(`${u.code} is already let. Add the tenancy on the unit; a new letting starts when it is empty again.`);
       const e: AmEnquiry = {
         id: `enq-${u.id}-${l.enquiries.length + 1}`,
         name,
@@ -720,7 +897,11 @@ export class AmExtrasService {
         lastActionOn: today,
         notes: [],
       };
-      return { patch: { enquiries: [...l.enquiries, e] }, action: 'asset.letting.enquiry', summary: `${u.code}: enquiry from ${name} (${source.toLowerCase()})` };
+      return {
+        patch: { enquiries: [...l.enquiries, e] },
+        action: 'asset.letting.enquiry',
+        summary: `${u.code}: enquiry from ${name} (${source.toLowerCase()})`,
+      };
     });
   }
 
@@ -768,8 +949,14 @@ export class AmExtrasService {
           if (!isDate(startOn) || startOn < today) throw new BadRequest('Give the start date, today or later.');
           if (!(months >= 1 && months <= 120)) throw new BadRequest('Give the tenancy length in months.');
           if (!(depositMonths >= 0 && depositMonths <= 6)) throw new BadRequest('Give the deposit in months of rent (0 to 6).');
-          if (rent < u.askingRent && reason.length < 10) throw new BadRequest(`RM${rent} is under the asking rent of RM${u.askingRent}. Say why it should be accepted.`);
-          next = { ...next, status: 'offer', offer: { rent, startOn, months, depositMonths, reason, by: user.name, byId: user.id, at: this.now() }, decision: null };
+          if (rent < u.askingRent && reason.length < 10)
+            throw new BadRequest(`RM${rent} is under the asking rent of RM${u.askingRent}. Say why it should be accepted.`);
+          next = {
+            ...next,
+            status: 'offer',
+            offer: { rent, startOn, months, depositMonths, reason, by: user.name, byId: user.id, at: this.now() },
+            decision: null,
+          };
           summary = `offer RM${rent}/month from ${startOn} for ${months} months, deposit ${depositMonths} months, waiting for the Asset Director`;
           break;
         }
@@ -779,12 +966,17 @@ export class AmExtrasService {
           const approve = b.approve === true;
           const note = text(b.note, 400);
           if (note.length < 3) throw new BadRequest('Give a reason for your decision.');
-          next = { ...next, status: approve ? 'approved' : 'viewing', decision: { approve, note, by: user.name, byId: user.id, at: this.now() } };
+          next = {
+            ...next,
+            status: approve ? 'approved' : 'viewing',
+            decision: { approve, note, by: user.name, byId: user.id, at: this.now() },
+          };
           summary = `offer ${approve ? 'approved' : 'turned down'}: ${note}`;
           break;
         }
         case 'signed': {
-          if (e.status !== 'approved' || !e.decision?.approve) throw new BadRequest('The Asset Director approves the offer before the agreement is signed.');
+          if (e.status !== 'approved' || !e.decision?.approve)
+            throw new BadRequest('The Asset Director approves the offer before the agreement is signed.');
           const agreementRef = text(b.agreementRef, 60);
           const on = text(b.on, 10);
           if (agreementRef.length < 3) throw new BadRequest('Give the tenancy agreement number.');
@@ -792,7 +984,14 @@ export class AmExtrasService {
           next = { ...next, status: 'signed', signed: { agreementRef, on, by: user.name, at: this.now() } };
           // Everyone else who asked about this unit is told it is let.
           others = l.enquiries.map((x) =>
-            x.id !== e.id && !['signed', 'lost'].includes(x.status) ? { ...x, status: 'lost' as const, lastActionOn: today, lost: { reason: 'UNIT_LET' as const, note: `Let to ${e.name}`, by: user.name, at: this.now() } } : x,
+            x.id !== e.id && !['signed', 'lost'].includes(x.status)
+              ? {
+                  ...x,
+                  status: 'lost' as const,
+                  lastActionOn: today,
+                  lost: { reason: 'UNIT_LET' as const, note: `Let to ${e.name}`, by: user.name, at: this.now() },
+                }
+              : x,
           );
           summary = `agreement ${agreementRef} signed with ${e.name} on ${on}. Add the tenancy on the unit to start billing.`;
           break;
@@ -827,10 +1026,27 @@ export class AmExtrasService {
       const m = row as unknown as AmMeter;
       const last = m.readings.at(-1);
       if (last && on < last.on) throw new BadRequest(`The last reading was on ${last.on}. Readings go in date order.`);
-      if (last && !newMeter && reading < last.reading) throw new BadRequest(`${reading} is lower than the last reading ${last.reading}. Check the number, or tick that the meter was changed.`);
+      if (last && !newMeter && reading < last.reading)
+        throw new BadRequest(
+          `${reading} is lower than the last reading ${last.reading}. Check the number, or tick that the meter was changed.`,
+        );
       const usage = last && !newMeter ? round2(reading - last.reading) : null;
-      const r = { id: `rd-${m.id}-${m.readings.length + 1}-${toMs(this.now())}`, on, reading, usage, photoRef, newMeter, note, by: user.name, at: this.now() };
-      return { patch: { readings: [...m.readings, r] }, action: 'asset.meter.read', summary: `${m.account} read ${reading}${usage != null ? ` (used ${usage})` : newMeter ? ' (new meter)' : ''}` };
+      const r = {
+        id: `rd-${m.id}-${m.readings.length + 1}-${toMs(this.now())}`,
+        on,
+        reading,
+        usage,
+        photoRef,
+        newMeter,
+        note,
+        by: user.name,
+        at: this.now(),
+      };
+      return {
+        patch: { readings: [...m.readings, r] },
+        action: 'asset.meter.read',
+        summary: `${m.account} read ${reading}${usage != null ? ` (used ${usage})` : newMeter ? ' (new meter)' : ''}`,
+      };
     });
   }
 
@@ -839,7 +1055,8 @@ export class AmExtrasService {
     const period = text(b.period, 7);
     const amount = money(b.amount);
     const billRef = text(b.billRef, 60);
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || period > this.today().slice(0, 7)) throw new BadRequest('Choose the bill month (YYYY-MM), not a future one.');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period) || period > this.today().slice(0, 7))
+      throw new BadRequest('Choose the bill month (YYYY-MM), not a future one.');
     if (!(amount > 0)) throw new BadRequest('Give the bill amount.');
     if (billRef.length < 3) throw new BadRequest('Give the bill or account statement number.');
     return this.change(user, 'amMeters', id, version, (row) => {
@@ -847,7 +1064,11 @@ export class AmExtrasService {
       if (m.payer !== 'owner') throw new BadRequest('The tenant pays this meter’s bills.');
       if (m.bills.some((x) => x.period === period)) throw new BadRequest(`The ${period} bill is already recorded.`);
       const bills = [...m.bills, { id: `bill-${m.id}-${period}`, period, amount, billRef, by: user.name, at: this.now() }];
-      return { patch: { bills }, action: 'asset.meter.bill', summary: `${m.account} ${period} bill RM${amount} (${billRef}) recorded; Finance pays it` };
+      return {
+        patch: { bills },
+        action: 'asset.meter.bill',
+        summary: `${m.account} ${period} bill RM${amount} (${billRef}) recorded; Finance pays it`,
+      };
     });
   }
 
@@ -870,8 +1091,10 @@ export class AmExtrasService {
     const noShowKeepPct = num(b.noShowKeepPct);
     const motacNo = text(b.motacNo, 60);
     const motacExpiresOn = text(b.motacExpiresOn, 10);
-    if (!isHhmm(checkInTime) || !isHhmm(checkOutTime)) throw new BadRequest('Give check-in and check-out times as HH:MM, for example 15:00 and 12:00.');
-    if (!(Number.isInteger(freeCancelDays) && freeCancelDays >= 0 && freeCancelDays <= 90)) throw new BadRequest('Give the free cancellation days, 0 to 90.');
+    if (!isHhmm(checkInTime) || !isHhmm(checkOutTime))
+      throw new BadRequest('Give check-in and check-out times as HH:MM, for example 15:00 and 12:00.');
+    if (!(Number.isInteger(freeCancelDays) && freeCancelDays >= 0 && freeCancelDays <= 90))
+      throw new BadRequest('Give the free cancellation days, 0 to 90.');
     for (const x of [lateCancelKeepPct, noShowKeepPct]) if (!(x >= 0 && x <= 100)) throw new BadRequest('Give the % kept, 0 to 100.');
     if (motacExpiresOn && !isDate(motacExpiresOn)) throw new BadRequest('Give the MOTAC expiry as a date.');
     if (motacExpiresOn && motacNo.length < 3) throw new BadRequest('Give the MOTAC registration number with its expiry.');
@@ -895,12 +1118,31 @@ export class AmExtrasService {
       const before = p.stay.policy;
       await tx.update('amProperties', p.id, { stay: { ...p.stay, policy } });
       const changes = before
-        ? (['sstRegistered', 'motacNo', 'motacExpiresOn', 'checkInTime', 'checkOutTime', 'freeCancelDays', 'lateCancelKeepPct', 'noShowKeepPct'] as const)
+        ? (
+            [
+              'sstRegistered',
+              'motacNo',
+              'motacExpiresOn',
+              'checkInTime',
+              'checkOutTime',
+              'freeCancelDays',
+              'lateCancelKeepPct',
+              'noShowKeepPct',
+            ] as const
+          )
             .filter((k) => before[k] !== policy[k])
             .map((k) => `${k} ${String(before[k])} → ${String(policy[k])}`)
             .join('; ') || 'no change'
         : 'first set';
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.resort.policy', entity: 'am_property', entityId: p.id, summary: `${p.name} house rules: ${changes}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.resort.policy',
+        entity: 'am_property',
+        entityId: p.id,
+        summary: `${p.name} house rules: ${changes}`,
+      });
       return (await tx.get('amProperties', p.id))!;
     });
   }
@@ -931,7 +1173,11 @@ export class AmExtrasService {
       const sstPct = num(t.sstPct ?? 0);
       const tourismTaxPerNight = money(t.tourismTaxPerNight ?? 0);
       const stateFeePerNight = money(t.stateFeePerNight ?? 0);
-      if (!(sstPct >= 0 && sstPct <= 20) || !(tourismTaxPerNight >= 0 && tourismTaxPerNight <= 100) || !(stateFeePerNight >= 0 && stateFeePerNight <= 100))
+      if (
+        !(sstPct >= 0 && sstPct <= 20) ||
+        !(tourismTaxPerNight >= 0 && tourismTaxPerNight <= 100) ||
+        !(stateFeePerNight >= 0 && stateFeePerNight <= 100)
+      )
         throw new BadRequest('Give the service tax % (0 to 20) and the per-night taxes in RM.');
       taxes = { sstPct, tourismTaxPerNight, stateFeePerNight, stateFeeName: text(t.stateFeeName, 80), note: text(t.note, 300) };
     }
@@ -945,7 +1191,10 @@ export class AmExtrasService {
         if (!mine.length) continue;
         const last = mine.reduce((m, x) => (x.checkOut > m ? x.checkOut : m), today);
         const peak = Math.max(0, ...nightsTaken(all, p.id, t, today, last, today).map((n) => n.taken));
-        if ((capacity[t] ?? 0) < peak) throw new BadRequest(`${peak} ${t.toLowerCase()}s are already booked on one night. Move or cancel bookings before lowering the count.`);
+        if ((capacity[t] ?? 0) < peak)
+          throw new BadRequest(
+            `${peak} ${t.toLowerCase()}s are already booked on one night. Move or cancel bookings before lowering the count.`,
+          );
       }
       // Numbered rooms follow the counts: new numbers are added at the end; a room is removed only if it is free.
       const fresh = (await tx.get('amProperties', p.id))!;
@@ -963,8 +1212,18 @@ export class AmExtrasService {
         }
         rooms.push(...keep);
       }
-      await tx.update('amProperties', p.id, { stay: { capacity, rates, setBy: user.name, setAt: this.now(), rooms, ...(taxes ? { taxes } : {}) } });
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.resort.rates', entity: 'am_property', entityId: p.id, summary: `${p.name} price list ${before} → ${JSON.stringify(rates)}` });
+      await tx.update('amProperties', p.id, {
+        stay: { capacity, rates, setBy: user.name, setAt: this.now(), rooms, ...(taxes ? { taxes } : {}) },
+      });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.resort.rates',
+        entity: 'am_property',
+        entityId: p.id,
+        summary: `${p.name} price list ${before} → ${JSON.stringify(rates)}`,
+      });
       return (await tx.get('amProperties', p.id))!;
     });
   }
@@ -995,11 +1254,17 @@ export class AmExtrasService {
     const rate = b.rate == null || b.rate === '' ? listRate : money(b.rate);
     const discountReason = text(b.discountReason, 300);
     if (!(rate > 0)) throw new BadRequest('Give the price per night.');
-    if (rate > listRate) throw new BadRequest(`The price list says RM${listRate}. Ask the Asset Director to change the list instead of charging more.`);
+    if (rate > listRate)
+      throw new BadRequest(`The price list says RM${listRate}. Ask the Asset Director to change the list instead of charging more.`);
     if (rate < listRate && discountReason.length < 5) throw new BadRequest(`RM${rate} is under the price list (RM${listRate}). Say why.`);
     // Recheck T17 (28 Nov 2026): more than the set share under the price list is the Asset Director's call.
-    if (rate < listRate * (1 - RULES.integrityChecks.value.discountDirectorPct / 100) && !(this.role(user) === 'team' && user.assetRole === 'director'))
-      throw new BadRequest(`RM${rate} is more than ${RULES.integrityChecks.value.discountDirectorPct}% under the price list (RM${listRate}). The Asset Director enters a discount this big.`);
+    if (
+      rate < listRate * (1 - RULES.integrityChecks.value.discountDirectorPct / 100) &&
+      !(this.role(user) === 'team' && user.assetRole === 'director')
+    )
+      throw new BadRequest(
+        `RM${rate} is more than ${RULES.integrityChecks.value.discountDirectorPct}% under the price list (RM${listRate}). The Asset Director enters a discount this big.`,
+      );
     return this.store.transaction(async (tx) => {
       // One booking at a time per resort, so two people cannot sell the last room twice.
       await tx.lock?.('amProperties', p.id);
@@ -1007,7 +1272,9 @@ export class AmExtrasService {
       const stay = (await tx.get('amProperties', p.id))!.stay;
       const full = nightsTaken(all, p.id, type, checkIn, checkOut, today).filter((n) => n.taken + qty > sellable(stay, type, n.night));
       if (full.length)
-        throw new BadRequest(`Not enough ${type.toLowerCase()}s on ${full.map((n) => `${n.night} (${Math.max(0, sellable(stay, type, n.night) - n.taken)} left)`).join(', ')}.`);
+        throw new BadRequest(
+          `Not enough ${type.toLowerCase()}s on ${full.map((n) => `${n.night} (${Math.max(0, sellable(stay, type, n.night) - n.taken)} left)`).join(', ')}.`,
+        );
       const n = all.length + 1;
       const row: AmBooking = {
         id: this.newId('am-b'),
@@ -1030,10 +1297,18 @@ export class AmExtrasService {
         by: user.name,
         byId: user.id,
         at: this.now(),
-        history: [{ at: this.now(), by: user.name, what: internal ? `Confirmed, billed to ${billTo}` : `Held until ${addDays(today, this.rule.holdDays)} for a deposit` }],
+        history: [
+          {
+            at: this.now(),
+            by: user.name,
+            what: internal ? `Confirmed, billed to ${billTo}` : `Held until ${addDays(today, this.rule.holdDays)} for a deposit`,
+          },
+        ],
         version: 1,
         // Not registered for service tax: none is charged. Terms (times, cancellation) are fixed at booking.
-        taxRates: p.stay!.taxes ? { ...p.stay!.taxes, sstPct: p.stay!.policy && !p.stay!.policy.sstRegistered ? 0 : p.stay!.taxes.sstPct } : null,
+        taxRates: p.stay!.taxes
+          ? { ...p.stay!.taxes, sstPct: p.stay!.policy && !p.stay!.policy.sstRegistered ? 0 : p.stay!.taxes.sstPct }
+          : null,
         terms: p.stay!.policy
           ? {
               checkInTime: p.stay!.policy.checkInTime,
@@ -1079,9 +1354,11 @@ export class AmExtrasService {
       let what = '';
       switch (step) {
         case 'pay': {
-          if (['cancelled', 'no_show'].includes(k.status)) throw new BadRequest('This booking is closed; Finance handles any refund or charge.');
+          if (['cancelled', 'no_show'].includes(k.status))
+            throw new BadRequest('This booking is closed; Finance handles any refund or charge.');
           if (k.internal) throw new BadRequest('A group booking is billed to its company, not paid at the counter.');
-          if (k.status === 'held' && k.holdUntil < today) throw new BadRequest('The hold has lapsed and the rooms may be sold. Make a new booking, then take the deposit.');
+          if (k.status === 'held' && k.holdUntil < today)
+            throw new BadRequest('The hold has lapsed and the rooms may be sold. Make a new booking, then take the deposit.');
           const amount = money(b.amount);
           const method = pick(['CASH', 'TRANSFER', 'CARD', 'ONLINE'] as const, b.method);
           const ref = text(b.ref, 60);
@@ -1092,7 +1369,22 @@ export class AmExtrasService {
           if (!isDate(on) || on > today) throw new BadRequest('Give the date received, not in the future.');
           if (paid + amount > total + 0.001) throw new BadRequest(`That is more than the RM${round2(total - paid)} still due.`);
           const receiptNo = `RS-${k.ref}-${k.payments.length + 1}`;
-          patch = { payments: [...k.payments, { id: `sp-${k.id}-${k.payments.length + 1}`, on, amount, method, receiptNo, ref, by: user.name, at: this.now(), banked: null }] };
+          patch = {
+            payments: [
+              ...k.payments,
+              {
+                id: `sp-${k.id}-${k.payments.length + 1}`,
+                on,
+                amount,
+                method,
+                receiptNo,
+                ref,
+                by: user.name,
+                at: this.now(),
+                banked: null,
+              },
+            ],
+          };
           what = `RM${amount} ${method.toLowerCase()} received, receipt ${receiptNo}`;
           break;
         }
@@ -1113,7 +1405,10 @@ export class AmExtrasService {
           if (whatFor.length < 2) throw new BadRequest('Say what the charge is for (meal, extra bed, activity).');
           if (!Number.isFinite(amount) || amount === 0 || Math.abs(amount) > 50_000) throw new BadRequest('Give the amount in RM.');
           if (amount < 0 && reason.length < 5) throw new BadRequest('A minus line corrects an earlier charge. Say why.');
-          const charges = [...(k.charges ?? []), { id: `ch-${k.id}-${(k.charges ?? []).length + 1}`, on: today, what: whatFor, amount, reason, by: user.name, at: this.now() }];
+          const charges = [
+            ...(k.charges ?? []),
+            { id: `ch-${k.id}-${(k.charges ?? []).length + 1}`, on: today, what: whatFor, amount, reason, by: user.name, at: this.now() },
+          ];
           patch = { charges };
           what = `${amount < 0 ? 'Correction' : 'Charge'} ${whatFor} RM${amount}${reason ? ` (${reason})` : ''}`;
           break;
@@ -1122,7 +1417,8 @@ export class AmExtrasService {
           throw new BadRequest('Unknown step.');
         case 'cancel':
         case 'noshow': {
-          if (!['held', 'confirmed'].includes(k.status)) throw new BadRequest('Only a held or confirmed booking is cancelled or marked no-show.');
+          if (!['held', 'confirmed'].includes(k.status))
+            throw new BadRequest('Only a held or confirmed booking is cancelled or marked no-show.');
           if (step === 'noshow' && today < k.checkIn) throw new BadRequest('A no-show is marked on or after the arrival date.');
           const reason = text(b.reason, 300);
           if (reason.length < 3) throw new BadRequest('Say why.');
@@ -1136,7 +1432,8 @@ export class AmExtrasService {
         }
         case 'refund': {
           const set = k.settlement;
-          if (!['cancelled', 'no_show'].includes(k.status) || !set) throw new BadRequest('A refund is paid only on a cancelled or no-show booking with terms.');
+          if (!['cancelled', 'no_show'].includes(k.status) || !set)
+            throw new BadRequest('A refund is paid only on a cancelled or no-show booking with terms.');
           const amount = money(b.amount);
           const method = pick(['CASH', 'TRANSFER', 'CARD', 'ONLINE'] as const, b.method);
           const ref = text(b.ref, 60);
@@ -1148,14 +1445,31 @@ export class AmExtrasService {
           // Recorded as a minus payment, so Finance confirms it against the bank like any other.
           const receiptNo = `RF-${k.ref}-${k.payments.length + 1}`;
           patch = {
-            payments: [...k.payments, { id: `sp-${k.id}-${k.payments.length + 1}`, on: today, amount: -amount, method, receiptNo, ref, by: user.name, at: this.now(), banked: null }],
+            payments: [
+              ...k.payments,
+              {
+                id: `sp-${k.id}-${k.payments.length + 1}`,
+                on: today,
+                amount: -amount,
+                method,
+                receiptNo,
+                ref,
+                by: user.name,
+                at: this.now(),
+                banked: null,
+              },
+            ],
             settlement: { ...set, refunded: round2(set.refunded + amount) },
           };
           what = `RM${amount} paid back by ${method.toLowerCase()}, slip ${receiptNo}`;
           break;
         }
       }
-      return { patch: { ...patch, history: [...k.history, { at: this.now(), by: user.name, what }] }, action: `asset.booking.${step}`, summary: `${k.ref} ${k.guest}: ${what}` };
+      return {
+        patch: { ...patch, history: [...k.history, { at: this.now(), by: user.name, what }] },
+        action: `asset.booking.${step}`,
+        summary: `${k.ref} ${k.guest}: ${what}`,
+      };
     });
   }
 
@@ -1172,7 +1486,8 @@ export class AmExtrasService {
       await tx.lock?.('amProperties', k0.propertyId);
       await tx.lock?.('amBookings', id);
       const k = (await tx.get('amBookings', id))!;
-      if (version != null && Number.isFinite(version) && version !== k.version) throw new BadRequest('Someone changed this booking a moment ago. Reload and try again.');
+      if (version != null && Number.isFinite(version) && version !== k.version)
+        throw new BadRequest('Someone changed this booking a moment ago. Reload and try again.');
       const p = (await tx.get('amProperties', k.propertyId))!;
       const stay = p.stay as AmStaySetup;
       const rooms = stay.rooms ?? [];
@@ -1195,7 +1510,9 @@ export class AmExtrasService {
           const asked = Array.isArray(b.roomNos) ? b.roomNos : typeof b.roomNos === 'string' ? b.roomNos.split(/[\s,]+/) : [];
           roomNos = [...new Set(asked.map((x) => text(x, 10).toUpperCase()).filter(Boolean))];
           if (roomNos.length !== k.qty) throw new BadRequest(`Give ${k.qty} ${k.type.toLowerCase()} number(s).`);
-          const busy = new Set((await tx.list('amBookings', { propertyId: p.id })).filter((x) => x.status === 'checked_in').flatMap((x) => x.roomNos ?? []));
+          const busy = new Set(
+            (await tx.list('amBookings', { propertyId: p.id })).filter((x) => x.status === 'checked_in').flatMap((x) => x.roomNos ?? []),
+          );
           for (const no of roomNos) {
             const r = rooms.find((x) => x.no === no && x.type === k.type);
             if (!r) throw new BadRequest(`${no} is not a ${k.type.toLowerCase()} here.`);
@@ -1210,14 +1527,29 @@ export class AmExtrasService {
         if (k.status !== 'checked_in') throw new BadRequest('Only a guest who checked in checks out.');
         const bill = bookingBill(k);
         const paid = bookingPaid(k);
-        if (!k.internal && paid + 0.001 < bill.total) throw new BadRequest(`RM${round2(bill.total - paid)} is still due. Record the payment before check-out.`);
-        newRooms = rooms.map((r) => ((k.roomNos ?? []).includes(r.no) ? { ...r, hk: 'dirty' as const, hkBy: user.name, hkAt: this.now() } : r));
+        if (!k.internal && paid + 0.001 < bill.total)
+          throw new BadRequest(`RM${round2(bill.total - paid)} is still due. Record the payment before check-out.`);
+        newRooms = rooms.map((r) =>
+          (k.roomNos ?? []).includes(r.no) ? { ...r, hk: 'dirty' as const, hkBy: user.name, hkAt: this.now() } : r,
+        );
         patch = { status: 'checked_out' };
         what = k.internal ? `Checked out; RM${bill.total} to bill to ${k.billTo}` : `Checked out, paid in full (RM${bill.total})`;
       }
-      await tx.update('amBookings', k.id, { ...patch, history: [...k.history, { at: this.now(), by: user.name, what }], version: k.version + 1 });
+      await tx.update('amBookings', k.id, {
+        ...patch,
+        history: [...k.history, { at: this.now(), by: user.name, what }],
+        version: k.version + 1,
+      });
       if (newRooms !== rooms) await tx.update('amProperties', p.id, { stay: { ...stay, rooms: newRooms } });
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: `asset.booking.${step}`, entity: 'amBookings', entityId: k.id, summary: `${k.ref} ${k.guest}: ${what}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: `asset.booking.${step}`,
+        entity: 'amBookings',
+        entityId: k.id,
+        summary: `${k.ref} ${k.guest}: ${what}`,
+      });
       return (await tx.get('amBookings', k.id))!;
     });
   }
@@ -1244,19 +1576,29 @@ export class AmExtrasService {
         const hk = pick(['dirty', 'clean', 'inspected'] as const, b.hk) as AmHousekeeping | undefined;
         if (!hk) throw new BadRequest('Choose dirty, clean or inspected.');
         if (hk === 'inspected' && r.hk === 'dirty') throw new BadRequest('Clean the room before it is inspected.');
-        if (hk === 'inspected' && r.hkBy === user.name && r.hk === 'clean') throw new BadRequest('You cleaned this room, so someone else inspects it.');
+        if (hk === 'inspected' && r.hkBy === user.name && r.hk === 'clean')
+          throw new BadRequest('You cleaned this room, so someone else inspects it.');
         next = { ...r, hk, hkBy: user.name, hkAt: this.now() };
         what = `${no} ${hk}`;
       } else if (step === 'out') {
         const from = text(b.from, 10) || today;
         const until = text(b.until, 10);
         const reason = text(b.reason, 300);
-        if (!isDate(from) || from < today || !isDate(until) || until < from) throw new BadRequest('Give the dates it is out of order, from today on.');
+        if (!isDate(from) || from < today || !isDate(until) || until < from)
+          throw new BadRequest('Give the dates it is out of order, from today on.');
         if (reason.length < 5) throw new BadRequest('Say what is wrong (raise a work order for the repair).');
         if (occupied && from <= today) throw new BadRequest(`${no} has a guest in it. Move the guest first.`);
-        const stayIf = { ...p.stay, rooms: rooms.map((x) => (x.no === no ? { ...x, out: { from, until, reason, by: user.name, at: this.now() } } : x)) };
-        const clash = nightsTaken(all, propertyId, r.type, from, addDays(until, 1), today).filter((n) => n.taken > sellable(stayIf, r.type, n.night));
-        if (clash.length) throw new BadRequest(`Taking ${no} out would leave too few ${r.type.toLowerCase()}s on ${clash.map((n) => n.night).join(', ')}. Move bookings first.`);
+        const stayIf = {
+          ...p.stay,
+          rooms: rooms.map((x) => (x.no === no ? { ...x, out: { from, until, reason, by: user.name, at: this.now() } } : x)),
+        };
+        const clash = nightsTaken(all, propertyId, r.type, from, addDays(until, 1), today).filter(
+          (n) => n.taken > sellable(stayIf, r.type, n.night),
+        );
+        if (clash.length)
+          throw new BadRequest(
+            `Taking ${no} out would leave too few ${r.type.toLowerCase()}s on ${clash.map((n) => n.night).join(', ')}. Move bookings first.`,
+          );
         next = { ...r, out: { from, until, reason, by: user.name, at: this.now() } };
         what = `${no} out of order ${from} to ${until}: ${reason}`;
       } else {
@@ -1265,7 +1607,15 @@ export class AmExtrasService {
         what = `${no} back in service (to be cleaned)`;
       }
       await tx.update('amProperties', propertyId, { stay: { ...p.stay, rooms: rooms.map((x) => (x.no === no ? next : x)) } });
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: `asset.room.${step}`, entity: 'am_property', entityId: propertyId, summary: `${p.name}: ${what}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: `asset.room.${step}`,
+        entity: 'am_property',
+        entityId: propertyId,
+        summary: `${p.name}: ${what}`,
+      });
       return { id: propertyId, room: next };
     });
   }
@@ -1281,9 +1631,14 @@ export class AmExtrasService {
       const p = k.payments.find((x) => x.id === paymentId);
       if (!p) throw new NotFound('Payment');
       if (p.banked) throw new BadRequest('Already confirmed in the bank.');
-      if (!isDate(on) || on < p.on || on > this.today() || slipRef.length < 3) throw new BadRequest('Give the bank date (on or after receipt, not in the future) and the slip or statement reference.');
+      if (!isDate(on) || on < p.on || on > this.today() || slipRef.length < 3)
+        throw new BadRequest('Give the bank date (on or after receipt, not in the future) and the slip or statement reference.');
       const payments = k.payments.map((x) => (x.id === p.id ? { ...x, banked: { on, slipRef, by: user.name } } : x));
-      return { patch: { payments }, action: 'asset.booking.banked', summary: `${k.ref} receipt ${p.receiptNo} RM${p.amount} confirmed in the bank (${slipRef})` };
+      return {
+        patch: { payments },
+        action: 'asset.booking.banked',
+        summary: `${k.ref} receipt ${p.receiptNo} RM${p.amount} confirmed in the bank (${slipRef})`,
+      };
     });
   }
 
@@ -1372,7 +1727,11 @@ export class AmExtrasService {
         patch = { keptKg: round2(h.keptKg + kg), keptNote: [h.keptNote, note].filter(Boolean).join('; ') };
         what = `${kg} kg kept or given: ${note}`;
       }
-      return { patch: { ...patch, history: [...h.history, { at: this.now(), by: user.name, what }] }, action: `asset.harvest.${step}`, summary: `${h.crop} ${h.on}: ${what}` };
+      return {
+        patch: { ...patch, history: [...h.history, { at: this.now(), by: user.name, what }] },
+        action: `asset.harvest.${step}`,
+        summary: `${h.crop} ${h.on}: ${what}`,
+      };
     });
   }
 
@@ -1386,9 +1745,14 @@ export class AmExtrasService {
       const s = h.sales.find((x) => x.id === saleId);
       if (!s) throw new NotFound('Sale');
       if (s.banked) throw new BadRequest('Already confirmed in the bank.');
-      if (!isDate(on) || on < dateOf(s.at) || on > this.today() || slipRef.length < 3) throw new BadRequest('Give the bank date (on or after the sale, not in the future) and the slip or statement reference.');
+      if (!isDate(on) || on < dateOf(s.at) || on > this.today() || slipRef.length < 3)
+        throw new BadRequest('Give the bank date (on or after the sale, not in the future) and the slip or statement reference.');
       const sales = h.sales.map((x) => (x.id === s.id ? { ...x, banked: { on, slipRef, by: user.name } } : x));
-      return { patch: { sales }, action: 'asset.harvest.banked', summary: `${h.crop} sale to ${s.buyer} RM${s.amount} confirmed in the bank (${slipRef})${s.method === 'CREDIT' ? ', credit sale now paid' : ''}` };
+      return {
+        patch: { sales },
+        action: 'asset.harvest.banked',
+        summary: `${h.crop} sale to ${s.buyer} RM${s.amount} confirmed in the bank (${slipRef})${s.method === 'CREDIT' ? ', credit sale now paid' : ''}`,
+      };
     });
   }
 
@@ -1426,7 +1790,13 @@ export class AmExtrasService {
       history: [{ at: this.now(), by: user.name, what: `Planned every ${everyMonths} months from ${nextDueOn}` }],
       version: 1,
     };
-    return this.add(user, 'amPmPlans', p, 'asset.pm.add', `${task} every ${everyMonths} months from ${nextDueOn}${p.statutory ? ' (required by law or licence)' : ''}`);
+    return this.add(
+      user,
+      'amPmPlans',
+      p,
+      'asset.pm.add',
+      `${task} every ${everyMonths} months from ${nextDueOn}${p.statutory ? ' (required by law or licence)' : ''}`,
+    );
   }
 
   /** Turn every planned job due within the lead time into a work order, once; a finished job moves its plan on. */
@@ -1467,7 +1837,15 @@ export class AmExtrasService {
               doneOn: null,
             };
             await tx.insert('amWorkOrders', wo);
-            await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.pm.raised', entity: 'am_work_order', entityId: woId, summary: `Planned job raised: ${p.task}, due ${p.nextDueOn}` });
+            await tx.audit({
+              at: this.now(),
+              actor: user.name,
+              companyId: null,
+              action: 'asset.pm.raised',
+              entity: 'am_work_order',
+              entityId: woId,
+              summary: `Planned job raised: ${p.task}, due ${p.nextDueOn}`,
+            });
             raised.push({ planId: p.id, workOrderId: woId, task: p.task });
           }
           patch = { ...patch, openWorkOrderId: woId };
@@ -1488,12 +1866,17 @@ export class AmExtrasService {
     const openOrder = plan?.openWorkOrderId ? await this.store.get('amWorkOrders', plan.openWorkOrderId) : undefined;
     return this.change(user, 'amPmPlans', id, version, (row) => {
       const p = row as unknown as AmPmPlan;
-      if (p.statutory && user.assetRole !== 'director') throw new AccessDenied('view', '(only the Asset Director pauses or resumes work the law or a licence requires)');
+      if (p.statutory && user.assetRole !== 'director')
+        throw new AccessDenied('view', '(only the Asset Director pauses or resumes work the law or a licence requires)');
       if (resume ? !p.paused : !!p.paused) throw new BadRequest(resume ? 'It is not paused.' : 'It is already paused.');
-      if (!resume && p.openWorkOrderId && openOrder?.status !== 'done') throw new BadRequest('A work order is open for it. Finish or close that first.');
+      if (!resume && p.openWorkOrderId && openOrder?.status !== 'done')
+        throw new BadRequest('A work order is open for it. Finish or close that first.');
       const what = `${resume ? 'Resumed' : 'Paused'}: ${reason}`;
       return {
-        patch: { paused: resume ? null : { by: user.name, at: this.now(), reason }, history: [...p.history, { at: this.now(), by: user.name, what }] },
+        patch: {
+          paused: resume ? null : { by: user.name, at: this.now(), reason },
+          history: [...p.history, { at: this.now(), by: user.name, what }],
+        },
         action: `asset.pm.${resume ? 'resume' : 'pause'}`,
         summary: `${p.task}: ${what}`,
       };

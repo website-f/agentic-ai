@@ -1,8 +1,16 @@
 // CMS street map tiles (apps/web/src/osm-tiles.ts), evaluated from the exact TS. Synthetic coordinates; no network.
-const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict'), path = require('node:path'), ts = require('typescript');
+const fs = require('node:fs'),
+  vm = require('node:vm'),
+  assert = require('node:assert/strict'),
+  path = require('node:path'),
+  ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../src/osm-tiles.ts'), 'utf8');
 const out = {};
-vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, { exports: out, Math, Number });
+vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
+  exports: out,
+  Math,
+  Number,
+});
 
 // 1. A site in Kuala Lumpur, 150 m to the drawing's edge: street zoom, tiles cover the whole square box.
 const site = { lat: 3.139, lng: 101.6869 };
@@ -11,8 +19,10 @@ assert.ok(tiles.length >= 1 && tiles.length <= 9, `tiles ${tiles.length}`);
 const z = Number(tiles[0].url.split('/')[3]);
 assert.ok(z >= 16 && z <= 19, `zoom ${z}`);
 assert.ok(tiles.every((t) => t.url.startsWith('https://tile.openstreetmap.org/') && t.url.endsWith('.png')));
-const left = Math.min(...tiles.map((t) => t.leftPct)), top = Math.min(...tiles.map((t) => t.topPct));
-const right = Math.max(...tiles.map((t) => t.leftPct + t.sizePct)), bottom = Math.max(...tiles.map((t) => t.topPct + t.sizePct));
+const left = Math.min(...tiles.map((t) => t.leftPct)),
+  top = Math.min(...tiles.map((t) => t.topPct));
+const right = Math.max(...tiles.map((t) => t.leftPct + t.sizePct)),
+  bottom = Math.max(...tiles.map((t) => t.topPct + t.sizePct));
 assert.ok(left <= 0 && top <= 0 && right >= 100 && bottom >= 100, 'box covered');
 // No tile is blown up: drawn at most as big as the picture (a tile pixel no bigger than a drawing unit).
 assert.ok(tiles[0].sizePct <= (256 / 240) * 100 + 1e-9);
@@ -20,7 +30,9 @@ assert.ok(tiles[0].sizePct <= (256 / 240) * 100 + 1e-9);
 // 2. The site centre sits in the middle of the box: the tile holding it contains 50%, 50%.
 const n = 2 ** z;
 const tx = Math.floor(((site.lng + 180) / 360) * n);
-const holder = tiles.find((t) => t.url.includes(`/${z}/${tx}/`) && t.leftPct <= 50 && t.leftPct + t.sizePct >= 50 && t.topPct <= 50 && t.topPct + t.sizePct >= 50);
+const holder = tiles.find(
+  (t) => t.url.includes(`/${z}/${tx}/`) && t.leftPct <= 50 && t.leftPct + t.sizePct >= 50 && t.topPct <= 50 && t.topPct + t.sizePct >= 50,
+);
 assert.ok(holder, 'centre tile');
 
 // 3. A wider view zooms out; the zoom never passes the server's 19; bad input draws nothing.

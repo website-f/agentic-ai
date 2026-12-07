@@ -22,23 +22,43 @@ const isoTime = (v: unknown): string | null => {
   return s && !Number.isNaN(Date.parse(s)) ? new Date(s).toISOString() : null;
 };
 
-type FailureCode = 'REQUEST_FAILED' | 'PROVIDER_REJECTED' | 'INVALID_RESPONSE' | 'RESPONSE_TOO_LARGE' | 'INCOMPLETE_RESPONSE' | 'INVALID_CONFIGURATION' | 'SYNC_TIMEOUT';
-class ConnectorFailure extends Error { constructor(readonly code: FailureCode) { super(code); } }
-const fail = (code: FailureCode): never => { throw new ConnectorFailure(code); };
+type FailureCode =
+  | 'REQUEST_FAILED'
+  | 'PROVIDER_REJECTED'
+  | 'INVALID_RESPONSE'
+  | 'RESPONSE_TOO_LARGE'
+  | 'INCOMPLETE_RESPONSE'
+  | 'INVALID_CONFIGURATION'
+  | 'SYNC_TIMEOUT';
+class ConnectorFailure extends Error {
+  constructor(readonly code: FailureCode) {
+    super(code);
+  }
+}
+const fail = (code: FailureCode): never => {
+  throw new ConnectorFailure(code);
+};
 function approvedRepos(env: Env): string[] | null {
-  const repos = (env.GITHUB_WEBSITES_REPOS ?? '').split(',').map(s => s.trim());
-  return repos.length > 0 && repos.length <= 20 && repos.every(s => /^[A-Za-z0-9_.-]{1,100}$/.test(s) && s !== '.' && s !== '..')
-    && new Set(repos.map(s => s.toLowerCase())).size === repos.length ? repos : null;
+  const repos = (env.GITHUB_WEBSITES_REPOS ?? '').split(',').map((s) => s.trim());
+  return repos.length > 0 &&
+    repos.length <= 20 &&
+    repos.every((s) => /^[A-Za-z0-9_.-]{1,100}$/.test(s) && s !== '.' && s !== '..') &&
+    new Set(repos.map((s) => s.toLowerCase())).size === repos.length
+    ? repos
+    : null;
 }
 function domainBatch(domains: string[]): string[] {
-  const names = [...new Set(domains.map(d => d.toLowerCase().trim()))];
-  if (names.length > 20 || names.some(d => d.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d))) fail('INCOMPLETE_RESPONSE');
+  const names = [...new Set(domains.map((d) => d.toLowerCase().trim()))];
+  if (names.length > 20 || names.some((d) => d.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d)))
+    fail('INCOMPLETE_RESPONSE');
   return names;
 }
 function cfResult(j: Json, limit: number): unknown[] {
   if (j.success !== true || !Array.isArray(j.result)) fail('INVALID_RESPONSE');
-  const rows = j.result as unknown[]; const info = rec(j.result_info);
-  if (rows.length >= limit || Number(info.total_pages ?? 1) > 1 || Number(info.total_count ?? rows.length) > rows.length) fail('INCOMPLETE_RESPONSE');
+  const rows = j.result as unknown[];
+  const info = rec(j.result_info);
+  if (rows.length >= limit || Number(info.total_pages ?? 1) > 1 || Number(info.total_count ?? rows.length) > rows.length)
+    fail('INCOMPLETE_RESPONSE');
   return rows;
 }
 
@@ -53,7 +73,10 @@ export function webConnectorConfig(env: Env) {
     registrar: env.WEB_RDAP_ENABLED === 'true',
     maildns: env.WEB_MAILDNS_ENABLED === 'true',
     m365: false, // Sending is unavailable, even with legacy configuration.
-    sharepoint: graphApp && /^[\w.-]+,[0-9a-f-]{36},[0-9a-f-]{36}$/i.test(env.WEB_REQUESTS_SITE_ID ?? '') && GUID.test(env.WEB_REQUESTS_LIST_ID ?? ''),
+    sharepoint:
+      graphApp &&
+      /^[\w.-]+,[0-9a-f-]{36},[0-9a-f-]{36}$/i.test(env.WEB_REQUESTS_SITE_ID ?? '') &&
+      GUID.test(env.WEB_REQUESTS_LIST_ID ?? ''),
   } satisfies Record<ConnectorKey, boolean>;
 }
 
@@ -69,7 +92,11 @@ export class WebConnectors {
   private abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
     return new Promise<T>((resolve, reject) => {
       const abort = () => reject(new ConnectorFailure(this.syncSignal?.aborted ? 'SYNC_TIMEOUT' : 'REQUEST_FAILED'));
-      if (signal.aborted) { promise.catch(() => undefined); abort(); return; }
+      if (signal.aborted) {
+        promise.catch(() => undefined);
+        abort();
+        return;
+      }
       signal.addEventListener('abort', abort, { once: true });
       promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
     });
@@ -78,24 +105,51 @@ export class WebConnectors {
   private async get(url: string, headers: Record<string, string>, init: RequestInit = {}): Promise<unknown> {
     if (this.syncSignal?.aborted) fail('SYNC_TIMEOUT');
     const signal = AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), ...(this.syncSignal ? [this.syncSignal] : [])]);
-    const res = await this.abortable(this.http(url, { ...init, method: init.method ?? 'GET', redirect: 'error', signal, headers: { Accept: 'application/json', ...headers } }), signal);
-    if (!res.ok) { void res.body?.cancel().catch(() => undefined); fail('PROVIDER_REJECTED'); }
-    if (Number(res.headers.get('content-length') ?? 0) > MAX_BYTES) { void res.body?.cancel().catch(() => undefined); fail('RESPONSE_TOO_LARGE'); }
+    const res = await this.abortable(
+      this.http(url, {
+        ...init,
+        method: init.method ?? 'GET',
+        redirect: 'error',
+        signal,
+        headers: { Accept: 'application/json', ...headers },
+      }),
+      signal,
+    );
+    if (!res.ok) {
+      void res.body?.cancel().catch(() => undefined);
+      fail('PROVIDER_REJECTED');
+    }
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_BYTES) {
+      void res.body?.cancel().catch(() => undefined);
+      fail('RESPONSE_TOO_LARGE');
+    }
     if (!res.body) fail('INVALID_RESPONSE');
-    const reader = res.body!.getReader(); const chunks: Uint8Array[] = []; let size = 0;
+    const reader = res.body!.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
     try {
       for (;;) {
-        const { done, value } = await this.abortable(reader.read(), signal); if (done) break;
-        size += value.byteLength; if (size > MAX_BYTES) fail('RESPONSE_TOO_LARGE'); chunks.push(value);
+        const { done, value } = await this.abortable(reader.read(), signal);
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_BYTES) fail('RESPONSE_TOO_LARGE');
+        chunks.push(value);
       }
-      try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, size))); }
-      catch { return fail('INVALID_RESPONSE'); }
-    } finally { void reader.cancel().catch(() => undefined); reader.releaseLock(); }
+      try {
+        return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks, size)));
+      } catch {
+        return fail('INVALID_RESPONSE');
+      }
+    } finally {
+      void reader.cancel().catch(() => undefined);
+      reader.releaseLock();
+    }
   }
 
   private async run<T>(fn: () => Promise<T>): Promise<ConnectorResult<T>> {
-    try { return { ok: true, data: await fn() }; }
-    catch (e) {
+    try {
+      return { ok: true, data: await fn() };
+    } catch (e) {
       // Provider bodies, status text, thrown strings, URLs and credentials are never returned.
       return { ok: false, error: e instanceof ConnectorFailure ? e.code : 'REQUEST_FAILED' };
     }
@@ -105,7 +159,9 @@ export class WebConnectors {
   async feed(on: Record<ConnectorKey, boolean>, domains: string[], at = new Date().toISOString()): Promise<WebFeed> {
     const env = { ...this.env() };
     const cfg = webConnectorConfig(env);
-    const signal = AbortSignal.timeout(Math.max(1, Math.min(FEED_TIMEOUT_MS, Number.isFinite(this.budgetMs) ? this.budgetMs : FEED_TIMEOUT_MS)));
+    const signal = AbortSignal.timeout(
+      Math.max(1, Math.min(FEED_TIMEOUT_MS, Number.isFinite(this.budgetMs) ? this.budgetMs : FEED_TIMEOUT_MS)),
+    );
     const worker = new WebConnectors(() => env, this.http, this.budgetMs, signal);
     const feed: WebFeed = { at };
     const jobs: Promise<void>[] = [];
@@ -117,9 +173,10 @@ export class WebConnectors {
     if (on.sharepoint && cfg.sharepoint) jobs.push(worker.run(() => worker.sharepoint()).then((r) => void (feed.sharepoint = r)));
     await Promise.all(jobs);
     // No newly fetched observation may be applied from a timed-out partial feed.
-    if (signal.aborted) for (const key of ['cloudflare', 'github', 'uptime', 'registrar', 'maildns', 'sharepoint'] as const) {
-      if (feed[key]) feed[key] = { ok: false, error: 'SYNC_TIMEOUT' };
-    }
+    if (signal.aborted)
+      for (const key of ['cloudflare', 'github', 'uptime', 'registrar', 'maildns', 'sharepoint'] as const) {
+        if (feed[key]) feed[key] = { ok: false, error: 'SYNC_TIMEOUT' };
+      }
     return feed;
   }
 
@@ -137,7 +194,13 @@ export class WebConnectors {
         name: str(x.name, 100),
         domains: [...arr(x.domains).map((v) => str(v, 253)), str(x.subdomain, 253)].filter(Boolean),
         latest: d.id
-          ? { at: isoTime(d.created_on) ?? '', status: str(rec(d.latest_stage).status, 30), url: str(d.url, 300), branch: str(trig.branch, 100), commit: str(trig.commit_hash, 64) }
+          ? {
+              at: isoTime(d.created_on) ?? '',
+              status: str(rec(d.latest_stage).status, 30),
+              url: str(d.url, 300),
+              branch: str(trig.branch, 100),
+              commit: str(trig.commit_hash, 64),
+            }
           : null,
       };
     });
@@ -147,7 +210,14 @@ export class WebConnectors {
       const zone = rec(z);
       if (!/^[0-9a-f]{32}$/i.test(str(zone.id, 64))) fail('INVALID_RESPONSE');
       const rj = rec(await this.get(`${base}/zones/${str(zone.id, 64)}/dns_records?per_page=500`, h));
-      zones.push({ name: str(zone.name, 253), records: cfResult(rj, 500).map((r) => ({ type: str(rec(r).type, 10), name: str(rec(r).name, 253), content: str(rec(r).content, 2000) })) });
+      zones.push({
+        name: str(zone.name, 253),
+        records: cfResult(rj, 500).map((r) => ({
+          type: str(rec(r).type, 10),
+          name: str(rec(r).name, 253),
+          content: str(rec(r).content, 2000),
+        })),
+      });
     }
     return { projects, zones };
   }
@@ -155,15 +225,26 @@ export class WebConnectors {
   // 2. GitHub: website repositories of one owner, with a fine-grained read-only token (Contents and Metadata: read).
   private async github(): Promise<{ repos: GhRepo[] }> {
     const env = this.env();
-    const h = { Authorization: `Bearer ${env.GITHUB_WEBSITES_TOKEN}`, 'X-GitHub-Api-Version': '2022-11-28', Accept: 'application/vnd.github+json' };
+    const h = {
+      Authorization: `Bearer ${env.GITHUB_WEBSITES_TOKEN}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      Accept: 'application/vnd.github+json',
+    };
     const owner = env.GITHUB_WEBSITES_OWNER!;
-    const only = approvedRepos(env); if (!only) fail('INVALID_CONFIGURATION');
+    const only = approvedRepos(env);
+    if (!only) fail('INVALID_CONFIGURATION');
     const repos: GhRepo[] = [];
     for (const name of only!) {
       const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`;
       const r = rec(await this.get(base, h));
-      if (typeof r.full_name !== 'string' || r.full_name.toLowerCase() !== `${owner}/${name}`.toLowerCase()
-        || typeof r.default_branch !== 'string' || !r.default_branch || r.default_branch.length > 255) fail('INVALID_RESPONSE');
+      if (
+        typeof r.full_name !== 'string' ||
+        r.full_name.toLowerCase() !== `${owner}/${name}`.toLowerCase() ||
+        typeof r.default_branch !== 'string' ||
+        !r.default_branch ||
+        r.default_branch.length > 255
+      )
+        fail('INVALID_RESPONSE');
       const branch = r.default_branch as string;
       const c = rec(await this.get(`${base}/commits/${encodeURIComponent(branch)}`, h));
       if (typeof c.sha !== 'string' || !/^[0-9a-f]{40,64}$/i.test(c.sha)) fail('INVALID_RESPONSE');
@@ -173,7 +254,9 @@ export class WebConnectors {
         url: `https://github.com/${owner}/${name}`,
         pushedAt: isoTime(r.pushed_at),
         branch,
-        lastCommit: c.sha ? { sha: str(c.sha, 64), at: isoTime(rec(cm.committer).date) ?? '', message: str(cm.message, 200).split('\n')[0] } : null,
+        lastCommit: c.sha
+          ? { sha: str(c.sha, 64), at: isoTime(rec(cm.committer).date) ?? '', message: str(cm.message, 200).split('\n')[0] }
+          : null,
       });
     }
     return { repos };
@@ -182,10 +265,17 @@ export class WebConnectors {
   // 3. UptimeRobot: monitors with status and certificate expiry, with a read-only API key.
   private async uptime(): Promise<{ monitors: UpMonitor[] }> {
     const body = new URLSearchParams({ api_key: this.env().UPTIMEROBOT_API_KEY!, format: 'json', ssl: '1', logs: '1', logs_limit: '1' });
-    const j = rec(await this.get('https://api.uptimerobot.com/v2/getMonitors', { 'Content-Type': 'application/x-www-form-urlencoded' }, { method: 'POST', body }));
+    const j = rec(
+      await this.get(
+        'https://api.uptimerobot.com/v2/getMonitors',
+        { 'Content-Type': 'application/x-www-form-urlencoded' },
+        { method: 'POST', body },
+      ),
+    );
     if (j.stat !== 'ok') fail('PROVIDER_REJECTED');
     if (!Array.isArray(j.monitors)) fail('INVALID_RESPONSE');
-    if (arr(j.monitors).length >= 50 || Number(rec(j.pagination).total ?? arr(j.monitors).length) > arr(j.monitors).length) fail('INCOMPLETE_RESPONSE');
+    if (arr(j.monitors).length >= 50 || Number(rec(j.pagination).total ?? arr(j.monitors).length) > arr(j.monitors).length)
+      fail('INCOMPLETE_RESPONSE');
     const map: Record<number, UpMonitor['status']> = { 0: 'paused', 1: 'unknown', 2: 'up', 8: 'down', 9: 'down' };
     return {
       monitors: arr(j.monitors).map((m) => {
@@ -210,9 +300,15 @@ export class WebConnectors {
       // Any failure aborts this batch visibly; never pretend a skipped registry was a successful empty read.
       const j = rec(await this.get(`https://rdap.org/domain/${name}`, { Accept: 'application/rdap+json' }));
       if (j.objectClassName !== 'domain' || !Array.isArray(j.events)) fail('INVALID_RESPONSE');
-      const ev = arr(j.events).map(rec).find(e => e.eventAction === 'expiration');
-      const reg = arr(j.entities).map(rec).find(e => arr(e.roles).includes('registrar'));
-      const vcard = arr(arr(rec(reg).vcardArray)[1]).map(arr).find(x => x[0] === 'fn');
+      const ev = arr(j.events)
+        .map(rec)
+        .find((e) => e.eventAction === 'expiration');
+      const reg = arr(j.entities)
+        .map(rec)
+        .find((e) => arr(e.roles).includes('registrar'));
+      const vcard = arr(arr(rec(reg).vcardArray)[1])
+        .map(arr)
+        .find((x) => x[0] === 'fn');
       out.push({ name, expiresOn: isoDate(ev?.eventDate), registrar: str(vcard?.[3], 120) });
     }
     return { domains: out };
@@ -222,15 +318,31 @@ export class WebConnectors {
   // selector1 and selector2 CNAME records.
   private async maildns(domains: string[]) {
     const ask = async (name: string, type: 'TXT' | 'CNAME' | 'MX') => {
-      const j = rec(await this.get(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, { Accept: 'application/dns-json' }));
-      if (typeof j.Status !== 'number' || !Number.isInteger(j.Status) || ![0, 3].includes(j.Status)
-        || (j.TC !== undefined && typeof j.TC !== 'boolean') || j.TC === true) fail('INCOMPLETE_RESPONSE');
+      const j = rec(
+        await this.get(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(name)}&type=${type}`, {
+          Accept: 'application/dns-json',
+        }),
+      );
+      if (
+        typeof j.Status !== 'number' ||
+        !Number.isInteger(j.Status) ||
+        ![0, 3].includes(j.Status) ||
+        (j.TC !== undefined && typeof j.TC !== 'boolean') ||
+        j.TC === true
+      )
+        fail('INCOMPLETE_RESPONSE');
       if (j.Answer !== undefined && !Array.isArray(j.Answer)) fail('INVALID_RESPONSE');
       return arr(j.Answer).map((a) => str(rec(a).data, 2000).replace(/^"|"$/g, '').replace(/"\s*"/g, ''));
     };
     const out: { name: string; spf: string | null; dmarc: string | null; dkim: boolean; mx: string[] }[] = [];
     for (const name of domainBatch(domains)) {
-      const [txt, dmarc, k1, k2, mx] = await Promise.all([ask(name, 'TXT'), ask(`_dmarc.${name}`, 'TXT'), ask(`selector1._domainkey.${name}`, 'CNAME'), ask(`selector2._domainkey.${name}`, 'CNAME'), ask(name, 'MX')]);
+      const [txt, dmarc, k1, k2, mx] = await Promise.all([
+        ask(name, 'TXT'),
+        ask(`_dmarc.${name}`, 'TXT'),
+        ask(`selector1._domainkey.${name}`, 'CNAME'),
+        ask(`selector2._domainkey.${name}`, 'CNAME'),
+        ask(name, 'MX'),
+      ]);
       out.push({
         name,
         spf: txt.find((t) => /^v=spf1\b/i.test(t)) ?? null,
@@ -244,10 +356,21 @@ export class WebConnectors {
 
   private async graphToken(): Promise<string> {
     const env = this.env();
-    const j = rec(await this.get(`https://login.microsoftonline.com/${env.ENTRA_TENANT_ID}/oauth2/v2.0/token`,
-      { 'Content-Type': 'application/x-www-form-urlencoded' }, {
-        method: 'POST', body: new URLSearchParams({ client_id: env.WEB_GRAPH_CLIENT_ID!, client_secret: env.WEB_GRAPH_CLIENT_SECRET!, grant_type: 'client_credentials', scope: 'https://graph.microsoft.com/.default' }),
-      }));
+    const j = rec(
+      await this.get(
+        `https://login.microsoftonline.com/${env.ENTRA_TENANT_ID}/oauth2/v2.0/token`,
+        { 'Content-Type': 'application/x-www-form-urlencoded' },
+        {
+          method: 'POST',
+          body: new URLSearchParams({
+            client_id: env.WEB_GRAPH_CLIENT_ID!,
+            client_secret: env.WEB_GRAPH_CLIENT_SECRET!,
+            grant_type: 'client_credentials',
+            scope: 'https://graph.microsoft.com/.default',
+          }),
+        },
+      ),
+    );
     if (typeof j.access_token !== 'string' || !j.access_token || j.access_token.length > 32768) fail('INVALID_RESPONSE');
     return j.access_token as string;
   }
@@ -257,9 +380,12 @@ export class WebConnectors {
     const env = this.env();
     const token = await this.graphToken();
     const j = rec(
-      await this.get(`${GRAPH}/sites/${encodeURIComponent(env.WEB_REQUESTS_SITE_ID!)}/lists/${env.WEB_REQUESTS_LIST_ID}/items?$expand=fields&$top=200&$orderby=createdDateTime desc`, {
-        Authorization: `Bearer ${token}`,
-      }),
+      await this.get(
+        `${GRAPH}/sites/${encodeURIComponent(env.WEB_REQUESTS_SITE_ID!)}/lists/${env.WEB_REQUESTS_LIST_ID}/items?$expand=fields&$top=200&$orderby=createdDateTime desc`,
+        {
+          Authorization: `Bearer ${token}`,
+        },
+      ),
     );
     if (!Array.isArray(j.value)) fail('INVALID_RESPONSE');
     if (j['@odata.nextLink'] || arr(j.value).length >= 200) fail('INCOMPLETE_RESPONSE');
@@ -268,7 +394,12 @@ export class WebConnectors {
       requests: arr(j.value).map((v) => {
         const x = rec(v);
         const f = rec(x.fields);
-        const kind = kinds.find((k) => str(f.Kind ?? f.RequestType, 30).toLowerCase().startsWith(k)) ?? 'change';
+        const kind =
+          kinds.find((k) =>
+            str(f.Kind ?? f.RequestType, 30)
+              .toLowerCase()
+              .startsWith(k),
+          ) ?? 'change';
         return {
           id: `sp-${str(x.id, 40)}`,
           kind,

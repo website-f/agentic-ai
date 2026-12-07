@@ -102,9 +102,21 @@ const JOB_ICON: Record<string, typeof FileTextIcon> = {
 
 /** The jobs by kind, for the grid. A job not listed here falls under "Other jobs". */
 const GROUPS: { key: string; title: string; ids: string[] }[] = [
-  { key: 'mine', title: 'For yourself', ids: ['leave', 'it-help', 'problem', 'time-slip', 'ot-claim', 'staff-claim', 'help-ask', 'my-task', 'meeting', 'vehicle-request'] },
-  { key: 'ops', title: 'Sites, guards and clients', ids: ['site-supplies', 'leave-for', 'case-report', 'uniform-guard', 'police-help', 'client-request'] },
-  { key: 'money', title: 'Office, money and buying', ids: ['office-request', 'payment-request', 'purchase-request', 'it-purchase', 'rent-payment', 'fuel'] },
+  {
+    key: 'mine',
+    title: 'For yourself',
+    ids: ['leave', 'it-help', 'problem', 'time-slip', 'ot-claim', 'staff-claim', 'help-ask', 'my-task', 'meeting', 'vehicle-request'],
+  },
+  {
+    key: 'ops',
+    title: 'Sites, guards and clients',
+    ids: ['site-supplies', 'leave-for', 'case-report', 'uniform-guard', 'police-help', 'client-request'],
+  },
+  {
+    key: 'money',
+    title: 'Office, money and buying',
+    ids: ['office-request', 'payment-request', 'purchase-request', 'it-purchase', 'rent-payment', 'fuel'],
+  },
   { key: 'people', title: 'People, legal and audit', ids: ['vacancy', 'fwm-task', 'act-finding', 'pdpa-request', 'legal-matter'] },
 ];
 
@@ -124,8 +136,14 @@ const EXAMPLES: Record<string, { bm: string; en: string }> = {
   'client-request': { bm: 'Klien minta tambah 2 pengawal di pintu utama', en: 'The client asks for 2 more guards at the main gate' },
   vacancy: { bm: 'Kekosongan kerani pentadbiran, 1 orang', en: 'Vacancy for an admin clerk, 1 person' },
   'payment-request': { bm: 'Permohonan bayaran RM 1200 untuk baiki pencetak', en: 'Payment request RM 1200 for the printer repair' },
-  'police-help': { bm: 'Minta polis datang ke tapak malam ini selepas kes pecah masuk', en: 'Ask the police to visit the site tonight after a break-in' },
-  'leave-for': { bm: 'Masukkan cuti tahunan untuk pengawal esok hingga lusa', en: 'Annual leave for a guard from tomorrow to the day after' },
+  'police-help': {
+    bm: 'Minta polis datang ke tapak malam ini selepas kes pecah masuk',
+    en: 'Ask the police to visit the site tonight after a break-in',
+  },
+  'leave-for': {
+    bm: 'Masukkan cuti tahunan untuk pengawal esok hingga lusa',
+    en: 'Annual leave for a guard from tomorrow to the day after',
+  },
   'case-report': { bm: 'Lapor insiden: palang pintu pagar rosak hari ini', en: 'Report an incident: the gate barrier was damaged today' },
   'uniform-guard': { bm: 'Seragam untuk pengawal: 2 baju saiz L', en: 'Uniform for a guard: 2 shirts size L' },
   'purchase-request': { bm: 'Permohonan pembelian 5 kotak kertas A4', en: 'Purchase request for 5 boxes of A4 paper' },
@@ -135,7 +153,10 @@ const EXAMPLES: Record<string, { bm: string; en: string }> = {
   'rent-payment': { bm: 'Bayaran sewa diterima RM 900 hari ini', en: 'Rent payment received RM 900 today' },
   'act-finding': { bm: 'Penemuan audit: buku log pelawat tidak ditandatangani', en: 'Audit finding: the visitor log was not signed' },
   'it-purchase': { bm: 'Pembelian IT: 2 laptop baharu untuk pejabat', en: 'IT purchase: 2 new laptops for the office' },
-  'pdpa-request': { bm: 'Permohonan PDPA: bekas staf minta salinan data mereka', en: 'PDPA request: a former staff member asks for a copy of their data' },
+  'pdpa-request': {
+    bm: 'Permohonan PDPA: bekas staf minta salinan data mereka',
+    en: 'PDPA request: a former staff member asks for a copy of their data',
+  },
   'legal-matter': { bm: 'Perkara undang-undang: surat tuntutan daripada pembekal', en: 'Legal matter: a letter of demand from a supplier' },
 };
 
@@ -179,7 +200,10 @@ export function AssistantView() {
     const known = new Set(GROUPS.flatMap((g) => g.ids));
     const all = [...GROUPS, { key: 'other', title: 'Other jobs', ids: actions.filter((a) => !known.has(a.id)).map((a) => a.id) }];
     return all
-      .map((g) => ({ ...g, items: actions.filter((a) => g.ids.includes(a.id) && hit(a)).sort((a, b) => g.ids.indexOf(a.id) - g.ids.indexOf(b.id)) }))
+      .map((g) => ({
+        ...g,
+        items: actions.filter((a) => g.ids.includes(a.id) && hit(a)).sort((a, b) => g.ids.indexOf(a.id) - g.ids.indexOf(b.id)),
+      }))
       .filter((g) => g.items.length > 0);
   }, [actions, query]);
 
@@ -190,7 +214,10 @@ export function AssistantView() {
   const lists = u?.lists ?? {};
   const origin = (name: string) => u?.draft.origins[name as keyof typeof u.draft.origins];
   const nameOf = (list: { id: string; name: string }[] | undefined, id: unknown) => list?.find((x) => x.id === id)?.name ?? '';
-  const examples = home.actions.filter((a) => EXAMPLES[a.id]).slice(0, 4).map((a) => ({ id: a.id, text: L(EXAMPLES[a.id]) }));
+  const examples = home.actions
+    .filter((a) => EXAMPLES[a.id])
+    .slice(0, 4)
+    .map((a) => ({ id: a.id, text: L(EXAMPLES[a.id]) }));
   const stage = done ? 3 : u ? 1 : 0;
   const focusAsk = () => requestAnimationFrame(() => askRef.current?.focus());
 
@@ -217,10 +244,16 @@ export function AssistantView() {
       setValues({ ...r.draft.values });
     }
     const said: Record<string, [string, string]> = {
-      filled: ['The online reader filled what it could. Check the boxes marked online reader.', 'Pembaca dalam talian mengisi apa yang boleh. Semak kotak bertanda pembaca dalam talian.'],
+      filled: [
+        'The online reader filled what it could. Check the boxes marked online reader.',
+        'Pembaca dalam talian mengisi apa yang boleh. Semak kotak bertanda pembaca dalam talian.',
+      ],
       job: ['The online reader picked the job. Check it is the right one.', 'Pembaca dalam talian memilih kerja. Semak ia betul.'],
       nothing: ['The online reader found nothing more in your words.', 'Pembaca dalam talian tidak menemui apa-apa lagi.'],
-      'not-needed': ['Nothing left for the online reader: fill the rest yourself.', 'Tiada lagi untuk pembaca dalam talian: isi selebihnya sendiri.'],
+      'not-needed': [
+        'Nothing left for the online reader: fill the rest yourself.',
+        'Tiada lagi untuk pembaca dalam talian: isi selebihnya sendiri.',
+      ],
       off: ['The online reader is switched off.', 'Pembaca dalam talian dimatikan.'],
       limit: ["This month's online reader budget is used up.", 'Bajet pembaca dalam talian bulan ini sudah habis.'],
       failed: ['The online reader did not answer. Fill the rest yourself.', 'Pembaca dalam talian tidak menjawab. Isi selebihnya sendiri.'],
@@ -232,8 +265,12 @@ export function AssistantView() {
     if (!action) return;
     setWhere('draft');
     const labels: Record<string, string> = {};
-    for (const x of [...(lists.sites ?? []), ...(lists.receivers ?? []), ...(lists.items ?? []), ...Object.values(lists.pick ?? {}).flat()]) labels[x.id] = x.name;
-    const r = await act.run(() => api.assistantAct('send', { actionId: action.id, values, text, draft: u?.draft, labels }), en ? 'Sent' : 'Dihantar');
+    for (const x of [...(lists.sites ?? []), ...(lists.receivers ?? []), ...(lists.items ?? []), ...Object.values(lists.pick ?? {}).flat()])
+      labels[x.id] = x.name;
+    const r = await act.run(
+      () => api.assistantAct('send', { actionId: action.id, values, text, draft: u?.draft, labels }),
+      en ? 'Sent' : 'Dihantar',
+    );
     if (r) {
       setDone({ actionId: action.id, ref: r.ref ?? '', view: r.view, values });
       setU(null);
@@ -321,36 +358,75 @@ export function AssistantView() {
         return (
           <select {...common} className="select" value={String(v ?? '')} onChange={(e) => set(f.name, e.target.value)}>
             <option value="">{en ? 'Choose' : 'Pilih'}</option>
-            {(lists.sites ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            {(lists.sites ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
           </select>
         );
       case 'receiver':
         return (
           <select {...common} className="select" value={String(v ?? '')} onChange={(e) => set(f.name, e.target.value)}>
-            <option value="">{(lists.receivers ?? []).length ? (en ? 'Choose' : 'Pilih') : en ? 'Not needed (you are the OM) or choose the site first' : 'Tidak perlu (anda OM) atau pilih tapak dahulu'}</option>
-            {(lists.receivers ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            <option value="">
+              {(lists.receivers ?? []).length
+                ? en
+                  ? 'Choose'
+                  : 'Pilih'
+                : en
+                  ? 'Not needed (you are the OM) or choose the site first'
+                  : 'Tidak perlu (anda OM) atau pilih tapak dahulu'}
+            </option>
+            {(lists.receivers ?? []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
           </select>
         );
       case 'choice':
         return (
           <select {...common} className="select" value={String(v ?? '')} onChange={(e) => choose(f.name, e.target.value)}>
             <option value="">{en ? 'Choose' : 'Pilih'}</option>
-            {(f.options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {(f.options ?? []).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
           </select>
         );
       case 'pick': {
         const list = (f.list && lists.pick?.[f.list]) || [];
         return (
           <select {...common} className="select" value={String(v ?? '')} onChange={(e) => choose(f.name, e.target.value || undefined)}>
-            <option value="">{list.length ? (en ? 'Choose' : 'Pilih') : en ? 'Nothing to choose yet (choose the box above first)' : 'Tiada pilihan lagi (pilih kotak di atas dahulu)'}</option>
-            {list.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            <option value="">
+              {list.length
+                ? en
+                  ? 'Choose'
+                  : 'Pilih'
+                : en
+                  ? 'Nothing to choose yet (choose the box above first)'
+                  : 'Tiada pilihan lagi (pilih kotak di atas dahulu)'}
+            </option>
+            {list.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
           </select>
         );
       }
       case 'proof':
         return (
           <div id={id} aria-label={L(f.label)} tabIndex={-1} className="as-proof">
-            <ProofPicker site={null} refText={action?.label.en ?? 'helper'} items={(Array.isArray(v) ? v : []) as never} onChange={(items) => set(f.name, items)} documentsOnly={f.documentsOnly} required={f.required} />
+            <ProofPicker
+              site={null}
+              refText={action?.label.en ?? 'helper'}
+              items={(Array.isArray(v) ? v : []) as never}
+              onChange={(items) => set(f.name, items)}
+              documentsOnly={f.documentsOnly}
+              required={f.required}
+            />
           </div>
         );
       case 'month':
@@ -366,11 +442,29 @@ export function AssistantView() {
           <div className="as-lines" id={id} tabIndex={-1}>
             {lines.map((l, i) => (
               <div key={i} className="as-line">
-                <span className="as-line-n" aria-hidden="true">{i + 1}</span>
-                <select className="select as-line-item" aria-label={`${en ? 'Item' : 'Barang'} ${i + 1}`} value={l.stockItemId} onChange={(e) => put(lines.map((x, j) => (j === i ? { ...x, stockItemId: e.target.value } : x)))}>
-                  {(lists.items ?? []).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                <span className="as-line-n" aria-hidden="true">
+                  {i + 1}
+                </span>
+                <select
+                  className="select as-line-item"
+                  aria-label={`${en ? 'Item' : 'Barang'} ${i + 1}`}
+                  value={l.stockItemId}
+                  onChange={(e) => put(lines.map((x, j) => (j === i ? { ...x, stockItemId: e.target.value } : x)))}
+                >
+                  {(lists.items ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
                 </select>
-                <input className="input as-line-qty" type="number" min={1} aria-label={`${en ? 'Quantity' : 'Kuantiti'} ${i + 1}`} value={l.qty} onChange={(e) => put(lines.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)))} />
+                <input
+                  className="input as-line-qty"
+                  type="number"
+                  min={1}
+                  aria-label={`${en ? 'Quantity' : 'Kuantiti'} ${i + 1}`}
+                  value={l.qty}
+                  onChange={(e) => put(lines.map((x, j) => (j === i ? { ...x, qty: Number(e.target.value) } : x)))}
+                />
                 <button type="button" className="btn btn-ghost btn-sm as-line-x" onClick={() => put(lines.filter((_, j) => j !== i))}>
                   <XIcon size={14} weight="bold" aria-hidden="true" />
                   {en ? 'Remove' : 'Buang'}
@@ -378,22 +472,42 @@ export function AssistantView() {
               </div>
             ))}
             {(lists.items ?? []).length > 0 && (
-              <button type="button" className="btn btn-sm as-line-add" onClick={() => put([...lines, { stockItemId: lists.items![0].id, qty: 1 }])}>
+              <button
+                type="button"
+                className="btn btn-sm as-line-add"
+                onClick={() => put([...lines, { stockItemId: lists.items![0].id, qty: 1 }])}
+              >
                 {en ? 'Add an item' : 'Tambah barang'}
               </button>
             )}
-            {!(lists.items ?? []).length && <span className="muted small">{en ? 'Choose the site first; its store list appears here.' : 'Pilih tapak dahulu; senarai stor dipaparkan di sini.'}</span>}
+            {!(lists.items ?? []).length && (
+              <span className="muted small">
+                {en ? 'Choose the site first; its store list appears here.' : 'Pilih tapak dahulu; senarai stor dipaparkan di sini.'}
+              </span>
+            )}
           </div>
         );
       }
       default:
-        return <input {...common} className="input" type={f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : f.type === 'number' ? 'number' : 'text'} value={String(v ?? '')} onChange={(e) => set(f.name, f.type === 'number' ? Number(e.target.value) : e.target.value)} />;
+        return (
+          <input
+            {...common}
+            className="input"
+            type={f.type === 'date' ? 'date' : f.type === 'time' ? 'time' : f.type === 'number' ? 'number' : 'text'}
+            value={String(v ?? '')}
+            onChange={(e) => set(f.name, f.type === 'number' ? Number(e.target.value) : e.target.value)}
+          />
+        );
     }
   };
 
   const steps = [
     { title: 'Say it', note: 'Type what you need in your own words, in Malay or English.', icon: ChatCircleTextIcon },
-    { title: 'Check it', note: "The helper fills the form from Prima's own lists. Each box shows where its value came from.", icon: ListChecksIcon },
+    {
+      title: 'Check it',
+      note: "The helper fills the form from Prima's own lists. Each box shows where its value came from.",
+      icon: ListChecksIcon,
+    },
     { title: 'Send it', note: "Press Send. It goes through the job's own screen, as you.", icon: PaperPlaneTiltIcon },
   ];
 
@@ -413,7 +527,9 @@ export function AssistantView() {
               </span>
               <span className="as-how-text">
                 <span className="as-how-title">
-                  <span className="as-how-n" aria-hidden="true">{i + 1}</span>
+                  <span className="as-how-n" aria-hidden="true">
+                    {i + 1}
+                  </span>
                   <span>{s.title}</span>
                 </span>
                 <span className="as-how-note">{s.note}</span>
@@ -449,7 +565,13 @@ export function AssistantView() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onAskKey}
-          placeholder={pickedAction && EXAMPLES[pickedAction.id] ? L(EXAMPLES[pickedAction.id]) : en ? 'e.g. OGM asks for 20 trousers size 32 for the new site at ...' : 'cth. OGM minta 20 seluar saiz 32 untuk tapak baharu di ...'}
+          placeholder={
+            pickedAction && EXAMPLES[pickedAction.id]
+              ? L(EXAMPLES[pickedAction.id])
+              : en
+                ? 'e.g. OGM asks for 20 trousers size 32 for the new site at ...'
+                : 'cth. OGM minta 20 seluar saiz 32 untuk tapak baharu di ...'
+          }
         />
         <div className="as-ask-meta">
           <span className="as-ask-key">Ctrl + Enter to fill</span>
@@ -478,12 +600,31 @@ export function AssistantView() {
           </div>
         )}
         <div className="as-actions">
-          <button className="btn btn-primary as-fill" disabled={act.busy || text.trim().length < 3} aria-busy={(act.busy && where === 'compose') || undefined} onClick={() => fill(picked || undefined)}>
-            {act.busy && where === 'compose' ? <CircleNotchIcon className="as-spin" size={16} weight="bold" aria-hidden="true" /> : <ChatCircleTextIcon size={16} weight="bold" aria-hidden="true" />}
+          <button
+            className="btn btn-primary as-fill"
+            disabled={act.busy || text.trim().length < 3}
+            aria-busy={(act.busy && where === 'compose') || undefined}
+            onClick={() => fill(picked || undefined)}
+          >
+            {act.busy && where === 'compose' ? (
+              <CircleNotchIcon className="as-spin" size={16} weight="bold" aria-hidden="true" />
+            ) : (
+              <ChatCircleTextIcon size={16} weight="bold" aria-hidden="true" />
+            )}
             {en ? 'Fill the form' : 'Isi borang'}
           </button>
           {u && (!u.draft.actionId || u.draft.missing.length > 0) && (
-            <button type="button" className="btn" disabled={act.busy} onClick={() => void online()} title={en ? 'Only what the rules missed goes online, without IC or phone numbers' : 'Hanya yang tertinggal dihantar dalam talian, tanpa nombor IC atau telefon'}>
+            <button
+              type="button"
+              className="btn"
+              disabled={act.busy}
+              onClick={() => void online()}
+              title={
+                en
+                  ? 'Only what the rules missed goes online, without IC or phone numbers'
+                  : 'Hanya yang tertinggal dihantar dalam talian, tanpa nombor IC atau telefon'
+              }
+            >
               {en ? 'Ask the online reader' : 'Tanya pembaca dalam talian'}
             </button>
           )}
@@ -514,7 +655,9 @@ export function AssistantView() {
               <CheckCircleIcon size={28} weight="fill" />
             </span>
             <div className="as-done-text">
-              <p className="as-done-title">{en ? 'Sent.' : 'Dihantar.'} {done.ref}</p>
+              <p className="as-done-title">
+                {en ? 'Sent.' : 'Dihantar.'} {done.ref}
+              </p>
               <p className="as-done-sub">It went through the job's own screen, as you. Follow it there.</p>
             </div>
             <button type="button" className="btn as-done-open" onClick={() => go({ view: done.view as ViewName })}>
@@ -526,22 +669,48 @@ export function AssistantView() {
             <div className="as-teach">
               <div className="as-teach-head">
                 <h3>Do this often? Save it as a skill</h3>
-                <p>A skill keeps the choices (the site, the kind, who receives), never dates, amounts or items. Next time, the words you give here call it up.</p>
+                <p>
+                  A skill keeps the choices (the site, the kind, who receives), never dates, amounts or items. Next time, the words you give
+                  here call it up.
+                </p>
               </div>
               <div className="as-teach-grid">
                 <label className="as-f">
                   <span className="as-f-label">{en ? 'Skill name' : 'Nama kemahiran'}</span>
-                  <input className="input" aria-label={en ? 'Skill name' : 'Nama kemahiran'} placeholder={en ? 'e.g. New site start-up' : 'cth. Mula tapak baharu'} value={skillName} onChange={(e) => setSkillName(e.target.value)} />
+                  <input
+                    className="input"
+                    aria-label={en ? 'Skill name' : 'Nama kemahiran'}
+                    placeholder={en ? 'e.g. New site start-up' : 'cth. Mula tapak baharu'}
+                    value={skillName}
+                    onChange={(e) => setSkillName(e.target.value)}
+                  />
                 </label>
                 <label className="as-f">
                   <span className="as-f-label">{en ? 'Words that call it up' : 'Perkataan untuk memanggilnya'}</span>
-                  <input className="input" aria-label={en ? 'Words that call it up' : 'Perkataan untuk memanggilnya'} placeholder={en ? 'words, comma between' : 'perkataan, pisah dengan koma'} value={skillWords} onChange={(e) => setSkillWords(e.target.value)} />
+                  <input
+                    className="input"
+                    aria-label={en ? 'Words that call it up' : 'Perkataan untuk memanggilnya'}
+                    placeholder={en ? 'words, comma between' : 'perkataan, pisah dengan koma'}
+                    value={skillWords}
+                    onChange={(e) => setSkillWords(e.target.value)}
+                  />
                 </label>
                 <label className="as-f">
                   <span className="as-f-label">{en ? 'For whom' : 'Untuk siapa'}</span>
-                  <select className="select" aria-label={en ? 'For whom' : 'Untuk siapa'} value={skillScope} onChange={(e) => setSkillScope(e.target.value)}>
+                  <select
+                    className="select"
+                    aria-label={en ? 'For whom' : 'Untuk siapa'}
+                    value={skillScope}
+                    onChange={(e) => setSkillScope(e.target.value)}
+                  >
                     <option value="me">{en ? 'Only me' : 'Saya sahaja'}</option>
-                    {home.teams.filter((t) => t.mayPublish).map((t) => <option key={t.owner} value={t.owner}>{en ? 'My team' : 'Pasukan saya'} ({t.owner.split(':')[1]})</option>)}
+                    {home.teams
+                      .filter((t) => t.mayPublish)
+                      .map((t) => (
+                        <option key={t.owner} value={t.owner}>
+                          {en ? 'My team' : 'Pasukan saya'} ({t.owner.split(':')[1]})
+                        </option>
+                      ))}
                   </select>
                 </label>
                 <div className="as-teach-go">
@@ -551,7 +720,18 @@ export function AssistantView() {
                     disabled={act.busy || skillName.trim().length < 3}
                     onClick={async () => {
                       setWhere('done');
-                      const r = await act.run(() => api.assistantAct('skills', { scope: skillScope === 'me' ? 'me' : 'team', owner: skillScope === 'me' ? undefined : skillScope, name: skillName, words: skillWords ? skillWords.split(',') : [skillName], actionId: done.actionId, values: done.values }), en ? 'Skill saved' : 'Kemahiran disimpan');
+                      const r = await act.run(
+                        () =>
+                          api.assistantAct('skills', {
+                            scope: skillScope === 'me' ? 'me' : 'team',
+                            owner: skillScope === 'me' ? undefined : skillScope,
+                            name: skillName,
+                            words: skillWords ? skillWords.split(',') : [skillName],
+                            actionId: done.actionId,
+                            values: done.values,
+                          }),
+                        en ? 'Skill saved' : 'Kemahiran disimpan',
+                      );
                       if (r) {
                         setSkillName('');
                         setSkillWords('');
@@ -585,16 +765,29 @@ export function AssistantView() {
                   : 'Choose the job; the helper fills its form from your words.'}
               </p>
             </div>
-            {u.draft.skillId && <Chip tone="info">{en ? 'Skill used' : 'Kemahiran digunakan'}: {home.skills.find((s) => s.id === u.draft.skillId)?.name ?? ''}</Chip>}
+            {u.draft.skillId && (
+              <Chip tone="info">
+                {en ? 'Skill used' : 'Kemahiran digunakan'}: {home.skills.find((s) => s.id === u.draft.skillId)?.name ?? ''}
+              </Chip>
+            )}
           </div>
 
           <div className="as-draft-body">
             <div className="as-job-row">
               <label className="as-f">
                 <span className="as-f-label">{en ? 'Job' : 'Kerja'}</span>
-                <select className="select" aria-label={en ? 'Job' : 'Kerja'} value={actionId} onChange={(e) => fill(e.target.value, 'draft')}>
+                <select
+                  className="select"
+                  aria-label={en ? 'Job' : 'Kerja'}
+                  value={actionId}
+                  onChange={(e) => fill(e.target.value, 'draft')}
+                >
                   <option value="">{en ? 'Choose the job' : 'Pilih kerja'}</option>
-                  {home.actions.map((a) => <option key={a.id} value={a.id}>{L(a.label)}</option>)}
+                  {home.actions.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {L(a.label)}
+                    </option>
+                  ))}
                 </select>
               </label>
               {u.draft.alternatives.filter((x) => x !== actionId && home.actions.some((a) => a.id === x)).length > 0 && (
@@ -625,7 +818,12 @@ export function AssistantView() {
                       {originChip(f.name)}
                     </div>
                   ) : (
-                    <div key={f.name} className="as-field" data-wide={WIDE.has(f.type) || undefined} data-missing={(f.required && isEmpty(values[f.name])) || undefined}>
+                    <div
+                      key={f.name}
+                      className="as-field"
+                      data-wide={WIDE.has(f.type) || undefined}
+                      data-missing={(f.required && isEmpty(values[f.name])) || undefined}
+                    >
                       <div className="as-field-head">
                         <label htmlFor={`as-${f.name}`} className="as-f-label">
                           {L(f.label)}
@@ -639,7 +837,9 @@ export function AssistantView() {
                         {originChip(f.name)}
                       </div>
                       {input(f)}
-                      {f.type === 'site' && values.siteId ? <span className="as-field-note">{nameOf(lists.sites, values.siteId)}</span> : null}
+                      {f.type === 'site' && values.siteId ? (
+                        <span className="as-field-note">{nameOf(lists.sites, values.siteId)}</span>
+                      ) : null}
                     </div>
                   ),
                 )}
@@ -649,7 +849,8 @@ export function AssistantView() {
             {action && u.draft.missing.length > 0 && (
               <div className="notice" data-tone="warn">
                 <p>
-                  {en ? 'Still to fill:' : 'Belum diisi:'} {u.draft.missing.map((m) => L(action.fields.find((f) => f.name === m)?.label ?? { bm: m, en: m })).join(', ')}
+                  {en ? 'Still to fill:' : 'Belum diisi:'}{' '}
+                  {u.draft.missing.map((m) => L(action.fields.find((f) => f.name === m)?.label ?? { bm: m, en: m })).join(', ')}
                 </p>
               </div>
             )}
@@ -669,7 +870,11 @@ export function AssistantView() {
           {action && (
             <div className="as-draft-foot">
               <button className="btn btn-primary as-send" disabled={act.busy} onClick={send}>
-                {act.busy && where === 'draft' ? <CircleNotchIcon className="as-spin" size={16} weight="bold" aria-hidden="true" /> : <PaperPlaneTiltIcon size={16} weight="bold" aria-hidden="true" />}
+                {act.busy && where === 'draft' ? (
+                  <CircleNotchIcon className="as-spin" size={16} weight="bold" aria-hidden="true" />
+                ) : (
+                  <PaperPlaneTiltIcon size={16} weight="bold" aria-hidden="true" />
+                )}
                 {en ? 'Send' : 'Hantar'}
               </button>
               <button type="button" className="btn" disabled={act.busy} onClick={check}>
@@ -745,14 +950,20 @@ export function AssistantView() {
         {jobsOpen && (
           <div className="fold-sec-body">
             {home.actions.length === 0 ? (
-              <Empty title="No jobs to fill for you yet">You can still type what you need above: the helper shows where to do it in Prima.</Empty>
+              <Empty title="No jobs to fill for you yet">
+                You can still type what you need above: the helper shows where to do it in Prima.
+              </Empty>
             ) : (
               <>
                 <div className="as-jobs-bar">
-                  <p className="as-jobs-intro">Pick a job, or just type what you need above. These are the jobs your role may start in Prima.</p>
+                  <p className="as-jobs-intro">
+                    Pick a job, or just type what you need above. These are the jobs your role may start in Prima.
+                  </p>
                   <Search value={query} onChange={setQuery} placeholder={en ? 'Search jobs' : 'Cari kerja'} />
                 </div>
-                {groups.length === 0 && <Empty title="No job matches your search">Try another word, or just type what you need above.</Empty>}
+                {groups.length === 0 && (
+                  <Empty title="No job matches your search">Try another word, or just type what you need above.</Empty>
+                )}
                 {groups.map((g) => (
                   <div key={g.key} className="as-group">
                     <h3 className="as-group-title">
@@ -764,7 +975,14 @@ export function AssistantView() {
                         const Ico = JOB_ICON[a.id] ?? FileTextIcon;
                         const need = a.fields.filter((f) => f.required).map((f) => L(f.label));
                         return (
-                          <button key={a.id} type="button" className="as-job" data-picked={picked === a.id || actionId === a.id || undefined} disabled={act.busy} onClick={() => pickJob(a.id)}>
+                          <button
+                            key={a.id}
+                            type="button"
+                            className="as-job"
+                            data-picked={picked === a.id || actionId === a.id || undefined}
+                            disabled={act.busy}
+                            onClick={() => pickJob(a.id)}
+                          >
                             <span className="as-job-icon" aria-hidden="true">
                               <Ico size={20} weight="duotone" />
                             </span>
@@ -800,14 +1018,25 @@ export function AssistantView() {
           <div className="fold-sec-body as-skills">
             {!home.installed ? (
               <div className="notice" data-tone="neutral">
-                {en ? 'The helper still fills forms. Remembering your style is not switched on yet.' : 'Pembantu masih mengisi borang. Fungsi mengingat belum dihidupkan.'}
+                {en
+                  ? 'The helper still fills forms. Remembering your style is not switched on yet.'
+                  : 'Pembantu masih mengisi borang. Fungsi mengingat belum dihidupkan.'}
               </div>
             ) : (
               <>
-                <p className="as-skills-intro">A skill is a saved way of doing one job, called up by your words. Save one after you send a form. A head of department can save one for the whole team.</p>
+                <p className="as-skills-intro">
+                  A skill is a saved way of doing one job, called up by your words. Save one after you send a form. A head of department can
+                  save one for the whole team.
+                </p>
                 <div className="as-card">
                   <h3>{en ? 'Skills my helper uses' : 'Kemahiran yang digunakan'}</h3>
-                  {home.skills.length === 0 && <p className="muted small">{en ? 'None yet. After you send a form, save it as a skill.' : 'Belum ada. Selepas menghantar borang, simpan sebagai kemahiran.'}</p>}
+                  {home.skills.length === 0 && (
+                    <p className="muted small">
+                      {en
+                        ? 'None yet. After you send a form, save it as a skill.'
+                        : 'Belum ada. Selepas menghantar borang, simpan sebagai kemahiran.'}
+                    </p>
+                  )}
                   {home.skills.length > 0 && (
                     <ul className="as-skill-list">
                       {home.skills.map((s) => (
@@ -815,7 +1044,9 @@ export function AssistantView() {
                           <div className="as-skill-main">
                             <strong>{s.name}</strong>
                             <span className="as-skill-meta">
-                              <Chip tone={s.scope === 'me' ? 'neutral' : 'info'}>{s.scope === 'me' ? (en ? 'mine' : 'saya') : s.owner.split(':')[1]}</Chip>
+                              <Chip tone={s.scope === 'me' ? 'neutral' : 'info'}>
+                                {s.scope === 'me' ? (en ? 'mine' : 'saya') : s.owner.split(':')[1]}
+                              </Chip>
                               {s.words.map((w) => (
                                 <span key={w} className="as-word">
                                   {w}
@@ -830,7 +1061,12 @@ export function AssistantView() {
                               disabled={act.busy}
                               onClick={() => {
                                 setWhere('skills');
-                                void act.run(() => api.assistantAct('retire', { id: s.id, reason: en ? 'No longer used' : 'Tidak digunakan lagi' }), en ? 'Retired' : 'Dihentikan').then(() => reload());
+                                void act
+                                  .run(
+                                    () => api.assistantAct('retire', { id: s.id, reason: en ? 'No longer used' : 'Tidak digunakan lagi' }),
+                                    en ? 'Retired' : 'Dihentikan',
+                                  )
+                                  .then(() => reload());
                               }}
                             >
                               {en ? 'Retire' : 'Henti guna'}
@@ -847,7 +1083,8 @@ export function AssistantView() {
                     {en ? 'Sign-off' : 'Penutup'}: {home.style.signOff ?? '—'}
                   </p>
                   <p className="as-style-line">
-                    {en ? 'Words learned' : 'Perkataan dipelajari'}: {home.style.words.length ? home.style.words.map((w) => `"${w.said}" = ${w.label || w.value}`).join(', ') : '—'}
+                    {en ? 'Words learned' : 'Perkataan dipelajari'}:{' '}
+                    {home.style.words.length ? home.style.words.map((w) => `"${w.said}" = ${w.label || w.value}`).join(', ') : '—'}
                   </p>
                   <div className="as-style-edit">
                     <label className="as-f">
@@ -860,13 +1097,16 @@ export function AssistantView() {
                         onBlur={(e) => {
                           if (e.target.value !== (home.style.signOff ?? '')) {
                             setWhere('skills');
-                            void act.run(() => api.assistantAct('style', { signOff: e.target.value }), en ? 'Saved' : 'Disimpan').then(() => reload());
+                            void act
+                              .run(() => api.assistantAct('style', { signOff: e.target.value }), en ? 'Saved' : 'Disimpan')
+                              .then(() => reload());
                           }
                         }}
                       />
                     </label>
                     <button
                       type="button"
+                      data-step="final"
                       className="btn btn-ghost as-forget"
                       disabled={act.busy}
                       onClick={() => {

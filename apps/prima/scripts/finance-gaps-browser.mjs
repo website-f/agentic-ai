@@ -9,7 +9,8 @@ import { pathToFileURL } from 'node:url';
 const require = createRequire(import.meta.url);
 const { generateDataset, myt } = require('../packages/core/dist');
 if (process.env.CI_SYNTHETIC_BROWSER !== 'true' || !process.env.PLAYWRIGHT_MODULE) throw Error('Synthetic browser opt-in required');
-const day = '2026-11-23', at = myt(day, '10:00');
+const day = '2026-11-23',
+  at = myt(day, '10:00');
 const ds = generateDataset({ today: day, now: at, daysBack: 40 });
 const run = ds.staffPayRuns.find((r) => r.stage === 'coo_approved');
 assert(run, 'the sample has a staff pay run approved by the COO');
@@ -17,7 +18,10 @@ assert(run, 'the sample has a staff pay run approved by the COO');
 const team = 1;
 const log = [{ day, at, userId: 'u-fd', op: 'finSetSettings', args: [{ teams: { [run.companyId]: 1 } }, 'Team 1 covers it this year'] }];
 const html = await readFile(new URL('../apps/web/dist-demo/index.html', import.meta.url));
-const server = createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(html); });
+const server = createServer((req, res) => {
+  res.writeHead(200, { 'content-type': 'text/html' });
+  res.end(html);
+});
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const origin = `http://127.0.0.1:${server.address().port}`;
 const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
@@ -32,14 +36,24 @@ async function as(page, userId) {
     localStorage.setItem('prima.lang', 'en');
   }, userId);
   await page.reload();
-  await page.getByRole('button', { name: /Saya setuju|I agree/ }).click({ timeout: 2500 }).catch(() => {});
-  await page.getByRole('button', { name: 'EN', exact: true }).click({ timeout: 1000 }).catch(() => {});
+  await page
+    .getByRole('button', { name: /Saya setuju|I agree/ })
+    .click({ timeout: 2500 })
+    .catch(() => {});
+  await page
+    .getByRole('button', { name: 'EN', exact: true })
+    .click({ timeout: 1000 })
+    .catch(() => {});
 }
 async function finance(page, tab) {
   // The side menu is open at desktop width; the work itself is then done at the width under test.
   const width = page.viewportSize().width;
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByRole('button').filter({ has: page.getByText('Finance', { exact: true }) }).first().click();
+  await page
+    .getByRole('button')
+    .filter({ has: page.getByText('Finance', { exact: true }) })
+    .first()
+    .click();
   await page.getByRole('tab', { name: tab, exact: true }).first().click();
   await page.setViewportSize({ width, height: 1000 });
 }
@@ -47,7 +61,8 @@ const panelOf = (page, heading) => page.locator('section').filter({ has: page.ge
 
 try {
   for (const width of [1440, 390]) {
-    const page = await browser.newPage({ viewport: { width, height: 1000 } }); (await import('./phone-tabs.cjs')).default(page);
+    const page = await browser.newPage({ viewport: { width, height: 1000 } });
+    (await import('./phone-tabs.cjs')).default(page);
     await page.clock.setFixedTime(new Date(at));
     const errors = [];
     let external = 0;
@@ -89,7 +104,10 @@ try {
     const item = payouts.locator('.list-item').filter({ hasText: 'Staff salary' }).first();
     await item.getByLabel('Paid from').selectOption({ index: 1 });
     await item.getByRole('button', { name: 'Prepare for payment' }).click();
-    await payouts.getByText(/Prepared by/).first().waitFor();
+    await payouts
+      .getByText(/Prepared by/)
+      .first()
+      .waitFor();
     assert.equal(await item.getByRole('button', { name: 'Record paid' }).count(), 0, 'the preparer cannot record it paid');
 
     // 3. The team leader records it paid with the bank reference (not the preparer).
@@ -107,14 +125,27 @@ try {
     await paid.getByText(/ref SAL-NOV-SYNTH-1/).waitFor();
     await page.screenshot({ path: new URL(`payouts-${width}.png`, out).pathname, fullPage: false });
     // No horizontal scroll at phone width.
-    if (width < 500) assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll on a phone');
+    if (width < 500)
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll on a phone');
     assert.equal(external, 0);
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log('Finance gaps browser check passed at desktop and phone widths: FD confirms and delegates, clerk prepares, leader records paid.');
+  console.log(
+    'Finance gaps browser check passed at desktop and phone widths: FD confirms and delegates, clerk prepares, leader records paid.',
+  );
 } catch (e) {
-  for (const c of browser.contexts()) for (const pg of c.pages()) console.error('Page:', (await pg.locator('body').innerText().catch(() => '')).slice(0, 1500));
+  for (const c of browser.contexts())
+    for (const pg of c.pages())
+      console.error(
+        'Page:',
+        (
+          await pg
+            .locator('body')
+            .innerText()
+            .catch(() => '')
+        ).slice(0, 1500),
+      );
   throw e;
 } finally {
   await browser.close();

@@ -1,6 +1,5 @@
-import { toMs } from "./time";
-import { registerWorkKpiAdapter } from "./work-kpi";
-
+import { toMs } from './time';
+import { registerWorkKpiAdapter } from './work-kpi';
 
 /**
  * CMS site readiness on the Work KPIs screen (audit decision 4; Fauzan, 5 Nov 2026: "Kpi will be done for all").
@@ -32,8 +31,30 @@ registerWorkKpiAdapter({
       const items = [...r.devices.map((d) => d.at), ...Object.values(r.answers).map((a) => a?.at)].filter((x): x is string => !!x);
       const last = items.sort((a, b) => toMs(a) - toMs(b)).pop();
       if (!last || toMs(last) > toMs(r.check.at)) continue;
-      put.step({ dept: 'arms_control', workflow: 'cms_readiness', stage: 'check', kind: 'check', recordId: s.id, companyId: s.companyId, byId: r.check.byId, by: r.check.by, arrivedAt: last, doneAt: r.check.at });
-      put.finished({ dept: 'arms_control', workflow: 'cms_readiness', recordId: s.id, companyId: s.companyId, preparer: null, finishedAt: r.check.at, returns: null, reopens: null, evidenceComplete: null, requesterConfirmed: null });
+      put.step({
+        dept: 'arms_control',
+        workflow: 'cms_readiness',
+        stage: 'check',
+        kind: 'check',
+        recordId: s.id,
+        companyId: s.companyId,
+        byId: r.check.byId,
+        by: r.check.by,
+        arrivedAt: last,
+        doneAt: r.check.at,
+      });
+      put.finished({
+        dept: 'arms_control',
+        workflow: 'cms_readiness',
+        recordId: s.id,
+        companyId: s.companyId,
+        preparer: null,
+        finishedAt: r.check.at,
+        returns: null,
+        reopens: null,
+        evidenceComplete: null,
+        requesterConfirmed: null,
+      });
     }
   },
 });

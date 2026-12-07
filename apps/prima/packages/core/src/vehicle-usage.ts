@@ -1,10 +1,9 @@
-import { RULES } from "./rules";
-import type { FuelFill } from "./types";
-import type { FuelFlag } from "./types";
-import type { Id } from "./types";
-import type { Vehicle } from "./types";
-import type { VehicleCard } from "./types";
-
+import { RULES } from './rules';
+import type { FuelFill } from './types';
+import type { FuelFlag } from './types';
+import type { Id } from './types';
+import type { Vehicle } from './types';
+import type { VehicleCard } from './types';
 
 export const FUEL_FLAG_LABEL: Record<FuelFlag, string> = {
   NO_RECEIPT: 'No receipt',
@@ -62,7 +61,9 @@ export function fuelFlags(
   if ((prev && fill.odometerKm < prev.odometerKm) || (next && fill.odometerKm > next.odometerKm)) flags.push('ODOMETER_ORDER');
   if (v.tankLitres && fill.litres > v.tankLitres * (1 + r.tankSlackPct / 100)) flags.push('OVER_TANK');
   if (prev && fill.odometerKm > prev.odometerKm) {
-    const usual = kmPerLitreSeries(others.filter((f) => f.at <= fill.at)).slice(-10).map((x) => x.kmpl);
+    const usual = kmPerLitreSeries(others.filter((f) => f.at <= fill.at))
+      .slice(-10)
+      .map((x) => x.kmpl);
     if (usual.length >= r.kmPerLitreMinFills) {
       const u = median(usual);
       const now = (fill.odometerKm - prev.odometerKm) / fill.litres;
@@ -79,7 +80,8 @@ export function fuelFlags(
     if (day < c.since || (c.endedOn != null && day > c.endedOn)) flags.push('CARD_ENDED');
     if (c.kind === 'SUBSIDY' && fill.fuel !== c.fuel && !flags.includes('WRONG_FUEL')) flags.push('WRONG_FUEL');
     if (c.kind === 'FUEL' && c.monthlyLimitRm != null && cardMonth.rm + fill.amountRm > c.monthlyLimitRm + 1e-9) flags.push('OVER_LIMIT');
-    if (c.kind === 'SUBSIDY' && c.monthlyQuotaLitres != null && cardMonth.litres + fill.litres > c.monthlyQuotaLitres + 1e-9) flags.push('OVER_QUOTA');
+    if (c.kind === 'SUBSIDY' && c.monthlyQuotaLitres != null && cardMonth.litres + fill.litres > c.monthlyQuotaLitres + 1e-9)
+      flags.push('OVER_QUOTA');
   }
   return flags;
 }

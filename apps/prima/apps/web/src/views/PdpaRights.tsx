@@ -24,7 +24,14 @@ const requestState = (row: RequestRow): ['ok' | 'info' | 'crit' | 'warn', string
   // P130: this called itself (a stack overflow that blanked the Data requests tab since P121); the rule as before.
   const r = row.request;
   const tone = r.status === 'done' ? 'ok' : r.status === 'refused' ? 'info' : row.late ? 'crit' : row.daysLeft <= 5 ? 'warn' : 'info';
-  const label = r.status === 'done' ? 'Answered' : r.status === 'refused' ? 'Refused' : row.late ? `${-row.daysLeft} days late` : `${row.daysLeft} days left`;
+  const label =
+    r.status === 'done'
+      ? 'Answered'
+      : r.status === 'refused'
+        ? 'Refused'
+        : row.late
+          ? `${-row.daysLeft} days late`
+          : `${row.daysLeft} days left`;
   return [tone, label];
 };
 const REQUEST_COLUMNS: DtColumn<RequestRow>[] = [
@@ -35,10 +42,25 @@ const REQUEST_COLUMNS: DtColumn<RequestRow>[] = [
   { id: 'received', label: 'Received', value: (r) => r.request.receivedOn, sort: 'date', hideBelow: 1200 },
   { id: 'due', label: 'Due', value: (r) => r.request.dueOn, sort: 'date' },
   { id: 'id', label: 'Identity', value: (r) => (r.request.idVerified ? 'Checked' : 'Not checked'), translate: true, hideBelow: 1200 },
-  { id: 'status', label: 'Status', value: (r) => (r.request.status === 'open' ? r.daysLeft : null), sort: 'number', align: 'left', render: (r) => <Chip tone={requestState(r)[0]}>{requestState(r)[1]}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => (r.request.status === 'open' ? r.daysLeft : null),
+    sort: 'number',
+    align: 'left',
+    render: (r) => <Chip tone={requestState(r)[0]}>{requestState(r)[1]}</Chip>,
+  },
 ];
 const REQUEST_FILTERS: DtFilter<RequestRow>[] = [
-  { id: 'show', label: 'Show', value: (r) => (r.request.status === 'open' ? 'open' : 'closed'), options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }] },
+  {
+    id: 'show',
+    label: 'Show',
+    value: (r) => (r.request.status === 'open' ? 'open' : 'closed'),
+    options: [
+      { value: 'open', label: 'Open' },
+      { value: 'closed', label: 'Closed' },
+    ],
+  },
   { id: 'kind', label: 'Kind', value: (r) => r.request.kind, optionLabel: (v) => KIND[v as PdpaRequestInput['kind']] ?? v },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
 ];
@@ -57,7 +79,8 @@ export function RequestsPanel() {
       <div className="panel-head">
         <h3>Requests about people's own data</h3>
         <Help className="muted small">
-          Answer within {data.rule.requestDays} days (PDPA s.31 and s.35). Check the person's identity first. Refuse only on a ground the Act allows, in writing.
+          Answer within {data.rule.requestDays} days (PDPA s.31 and s.35). Check the person's identity first. Refuse only on a ground the
+          Act allows, in writing.
           {data.counts.requestsLate ? ` ${data.counts.requestsLate} past the deadline.` : ''}
         </Help>
         <div className="row" style={{ gap: 6 }}>
@@ -100,7 +123,14 @@ function RequestLine({ r: row, data }: { r: PdpaRights['requests'][number]; data
   const r = row.request;
   const officer = data.acts != null;
   const tone = r.status === 'done' ? 'ok' : r.status === 'refused' ? 'info' : row.late ? 'crit' : row.daysLeft <= 5 ? 'warn' : 'info';
-  const label = r.status === 'done' ? 'Answered' : r.status === 'refused' ? 'Refused' : row.late ? `${-row.daysLeft} days late` : `${row.daysLeft} days left`;
+  const label =
+    r.status === 'done'
+      ? 'Answered'
+      : r.status === 'refused'
+        ? 'Refused'
+        : row.late
+          ? `${-row.daysLeft} days late`
+          : `${row.daysLeft} days left`;
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
@@ -126,25 +156,33 @@ function RequestLine({ r: row, data }: { r: PdpaRights['requests'][number]; data
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {!r.idVerified && (
               <>
-                <Named label="How the identity was checked"><input
-                  className="input"
-                  aria-label="How the identity was checked"
-                  placeholder="How you checked the identity (needed; a short note is fine)"
-                  value={idNote}
-                  onChange={(e) => setIdNote(e.target.value)}
-                /></Named>
-                <button className="btn btn-sm" disabled={act.busy || !idNote.trim()} onClick={() => act.run(() => api.pdpaRequestStep(r.id, 'verify', idNote), 'Identity checked.')}>
+                <Named label="How the identity was checked">
+                  <input
+                    className="input"
+                    aria-label="How the identity was checked"
+                    placeholder="How you checked the identity (needed; a short note is fine)"
+                    value={idNote}
+                    onChange={(e) => setIdNote(e.target.value)}
+                  />
+                </Named>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy || !idNote.trim()}
+                  onClick={() => act.run(() => api.pdpaRequestStep(r.id, 'verify', idNote), 'Identity checked.')}
+                >
                   Identity checked
                 </button>
               </>
             )}
-            <Named label="What was given or changed"><input
-              className="input"
-              aria-label="What was given or changed"
+            <Named label="What was given or changed">
+              <input
+                className="input"
+                aria-label="What was given or changed"
 
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            /></Named>
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy || !r.idVerified || !note.trim()}
@@ -154,14 +192,20 @@ function RequestLine({ r: row, data }: { r: PdpaRights['requests'][number]; data
             </button>
           </div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Named label="Refusal ground"><Select className="input" aria-label="Refusal ground" value={ground} onChange={(e) => setGround(e.target.value)}>
-              {data.rule.refusalGrounds.map((g) => (
-                <option key={g} value={g}>
-                  {g}
-                </option>
-              ))}
-            </Select></Named>
-            <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.pdpaRequestStep(r.id, 'refuse', ground), 'Refusal recorded.')}>
+            <Named label="Refusal ground">
+              <Select className="input" aria-label="Refusal ground" value={ground} onChange={(e) => setGround(e.target.value)}>
+                {data.rule.refusalGrounds.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </Select>
+            </Named>
+            <button
+              className="btn btn-sm btn-decide-no"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.pdpaRequestStep(r.id, 'refuse', ground), 'Refusal recorded.')}
+            >
               Refuse on this ground
             </button>
           </div>
@@ -184,45 +228,60 @@ function NewRequest({ data, onDone }: { data: PdpaRights; onDone: () => void }) 
   });
   return (
     <div style={{ display: 'grid', gap: 6, marginBottom: 8 }}>
-      <Named label="Company"><Select className="input" aria-label="Company" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
-        {data.companies.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </Select></Named>
-      <Named label="Kind"><Select className="input" aria-label="Kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as PdpaRequestInput['kind'] })}>
-        {Object.entries(KIND).map(([v, l]) => (
-          <option key={v} value={v}>
-            {l}
-          </option>
-        ))}
-      </Select></Named>
-      <Named label="Who asked"><input
-        className="input"
-        aria-label="Who asked"
+      <Named label="Company">
+        <Select className="input" aria-label="Company" value={f.companyId} onChange={(e) => setF({ ...f, companyId: e.target.value })}>
+          {data.companies.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+      </Named>
+      <Named label="Kind">
+        <Select
+          className="input"
+          aria-label="Kind"
+          value={f.kind}
+          onChange={(e) => setF({ ...f, kind: e.target.value as PdpaRequestInput['kind'] })}
+        >
+          {Object.entries(KIND).map(([v, l]) => (
+            <option key={v} value={v}>
+              {l}
+            </option>
+          ))}
+        </Select>
+      </Named>
+      <Named label="Who asked">
+        <input
+          className="input"
+          aria-label="Who asked"
 
-        value={f.subjectName}
-        onChange={(e) => setF({ ...f, subjectName: e.target.value })}
-      /></Named>
-      <Named label="They are a"><select
-        className="input"
-        aria-label="They are a"
-        value={f.subjectKind}
-        onChange={(e) => setF({ ...f, subjectKind: e.target.value as PdpaRequestInput['subjectKind'] })}
-      >
-        <option value="guard">Guard or officer</option>
-        <option value="staff">Staff</option>
-        <option value="client">Client contact</option>
-        <option value="other">Other</option>
-      </select></Named>
-      <Named label="What they asked for"><input
-        className="input"
-        aria-label="What they asked for"
+          value={f.subjectName}
+          onChange={(e) => setF({ ...f, subjectName: e.target.value })}
+        />
+      </Named>
+      <Named label="They are a">
+        <select
+          className="input"
+          aria-label="They are a"
+          value={f.subjectKind}
+          onChange={(e) => setF({ ...f, subjectKind: e.target.value as PdpaRequestInput['subjectKind'] })}
+        >
+          <option value="guard">Guard or officer</option>
+          <option value="staff">Staff</option>
+          <option value="client">Client contact</option>
+          <option value="other">Other</option>
+        </select>
+      </Named>
+      <Named label="What they asked for">
+        <input
+          className="input"
+          aria-label="What they asked for"
 
-        value={f.detail}
-        onChange={(e) => setF({ ...f, detail: e.target.value })}
-      /></Named>
+          value={f.detail}
+          onChange={(e) => setF({ ...f, detail: e.target.value })}
+        />
+      </Named>
       <label className="small">
         Received on
         <input className="input" type="date" value={f.receivedOn} onChange={(e) => setF({ ...f, receivedOn: e.target.value })} />
@@ -256,7 +315,13 @@ const DPO_STATE: Record<DpoRow['state'], string> = {
 const dpoTone = (d: DpoRow) => (d.state === 'ok' ? 'ok' : d.state === 'notify_late' ? 'crit' : 'warn');
 const DPO_COLUMNS: DtColumn<DpoRow>[] = [
   { id: 'company', label: 'Company', value: (d) => d.companyName, render: (d) => <strong>{d.companyName}</strong>, phone: 'title' },
-  { id: 'name', label: 'DPO', value: (d) => d.dpo?.name, render: (d) => d.dpo?.name ?? <span className="muted">No DPO on file</span>, phone: 'sub' },
+  {
+    id: 'name',
+    label: 'DPO',
+    value: (d) => d.dpo?.name,
+    render: (d) => d.dpo?.name ?? <span className="muted">No DPO on file</span>,
+    phone: 'sub',
+  },
   { id: 'email', label: 'Business email', value: (d) => d.dpo?.email, hideBelow: 1200 },
   { id: 'appointed', label: 'Appointed', value: (d) => d.dpo?.appointedOn, sort: 'date' },
   {
@@ -264,13 +329,28 @@ const DPO_COLUMNS: DtColumn<DpoRow>[] = [
     label: 'Notified',
     value: (d) => d.dpo?.notified?.on,
     sort: 'date',
-    render: (d) => (d.dpo?.notified ? `${dateLabel(d.dpo.notified.on)} (${d.dpo.notified.ref})` : d.dpo ? `notify by ${dateLabel(d.notifyDue)}` : '–'),
+    render: (d) =>
+      d.dpo?.notified ? `${dateLabel(d.dpo.notified.on)} (${d.dpo.notified.ref})` : d.dpo ? `notify by ${dateLabel(d.notifyDue)}` : '–',
     hideBelow: 1100,
   },
-  { id: 'state', label: 'Status', value: (d) => DPO_STATE[d.state], translate: true, render: (d) => <Chip tone={dpoTone(d)}>{DPO_STATE[d.state]}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (d) => DPO_STATE[d.state],
+    translate: true,
+    render: (d) => <Chip tone={dpoTone(d)}>{DPO_STATE[d.state]}</Chip>,
+  },
 ];
 const DPO_FILTERS: DtFilter<DpoRow>[] = [
-  { id: 'show', label: 'Show', value: (d) => (d.state === 'ok' ? 'complete' : 'todo'), options: [{ value: 'todo', label: 'Not complete' }, { value: 'complete', label: 'Complete' }] },
+  {
+    id: 'show',
+    label: 'Show',
+    value: (d) => (d.state === 'ok' ? 'complete' : 'todo'),
+    options: [
+      { value: 'todo', label: 'Not complete' },
+      { value: 'complete', label: 'Complete' },
+    ],
+  },
   { id: 'state', label: 'Status', value: (d) => d.state, optionLabel: (v) => DPO_STATE[v as DpoRow['state']] ?? v },
 ];
 
@@ -285,8 +365,9 @@ export function DpoPanel() {
       <div className="panel-head">
         <h3>Data protection officer, by company</h3>
         <Help className="muted small">
-          Each company is its own data controller and names a DPO, notified to the PDP Commissioner within {data.rule.dpoNotifyDays} days of appointment, with the
-          contact published. A company with no DPO on file is unknown. {data.counts.noDpo} without one, {data.counts.notifyLate} notified late.
+          Each company is its own data controller and names a DPO, notified to the PDP Commissioner within {data.rule.dpoNotifyDays} days of
+          appointment, with the contact published. A company with no DPO on file is unknown. {data.counts.noDpo} without one,{' '}
+          {data.counts.notifyLate} notified late.
         </Help>
       </div>
       <DataTable
@@ -345,14 +426,18 @@ function DpoLine({ d, officer, startOpen }: { d: PdpaRights['dpos'][number]; off
       </div>
       {open && (
         <div style={{ display: 'grid', gap: 6 }}>
-          <Named label="DPO name"><input className="input" aria-label="DPO name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Named>
-          <Named label="Business email"><input
-            className="input"
-            aria-label="Business email"
+          <Named label="DPO name">
+            <input className="input" aria-label="DPO name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+          </Named>
+          <Named label="Business email">
+            <input
+              className="input"
+              aria-label="Business email"
 
-            value={f.email}
-            onChange={(e) => setF({ ...f, email: e.target.value })}
-          /></Named>
+              value={f.email}
+              onChange={(e) => setF({ ...f, email: e.target.value })}
+            />
+          </Named>
           <label className="small">
             Appointed on
             <input className="input" type="date" value={f.appointedOn} onChange={(e) => setF({ ...f, appointedOn: e.target.value })} />
@@ -369,8 +454,8 @@ function DpoLine({ d, officer, startOpen }: { d: PdpaRights['dpos'][number]; off
             onChange={(e) => setF({ ...f, notifyRef: e.target.value })}
           />
           <label className="row small" style={{ gap: 6 }}>
-            <input type="checkbox" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} /> Contact published on the website or
-            notice
+            <input type="checkbox" checked={f.published} onChange={(e) => setF({ ...f, published: e.target.checked })} /> Contact published
+            on the website or notice
           </label>
           <button
             className="btn btn-sm btn-primary"

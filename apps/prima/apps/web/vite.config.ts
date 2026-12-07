@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -21,7 +21,9 @@ function checkApiUrl(command: string, mode: string): void {
   // Agentic Office: the API on the same site under its own path (e.g. /api/prima), no host.
   if (/^\/[a-z0-9_-]+(\/[a-z0-9_-]+)*$/i.test(url) && process.env.VITE_ALLOW_SAME_ORIGIN_API === 'true') return;
   if (!/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(url) && !/^http:\/\/localhost(:\d+)?$/.test(url))
-    throw new Error('Set VITE_API_URL to the API address (https://..., no trailing slash) for a server build, or build the test version with --mode demo.');
+    throw new Error(
+      'Set VITE_API_URL to the API address (https://..., no trailing slash) for a server build, or build the test version with --mode demo.',
+    );
 }
 
 /**
@@ -64,7 +66,11 @@ function barcodeReaderFiles(): Plugin {
     apply: 'build',
     generateBundle() {
       // The package exports the .wasm file itself; it is copied as it is, byte for byte.
-      this.emitFile({ type: 'asset', fileName: 'zxing/zxing_reader.wasm', source: readFileSync(req.resolve('zxing-wasm/reader/zxing_reader.wasm')) });
+      this.emitFile({
+        type: 'asset',
+        fileName: 'zxing/zxing_reader.wasm',
+        source: readFileSync(req.resolve('zxing-wasm/reader/zxing_reader.wasm')),
+      });
     },
   };
 }
@@ -83,42 +89,78 @@ function noDemoBackend(): Plugin {
       return id === './demo' && importer && /[\\/]src[\\/]api[\\/]index\.ts$/.test(importer) ? NO_DEMO : null;
     },
     load(id) {
-      return id === NO_DEMO ? 'export class DemoApi { constructor() { throw new Error("The test backend is only in the demo build."); } }' : null;
+      return id === NO_DEMO
+        ? 'export class DemoApi { constructor() { throw new Error("The test backend is only in the demo build."); } }'
+        : null;
     },
   };
 }
 
-export default defineConfig(({ command, mode }) => (checkApiUrl(command, mode), {
-  // Agentic Office serves Prima under a sub-path (PRIMA_BASE=/prima/); the default is the site root.
-  base: mode === 'demo' ? './' : process.env.PRIMA_BASE || '/',
-  plugins: [react(), ...(mode === 'demo' ? [viteSingleFile()] : [noDemoBackend(), receiptReaderFiles(), barcodeReaderFiles()])],
-  resolve: {
-    alias: { '@prima/core': fileURLToPath(new URL('../../packages/core/src/index.ts', import.meta.url)) },
-  },
-  define: { __DEMO__: JSON.stringify(mode === 'demo') },
-  // Keep class static fields as written (every current phone browser has them; iOS 14.1+). Rewritten, they read as
-  // work done on loading, which made the bundler keep the whole server-side business code in the phone app although
-  // the app never runs it (whole-app review: 9.6 MB down to 1.5 MB for the first download, 23 Nov 2026).
-  esbuild: { supported: { 'class-static-field': true } },
-  build: {
-    outDir: mode === 'demo' ? 'dist-demo' : 'dist',
-    chunkSizeWarningLimit: 2000,
-    // P122 (speed): the parts that rarely change (React and the translations) are their own files, so after an
-    // update a returning person downloads only what changed, not the whole app again. (Icons stay with the screens that use
-    // them: one icons file would carry every screen's icons.)
-    rollupOptions:
-      mode === 'demo'
-        ? {}
-        : {
-            output: {
-              manualChunks(id: string) {
-                const p = id.replace(/\\/g, '/');
-                if (/\/node_modules\/(react|react-dom|scheduler)\//.test(p)) return 'react';
-                if (p.endsWith('/src/i18n.ts')) return 'i18n';
-                return undefined;
+/**
+ * Security retest (6 Dec 2026): the website may call only its own API. The checked-in policy allows any Azure container
+ * app (`https://*.azurecontainerapps.io`) so one file serves staging and production; a server build narrows it to the
+ * exact API address it was built for (or to the website itself when the API is same-origin).
+ */
+export function pinApiInCsp(json: string, apiUrl: string): string {
+  const to = apiUrl ? new URL(apiUrl).origin : '';
+  const out = json.replace(/ https:\/\/\*\.azurecontainerapps\.io/g, to ? ` ${to}` : '');
+  if (out === json) throw new Error('staticwebapp.config.json no longer names the API wildcard: update pinApiInCsp.');
+  return out;
+}
+function cspForThisApi(): Plugin {
+  let outDir = '';
+  return {
+    name: 'prima-csp-pin-api',
+    apply: 'build',
+    configResolved(c) {
+      outDir = resolve(c.root, c.build.outDir);
+    },
+    closeBundle() {
+      const file = join(outDir, 'staticwebapp.config.json');
+      if (existsSync(file)) writeFileSync(file, pinApiInCsp(readFileSync(file, 'utf8'), process.env.VITE_API_URL ?? ''));
+    },
+  };
+}
+
+export default defineConfig(
+  ({ command, mode }) => (
+    checkApiUrl(command, mode),
+    {
+      // Agentic Office serves Prima under a sub-path (PRIMA_BASE=/prima/); the default is the site root.
+      base: mode === 'demo' ? './' : process.env.PRIMA_BASE || '/',
+      plugins: [
+        react(),
+        ...(mode === 'demo' ? [viteSingleFile()] : [noDemoBackend(), receiptReaderFiles(), barcodeReaderFiles(), cspForThisApi()]),
+      ],
+      resolve: {
+        alias: { '@prima/core': fileURLToPath(new URL('../../packages/core/src/index.ts', import.meta.url)) },
+      },
+      define: { __DEMO__: JSON.stringify(mode === 'demo') },
+      // Keep class static fields as written (every current phone browser has them; iOS 14.1+). Rewritten, they read as
+      // work done on loading, which made the bundler keep the whole server-side business code in the phone app although
+      // the app never runs it (whole-app review: 9.6 MB down to 1.5 MB for the first download, 23 Nov 2026).
+      esbuild: { supported: { 'class-static-field': true } },
+      build: {
+        outDir: mode === 'demo' ? 'dist-demo' : 'dist',
+        chunkSizeWarningLimit: 2000,
+        // P122 (speed): the parts that rarely change (React and the translations) are their own files, so after an
+        // update a returning person downloads only what changed, not the whole app again. (Icons stay with the screens that use
+        // them: one icons file would carry every screen's icons.)
+        rollupOptions:
+          mode === 'demo'
+            ? {}
+            : {
+                output: {
+                  manualChunks(id: string) {
+                    const p = id.replace(/\\/g, '/');
+                    if (/\/node_modules\/(react|react-dom|scheduler)\//.test(p)) return 'react';
+                    if (p.endsWith('/src/i18n.ts')) return 'i18n';
+                    return undefined;
+                  },
+                },
               },
-            },
-          },
-  },
-  server: { proxy: { '/api': 'http://localhost:3000' } },
-}));
+      },
+      server: { proxy: { '/api': 'http://localhost:3000' } },
+    }
+  ),
+);

@@ -63,9 +63,10 @@ export OFFLINE_SYNC_USERS=<prima user ids who try offline, comma separated>
   sign-in screen (3 Dec 2026); turn it off with `az containerapp update -n ca-prima-api-staging -g rg-prima-staging-sea
   --set-env-vars SIGNIN_CHECK=off`.
 - Site phone sign-in (`SITE_DEVICE_SIGNIN=on`, its own secret made once, rollout `site_devices`).
-- Real guard pay on staging (`GUARD_PAY_PRIMA_PAYS=true`, `apps/api/src/guard-pay-staging.ts`): runs can be approved
-  and marked paid and advances paid on staging's records. Prima still only drafts the bank file; no money moves. The
-  API refuses to start with this switch anywhere but staging. Production stays trial (rule PAY-GUARD).
+- Real guard pay: on everywhere by rule PAY-GUARD since 7 Dec 2026 (Fauzan, "Full build, on now everywhere"; JA
+  keeps running in parallel). `GUARD_PAY_PRIMA_PAYS=true` is no longer needed and is harmless; it matters only if the
+  rule is turned back off (then staging only, `apps/api/src/guard-pay-staging.ts`). Prima still only drafts the bank
+  file; no money moves from Prima.
 - Face check on the server (`FACE_ENGINE=server`, its challenge secret made once; the image carries the face models)
   and location on attendance. The PDPA consent gate in the app stays off (staff consent given). For production the
   PDPA officer records each consent.

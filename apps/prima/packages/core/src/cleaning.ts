@@ -1,10 +1,9 @@
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import { weekday } from "./time";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-
+import { addDays } from './time';
+import { daysBetween } from './time';
+import { weekday } from './time';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
 
 export type CleaningWorkKind =
   | 'toilet'
@@ -240,7 +239,15 @@ export function clientAckStatus(
   return site.areas
     .filter((a) => a.clientAck)
     .map((area) => {
-      const workDays = [...new Set(days.filter((d) => d.tasks.some((t) => t.type === 'work' && t.areaId === area.id && (t.status === 'done' || t.status === 'checked'))).map((d) => d.date))].sort();
+      const workDays = [
+        ...new Set(
+          days
+            .filter((d) =>
+              d.tasks.some((t) => t.type === 'work' && t.areaId === area.id && (t.status === 'done' || t.status === 'checked')),
+            )
+            .map((d) => d.date),
+        ),
+      ].sort();
       const acknowledged: IsoDate[] = [];
       const rejected: IsoDate[] = [];
       const outstanding: IsoDate[] = [];
@@ -380,7 +387,16 @@ export const CLEANING_RULES = {
 
 /** The planner timings an OM may change per site. */
 export type CleaningTimings = { -readonly [K in keyof typeof CLEANING_RULES]: (typeof CLEANING_RULES)[K] extends string ? string : number };
-export const CLEANING_TIMING_KEYS = ['briefingMin', 'moveMin', 'maxPartMin', 'inspectMin', 'roundEveryMin', 'roundMin', 'reportMin', 'breakFrom'] as const;
+export const CLEANING_TIMING_KEYS = [
+  'briefingMin',
+  'moveMin',
+  'maxPartMin',
+  'inspectMin',
+  'roundEveryMin',
+  'roundMin',
+  'reportMin',
+  'breakFrom',
+] as const;
 export const CLEANING_TIMING_LABEL: Record<(typeof CLEANING_TIMING_KEYS)[number], string> = {
   briefingMin: 'Morning briefing (min)',
   moveMin: 'Walk between areas (min)',
@@ -492,37 +508,155 @@ export function kpmSchoolAreas(facts: CleaningSite['facts'], twoSession: boolean
     quality: string,
     scopeRef: string,
     notBefore: string | null = null,
-  ): CleaningArea => ({ id, name, work, size, unit, frequency, ratePerHour: null, quality, scopeRef, pin: null, notBefore, notAfter: null, clientAck: CLIENT_ACK_DEFAULT_WORK.includes(work) });
+  ): CleaningArea => ({
+    id,
+    name,
+    work,
+    size,
+    unit,
+    frequency,
+    ratePerHour: null,
+    quality,
+    scopeRef,
+    pin: null,
+    notBefore,
+    notAfter: null,
+    clientAck: CLIENT_ACK_DEFAULT_WORK.includes(work),
+  });
   const acresM2 = facts.acres ? Math.round(facts.acres * 4046.86) : 0;
   return [
-    a('toilets', 'Toilets, wash rooms, ablution and changing rooms', 'toilet', facts.toiletCubicles ?? 0, 'units',
-      { kind: 'per_day', times: twoSession ? 4 : 2 }, 'Clean, dry and no bad smell', 'Jadual 1A (a)'),
-    a('supplies', 'Bin liners, hand soap and toilet tissue', 'other', 0, 'units', { kind: 'always' },
-      'Bins always lined; antiseptic soap and toilet roll always there', 'Jadual 1A (a)(vi),(viii),(ix)'),
-    a('floors', 'Corridors, stairs, offices, classrooms and halls (sweep and mop)', 'mop', 0, 'm2',
-      { kind: 'per_day', times: 2 }, 'Clean and tidy', 'Jadual 1A (b)(i)'),
-    a('fittings', 'Furniture and fittings (not lab apparatus)', 'wipe', 0, 'm2', { kind: 'per_day', times: 2 },
-      'Clean and tidy', 'Jadual 1A (b)(iii)'),
+    a(
+      'toilets',
+      'Toilets, wash rooms, ablution and changing rooms',
+      'toilet',
+      facts.toiletCubicles ?? 0,
+      'units',
+      { kind: 'per_day', times: twoSession ? 4 : 2 },
+      'Clean, dry and no bad smell',
+      'Jadual 1A (a)',
+    ),
+    a(
+      'supplies',
+      'Bin liners, hand soap and toilet tissue',
+      'other',
+      0,
+      'units',
+      { kind: 'always' },
+      'Bins always lined; antiseptic soap and toilet roll always there',
+      'Jadual 1A (a)(vi),(viii),(ix)',
+    ),
+    a(
+      'floors',
+      'Corridors, stairs, offices, classrooms and halls (sweep and mop)',
+      'mop',
+      0,
+      'm2',
+      { kind: 'per_day', times: 2 },
+      'Clean and tidy',
+      'Jadual 1A (b)(i)',
+    ),
+    a(
+      'fittings',
+      'Furniture and fittings (not lab apparatus)',
+      'wipe',
+      0,
+      'm2',
+      { kind: 'per_day', times: 2 },
+      'Clean and tidy',
+      'Jadual 1A (b)(iii)',
+    ),
     a('carpets', 'Carpets (vacuum)', 'vacuum', 0, 'm2', { kind: 'per_week', times: 2 }, 'Clean and tidy', 'Jadual 1A (b)(iv)'),
-    a('rubbish', 'Rubbish bins around buildings and grounds', 'rubbish', 0, 'units', { kind: 'per_day', times: 2 },
-      'Clean and tidy; rubbish to the approved collection point', 'Jadual 1A (c)(i),(iii)'),
-    a('mosquito', 'No mosquito breeding places', 'other', 0, 'units', { kind: 'always' }, 'No mosquito breeding places',
-      'Jadual 1A (c)(v)'),
-    a('grass', 'Field, slopes, roadside, drain edges and 2 ft outside the fence (grass)', 'grass_cut', acresM2, 'm2',
-      { kind: 'every_weeks', weeks: 2, finishWithinDays: 15 }, 'Grass cut to not less than 2 cm and not more than 4 cm',
-      'Jadual 1A (d)'),
-    a('hedges', 'Hedges, shrubs and creepers along buildings, fences and drains', 'hedge_trim', 0, 'm',
-      { kind: 'every_weeks', weeks: 2, finishWithinDays: 14 }, 'Tidy; no nest for dangerous animals', 'Jadual 1A (e)(i)'),
-    a('drains', 'Drains around the buildings', 'drain', 0, 'm', { kind: 'per_week', times: 1 },
-      'Drains clean, water flows, no mosquito breeding', 'Jadual 1A (e)(ii)'),
-    a('pots', 'Water potted plants', 'water_plants', 0, 'units', { kind: 'per_day', times: 1 },
-      'Plants healthy and tidy', 'Jadual 1A (f)(i)', '07:00'),
-    a('fertilise', 'Fertilise plants', 'landscape', 0, 'm2', { kind: 'every_weeks', weeks: 2, finishWithinDays: 14 },
-      'Plants healthy and tidy', 'Jadual 1A (f)(iii)'),
-    a('soil', 'Loosen soil at plant bases', 'landscape', 0, 'm2', { kind: 'every_months', months: 2 },
-      'Plants healthy and tidy', 'Jadual 1A (f)(v)'),
-    a('extra', 'Wash bins, cut back dry branches, replant (as needed)', 'other', 0, 'units', { kind: 'as_needed' },
-      'Clean and tidy', 'Jadual 1A (c)(iv),(e)(iii),(f)(vi)'),
+    a(
+      'rubbish',
+      'Rubbish bins around buildings and grounds',
+      'rubbish',
+      0,
+      'units',
+      { kind: 'per_day', times: 2 },
+      'Clean and tidy; rubbish to the approved collection point',
+      'Jadual 1A (c)(i),(iii)',
+    ),
+    a(
+      'mosquito',
+      'No mosquito breeding places',
+      'other',
+      0,
+      'units',
+      { kind: 'always' },
+      'No mosquito breeding places',
+      'Jadual 1A (c)(v)',
+    ),
+    a(
+      'grass',
+      'Field, slopes, roadside, drain edges and 2 ft outside the fence (grass)',
+      'grass_cut',
+      acresM2,
+      'm2',
+      { kind: 'every_weeks', weeks: 2, finishWithinDays: 15 },
+      'Grass cut to not less than 2 cm and not more than 4 cm',
+      'Jadual 1A (d)',
+    ),
+    a(
+      'hedges',
+      'Hedges, shrubs and creepers along buildings, fences and drains',
+      'hedge_trim',
+      0,
+      'm',
+      { kind: 'every_weeks', weeks: 2, finishWithinDays: 14 },
+      'Tidy; no nest for dangerous animals',
+      'Jadual 1A (e)(i)',
+    ),
+    a(
+      'drains',
+      'Drains around the buildings',
+      'drain',
+      0,
+      'm',
+      { kind: 'per_week', times: 1 },
+      'Drains clean, water flows, no mosquito breeding',
+      'Jadual 1A (e)(ii)',
+    ),
+    a(
+      'pots',
+      'Water potted plants',
+      'water_plants',
+      0,
+      'units',
+      { kind: 'per_day', times: 1 },
+      'Plants healthy and tidy',
+      'Jadual 1A (f)(i)',
+      '07:00',
+    ),
+    a(
+      'fertilise',
+      'Fertilise plants',
+      'landscape',
+      0,
+      'm2',
+      { kind: 'every_weeks', weeks: 2, finishWithinDays: 14 },
+      'Plants healthy and tidy',
+      'Jadual 1A (f)(iii)',
+    ),
+    a(
+      'soil',
+      'Loosen soil at plant bases',
+      'landscape',
+      0,
+      'm2',
+      { kind: 'every_months', months: 2 },
+      'Plants healthy and tidy',
+      'Jadual 1A (f)(v)',
+    ),
+    a(
+      'extra',
+      'Wash bins, cut back dry branches, replant (as needed)',
+      'other',
+      0,
+      'units',
+      { kind: 'as_needed' },
+      'Clean and tidy',
+      'Jadual 1A (c)(iv),(e)(iii),(f)(vi)',
+    ),
   ];
 }
 
@@ -699,7 +833,14 @@ function fit(tl: Timeline, t: number, d: number): number | null {
   return s + d <= tl.end ? s : null;
 }
 
-function blank(crewId: Id, type: CleaningTaskType, title: string, start: number, end: number, extra: Partial<CleaningTask> = {}): CleaningTask {
+function blank(
+  crewId: Id,
+  type: CleaningTaskType,
+  title: string,
+  start: number,
+  end: number,
+  extra: Partial<CleaningTask> = {},
+): CleaningTask {
   return {
     id: '',
     crewId,
@@ -753,7 +894,15 @@ export function planCleaningDay(input: PlanInput): PlanOutput {
       tasks: [],
       uncovered: [],
       watchList,
-      summary: { ...summaryBase, headcountShort: 0, deductionEstimate: null, workMinutes: 0, availableMinutes: 0, uncoveredMinutes: 0, cleanersNeeded: 0 },
+      summary: {
+        ...summaryBase,
+        headcountShort: 0,
+        deductionEstimate: null,
+        workMinutes: 0,
+        availableMinutes: 0,
+        uncoveredMinutes: 0,
+        cleanersNeeded: 0,
+      },
     };
   }
   const second = site.secondSession && hours.breakMin > 0 ? site.secondSession : null;
@@ -771,7 +920,9 @@ export function planCleaningDay(input: PlanInput): PlanOutput {
   const team = [...supervisors, ...cleaners].sort((a, b) => a.role.localeCompare(b.role) || a.crewId.localeCompare(b.crewId));
   const lines = new Map(team.map((p) => [p.crewId, tl(p)]));
   const tasks: CleaningTask[] = [];
-  const kept = (input.keep ?? []).filter((t) => t.status === 'done' || t.status === 'checked' || t.status === 'missed' || t.status === 'not_needed');
+  const kept = (input.keep ?? []).filter(
+    (t) => t.status === 'done' || t.status === 'checked' || t.status === 'missed' || t.status === 'not_needed',
+  );
   const keptKeys = new Set(kept.filter((t) => t.type === 'work').map((t) => t.jobKey));
   const keptChecks = new Set(kept.filter((t) => t.type === 'inspect').map((t) => t.checksTaskId));
   // Kept tasks stay on their person's line.
@@ -791,7 +942,13 @@ export function planCleaningDay(input: PlanInput): PlanOutput {
       if (line.start !== toMin(hours.start)) continue;
       const end = line.start + R.briefingMin;
       tasks.push(
-        blank(line.person.crewId, 'briefing', line.person.role === 'supervisor' ? 'Brief the crew: attendance, PPE, today\'s plan' : 'Briefing with the supervisor', line.start, end),
+        blank(
+          line.person.crewId,
+          'briefing',
+          line.person.role === 'supervisor' ? "Brief the crew: attendance, PPE, today's plan" : 'Briefing with the supervisor',
+          line.start,
+          end,
+        ),
       );
       line.free = end;
     }
@@ -812,10 +969,17 @@ export function planCleaningDay(input: PlanInput): PlanOutput {
       if (s === null) continue;
       const end = s + job.minutes;
       // Finish first; on a tie, the person with less work so far (spreads the load evenly).
-      if (!best || end < best.start + job.minutes || (end === best.start + job.minutes && line.workMin < best.line.workMin)) best = { line, start: s };
+      if (!best || end < best.start + job.minutes || (end === best.start + job.minutes && line.workMin < best.line.workMin))
+        best = { line, start: s };
     }
     if (!best) {
-      uncovered.push({ jobKey: job.key, areaId: job.area.id, title: job.title, minutes: job.minutes, reason: 'Not enough cleaner time today' });
+      uncovered.push({
+        jobKey: job.key,
+        areaId: job.area.id,
+        title: job.title,
+        minutes: job.minutes,
+        reason: 'Not enough cleaner time today',
+      });
       continue;
     }
     const end = best.start + job.minutes;
@@ -850,19 +1014,30 @@ export function planCleaningDay(input: PlanInput): PlanOutput {
           if (from !== null && t < from) continue;
           const s = fit(line, t, R.roundMin);
           if (s === null || s !== t) continue;
-          tasks.push(blank(line.person.crewId, 'round', `Round: ${names}`, s, s + R.roundMin, { id: `ct-${date.replace(/-/g, '')}-${line.person.crewId}-round-${s}`, note: 'Check every item holds all the time' }));
+          tasks.push(
+            blank(line.person.crewId, 'round', `Round: ${names}`, s, s + R.roundMin, {
+              id: `ct-${date.replace(/-/g, '')}-${line.person.crewId}-round-${s}`,
+              note: 'Check every item holds all the time',
+            }),
+          );
         }
       });
     }
     const busy = (crewId: Id) =>
-      tasks.filter((t) => t.crewId === crewId && t.type !== 'break' && t.status !== 'not_needed').map((t) => [toMin(t.start), toMin(t.end)] as const);
+      tasks
+        .filter((t) => t.crewId === crewId && t.type !== 'break' && t.status !== 'not_needed')
+        .map((t) => [toMin(t.start), toMin(t.end)] as const);
     const overlaps = (crewId: Id, s: number, e: number) => busy(crewId).some(([a, b]) => s < b && e > a);
     // End of day report to the OM: its slot is kept before the checks are placed.
     for (const line of supLines) {
       const s = line.end - R.reportMin;
       if (from !== null && s < from) continue;
       if (!overlaps(line.person.crewId, s, line.end))
-        tasks.push(blank(line.person.crewId, 'report', 'End of day report to the OM', s, line.end, { id: `ct-${date.replace(/-/g, '')}-${line.person.crewId}-report` }));
+        tasks.push(
+          blank(line.person.crewId, 'report', 'End of day report to the OM', s, line.end, {
+            id: `ct-${date.replace(/-/g, '')}-${line.person.crewId}-report`,
+          }),
+        );
     }
     for (const w of [...placedWork].sort((a, b) => a.end.localeCompare(b.end))) {
       if (keptChecks.has(w.id)) continue;
@@ -883,10 +1058,23 @@ export function planCleaningDay(input: PlanInput): PlanOutput {
         placed = true;
         break;
       }
-      if (!placed) uncovered.push({ jobKey: `check:${w.jobKey}`, areaId: w.areaId ?? '', title: `Supervisor check: ${w.title}`, minutes: R.inspectMin, reason: 'Not enough supervisor time today' });
+      if (!placed)
+        uncovered.push({
+          jobKey: `check:${w.jobKey}`,
+          areaId: w.areaId ?? '',
+          title: `Supervisor check: ${w.title}`,
+          minutes: R.inspectMin,
+          reason: 'Not enough supervisor time today',
+        });
     }
   } else if (placedWork.length) {
-    uncovered.push({ jobKey: 'supervisor', areaId: '', title: 'Supervisor checks', minutes: placedWork.length * R.inspectMin, reason: 'No supervisor present: the OM must check or send cover' });
+    uncovered.push({
+      jobKey: 'supervisor',
+      areaId: '',
+      title: 'Supervisor checks',
+      minutes: placedWork.length * R.inspectMin,
+      reason: 'No supervisor present: the OM must check or send cover',
+    });
   }
   tasks.sort((a, b) => a.crewId.localeCompare(b.crewId) || a.start.localeCompare(b.start) || a.type.localeCompare(b.type));
   const workMinutes = dueJobs(site, date, hours).reduce((n, j) => n + j.minutes, 0);
@@ -904,7 +1092,8 @@ export function planCleaningDay(input: PlanInput): PlanOutput {
     summary: {
       ...summaryBase,
       headcountShort,
-      deductionEstimate: site.monthlyWage && headcountShort ? Math.round((site.monthlyWage / R.deductionDays) * headcountShort * 100) / 100 : null,
+      deductionEstimate:
+        site.monthlyWage && headcountShort ? Math.round((site.monthlyWage / R.deductionDays) * headcountShort * 100) / 100 : null,
       workMinutes,
       availableMinutes,
       uncoveredMinutes: uncovered.reduce((n, u) => n + u.minutes, 0),
@@ -939,7 +1128,10 @@ export function setupProblems(site: CleaningSite): string[] {
     if (s1 !== want) out.push(`Two-session school: the contract splits the crew 60:40, so ${want} in session 1; now ${s1}.`);
   }
   const unsized = site.areas.filter((a) => a.frequency.kind !== 'always' && a.frequency.kind !== 'as_needed' && !(a.size > 0));
-  if (unsized.length) out.push(`Measure ${unsized.length} area${unsized.length === 1 ? '' : 's'} (size 0 is left out of the plan): ${unsized.map((a) => a.name).join('; ')}.`);
+  if (unsized.length)
+    out.push(
+      `Measure ${unsized.length} area${unsized.length === 1 ? '' : 's'} (size 0 is left out of the plan): ${unsized.map((a) => a.name).join('; ')}.`,
+    );
   if (!site.map) out.push('Upload the site map so cleaners can see where each area is.');
   return out;
 }
@@ -1023,7 +1215,13 @@ export function stockStatus(
   const equipment = site.equipment.map((eq): EquipmentStatus => {
     const x = lastEq?.equipment.find((y) => y.equipmentId === eq.id);
     const working = x?.working ?? null;
-    return { equipment: eq, working, broken: x?.broken ?? null, missing: working === null ? null : Math.max(0, eq.required - working), lastCheck: lastEq?.date ?? null };
+    return {
+      equipment: eq,
+      working,
+      broken: x?.broken ?? null,
+      missing: working === null ? null : Math.max(0, eq.required - working),
+      lastCheck: lastEq?.date ?? null,
+    };
   });
   return { supplies, equipment, pendingDeliveries: deliveries.filter((d) => !d.received) };
 }

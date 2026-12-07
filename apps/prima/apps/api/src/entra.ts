@@ -43,7 +43,9 @@ export function entraConfig(env: NodeJS.ProcessEnv = process.env): EntraConfig |
   const apiClientId = v('ENTRA_API_CLIENT_ID') || v('ENTRA_CLIENT_ID');
   if (!tenantId && !spaClientId && !apiClientId) return null;
   if (![tenantId, spaClientId, apiClientId].every((id) => GUID.test(id)))
-    throw new Error('ENTRA_TENANT_ID, ENTRA_SPA_CLIENT_ID and ENTRA_API_CLIENT_ID must all be GUIDs (or ENTRA_CLIENT_ID for one registration).');
+    throw new Error(
+      'ENTRA_TENANT_ID, ENTRA_SPA_CLIENT_ID and ENTRA_API_CLIENT_ID must all be GUIDs (or ENTRA_CLIENT_ID for one registration).',
+    );
   const apiAppIdUri = (v('ENTRA_API_APP_ID_URI') || `api://${apiClientId}`).replace(/\/+$/, '').toLowerCase();
   if (!/^(api|https):\/\/\S+$/.test(apiAppIdUri)) throw new Error('ENTRA_API_APP_ID_URI must start with api:// or https://.');
   return {
@@ -141,7 +143,7 @@ export function microsoftKeys(
   };
   return async (kid) => {
     const now = clock();
-    const held = () => (clock() - fetchedAt <= KEYS_STALE_MS ? keys.get(kid) ?? null : null);
+    const held = () => (clock() - fetchedAt <= KEYS_STALE_MS ? (keys.get(kid) ?? null) : null);
     const expired = now - fetchedAt > KEYS_TTL_MS;
     if (!expired && keys.has(kid)) return keys.get(kid)!;
     if (inflight || now - attemptedAt > KEYS_RETRY_MS) {
@@ -238,7 +240,8 @@ export async function verifyEntraSignInTime(idToken: string, oid: string, cfg: E
   if (!header.kid) throw new EntraTokenError('no key id');
   const key = await keys(header.kid);
   if (!key) throw new EntraTokenError('unknown signing key');
-  if (!createVerify('RSA-SHA256').update(`${segs[0]}.${segs[1]}`).verify(key, Buffer.from(segs[2], 'base64url'))) throw new EntraTokenError('bad signature');
+  if (!createVerify('RSA-SHA256').update(`${segs[0]}.${segs[1]}`).verify(key, Buffer.from(segs[2], 'base64url')))
+    throw new EntraTokenError('bad signature');
   if (claims.ver !== '2.0') throw new EntraTokenError('not a v2.0 token');
   if (claims.tid?.toLowerCase() !== cfg.tenantId) throw new EntraTokenError('other tenant');
   if (claims.iss !== `https://login.microsoftonline.com/${cfg.tenantId}/v2.0`) throw new EntraTokenError('wrong issuer');

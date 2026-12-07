@@ -67,7 +67,9 @@ describe('PIN hashing', () => {
     const dev = await svc.user('u-dev-sasa-001');
     const person = ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active')!;
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
-    await expect(svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode })).rejects.toThrow(/switched off/);
+    await expect(svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode })).rejects.toThrow(
+      /switched off/,
+    );
   });
 
   it('lets HR or the company office set a PIN, never the person, a guard or another company', async () => {
@@ -90,7 +92,9 @@ describe('PIN hashing', () => {
     // The new PIN signs a patrol scan; the old test PIN no longer does.
     const dev = ds.users.find((u) => u.role === 'site_device' && u.companyIds.includes('co-sasa'))!;
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
-    await expect(svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode })).rejects.toThrow(/PIN is wrong/);
+    await expect(svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode })).rejects.toThrow(
+      /PIN is wrong/,
+    );
     expect((await svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: '4821', tagCode: cp.tagCode })).scan).toBeTruthy();
     expect(verifyChain(ds.audit)).toBeNull();
   });
@@ -101,7 +105,9 @@ describe('PIN hashing', () => {
     const p = ds.people.find((x) => x.companyId === 'co-sasa' && x.role === 'guard' && x.status === 'active')!;
     p.status = 'left';
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
-    await expect(svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode })).rejects.toThrow(/Staff number or PIN is wrong/);
+    await expect(svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode })).rejects.toThrow(
+      /Staff number or PIN is wrong/,
+    );
   });
 });
 
@@ -109,11 +115,14 @@ describe('PINs after offboarding (review of PR #34)', () => {
   /** A company office person with a Prima account, their site device and a checkpoint there. */
   async function officeWithAccount() {
     const { svc, ds } = fresh();
-    const user = ds.users.find((u) => u.role === 'admin_exec' && u.personId && ds.people.find((p) => p.id === u.personId)?.companyId === 'co-sasa')!;
+    const user = ds.users.find(
+      (u) => u.role === 'admin_exec' && u.personId && ds.people.find((p) => p.id === u.personId)?.companyId === 'co-sasa',
+    )!;
     const person = ds.people.find((p) => p.id === user.personId)!;
     const dev = ds.users.find((u) => u.role === 'site_device' && u.companyIds.includes('co-sasa'))!;
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
-    const scan = (s: PrimaService = svc) => s.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode });
+    const scan = (s: PrimaService = svc) =>
+      s.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode });
     return { svc, ds, user, person, scan };
   }
 
@@ -126,7 +135,9 @@ describe('PINs after offboarding (review of PR #34)', () => {
     // As a witness too: a store count needs a second person by PIN.
     const sk = await svc.user('u-proc-store1');
     const item = ds.stockItems.find((i) => i.companyId === 'co-sasa')!;
-    await expect(svc.stockCount(sk, item.id, item.onHand, { staffNo: person.staffNo, pin: demoPin(person.staffNo) })).rejects.toThrow(/PIN is wrong/);
+    await expect(svc.stockCount(sk, item.id, item.onHand, { staffNo: person.staffNo, pin: demoPin(person.staffNo) })).rejects.toThrow(
+      /PIN is wrong/,
+    );
     const cm = await svc.user('u-cm-sasa');
     await expect(svc.setStaffPin(cm, person.id, '4821')).rejects.toThrow(/has left/);
   });
@@ -142,7 +153,9 @@ describe('PINs after offboarding (review of PR #34)', () => {
     person.leaving = null;
     ds.users.find((u) => u.id === user.id)!.accessClosedFrom = '2026-11-02';
     expect((await scan(new PrimaService(new MemoryStore(ds), () => myt('2026-11-01', '09:00')))).scan).toBeTruthy();
-    await expect(scan(new PrimaService(new MemoryStore(ds), () => myt('2026-11-02', '09:00')))).rejects.toThrow(/Staff number or PIN is wrong/);
+    await expect(scan(new PrimaService(new MemoryStore(ds), () => myt('2026-11-02', '09:00')))).rejects.toThrow(
+      /Staff number or PIN is wrong/,
+    );
   });
 
   it('blanks an old typed PIN when HR sets a new one, so only the new one works', async () => {
@@ -167,11 +180,38 @@ describe('department walls', () => {
     // Parts P and Q (13 Nov 2026): HQ staff may ask for a staff stay; the PDPA officer is a party to the IT policy register.
     expect(walls('u-pdpa')).toEqual(['pdpa', 'it_policy_party', 'shared_login_head_d_pdpa', 'ss_requester']);
     // Shared login list (23 Nov 2026): IT keeps the list; HR reads it for leaving steps; a company manager reads their company's.
-    expect(walls('u-it-ex1')).toEqual(['bcm', 'link_watch', 'login_handover', 'it_support', 'shared_login_all', 'shared_login_keep', 'ss_requester']);
+    expect(walls('u-it-ex1')).toEqual([
+      'bcm',
+      'link_watch',
+      'login_handover',
+      'it_support',
+      'shared_login_all',
+      'shared_login_keep',
+      'ss_requester',
+    ]);
     // Arisha main, 84b056e: IT reads the login handover, never the movement row (pay, private reason).
     expect(walls('u-it-ex1')).not.toContain('staff_movements');
     // HR also reads pay formulas, pay law and statutory settings, without a write wall.
-    expect(walls('u-pwvsb-hr')).toEqual(['pay_read', 'offboard', 'staff_ids', 'staff_accounts', 'staff_faces', 'hr_cases', 'applicants', 'staff_movements', 'login_handover', 'archive_hr', 'hr_lists', 'shared_login_all', 'speak_up_hr', 'ss_recovery', 'ss_requester', 'staff_history', 'history_lookup', 'history_local']);
+    expect(walls('u-pwvsb-hr')).toEqual([
+      'pay_read',
+      'offboard',
+      'staff_ids',
+      'staff_accounts',
+      'staff_faces',
+      'hr_cases',
+      'applicants',
+      'staff_movements',
+      'login_handover',
+      'archive_hr',
+      'hr_lists',
+      'shared_login_all',
+      'speak_up_hr',
+      'ss_recovery',
+      'ss_requester',
+      'staff_history',
+      'history_lookup',
+      'history_local',
+    ]);
     // HR wall (slice 3A part 3): Finance reads salary accounts, never the full IC.
     expect(walls('u-fd')).toContain('staff_accounts');
     expect(walls('u-fd')).not.toContain('staff_ids');
@@ -187,7 +227,16 @@ describe('department walls', () => {
     expect(walls('u-fwm-ex1')).toEqual(['fw_ids', 'fw_hostel', 'ss_requester']);
     expect(walls('u-ja-sync')).toEqual(['guard_feed']);
     // A company manager reads only their own staff's numbers (Fauzan, 1 Nov 2026).
-    expect(walls('u-cm-sasa')).toEqual(['staff_company', 'staff_movements', 'corporate', 'legal', 'mandates', 'arms', 'it_policy_party', 'shared_login_company']);
+    expect(walls('u-cm-sasa')).toEqual([
+      'staff_company',
+      'staff_movements',
+      'corporate',
+      'legal',
+      'mandates',
+      'arms',
+      'it_policy_party',
+      'shared_login_company',
+    ]);
     for (const u of ds.users.filter((x) => x.integration && x.integration !== 'ja')) {
       expect(dataWalls(u)).toEqual(['am', 'whatsapp'].includes(u.integration!) ? ['asset_read', 'asset_write'] : []);
       expect(dataWalls(u)).not.toContain('staff_ids');
@@ -219,7 +268,13 @@ describe('offboarding', () => {
     expect(r.grantsEnded).toBeGreaterThan(0);
     await expect(svc.user(target.id)).rejects.toBeInstanceOf(AccessClosed);
     await expect(svc.user(target.id)).rejects.toBeInstanceOf(AccessDenied);
-    expect(activeGrants(ds.users.find((u) => u.id === target.id)!, ds.grants, TODAY)).toEqual([]);
+    expect(
+      activeGrants(
+        ds.users.find((u) => u.id === target.id)!,
+        ds.grants,
+        TODAY,
+      ),
+    ).toEqual([]);
     expect(ds.audit.some((e) => e.action === 'user.access.close' && e.entityId === target.id)).toBe(true);
     await expect(svc.closeAccess(hr, target.id, { reason: 'Again' })).rejects.toThrow(/already closed/);
     expect(verifyChain(ds.audit)).toBeNull();
@@ -260,7 +315,9 @@ describe('offboarding', () => {
     expect(after.accessClosed!.reason).toContain('New job');
     // Still works on the last day.
     await expect(new PrimaService(new MemoryStore(ds), () => myt('2026-11-25', '17:00')).user(leaver.id)).resolves.toBeTruthy();
-    await expect(new PrimaService(new MemoryStore(ds), () => myt('2026-11-26', '08:00')).user(leaver.id)).rejects.toBeInstanceOf(AccessClosed);
+    await expect(new PrimaService(new MemoryStore(ds), () => myt('2026-11-26', '08:00')).user(leaver.id)).rejects.toBeInstanceOf(
+      AccessClosed,
+    );
     // HR sees the account on the staff profile.
     const detail = await svc.personDetail(hr, leaver.personId!);
     expect(detail.accounts).toEqual([expect.objectContaining({ userId: leaver.id, closedFrom: '2026-11-26' })]);

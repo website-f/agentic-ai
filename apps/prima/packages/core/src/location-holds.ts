@@ -19,7 +19,8 @@ export type LocationKeepWindow =
   | { kind: 'person'; personId: Id; from: IsoDate; to: IsoDate; why: string };
 
 const DAY = 86_400_000;
-const day = (at: IsoDateTime | IsoDate, shiftDays: number): IsoDate => new Date(Date.parse(at.length === 10 ? `${at}T00:00:00Z` : at) + shiftDays * DAY).toISOString().slice(0, 10);
+const day = (at: IsoDateTime | IsoDate, shiftDays: number): IsoDate =>
+  new Date(Date.parse(at.length === 10 ? `${at}T00:00:00Z` : at) + shiftDays * DAY).toISOString().slice(0, 10);
 
 /** Every stretch of readings an open record or an open manual hold keeps. */
 export function locationKeepWindows(input: {
@@ -31,12 +32,34 @@ export function locationKeepWindows(input: {
   const { beforeDays, afterDays } = RULES.locationHold.value;
   const out: LocationKeepWindow[] = [];
   for (const c of input.cases)
-    if (c.siteId && c.status !== 'closed') out.push({ kind: 'site', siteId: c.siteId, from: day(c.openedAt, -beforeDays), to: day(c.openedAt, afterDays), why: `case ${c.ref}` });
+    if (c.siteId && c.status !== 'closed')
+      out.push({
+        kind: 'site',
+        siteId: c.siteId,
+        from: day(c.openedAt, -beforeDays),
+        to: day(c.openedAt, afterDays),
+        why: `case ${c.ref}`,
+      });
   for (const s of input.socsoClaims)
-    if (s.status !== 'CLOSED') out.push({ kind: 'person', personId: s.personId, from: day(s.incidentAt, -beforeDays), to: day(s.incidentAt, afterDays), why: `SOCSO claim ${s.id}` });
+    if (s.status !== 'CLOSED')
+      out.push({
+        kind: 'person',
+        personId: s.personId,
+        from: day(s.incidentAt, -beforeDays),
+        to: day(s.incidentAt, afterDays),
+        why: `SOCSO claim ${s.id}`,
+      });
   for (const h of input.hrCases)
-    if (h.status === 'open') out.push({ kind: 'person', personId: h.personId, from: day(h.openedAt, -beforeDays), to: day(h.openedAt, afterDays), why: `HR case ${h.id}` });
-  for (const h of input.holds) if (!h.released) out.push({ kind: 'person', personId: h.personId, from: h.from, to: h.to, why: `hold ${h.id}` });
+    if (h.status === 'open')
+      out.push({
+        kind: 'person',
+        personId: h.personId,
+        from: day(h.openedAt, -beforeDays),
+        to: day(h.openedAt, afterDays),
+        why: `HR case ${h.id}`,
+      });
+  for (const h of input.holds)
+    if (!h.released) out.push({ kind: 'person', personId: h.personId, from: h.from, to: h.to, why: `hold ${h.id}` });
   return out;
 }
 
@@ -44,7 +67,12 @@ export function locationKeepWindows(input: {
  * Whether an open record or hold keeps a reading. A guard phone reading carries its person and site; a staff clock
  * reading carries only its account, so the caller passes the person that account belongs to (null when none).
  */
-export function locationReadingHeld(reading: { capturedAt: IsoDateTime; personId: Id | null; siteId: Id | null }, windows: LocationKeepWindow[]): boolean {
+export function locationReadingHeld(
+  reading: { capturedAt: IsoDateTime; personId: Id | null; siteId: Id | null },
+  windows: LocationKeepWindow[],
+): boolean {
   const d = reading.capturedAt.slice(0, 10);
-  return windows.some((w) => d >= w.from && d <= w.to && (w.kind === 'site' ? w.siteId === reading.siteId : w.personId === reading.personId));
+  return windows.some(
+    (w) => d >= w.from && d <= w.to && (w.kind === 'site' ? w.siteId === reading.siteId : w.personId === reading.personId),
+  );
 }

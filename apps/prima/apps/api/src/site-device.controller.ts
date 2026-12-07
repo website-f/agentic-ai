@@ -4,7 +4,18 @@
  * SITE_DEVICE_SIGNIN=on. The staff routes (the OM asks, IT decides, the OM shows the code, cut off) work whenever the
  * module is installed, so phones can be prepared before the CEO switches site phones on.
  */
-import { BadRequestException, Body, Controller, HttpException, NotFoundException, Param, Post, Req, UnauthorizedException, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  HttpException,
+  NotFoundException,
+  Param,
+  Post,
+  Req,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { enrolSitePhone, fromMs, openSitePhoneSession } from '@prima/core';
 import { AuthGuard, UserId, siteDeviceAdmits, type AuthedRequest } from './auth';
 import { Db } from './db';
@@ -40,8 +51,11 @@ export class SiteDeviceOpenController {
     on();
     limit(req, 'enrol');
     const linkId = linkOf(b?.code);
-    if (!/^sdl-[2-9A-HJKMNP-Z]{6}$/.test(linkId)) throw new BadRequestException('Type the code exactly as the OM shows it: 6 letters or digits, a dash, then 8.');
-    const r = await this.db.asSiteDeviceLink(linkId, (store) => enrolSitePhone(store, fromMs(Date.now()), { code: b.code, phoneKey: b.phoneKey, label: b.label }));
+    if (!/^sdl-[2-9A-HJKMNP-Z]{6}$/.test(linkId))
+      throw new BadRequestException('Type the code exactly as the OM shows it: 6 letters or digits, a dash, then 8.');
+    const r = await this.db.asSiteDeviceLink(linkId, (store) =>
+      enrolSitePhone(store, fromMs(Date.now()), { code: b.code, phoneKey: b.phoneKey, label: b.label }),
+    );
     if (!r.ok) throw new BadRequestException(r.message);
     return r;
   }
@@ -52,11 +66,18 @@ export class SiteDeviceOpenController {
     const cfg = on();
     limit(req, 'session');
     const linkId = typeof b?.linkId === 'string' ? b.linkId.slice(0, 20) : '';
-    if (!/^sdl-[2-9A-HJKMNP-Z]{6}$/.test(linkId)) throw new UnauthorizedException('This phone is not set up. Ask the OM for a new device code.');
-    const r = await this.db.asSiteDeviceLink(linkId, (store) => openSitePhoneSession(store, fromMs(Date.now()), { linkId, phoneKey: b.phoneKey }));
+    if (!/^sdl-[2-9A-HJKMNP-Z]{6}$/.test(linkId))
+      throw new UnauthorizedException('This phone is not set up. Ask the OM for a new device code.');
+    const r = await this.db.asSiteDeviceLink(linkId, (store) =>
+      openSitePhoneSession(store, fromMs(Date.now()), { linkId, phoneKey: b.phoneKey }),
+    );
     if (!r.ok) throw new UnauthorizedException(r.message);
     await siteDeviceAdmits(this.db, r.userId);
-    return { token: issueSiteDeviceToken(cfg.secret, r.userId, r.linkId, Date.parse(r.expiresAt)), expiresAt: r.expiresAt, userId: r.userId };
+    return {
+      token: issueSiteDeviceToken(cfg.secret, r.userId, r.linkId, Date.parse(r.expiresAt)),
+      expiresAt: r.expiresAt,
+      userId: r.userId,
+    };
   }
 }
 

@@ -13,7 +13,16 @@ async function setup() {
   const store = new MemoryStore(ds);
   const svc = new PrimaService(store, () => NOW);
   const mgr = { ...(await svc.user('u-proc-exec')), procRole: 'manager' as const };
-  await svc.saveRecord(mgr, 'stockItem', null, G, { sku: 'UNI-M', name: 'Synthetic shirt', kind: 'UNIFORM', size: 'M', reorderAt: 1, onHand: 0, charge: 'sale', salePrice: 40 });
+  await svc.saveRecord(mgr, 'stockItem', null, G, {
+    sku: 'UNI-M',
+    name: 'Synthetic shirt',
+    kind: 'UNIFORM',
+    size: 'M',
+    reorderAt: 1,
+    onHand: 0,
+    charge: 'sale',
+    salePrice: 40,
+  });
   await svc.saveRecord(mgr, 'stockItem', null, G, { sku: 'RAD-1', name: 'Synthetic radio', kind: 'DEVICE', reorderAt: 1, onHand: 0 });
   const items = await store.list('stockItems', { companyId: [G] });
   const shirt = items.find((i) => i.name === 'Synthetic shirt')!;
@@ -42,7 +51,14 @@ describe('Uniform requests: the OM asks, the store issues, the OM collects the s
     expect((await svc.myItems(om)).canRequestUniform).toBe(true);
     expect((await svc.myItems(sk)).canRequestUniform).toBe(false);
     const r = await svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 2, reason: 'Worn out' });
-    expect(r).toMatchObject({ status: 'open', billTo: 'co-arsh', requestedById: om.id, history: { pieces: 0, last: null }, early: false, guardPays: null });
+    expect(r).toMatchObject({
+      status: 'open',
+      billTo: 'co-arsh',
+      requestedById: om.id,
+      history: { pieces: 0, last: null },
+      early: false,
+      guardPays: null,
+    });
     // The store sees it on its queue and home page.
     const q = await svc.uniformRequests(sk);
     expect(q.canDecide).toBe(true);
@@ -65,14 +81,26 @@ describe('Uniform requests: the OM asks, the store issues, the OM collects the s
 
   it('keeps who may ask, decide and cancel to their own roles', async () => {
     const { svc, shirt, radio, guard, om, sk, ogm } = await setup();
-    await expect(svc.requestUniform(sk, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'x' })).rejects.toThrow(/Operations Manager asks/);
-    await expect(svc.requestUniform(ogm, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'x' })).rejects.toThrow(/Operations Manager asks/);
-    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: radio.id, qty: 1, reason: 'x' })).rejects.toThrow(/uniform from the Goodwill store/);
+    await expect(svc.requestUniform(sk, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'x' })).rejects.toThrow(
+      /Operations Manager asks/,
+    );
+    await expect(svc.requestUniform(ogm, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'x' })).rejects.toThrow(
+      /Operations Manager asks/,
+    );
+    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: radio.id, qty: 1, reason: 'x' })).rejects.toThrow(
+      /uniform from the Goodwill store/,
+    );
     await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: '' })).rejects.toThrow(/Say why/);
-    await expect(svc.requestUniform(om, { staffNo: 'NO-SUCH', stockItemId: shirt.id, qty: 1, reason: 'x' })).rejects.toThrow(/No active guard/);
-    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 4, reason: 'x' })).rejects.toThrow(/Pieces: 1 to 3/);
+    await expect(svc.requestUniform(om, { staffNo: 'NO-SUCH', stockItemId: shirt.id, qty: 1, reason: 'x' })).rejects.toThrow(
+      /No active guard/,
+    );
+    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 4, reason: 'x' })).rejects.toThrow(
+      /Pieces: 1 to 3/,
+    );
     const r = await svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'New guard' });
-    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'again' })).rejects.toThrow(/already has an open request/);
+    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'again' })).rejects.toThrow(
+      /already has an open request/,
+    );
     // The OGM watches every request; only the store decides; only the OM who asked cancels.
     const seen = await svc.uniformRequests(ogm);
     expect(seen.canDecide).toBe(false);
@@ -95,13 +123,17 @@ describe('Uniform requests: the OM asks, the store issues, the OM collects the s
       return r;
     };
     await issue(3);
-    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'Torn' })).rejects.toThrow(/paid by the guard/);
+    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'Torn' })).rejects.toThrow(
+      /paid by the guard/,
+    );
     const paid = await issue(2, { receiptNo: 'R-001', amount: 80 });
     expect(paid).toMatchObject({ history: { pieces: 3, last: TODAY }, early: true, guardPays: { receiptNo: 'R-001', amount: 80 } });
     // Fauzan, 13 Nov 2026: the 6th piece is allowed when the guard pays.
     const sixth = await issue(1, { receiptNo: 'R-2', amount: 40 });
     expect(sixth.guardPays).toMatchObject({ receiptNo: 'R-2' });
-    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'Torn' })).rejects.toThrow(/paid by the guard/);
+    await expect(svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'Torn' })).rejects.toThrow(
+      /paid by the guard/,
+    );
   });
 });
 
@@ -110,15 +142,35 @@ describe('Uniform allowance counts both stores (Goodwill study gap 7, 23 Nov 202
     const { svc, store, shirt, guard, om } = await setup();
     const before = await svc.ssUniformHistory(guard.id, GOV_OPS_COMPANY_ID, 'synthetic shirt');
     await store.insert('uniformRecords', {
-      id: 'ur-synthetic-1', kind: 'past', personId: guard.id, companyId: guard.companyId, on: '2026-11-01', pieces: 2, itemId: null,
-      receiptRef: null, amount: null, batchId: null, scope: 'person', reason: 'Synthetic past suits', by: 'Test', byId: 'u-test', at: NOW, partyIds: [guard.companyId],
+      id: 'ur-synthetic-1',
+      kind: 'past',
+      personId: guard.id,
+      companyId: guard.companyId,
+      on: '2026-11-01',
+      pieces: 2,
+      itemId: null,
+      receiptRef: null,
+      amount: null,
+      batchId: null,
+      scope: 'person',
+      reason: 'Synthetic past suits',
+      by: 'Test',
+      byId: 'u-test',
+      at: NOW,
+      partyIds: [guard.companyId],
     } as never);
     const after = await svc.ssUniformHistory(guard.id, GOV_OPS_COMPANY_ID, 'synthetic shirt');
     expect(after.fromRegister).toBe(before.fromRegister + 2);
     expect(after.pieces).toBe(before.pieces + 2);
     expect(after.last).toBe('2026-11-01');
     // The OM's request now sees the two suits: a third shirt is the last free one, a fourth needs the guard to pay.
-    const r = await svc.requestUniform(om, { staffNo: guard.staffNo, stockItemId: shirt.id, qty: 1, reason: 'Worn out, within 6 months', early: 'Torn on duty' } as never);
+    const r = await svc.requestUniform(om, {
+      staffNo: guard.staffNo,
+      stockItemId: shirt.id,
+      qty: 1,
+      reason: 'Worn out, within 6 months',
+      early: 'Torn on duty',
+    } as never);
     expect(r.history.pieces).toBe(after.pieces);
   });
 });
@@ -130,8 +182,18 @@ describe('Goodwill prices: the Inventory Manager sets them, the Finance Director
     const fd = await svc.user(fdUser.id);
     expect((await svc.purBoard(fd)).canSetGoodwillPrices).toBe(true);
     await expect(svc.setGoodwillPrice(fd, shirt.id, { rentalMonthly: 5, reason: '' })).rejects.toThrow(/reason/);
-    const done = await svc.setGoodwillPrice(fd, shirt.id, { charge: 'rental', rentalMonthly: 5, salePrice: '', reason: 'Synthetic rate from the FD' });
-    expect(done).toMatchObject({ charge: 'rental', rentalMonthly: 5, salePrice: null, priceSet: { by: fd.name, reason: 'Synthetic rate from the FD' } });
+    const done = await svc.setGoodwillPrice(fd, shirt.id, {
+      charge: 'rental',
+      rentalMonthly: 5,
+      salePrice: '',
+      reason: 'Synthetic rate from the FD',
+    });
+    expect(done).toMatchObject({
+      charge: 'rental',
+      rentalMonthly: 5,
+      salePrice: null,
+      priceSet: { by: fd.name, reason: 'Synthetic rate from the FD' },
+    });
     expect((await store.get('stockItems', shirt.id))!.rentalMonthly).toBe(5);
     await expect(svc.setGoodwillPrice(sk, shirt.id, { rentalMonthly: 1, reason: 'Not mine to set' })).rejects.toThrow();
   });

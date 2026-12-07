@@ -19,28 +19,26 @@ describe('Ops guide cards', () => {
     expect(new Set(OPS_GUIDE_CARDS.map((c) => c.id)).size).toBe(OPS_GUIDE_CARDS.length);
     // Sixteen cards: Goodwill issue, site supplies request (Part T), three inventory cards (Part U), Goodwill handover, two monitors (government, private), fee entry, fee bills, client
     // rating, client complaint, the two vehicle rental cards and the two transport usage cards (5 Nov 2026).
-    expect(OPS_GUIDE_CARDS.map((c) => c.id).sort()).toEqual(
-      [
-        'am.rental.home',
-        'client.complaint',
-        'client.rating',
-        'fin.management_fee.bills',
-        'fin.management_fee.enter',
-        'fleet.rental.record',
-        'fleet.rental.rent',
-        'fleet.usage.fuel',
-        'fleet.usage.review',
-        'it.website.project',
-        'ops.goodwill.handover',
-        'ops.goodwill.issue',
-        'ops.inventory.count',
-        'ops.inventory.disposal',
-        'ops.inventory.variance',
-        'ops.monitor.government',
-        'ops.monitor.private',
-        'ops.supplies.request',
-      ],
-    );
+    expect(OPS_GUIDE_CARDS.map((c) => c.id).sort()).toEqual([
+      'am.rental.home',
+      'client.complaint',
+      'client.rating',
+      'fin.management_fee.bills',
+      'fin.management_fee.enter',
+      'fleet.rental.record',
+      'fleet.rental.rent',
+      'fleet.usage.fuel',
+      'fleet.usage.review',
+      'it.website.project',
+      'ops.goodwill.handover',
+      'ops.goodwill.issue',
+      'ops.inventory.count',
+      'ops.inventory.disposal',
+      'ops.inventory.variance',
+      'ops.monitor.government',
+      'ops.monitor.private',
+      'ops.supplies.request',
+    ]);
   });
 
   it('show a card only to people the server lets do the task', async () => {
@@ -65,7 +63,8 @@ describe('Ops guide cards', () => {
       expect(has.has('fleet.usage.fuel'), `${id} usage`).toBe(usage?.role === 'transport');
       expect(has.has('fleet.usage.review'), `${id} review`).toBe(usage?.role === 'transport' || usage?.role === 'monitor');
     };
-    for (const id of ['u-fd', 'u-fauzan', 'u-coo', 'u-ogm', 'u-opsdir', 'u-om-klang', 'u-proc-store1', 'u-chair', 'u-transport']) await check(id);
+    for (const id of ['u-fd', 'u-fauzan', 'u-coo', 'u-ogm', 'u-opsdir', 'u-om-klang', 'u-proc-store1', 'u-chair', 'u-transport'])
+      await check(id);
     expect(await cardsFor('u-transport')).toContain('fleet.rental.record');
     expect(await cardsFor('u-fd')).toContain('fleet.rental.rent');
     expect(await cardsFor('u-proc-store1')).toContain('ops.goodwill.issue');

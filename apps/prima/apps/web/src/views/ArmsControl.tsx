@@ -26,7 +26,14 @@ import { DataTable } from '../DataTable';
 /** P107: a row's coloured edge from the list's old tone. */
 const edge = (t: string | undefined): 'crit' | 'warn' | 'info' | undefined => (t === 'crit' ? 'crit' : t === 'warn' ? 'warn' : undefined);
 /** P107: the words for a tone, for the filters. */
-const TONE_WORD: Record<string, string> = { crit: 'Urgent', warn: 'Follow up', ok: 'Fine', info: 'For information', neutral: 'For information', unknown: 'Unknown' };
+const TONE_WORD: Record<string, string> = {
+  crit: 'Urgent',
+  warn: 'Follow up',
+  ok: 'Fine',
+  info: 'For information',
+  neutral: 'For information',
+  unknown: 'Unknown',
+};
 
 export type ArmsTab =
   | 'alerts'
@@ -210,7 +217,13 @@ function Alerts({ data }: { data: ArmsControl }) {
         searchPlaceholder="Find an alert or company"
         empty={<Empty title="No arms alerts." />}
         columns={[
-          { id: 'title', label: 'Alert', value: (a) => a.title, phone: 'title', render: (a) => <span className="op-title">{a.title}</span> },
+          {
+            id: 'title',
+            label: 'Alert',
+            value: (a) => a.title,
+            phone: 'title',
+            render: (a) => <span className="op-title">{a.title}</span>,
+          },
           { id: 'detail', label: 'Detail', value: (a) => a.detail, phone: 'sub', sort: false },
           { id: 'company', label: 'Company', value: (a) => a.companyName, hideBelow: 1000 },
           { id: 'kind', label: 'Kind', value: (a) => a.kind, translate: true, render: (a) => <Chip tone={a.tone}>{a.kind}</Chip> },
@@ -311,10 +324,22 @@ function Vaults({ data }: { data: ArmsControl }) {
                   {!police && (
                     <>
                       <Chip tone={v.vault.alarmOnline === true ? 'ok' : v.vault.alarmOnline === false ? 'crit' : 'warn'}>
-                        {v.vault.alarmOnline === true ? 'Alarm online' : v.vault.alarmOnline === false ? 'Alarm offline' : 'Alarm not connected'}
+                        {v.vault.alarmOnline === true
+                          ? 'Alarm online'
+                          : v.vault.alarmOnline === false
+                            ? 'Alarm offline'
+                            : 'Alarm not connected'}
                       </Chip>
                       <Chip
-                        tone={v.vault.cctvOnline === true ? (v.vault.recordingOk === true ? 'ok' : 'crit') : v.vault.cctvOnline === false ? 'crit' : 'warn'}
+                        tone={
+                          v.vault.cctvOnline === true
+                            ? v.vault.recordingOk === true
+                              ? 'ok'
+                              : 'crit'
+                            : v.vault.cctvOnline === false
+                              ? 'crit'
+                              : 'warn'
+                        }
                       >
                         {v.vault.cctvOnline === true
                           ? v.vault.recordingOk === true
@@ -344,7 +369,11 @@ function Vaults({ data }: { data: ArmsControl }) {
           })}
         </div>
       </Card>
-      <Card title="Vault door events, last 24 hours" sub={`Each opening should match an issue, return or count within ${data.doorMatchMin} minutes`} flush>
+      <Card
+        title="Vault door events, last 24 hours"
+        sub={`Each opening should match an issue, return or count within ${data.doorMatchMin} minutes`}
+        flush
+      >
         {/* P107: the door events as a data table: matched or not, by company and vault. */}
         <DataTable
           details
@@ -356,7 +385,14 @@ function Vaults({ data }: { data: ArmsControl }) {
           searchPlaceholder="Find a vault, person or company"
           empty={<Empty title="No door events from the vault access systems." />}
           columns={[
-            { id: 'at', label: 'Time', value: (d) => d.event.at, sort: 'date', render: (d) => <span className="op-time">{hhmm(d.event.at)}</span>, width: '5rem' },
+            {
+              id: 'at',
+              label: 'Time',
+              value: (d) => d.event.at,
+              sort: 'date',
+              render: (d) => <span className="op-time">{hhmm(d.event.at)}</span>,
+              width: '5rem',
+            },
             {
               id: 'what',
               label: 'Event',
@@ -375,11 +411,23 @@ function Vaults({ data }: { data: ArmsControl }) {
               label: 'Check',
               value: (d) => (d.matched ? 'Matches a movement' : 'No matching record'),
               translate: true,
-              render: (d) => <Chip tone={d.matched ? 'ok' : d.event.kind === 'ACCESS_DENIED' ? 'warn' : 'crit'}>{d.matched ? 'Matches a movement' : 'No matching record'}</Chip>,
+              render: (d) => (
+                <Chip tone={d.matched ? 'ok' : d.event.kind === 'ACCESS_DENIED' ? 'warn' : 'crit'}>
+                  {d.matched ? 'Matches a movement' : 'No matching record'}
+                </Chip>
+              ),
             },
           ]}
           filters={[
-            { id: 'matched', label: 'Check', value: (d) => (d.matched ? 'yes' : 'no'), options: [{ value: 'no', label: 'No matching record' }, { value: 'yes', label: 'Matches a movement' }] },
+            {
+              id: 'matched',
+              label: 'Check',
+              value: (d) => (d.matched ? 'yes' : 'no'),
+              options: [
+                { value: 'no', label: 'No matching record' },
+                { value: 'yes', label: 'Matches a movement' },
+              ],
+            },
             { id: 'vault', label: 'Vault', value: (d) => d.vaultName },
             { id: 'company', label: 'Company', value: (d) => d.companyName },
           ]}
@@ -389,7 +437,8 @@ function Vaults({ data }: { data: ArmsControl }) {
   );
 }
 
-const logState = (l: { dir: string; state: string }) => (l.dir !== 'out' ? 'In' : l.state === 'returned' ? 'Out, back' : l.state === 'out' ? 'Out' : 'Overdue');
+const logState = (l: { dir: string; state: string }) =>
+  l.dir !== 'out' ? 'In' : l.state === 'returned' ? 'Out, back' : l.state === 'out' ? 'Out' : 'Overdue';
 
 /** The custody log: every firearm out and back, newest first, with who holds it and who witnessed. */
 function Log({ data }: { data: ArmsControl }) {
@@ -406,7 +455,14 @@ function Log({ data }: { data: ArmsControl }) {
         searchPlaceholder="Find a tag, person or place"
         empty={<Empty title="No movements in the last 24 hours." />}
         columns={[
-          { id: 'at', label: 'Time', value: (l) => l.at, sort: 'date', render: (l) => <span className="op-time">{hhmm(l.at)}</span>, width: '5rem' },
+          {
+            id: 'at',
+            label: 'Time',
+            value: (l) => l.at,
+            sort: 'date',
+            render: (l) => <span className="op-time">{hhmm(l.at)}</span>,
+            width: '5rem',
+          },
           {
             id: 'what',
             label: 'Movement',
@@ -426,11 +482,23 @@ function Log({ data }: { data: ArmsControl }) {
             value: (l) => logState(l),
             translate: true,
             render: (l) =>
-              l.dir === 'out' ? <Chip tone={l.state === 'out' || l.state === 'returned' ? 'info' : 'crit'}>{logState(l)}</Chip> : <Chip tone="ok">In</Chip>,
+              l.dir === 'out' ? (
+                <Chip tone={l.state === 'out' || l.state === 'returned' ? 'info' : 'crit'}>{logState(l)}</Chip>
+              ) : (
+                <Chip tone="ok">In</Chip>
+              ),
           },
         ]}
         filters={[
-          { id: 'dir', label: 'Direction', value: (l) => l.dir, options: [{ value: 'out', label: 'Out' }, { value: 'in', label: 'In' }] },
+          {
+            id: 'dir',
+            label: 'Direction',
+            value: (l) => l.dir,
+            options: [
+              { value: 'out', label: 'Out' },
+              { value: 'in', label: 'In' },
+            ],
+          },
           { id: 'state', label: 'Status', value: (l) => logState(l) },
           { id: 'company', label: 'Company', value: (l) => l.companyName },
         ]}
@@ -495,10 +563,14 @@ function Jobs({ data }: { data: ArmsControl }) {
               <div className="op-side">
                 <Chip tone={JOB_STATUS[job.status].tone}>{JOB_STATUS[job.status].label}</Chip>
                 {/* The police reference is a task to record here; whether it is legally in order is for the directors' view. */}
-                <Chip tone={police.notice ? 'ok' : 'neutral'}>{police.notice ? `Police notice ${police.notice.ref}` : 'Police notice: to record'}</Chip>
+                <Chip tone={police.notice ? 'ok' : 'neutral'}>
+                  {police.notice ? `Police notice ${police.notice.ref}` : 'Police notice: to record'}
+                </Chip>
                 {police.needsApproval && (
                   <Chip tone={police.approval ? 'ok' : 'neutral'}>
-                    {police.approval ? `Approval to ${police.away.join(', ')} ${police.approval.ref}` : `Approval to ${police.away.join(', ')}: to record`}
+                    {police.approval
+                      ? `Approval to ${police.away.join(', ')} ${police.approval.ref}`
+                      : `Approval to ${police.away.join(', ')}: to record`}
                   </Chip>
                 )}
               </div>
@@ -507,7 +579,12 @@ function Jobs({ data }: { data: ArmsControl }) {
         ]}
         filters={[
           { id: 'kind', label: 'Kind', value: (j) => j.job.kind, optionLabel: (v) => JOB_LABEL[v as keyof typeof JOB_LABEL] ?? v },
-          { id: 'status', label: 'Status', value: (j) => j.job.status, optionLabel: (v) => JOB_STATUS[v as keyof typeof JOB_STATUS]?.label ?? v },
+          {
+            id: 'status',
+            label: 'Status',
+            value: (j) => j.job.status,
+            optionLabel: (v) => JOB_STATUS[v as keyof typeof JOB_STATUS]?.label ?? v,
+          },
           { id: 'company', label: 'Company', value: (j) => j.companyName },
         ]}
       />
@@ -540,7 +617,11 @@ function Renewals({ data }: { data: ArmsControl }) {
             align: 'left',
             render: (r) => (
               <Chip tone={r.tone}>
-                {r.due === null ? 'No record' : (r.daysLeft ?? 0) < 0 ? `${-(r.daysLeft ?? 0)} days late` : `${r.daysLeft} days · ${dateLabel(r.due)}`}
+                {r.due === null
+                  ? 'No record'
+                  : (r.daysLeft ?? 0) < 0
+                    ? `${-(r.daysLeft ?? 0)} days late`
+                    : `${r.daysLeft} days · ${dateLabel(r.due)}`}
               </Chip>
             ),
           },
@@ -613,7 +694,15 @@ function TenderList({ rows, empty, label }: { rows: ArmsControl['tenders']; empt
           },
         ]}
         filters={[
-          { id: 'blocked', label: 'Show', value: (t) => (t.findings.some((f) => f.level === 'block') ? 'blocked' : 'clear'), options: [{ value: 'blocked', label: 'Blocked' }, { value: 'clear', label: 'Not blocked' }] },
+          {
+            id: 'blocked',
+            label: 'Show',
+            value: (t) => (t.findings.some((f) => f.level === 'block') ? 'blocked' : 'clear'),
+            options: [
+              { value: 'blocked', label: 'Blocked' },
+              { value: 'clear', label: 'Not blocked' },
+            ],
+          },
           { id: 'company', label: 'Company', value: (t) => t.companyName },
         ]}
       />
@@ -653,8 +742,8 @@ function Suppliers({ data }: { data: ArmsControl }) {
       >
         <div className="op-form">
           <p className="op-note">
-            {d.target} licensed security companies will hold a licence to buy and sell arms, and keep trade stock in their own vault to save on vaulting. Trade
-            stock is registered apart from operational firearms and is never issued to a guard.
+            {d.target} licensed security companies will hold a licence to buy and sell arms, and keep trade stock in their own vault to save
+            on vaulting. Trade stock is registered apart from operational firearms and is never issued to a guard.
           </p>
           {d.rows.length === 0 ? (
             <div className="notice" data-tone="warn">
@@ -668,11 +757,20 @@ function Suppliers({ data }: { data: ArmsControl }) {
                     <div className="op-main">
                       <span className="op-title">{r.companyName}</span>
                       <span className="op-meta">
-                        {r.licence.reference ?? 'Not applied yet'} · {r.vault ? `vault ${r.vault}` : 'no vault on record yet'} · trade stock {r.tradeStock}
+                        {r.licence.reference ?? 'Not applied yet'} · {r.vault ? `vault ${r.vault}` : 'no vault on record yet'} · trade stock{' '}
+                        {r.tradeStock}
                       </span>
                     </div>
                     <div className="op-chips">
-                      <Chip tone={r.licence.status === 'approved' ? 'ok' : r.licence.status === 'refused' || r.licence.status === 'expired' ? 'crit' : 'warn'}>
+                      <Chip
+                        tone={
+                          r.licence.status === 'approved'
+                            ? 'ok'
+                            : r.licence.status === 'refused' || r.licence.status === 'expired'
+                              ? 'crit'
+                              : 'warn'
+                        }
+                      >
                         {r.licence.status}
                       </Chip>
                       <RecordButton kind="dealerLicence" id={r.licence.id} />
@@ -683,8 +781,8 @@ function Suppliers({ data }: { data: ArmsControl }) {
             </div>
           )}
           <Help className="op-note">
-            To confirm with counsel and PDRM first: whether an armoury approved for a company&apos;s own firearms may also hold dealer stock (rule {d.rule.id},{' '}
-            {d.rule.label}).
+            To confirm with counsel and PDRM first: whether an armoury approved for a company&apos;s own firearms may also hold dealer stock
+            (rule {d.rule.id}, {d.rule.label}).
           </Help>
         </div>
       </Card>
@@ -713,7 +811,17 @@ function Suppliers({ data }: { data: ArmsControl }) {
                   </span>
                 </div>
                 <div className="op-chips">
-                  <Chip tone={licence.status === 'OK' ? 'ok' : licence.status === 'OVERDUE' ? 'crit' : licence.status === 'UNKNOWN' ? 'neutral' : 'warn'}>
+                  <Chip
+                    tone={
+                      licence.status === 'OK'
+                        ? 'ok'
+                        : licence.status === 'OVERDUE'
+                          ? 'crit'
+                          : licence.status === 'UNKNOWN'
+                            ? 'neutral'
+                            : 'warn'
+                    }
+                  >
                     {licence.status === 'UNKNOWN'
                       ? 'Licence not on file'
                       : licence.status === 'OK'
@@ -765,7 +873,11 @@ function Suppliers({ data }: { data: ArmsControl }) {
                                       : 'warn'
                               }
                             >
-                              {item.priceValidUntil ? (priceStatus.status === 'OVERDUE' ? 'Expired' : dateLabel(item.priceValidUntil)) : 'No date'}
+                              {item.priceValidUntil
+                                ? priceStatus.status === 'OVERDUE'
+                                  ? 'Expired'
+                                  : dateLabel(item.priceValidUntil)
+                                : 'No date'}
                             </Chip>
                           </td>
                           <td>
@@ -841,7 +953,11 @@ function Readiness({ data }: { data: ArmsControl }) {
 function Ammo({ data }: { data: ArmsControl }) {
   return (
     <>
-      <Card title="Ammunition by vault" sub="Ledger against the last count. A difference opens a case; nobody edits the ledger to match." flush>
+      <Card
+        title="Ammunition by vault"
+        sub="Ledger against the last count. A difference opens a case; nobody edits the ledger to match."
+        flush
+      >
         <div className="table-wrap" tabIndex={0}>
           <table className="op-sticky-first">
             <thead>
@@ -928,7 +1044,11 @@ function Requests({ data }: { data: ArmsControl }) {
   const [note, setNote] = useState<Record<string, string>>({});
   const { run, busy, error } = useAction();
   return (
-    <Card title="Arms requests" sub="Ten steps from draft to closed. Arms Control reviews; the company with the A licence authorises." flush>
+    <Card
+      title="Arms requests"
+      sub="Ten steps from draft to closed. Arms Control reviews; the company with the A licence authorises."
+      flush
+    >
       {error && (
         <div className="op-pad">
           <ErrorNotice error={error} />
@@ -965,9 +1085,13 @@ function Requests({ data }: { data: ArmsControl }) {
                       {r.request.fromState} to {r.request.toState}
                     </span>
                   )}
-                  <Chip tone={r.police.notice ? 'ok' : 'neutral'}>{r.police.notice ? `Police notice ${r.police.notice.ref}` : 'Police notice: to record'}</Chip>
+                  <Chip tone={r.police.notice ? 'ok' : 'neutral'}>
+                    {r.police.notice ? `Police notice ${r.police.notice.ref}` : 'Police notice: to record'}
+                  </Chip>
                   {r.police.interstate && (
-                    <Chip tone={r.police.approval ? 'ok' : 'neutral'}>{r.police.approval ? `Police approval ${r.police.approval.ref}` : 'Police approval: to record'}</Chip>
+                    <Chip tone={r.police.approval ? 'ok' : 'neutral'}>
+                      {r.police.approval ? `Police approval ${r.police.approval.ref}` : 'Police approval: to record'}
+                    </Chip>
                   )}
                 </div>
               )}
@@ -981,10 +1105,23 @@ function Requests({ data }: { data: ArmsControl }) {
                   ))}
                 </div>
               </div>
-              {r.request.state === 'draft' && <Resubmit id={r.request.id} label={r.request.ref} quantity={r.request.quantity ?? null} estCost={r.request.estCost ?? null} busy={busy} run={run} />}
+              {r.request.state === 'draft' && (
+                <Resubmit
+                  id={r.request.id}
+                  label={r.request.ref}
+                  quantity={r.request.quantity ?? null}
+                  estCost={r.request.estCost ?? null}
+                  busy={busy}
+                  run={run}
+                />
+              )}
               {r.request.state !== 'closed' && r.request.state !== 'draft' && (
                 <StepActions
-                  dealers={r.request.kind === 'ACQUIRE' || r.request.kind === 'SERVICE' ? data.suppliers.map(({ supplier }) => ({ id: supplier.id, name: supplier.name })) : undefined}
+                  dealers={
+                    r.request.kind === 'ACQUIRE' || r.request.kind === 'SERVICE'
+                      ? data.suppliers.map(({ supplier }) => ({ id: supplier.id, name: supplier.name }))
+                      : undefined
+                  }
                   dealerId={r.request.supplierId ?? null}
                   id={r.request.id}
                   label={r.request.ref}
@@ -1011,7 +1148,9 @@ type StepAction = Parameters<typeof api.armsRequestStep>[1];
  * (Arms Control reviews, the licensed company authorises, Legal clears, the COO or CEO approves spend, someone other
  * than the requester verifies). Every decision takes a reason.
  */
-const STEP_ACTIONS: Partial<Record<Step, { action: StepAction; label: string; primary?: boolean; needsReason?: boolean; police?: boolean }[]>> = {
+const STEP_ACTIONS: Partial<
+  Record<Step, { action: StepAction; label: string; primary?: boolean; needsReason?: boolean; police?: boolean }[]>
+> = {
   // Flow gaps batch 4 (29 Nov 2026): the requester or the company manager withdraws before the company authorises.
   draft: [{ action: 'withdraw', label: 'Withdraw', needsReason: true }],
   submitted: [
@@ -1062,22 +1201,32 @@ export function StepActions(props: {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="op-act">
-      <Named label={`Reason or reference for ${label}`}><input
-        className="input"
-        aria-label={`Reason or reference for ${label}`}
-        placeholder={actions.some((a) => a.police) ? 'Reason, or the PDRM / KDN reference' : 'Reason (needed for a decision)'}
-        value={note}
-        onChange={(e) => onNote(e.target.value)}
-      /></Named>
+      <Named label={`Reason or reference for ${label}`}>
+        <input
+          className="input"
+          aria-label={`Reason or reference for ${label}`}
+          placeholder={actions.some((a) => a.police) ? 'Reason, or the PDRM / KDN reference' : 'Reason (needed for a decision)'}
+          value={note}
+          onChange={(e) => onNote(e.target.value)}
+        />
+      </Named>
       {naming && (
-        <Named label={`Licensed dealer for ${label}`}><Select className="input" aria-label={`Licensed dealer for ${label}`} value={dealer} onChange={(e) => setDealer(e.target.value)} style={{ minWidth: 160 }}>
-          <option value="">Licensed dealer…</option>
-          {dealers!.map((d) => (
-            <option key={d.id} value={d.id}>
-              {d.name}
-            </option>
-          ))}
-        </Select></Named>
+        <Named label={`Licensed dealer for ${label}`}>
+          <Select
+            className="input"
+            aria-label={`Licensed dealer for ${label}`}
+            value={dealer}
+            onChange={(e) => setDealer(e.target.value)}
+            style={{ minWidth: 160 }}
+          >
+            <option value="">Licensed dealer…</option>
+            {dealers!.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
       )}
       {actions.map((a) => (
         <button
@@ -1091,7 +1240,11 @@ export function StepActions(props: {
                   id,
                   a.action,
                   a.police ? '' : note,
-                  a.police ? { policeApproval: { ref: note.trim(), on: today } } : naming && a.action === 'pass' && dealer ? { supplierId: dealer } : {},
+                  a.police
+                    ? { policeApproval: { ref: note.trim(), on: today } }
+                    : naming && a.action === 'pass' && dealer
+                      ? { supplierId: dealer }
+                      : {},
                 ),
               `${label}: ${a.label.toLowerCase()} recorded`,
             )
@@ -1105,7 +1258,14 @@ export function StepActions(props: {
 }
 
 /** A request Arms Control sent back: the requester corrects it and sends it again, saying what changed. */
-export function Resubmit(props: { id: string; label: string; quantity: number | null; estCost: number | null; busy: boolean; run: ReturnType<typeof useAction>['run'] }) {
+export function Resubmit(props: {
+  id: string;
+  label: string;
+  quantity: number | null;
+  estCost: number | null;
+  busy: boolean;
+  run: ReturnType<typeof useAction>['run'];
+}) {
   const { id, label, busy, run } = props;
   const [why, setWhy] = useState('');
   const [qty, setQty] = useState(props.quantity == null ? '' : String(props.quantity));
@@ -1118,10 +1278,40 @@ export function Resubmit(props: { id: string; label: string; quantity: number | 
     <div className="op-main">
       <span className="small op-warn">Sent back for correction.</span>
       <div className="op-act">
-        <input className="input op-narrow" type="number" min={1} aria-label={`Quantity for ${label}`} placeholder="Quantity" value={qty} onChange={(e) => setQty(e.target.value)} />
-        <Named label={`Cost for ${label}`}><input className="input op-narrow" type="number" min={0} aria-label={`Cost for ${label}`} placeholder="Cost RM" value={cost} onChange={(e) => setCost(e.target.value)} /></Named>
-        <Named label={`What was corrected on ${label}`}><input className="input" aria-label={`What was corrected on ${label}`} placeholder="What you corrected" value={why} onChange={(e) => setWhy(e.target.value)} /></Named>
-        <button className="btn btn-sm btn-primary" disabled={busy || why.trim().length < 3} onClick={() => run(() => api.armsRequestStep(id, 'resubmit', why, { changes }), `${label} sent again to Arms Control`)}>
+        <input
+          className="input op-narrow"
+          type="number"
+          min={1}
+          aria-label={`Quantity for ${label}`}
+          placeholder="Quantity"
+          value={qty}
+          onChange={(e) => setQty(e.target.value)}
+        />
+        <Named label={`Cost for ${label}`}>
+          <input
+            className="input op-narrow"
+            type="number"
+            min={0}
+            aria-label={`Cost for ${label}`}
+            placeholder="Cost RM"
+            value={cost}
+            onChange={(e) => setCost(e.target.value)}
+          />
+        </Named>
+        <Named label={`What was corrected on ${label}`}>
+          <input
+            className="input"
+            aria-label={`What was corrected on ${label}`}
+            placeholder="What you corrected"
+            value={why}
+            onChange={(e) => setWhy(e.target.value)}
+          />
+        </Named>
+        <button
+          className="btn btn-sm btn-primary"
+          disabled={busy || why.trim().length < 3}
+          onClick={() => run(() => api.armsRequestStep(id, 'resubmit', why, { changes }), `${label} sent again to Arms Control`)}
+        >
           Correct and resubmit
         </button>
       </div>
@@ -1138,7 +1328,11 @@ function LegalFlags() {
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="legal points" />;
   return (
-    <Card title="Legal points for the directors" sub={`${data.totals.open} open. Seen only by the group directors; staff screens show the task without legal notices.`} flush>
+    <Card
+      title="Legal points for the directors"
+      sub={`${data.totals.open} open. Seen only by the group directors; staff screens show the task without legal notices.`}
+      flush
+    >
       {data.rows.length === 0 && <Empty title="No open legal points from Special Ops." />}
       <ul className="op-list">
         {data.rows.map((f) => (
@@ -1175,8 +1369,11 @@ function LegalFlags() {
   );
 }
 
-/** Arms trading and import (4H): built, off until the CEO switches it on with an approved dealer licence. */
-function Trading() {
+/**
+ * Arms trading and import (4H): built, off until the CEO or the Chief of Staff switches it on with an approved dealer
+ * licence (Fauzan, 7 Dec 2026).
+ */
+export function Trading() {
   const { data, error, reload } = useLoad(() => api.armsTrading(), []);
   const [reason, setReason] = useState('');
   const act = useAction();
@@ -1186,8 +1383,8 @@ function Trading() {
     <Card title="Arms trading and import" actions={<Chip tone={data.on ? 'warn' : 'neutral'}>{data.on ? 'On' : 'Off'}</Chip>}>
       <div className="op-form">
         <Help className="op-note">
-          Buying and selling trade stock and importing (Port Klang or KLIA, after the CPO, with KDN papers) are built but stay off until the CEO switches them on. While off, every trading
-          request is refused and the refusal is logged.
+          Buying and selling trade stock and importing (Port Klang or KLIA, after the CPO, with KDN papers) are built but stay off until the
+          CEO or the Chief of Staff switches them on. While off, every trading request is refused and the refusal is logged.
         </Help>
         {data.by && (
           <span className="small">
@@ -1198,11 +1395,28 @@ function Trading() {
         <ErrorNotice error={act.error} />
         {data.canSwitch && (
           <div className="op-act">
-            <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason, for example the dealer licence reference" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+            <Named label="Reason">
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="Reason, for example the dealer licence reference"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy || reason.trim().length < 5}
-              onClick={() => act.run(() => api.setArmsTrading(!data.on, reason).then(() => { setReason(''); reload(); }), data.on ? 'Arms trading switched off' : 'Arms trading switched on')}
+              onClick={() =>
+                act.run(
+                  () =>
+                    api.setArmsTrading(!data.on, reason).then(() => {
+                      setReason('');
+                      reload();
+                    }),
+                  data.on ? 'Arms trading switched off' : 'Arms trading switched on',
+                )
+              }
             >
               {data.on ? 'Switch off' : 'Switch on'}
             </button>
@@ -1257,7 +1471,9 @@ function Agreements({ data }: { data: ArmsControl }) {
             <div className="op-line">
               <div className="op-main">
                 <span className="op-title">
-                  {a.siteName ?? a.agreement.siteName ?? `${a.agreement.client} · ${a.agreement.jobKind ? JOB_LABEL[a.agreement.jobKind] : 'Armed job'}`}
+                  {a.siteName ??
+                    a.agreement.siteName ??
+                    `${a.agreement.client} · ${a.agreement.jobKind ? JOB_LABEL[a.agreement.jobKind] : 'Armed job'}`}
                 </span>
                 <span className="op-meta">
                   {a.agreement.client} · {a.agreement.armedPosts} armed {a.agreement.siteId ? 'posts' : 'crew'}
@@ -1298,7 +1514,11 @@ function Police({ data }: { data: ArmsControl }) {
   return (
     <>
       <div className="op-grid-2">
-        <Card title="Police reports for missing firearms" sub={`Report within ${p.reportDays} days of finding out, at the nearest police station`} flush>
+        <Card
+          title="Police reports for missing firearms"
+          sub={`Report within ${p.reportDays} days of finding out, at the nearest police station`}
+          flush
+        >
           {p.reports.length === 0 && <Empty title="No firearm is missing." />}
           <ul className="op-list">
             {p.reports.map((r) => (
@@ -1334,7 +1554,9 @@ function Police({ data }: { data: ArmsControl }) {
                     </span>
                     <span className="op-meta">
                       Expired {dateLabel(d.expiredOn)}
-                      {d.deposited ? ` · deposited at ${d.deposited.station} on ${dateLabel(d.deposited.on)}` : ' · still in the company vault'}
+                      {d.deposited
+                        ? ` · deposited at ${d.deposited.station} on ${dateLabel(d.deposited.on)}`
+                        : ' · still in the company vault'}
                     </span>
                     <span className="op-co">{d.companyName}</span>
                   </div>
@@ -1367,7 +1589,11 @@ function Police({ data }: { data: ArmsControl }) {
           </table>
         </div>
       </Card>
-      <Card title={`Annual firearms return to KDN, ${p.year}`} sub="Number and type every year. Prepared here; the company checks and files it." flush>
+      <Card
+        title={`Annual firearms return to KDN, ${p.year}`}
+        sub="Number and type every year. Prepared here; the company checks and files it."
+        flush
+      >
         <div className="table-wrap" tabIndex={0}>
           <table className="op-sticky-first">
             <thead>

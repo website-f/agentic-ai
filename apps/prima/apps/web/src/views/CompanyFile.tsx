@@ -33,10 +33,24 @@ const FILE_COLUMNS: DtColumn<File>[] = [
   { id: 'owners', label: 'Beneficial owners', value: (f) => (f.profile.beneficialOwners ?? []).length, sort: 'number', hideBelow: 1100 },
   { id: 'draft', label: 'Saved by', value: (f) => f.profile.file?.draftBy, hideBelow: 1300 },
   { id: 'checked', label: 'Checked by', value: (f) => f.profile.file?.checkedBy, hideBelow: 1300 },
-  { id: 'todo', label: 'To fix', value: (f) => attention(f), sort: 'number', render: (f) => (attention(f) ? <Chip tone={f.boLate.length ? 'crit' : 'warn'}>{attention(f)}</Chip> : '–') },
-  { id: 'status', label: 'Status', value: (f) => STATUS[f.status][1], translate: true, render: (f) => <Chip tone={STATUS[f.status][0]}>{STATUS[f.status][1]}</Chip> },
+  {
+    id: 'todo',
+    label: 'To fix',
+    value: (f) => attention(f),
+    sort: 'number',
+    render: (f) => (attention(f) ? <Chip tone={f.boLate.length ? 'crit' : 'warn'}>{attention(f)}</Chip> : '–'),
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (f) => STATUS[f.status][1],
+    translate: true,
+    render: (f) => <Chip tone={STATUS[f.status][0]}>{STATUS[f.status][1]}</Chip>,
+  },
 ];
-const FILE_FILTERS: DtFilter<File>[] = [{ id: 'status', label: 'Status', value: (f) => f.status, optionLabel: (v) => STATUS[v as File['status']]?.[1] ?? v }];
+const FILE_FILTERS: DtFilter<File>[] = [
+  { id: 'status', label: 'Status', value: (f) => f.status, optionLabel: (v) => STATUS[v as File['status']]?.[1] ?? v },
+];
 
 /** What needs doing on one company file (the list's old notes), shown above the file when it is opened. */
 function FileNotes({ f }: { f: File }) {
@@ -76,8 +90,8 @@ function FileNotes({ f }: { f: File }) {
           <ul>
             {(f.profile.file?.history ?? []).map((h, i) => (
               <li key={i}>
-                {h.at.slice(0, 16).replace('T', ' ')} · {h.by} · {h.status === 'mismatch' ? `sent back: ${h.mismatches.join('; ')}` : 'checked'} ·{' '}
-                {h.ssmRef}
+                {h.at.slice(0, 16).replace('T', ' ')} · {h.by} ·{' '}
+                {h.status === 'mismatch' ? `sent back: ${h.mismatches.join('; ')}` : 'checked'} · {h.ssmRef}
                 {h.note ? ` · ${h.note}` : ''}
               </li>
             ))}
@@ -100,7 +114,9 @@ export function CompanyFilePanel() {
   // Who keeps files: the Head of Company, Central Admin and the owner (P78). The server checks again on save.
   const u = me.user;
   const keeps =
-    u.role === 'company_manager' || (u.opsTier === 'ceo' && (u.role === 'director' || u.role === 'pwvsb_officer')) || data.some((f) => f.can.edit);
+    u.role === 'company_manager' ||
+    (u.opsTier === 'ceo' && (u.role === 'director' || u.role === 'pwvsb_officer')) ||
+    data.some((f) => f.can.edit);
   const withFile = new Set(data.map((f) => f.profile.companyId));
   const noFile = me.companies.filter((c) => !withFile.has(c.id) && (u.role !== 'company_manager' || u.companyIds.includes(c.id)));
   const canStart = keeps && noFile.length > 0;
@@ -131,8 +147,8 @@ export function CompanyFilePanel() {
         </Empty>
       )}
       <Help className="muted small">
-        The company secretary lodges with SSM; this file keeps the record. A file sent back by the Deputy Chief of Staff shows the differences: fix them and
-        resubmit for the check.
+        The company secretary lodges with SSM; this file keeps the record. A file sent back by the Deputy Chief of Staff shows the
+        differences: fix them and resubmit for the check.
       </Help>
       <DataTable
         label="Company files"
@@ -143,10 +159,19 @@ export function CompanyFilePanel() {
         filters={FILE_FILTERS}
         onView={(f) => setOpen(f.profile.companyId)}
         rowTone={(f) => (f.boLate.length || f.status === 'mismatch' ? 'crit' : f.stale.length || f.boDue.length ? 'warn' : undefined)}
-        actions={(f) => [{ label: f.can.edit ? (f.status === 'mismatch' ? 'Fix and resubmit' : 'Open and edit') : 'Open', onClick: () => setOpen(f.profile.companyId) }]}
+        actions={(f) => [
+          {
+            label: f.can.edit ? (f.status === 'mismatch' ? 'Fix and resubmit' : 'Open and edit') : 'Open',
+            onClick: () => setOpen(f.profile.companyId),
+          },
+        ]}
       />
       {openFile && (
-        <Drawer title={openFile.companyName} sub={<Chip tone={STATUS[openFile.status][0]}>{STATUS[openFile.status][1]}</Chip>} onClose={() => setOpen('')}>
+        <Drawer
+          title={openFile.companyName}
+          sub={<Chip tone={STATUS[openFile.status][0]}>{STATUS[openFile.status][1]}</Chip>}
+          onClose={() => setOpen('')}
+        >
           <FileNotes f={openFile} />
           <FileDetail f={openFile} onDone={reload} />
         </Drawer>
@@ -181,7 +206,14 @@ function Rows({
         <div className="row" key={i}>
           {cols.map(([k, label, type]) =>
             edit ? (
-              <input key={k} aria-label={label} placeholder={label} type={type ?? 'text'} value={l[k] ?? ''} onChange={(e) => set(i, k, e.target.value)} />
+              <input
+                key={k}
+                aria-label={label}
+                placeholder={label}
+                type={type ?? 'text'}
+                value={l[k] ?? ''}
+                onChange={(e) => set(i, k, e.target.value)}
+              />
             ) : (
               <span key={k} className="small">
                 {l[k] || '—'}
@@ -277,15 +309,27 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
   return (
     <div className="panel">
       <Help className="muted small">
-        Secretary: {p.secretaryFirm || 'not keyed in'} ({p.secretaryLicence || 'no licence number'}) · Auditor: {p.auditor || 'not keyed in'} · Incorporated{' '}
-        {p.incorporatedOn ? dateLabel(p.incorporatedOn) : 'date not keyed in'} · Year end month {p.fyeMonth}
+        Secretary: {p.secretaryFirm || 'not keyed in'} ({p.secretaryLicence || 'no licence number'}) · Auditor:{' '}
+        {p.auditor || 'not keyed in'} · Incorporated {p.incorporatedOn ? dateLabel(p.incorporatedOn) : 'date not keyed in'} · Year end month{' '}
+        {p.fyeMonth}
         {f.companyVerified ? ' · company record checked' : ' · company record still a draft'}
       </Help>
       {edit && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <Named label="Company secretary firm"><input aria-label="Company secretary firm" value={firm} onChange={(e) => setFirm(e.target.value)} /></Named>
-          <Named label="Secretary licence number"><input aria-label="Secretary licence number" value={licence} onChange={(e) => setLicence(e.target.value)} /></Named>
-          <Named label="Auditor"><input aria-label="Auditor" placeholder="Auditor (from Panel firms)" value={auditor} onChange={(e) => setAuditor(e.target.value)} /></Named>
+          <Named label="Company secretary firm">
+            <input aria-label="Company secretary firm" value={firm} onChange={(e) => setFirm(e.target.value)} />
+          </Named>
+          <Named label="Secretary licence number">
+            <input aria-label="Secretary licence number" value={licence} onChange={(e) => setLicence(e.target.value)} />
+          </Named>
+          <Named label="Auditor">
+            <input
+              aria-label="Auditor"
+              placeholder="Auditor (from Panel firms)"
+              value={auditor}
+              onChange={(e) => setAuditor(e.target.value)}
+            />
+          </Named>
           <label className="small">
             Incorporated on
             <input aria-label="Incorporated on" type="date" value={incorporatedOn} onChange={(e) => setIncorporatedOn(e.target.value)} />
@@ -293,7 +337,20 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
           <label className="small">
             Financial year ends in
             <select aria-label="Financial year ends in" className="select" value={fyeMonth} onChange={(e) => setFyeMonth(e.target.value)}>
-              {['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'].map((m, i) => (
+              {[
+                'January',
+                'February',
+                'March',
+                'April',
+                'May',
+                'June',
+                'July',
+                'August',
+                'September',
+                'October',
+                'November',
+                'December',
+              ].map((m, i) => (
                 <option key={m} value={String(i + 1)}>
                   {m}
                 </option>
@@ -339,17 +396,23 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
       <h4>Constitution</h4>
       {edit ? (
         <div className="row">
-          <Named label="Constitution reference"><input
-            aria-label="Constitution reference"
-            placeholder="Constitution reference (blank if none)"
-            value={constRef}
-            onChange={(e) => setConstRef(e.target.value)}
-          /></Named>
-          <Named label="Adopted on"><input aria-label="Adopted on" type="date" value={constOn} onChange={(e) => setConstOn(e.target.value)} /></Named>
+          <Named label="Constitution reference">
+            <input
+              aria-label="Constitution reference"
+              placeholder="Constitution reference (blank if none)"
+              value={constRef}
+              onChange={(e) => setConstRef(e.target.value)}
+            />
+          </Named>
+          <Named label="Adopted on">
+            <input aria-label="Adopted on" type="date" value={constOn} onChange={(e) => setConstOn(e.target.value)} />
+          </Named>
         </div>
       ) : (
         <p className="small">
-          {p.constitution ? `${p.constitution.ref}${p.constitution.on ? `, adopted ${dateLabel(p.constitution.on)}` : ''}` : 'No constitution on file'}
+          {p.constitution
+            ? `${p.constitution.ref}${p.constitution.on ? `, adopted ${dateLabel(p.constitution.on)}` : ''}`
+            : 'No constitution on file'}
         </p>
       )}
       <Rows
@@ -373,15 +436,26 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
         <div>
           <h4>Check against SSM</h4>
           <div className="row">
-            <Named label="SSM extract reference"><input
-              aria-label="SSM extract reference"
-              placeholder="SSM extract or profile reference"
-              value={ssmRef}
-              onChange={(e) => setSsmRef(e.target.value)}
-            /></Named>
-            <Named label="Reason"><input aria-label="Reason" placeholder="Reason (needed to confirm)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="SSM extract reference">
+              <input
+                aria-label="SSM extract reference"
+                placeholder="SSM extract or profile reference"
+                value={ssmRef}
+                onChange={(e) => setSsmRef(e.target.value)}
+              />
+            </Named>
+            <Named label="Reason">
+              <input aria-label="Reason" placeholder="Reason (needed to confirm)" value={note} onChange={(e) => setNote(e.target.value)} />
+            </Named>
           </div>
-          <Named label="Differences"><textarea aria-label="Differences" placeholder="Differences from SSM, one per line" value={diffs} onChange={(e) => setDiffs(e.target.value)} /></Named>
+          <Named label="Differences">
+            <textarea
+              aria-label="Differences"
+              placeholder="Differences from SSM, one per line"
+              value={diffs}
+              onChange={(e) => setDiffs(e.target.value)}
+            />
+          </Named>
           <div className="row">
             <button className="btn btn-sm" disabled={act.busy} onClick={() => check(true)}>
               Matches SSM
@@ -399,7 +473,15 @@ function FileDetail({ f, onDone }: { f: File; onDone: () => void }) {
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 /** P78: start the file for a company with none yet: its SSM basics and the first directors. It is saved as a draft for the SSM check. */
-function StartFile({ companies, onClose, onDone }: { companies: { id: string; name: string; ssmNo?: string }[]; onClose: () => void; onDone: () => void }) {
+function StartFile({
+  companies,
+  onClose,
+  onDone,
+}: {
+  companies: { id: string; name: string; ssmNo?: string }[];
+  onClose: () => void;
+  onDone: () => void;
+}) {
   const act = useAction();
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? '');
   const company = companies.find((c) => c.id === companyId);
@@ -440,7 +522,11 @@ function StartFile({ companies, onClose, onDone }: { companies: { id: string; na
     }
   };
   return (
-    <Drawer title="Start a company file" sub="Saved as a draft; the Deputy Chief of Staff checks it against the SSM extract." onClose={onClose}>
+    <Drawer
+      title="Start a company file"
+      sub="Saved as a draft; the Deputy Chief of Staff checks it against the SSM extract."
+      onClose={onClose}
+    >
       <div className="gv-stack-sm">
         <label className="field">
           <span className="label">Company</span>
@@ -455,7 +541,12 @@ function StartFile({ companies, onClose, onDone }: { companies: { id: string; na
         {needRegNo ? (
           <label className="field">
             <span className="label">SSM registration number</span>
-            <input className="input" aria-label="SSM registration number" value={f.regNo} onChange={(e) => setF({ ...f, regNo: e.target.value })} />
+            <input
+              className="input"
+              aria-label="SSM registration number"
+              value={f.regNo}
+              onChange={(e) => setF({ ...f, regNo: e.target.value })}
+            />
             {show('regNo')}
           </label>
         ) : (
@@ -463,12 +554,24 @@ function StartFile({ companies, onClose, onDone }: { companies: { id: string; na
         )}
         <label className="field">
           <span className="label">Incorporated on</span>
-          <input className="input" type="date" max={today} aria-label="Incorporated on" value={f.incorporatedOn} onChange={(e) => setF({ ...f, incorporatedOn: e.target.value })} />
+          <input
+            className="input"
+            type="date"
+            max={today}
+            aria-label="Incorporated on"
+            value={f.incorporatedOn}
+            onChange={(e) => setF({ ...f, incorporatedOn: e.target.value })}
+          />
           {show('incorporatedOn')}
         </label>
         <label className="field">
           <span className="label">Financial year ends in</span>
-          <Select className="select" aria-label="Financial year end month" value={f.fyeMonth} onChange={(e) => setF({ ...f, fyeMonth: e.target.value })}>
+          <Select
+            className="select"
+            aria-label="Financial year end month"
+            value={f.fyeMonth}
+            onChange={(e) => setF({ ...f, fyeMonth: e.target.value })}
+          >
             {MONTHS.map((m, i) => (
               <option key={m} value={String(i + 1)}>
                 {m}
@@ -478,12 +581,22 @@ function StartFile({ companies, onClose, onDone }: { companies: { id: string; na
         </label>
         <label className="field">
           <span className="label">Company secretary firm</span>
-          <input className="input" aria-label="Company secretary firm" value={f.secretaryFirm} onChange={(e) => setF({ ...f, secretaryFirm: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Company secretary firm"
+            value={f.secretaryFirm}
+            onChange={(e) => setF({ ...f, secretaryFirm: e.target.value })}
+          />
           {show('secretaryFirm')}
         </label>
         <label className="field">
           <span className="label">Secretary’s licence number</span>
-          <input className="input" aria-label="Secretary licence number" value={f.secretaryLicence} onChange={(e) => setF({ ...f, secretaryLicence: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Secretary licence number"
+            value={f.secretaryLicence}
+            onChange={(e) => setF({ ...f, secretaryLicence: e.target.value })}
+          />
           {show('secretaryLicence')}
         </label>
         <label className="field">

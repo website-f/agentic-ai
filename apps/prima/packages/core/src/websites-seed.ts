@@ -1,23 +1,22 @@
-import { GROUP_EMPLOYER_ID } from "./access";
-import { addDays } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import type { Dataset } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-import { MONTHLY_ITEMS } from "./websites";
-import { REVIEW_TESTS } from "./websites";
-import { REVIEW_TOPICS } from "./websites";
-import { WEB_DEFAULTS } from "./websites";
-import { previousQuarter } from "./websites";
-import { quarterOf } from "./websites";
-import type { WebDomain } from "./websites";
-import type { WebReview } from "./websites";
-import type { WebSite } from "./websites";
-import type { WebTest } from "./websites";
-
+import { GROUP_EMPLOYER_ID } from './access';
+import { addDays } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import type { Dataset } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
+import { MONTHLY_ITEMS } from './websites';
+import { REVIEW_TESTS } from './websites';
+import { REVIEW_TOPICS } from './websites';
+import { WEB_DEFAULTS } from './websites';
+import { previousQuarter } from './websites';
+import { quarterOf } from './websites';
+import type { WebDomain } from './websites';
+import type { WebReview } from './websites';
+import type { WebSite } from './websites';
+import type { WebTest } from './websites';
 
 const IT = ['u-it-ex1', 'u-it-ex2', 'u-it-ex3', 'u-it-ex4', 'u-it-lead'];
 
@@ -26,8 +25,22 @@ const IT = ['u-it-ex1', 'u-it-ex2', 'u-it-ex3', 'u-it-ex4', 'u-it-lead'];
 export function websiteSampleUsers(ds: Dataset): void {
   const two = ['co-04', 'co-05'].filter((id) => ds.companies.some((c) => c.id === id));
   const extra: User[] = [
-    { id: 'u-hoc-01', name: 'Head of Company 01 (sample)', title: 'Company Manager, heads two companies (sample)', role: 'company_manager', companyIds: two, siteIds: [] },
-    { id: 'u-web-owner-01', name: 'Content Owner 01 (sample)', title: 'Admin Executive, website content owner for two companies (sample)', role: 'admin_exec', companyIds: two, siteIds: [] },
+    {
+      id: 'u-hoc-01',
+      name: 'Head of Company 01 (sample)',
+      title: 'Company Manager, heads two companies (sample)',
+      role: 'company_manager',
+      companyIds: two,
+      siteIds: [],
+    },
+    {
+      id: 'u-web-owner-01',
+      name: 'Content Owner 01 (sample)',
+      title: 'Admin Executive, website content owner for two companies (sample)',
+      role: 'admin_exec',
+      companyIds: two,
+      siteIds: [],
+    },
   ];
   ds.users.push(...extra);
   for (const c of ds.companies) if (two.includes(c.id)) c.headOfCompany = 'Head of Company 01 (sample)';
@@ -113,7 +126,14 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
   };
 
   let siteNo = 0;
-  const addSite = (companyId: Id, name: string, url: string, domainIds: Id[], status: WebSite['status'], extraFields: Partial<WebSite> = {}): WebSite => {
+  const addSite = (
+    companyId: Id,
+    name: string,
+    url: string,
+    domainIds: Id[],
+    status: WebSite['status'],
+    extraFields: Partial<WebSite> = {},
+  ): WebSite => {
     siteNo += 1;
     const s: WebSite = {
       id: `ws-${siteNo}`,
@@ -123,7 +143,13 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
       status,
       url,
       domainIds,
-      hosting: { provider: 'Cloudflare Pages', project: url.replace(/^https?:\/\//, '').replace(/\./g, '-'), plan: 'Free', free: true, customDomain: true },
+      hosting: {
+        provider: 'Cloudflare Pages',
+        project: url.replace(/^https?:\/\//, '').replace(/\./g, '-'),
+        plan: 'Free',
+        free: true,
+        customDomain: true,
+      },
       deploy: siteNo % 3 === 0 ? 'direct_upload' : 'github',
       repoRef: siteNo % 3 === 0 ? '' : `GitHub (group IT organisation) / site-${siteNo}`,
       sourceRef: 'SharePoint > IT > Websites',
@@ -131,8 +157,15 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
       backupId: null,
       contentOwnerId: null,
       approverId: null,
-      contact: { phone: '+60 3-0000 0000 (sample)', email: 'enquiry@example.invalid', whatsapp: siteNo % 2 ? '+60 12-000 0000 (sample)' : '' },
-      form: siteNo % 2 ? { present: true, provider: 'Formspree (free tier)', recipient: 'enquiry mailbox (sample)' } : { present: false, provider: '', recipient: '' },
+      contact: {
+        phone: '+60 3-0000 0000 (sample)',
+        email: 'enquiry@example.invalid',
+        whatsapp: siteNo % 2 ? '+60 12-000 0000 (sample)' : '',
+      },
+      form:
+        siteNo % 2
+          ? { present: true, provider: 'Formspree (free tier)', recipient: 'enquiry mailbox (sample)' }
+          : { present: false, provider: '', recipient: '' },
       https: { ok: status === 'live' ? true : null, checkedOn: status === 'live' ? addDays(today, -(siteNo % 20)) : null },
       claims: 'KDN licence number and ISO 9001 claim shown on the About page',
       cost: { hosting: 0, extras: siteNo % 2 ? 'Contact form service (free tier, limits apply)' : '', ownerId: null },
@@ -155,7 +188,10 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
       id: `wc-${c.id}`,
       companyId: c.id,
       websiteRequired: pattern === 'none' ? (n % 10 === 0 ? 'no' : 'under_review') : 'yes',
-      notRequired: pattern === 'none' && n % 10 === 0 ? { reason: 'Dormant for tenders; uses the group website (sample)', by: 'Ahmad Faisal bin Zainal', byId: 'u-coo', at: ago(40) } : null,
+      notRequired:
+        pattern === 'none' && n % 10 === 0
+          ? { reason: 'Dormant for tenders; uses the group website (sample)', by: 'Ahmad Faisal bin Zainal', byId: 'u-coo', at: ago(40) }
+          : null,
       itAdminId: pattern === 'none' ? null : IT[n % 4],
       backupId: pattern === 'none' || n % 7 === 3 ? null : IT[(n + 1) % 4],
       contentOwnerId: o.content,
@@ -179,7 +215,8 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
     addSite(c.id, `${c.name} website`, `https://www.${dom.name}`, [dom.id], n === 9 ? 'offline' : 'live');
   });
   // One domain shared by the two companies under the same Head of Company.
-  if (two.length === 2) addDomain('pwvsb-guarding.com.my', two, 140, { primary: false, note: 'Shared by two companies under one group arrangement (sample)' });
+  if (two.length === 2)
+    addDomain('pwvsb-guarding.com.my', two, 140, { primary: false, note: 'Shared by two companies under one group arrangement (sample)' });
 
   // Quarterly reviews: last quarter mostly completed, one left unanswered (overdue); this quarter at every stage.
   const tests = (all: 'pass' | null, fail?: string, issueId?: Id): WebTest[] =>
@@ -193,7 +230,13 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
       issueId: key === fail ? (issueId ?? null) : null,
       correction: '',
     }));
-  const review = (site: WebSite, quarter: string, stage: WebReview['stage'], at: IsoDateTime, patch: Partial<WebReview> = {}): WebReview => {
+  const review = (
+    site: WebSite,
+    quarter: string,
+    stage: WebReview['stage'],
+    at: IsoDateTime,
+    patch: Partial<WebReview> = {},
+  ): WebReview => {
     const qq = quarter === q.key ? q : prev;
     const r: WebReview = {
       id: `wr-${quarter}-${site.id}`,
@@ -259,7 +302,15 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
   for (const s of live) {
     if (s === sasaCorp)
       review(s, q.key, 'approval', curOpen, {
-        response: { outcome: 'changes', topics: ['address'], note: '', by: nameOf('u-gm-sasa'), byId: 'u-gm-sasa', at: ago(4), reusedFrom: null },
+        response: {
+          outcome: 'changes',
+          topics: ['address'],
+          note: '',
+          by: nameOf('u-gm-sasa'),
+          byId: 'u-gm-sasa',
+          at: ago(4),
+          reusedFrom: null,
+        },
         changes: [
           {
             page: 'Contact us',
@@ -304,7 +355,13 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
         response: respondedNoChange('u-web-owner-01', nameOf('u-web-owner-01'), ago(6)),
         verified: { by: nameOf('u-hoc-01'), byId: 'u-hoc-01', at: ago(5) },
         approvals: [{ decision: 'approve', note: '', by: nameOf('u-hoc-01'), byId: 'u-hoc-01', at: ago(5) }],
-        tests: tests('pass', 'recipient', issueId).map((t) => (t.key === 'm365' ? { ...t, result: 'na', note: 'No DNS change this quarter' } : t.key === 'form' ? { ...t, result: null, by: null, at: null } : t)),
+        tests: tests('pass', 'recipient', issueId).map((t) =>
+          t.key === 'm365'
+            ? { ...t, result: 'na', note: 'No DNS change this quarter' }
+            : t.key === 'form'
+              ? { ...t, result: null, by: null, at: null }
+              : t,
+        ),
       });
       ds.webIssues.push({
         id: issueId,
@@ -504,7 +561,9 @@ export function seedWebsites(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
         approverId: p.approverId,
         lastPostOn: ok ? addDays(today, -12) : addDays(today, -200),
         vault: ok ? { manager: 'Company password manager', entry: `Facebook ${short} (sample)`, access: 'IT Lead, IT Manager' } : null,
-        accessReview: ok ? { at: ago(30), by: 'IT Lead (mock)', note: 'Two admins, both on company email with two-step sign-in (sample)', removed: '' } : null,
+        accessReview: ok
+          ? { at: ago(30), by: 'IT Lead (mock)', note: 'Two admins, both on company email with two-step sign-in (sample)', removed: '' }
+          : null,
         note: '',
       },
       ...(n % 2 === 0

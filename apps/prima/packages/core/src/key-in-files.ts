@@ -41,7 +41,13 @@ export function keyInFileKind(name: string, type: string, head: Uint8Array): Key
   const e = ext(name);
   const t = type.toLowerCase();
   if (starts(head, [0x25, 0x50, 0x44, 0x46])) return 'pdf';
-  if (starts(head, [0xff, 0xd8, 0xff]) || starts(head, [0x89, 0x50, 0x4e, 0x47]) || starts(head, [0x47, 0x49, 0x46, 0x38]) || starts(head, [0x42, 0x4d])) return 'image';
+  if (
+    starts(head, [0xff, 0xd8, 0xff]) ||
+    starts(head, [0x89, 0x50, 0x4e, 0x47]) ||
+    starts(head, [0x47, 0x49, 0x46, 0x38]) ||
+    starts(head, [0x42, 0x4d])
+  )
+    return 'image';
   if (starts(head, [0x52, 0x49, 0x46, 0x46]) && starts(head.subarray(8), [0x57, 0x45, 0x42, 0x50])) return 'image';
   if (starts(head.subarray(4), [0x66, 0x74, 0x79, 0x70]) && /^(heic|heif|avif)$/.test(e)) return 'image';
   if (starts(head, [0x49, 0x49, 0x2a, 0x00]) || starts(head, [0x4d, 0x4d, 0x00, 0x2a])) return 'image';
@@ -59,7 +65,8 @@ export function keyInFileKind(name: string, type: string, head: Uint8Array): Key
   if (e === 'doc' || e === 'xls' || e === 'ppt') return 'old-office';
   if (t === 'text/html' || e === 'htm' || e === 'html') return 'html';
   if (e === 'rtf') return 'rtf';
-  if (t.startsWith('text/') || /^(txt|csv|tsv|md|json|xml|eml|log)$/.test(e) || t === 'application/json' || t === 'message/rfc822') return 'text';
+  if (t.startsWith('text/') || /^(txt|csv|tsv|md|json|xml|eml|log)$/.test(e) || t === 'application/json' || t === 'message/rfc822')
+    return 'text';
   // No name, no type: text when the first bytes are plain text.
   if (head.length && looksLikeText(head)) return 'text';
   return 'unknown';
@@ -69,7 +76,7 @@ function looksLikeText(b: Uint8Array): boolean {
   if (starts(b, [0xff, 0xfe]) || starts(b, [0xfe, 0xff]) || starts(b, [0xef, 0xbb, 0xbf])) return true;
   let odd = 0;
   const n = Math.min(b.length, 512);
-  for (let i = 0; i < n; i++) if (b[i] === 0 || (b[i] < 9) || (b[i] > 13 && b[i] < 32)) odd++;
+  for (let i = 0; i < n; i++) if (b[i] === 0 || b[i] < 9 || (b[i] > 13 && b[i] < 32)) odd++;
   return n > 0 && odd === 0;
 }
 
@@ -95,7 +102,13 @@ const tidy = (s: string) =>
   s
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map((l) => l.replace(/[  ]+/g, ' ').replace(/ ?\t ?/g, '\t').replace(/\t+$/g, '').trim())
+    .map((l) =>
+      l
+        .replace(/[  ]+/g, ' ')
+        .replace(/ ?\t ?/g, '\t')
+        .replace(/\t+$/g, '')
+        .trim(),
+    )
     .join('\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
@@ -162,7 +175,14 @@ export function keyInZipList(bytes: Uint8Array): KeyInZipEntry[] {
   for (let n = 0; n < count && n < 5000 && at + 46 <= bytes.length && u32(bytes, at) === 0x02014b50; n++) {
     const nameLen = u16(bytes, at + 28);
     const name = new TextDecoder('utf-8').decode(bytes.subarray(at + 46, at + 46 + nameLen));
-    out.push({ name, method: u16(bytes, at + 10), compressedSize: u32(bytes, at + 20), size: u32(bytes, at + 24), headerAt: u32(bytes, at + 42), locked: (u16(bytes, at + 8) & 1) === 1 });
+    out.push({
+      name,
+      method: u16(bytes, at + 10),
+      compressedSize: u32(bytes, at + 20),
+      size: u32(bytes, at + 24),
+      headerAt: u32(bytes, at + 42),
+      locked: (u16(bytes, at + 8) & 1) === 1,
+    });
     at += 46 + nameLen + u16(bytes, at + 30) + u16(bytes, at + 32);
   }
   return out;
@@ -189,13 +209,13 @@ export async function keyInZipText(bytes: Uint8Array, entry: KeyInZipEntry | und
 
 /** Word: one line per paragraph; the cells of a table row stay on one line, so "Total" and its figure stay together. */
 export function keyInDocxWords(documentXml: string): string {
-  const body = documentXml
-    .replace(/<w:tbl>|<w:tbl [^>]*>/g, '\u0001')
-    .replace(/<\/w:tbl>/g, '\u0002');
+  const body = documentXml.replace(/<w:tbl>|<w:tbl [^>]*>/g, '\u0001').replace(/<\/w:tbl>/g, '\u0002');
   let out = '';
   let depth = 0;
   // Inside a table a paragraph end is a space, a cell end is a tab and a row end is a new line.
-  for (const m of body.matchAll(/\u0001|\u0002|<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:(?:br|cr)(?: [^>]*)?\/>|<\/w:p>|<\/w:tc>|<\/w:tr>/g)) {
+  for (const m of body.matchAll(
+    /\u0001|\u0002|<w:t(?: [^>]*)?>([^<]*)<\/w:t>|<w:tab\/>|<w:(?:br|cr)(?: [^>]*)?\/>|<\/w:p>|<\/w:tc>|<\/w:tr>/g,
+  )) {
     const tok = m[0];
     if (tok === '\u0001') depth++;
     else if (tok === '\u0002') depth = Math.max(0, depth - 1);
@@ -222,7 +242,8 @@ export function keyInExcelDateStyles(stylesXml: string | null): Set<number> {
   const dates = new Set<number>();
   if (!stylesXml) return dates;
   const custom = new Map<number, string>();
-  for (const m of stylesXml.matchAll(/<numFmt\b[^>]*\bnumFmtId="(\d+)"[^>]*\bformatCode="([^"]*)"/g)) custom.set(Number(m[1]), keyInXmlText(m[2]));
+  for (const m of stylesXml.matchAll(/<numFmt\b[^>]*\bnumFmtId="(\d+)"[^>]*\bformatCode="([^"]*)"/g))
+    custom.set(Number(m[1]), keyInXmlText(m[2]));
   const isDate = (id: number) => {
     if ((id >= 14 && id <= 17) || id === 22 || (id >= 27 && id <= 36) || (id >= 50 && id <= 58)) return true;
     const code = custom.get(id);
@@ -244,7 +265,9 @@ export function keyInExcelDateStyles(stylesXml: string | null): Set<number> {
 export function keyInXlsxWords(sharedStringsXml: string | null, sheetXmls: string[], stylesXml: string | null = null): string {
   const shared: string[] = [];
   for (const m of (sharedStringsXml ?? '').matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g))
-    shared.push(keyInXmlText([...m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t(?: [^>]*)?>([^<]*)<\/t>/g)].map((t) => t[1]).join('')));
+    shared.push(
+      keyInXmlText([...m[1].replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').matchAll(/<t(?: [^>]*)?>([^<]*)<\/t>/g)].map((t) => t[1]).join('')),
+    );
   const dateStyles = keyInExcelDateStyles(stylesXml);
   const lines: string[] = [];
   for (const sheet of sheetXmls.slice(0, KEY_IN_FILE_RULE.maxSheets)) {
@@ -300,15 +323,18 @@ export const keyInOpenDocWords = (contentXml: string): string =>
   );
 
 const numbered = (list: KeyInZipEntry[], re: RegExp) =>
-  list
-    .filter((e) => re.test(e.name))
-    .sort((a, b) => Number(re.exec(a.name)?.[1] ?? 0) - Number(re.exec(b.name)?.[1] ?? 0));
+  list.filter((e) => re.test(e.name)).sort((a, b) => Number(re.exec(a.name)?.[1] ?? 0) - Number(re.exec(b.name)?.[1] ?? 0));
 
 /** The words of a Word, Excel, PowerPoint or OpenDocument file, whatever its name says. Null when it cannot be read. */
 export async function keyInZipWords(bytes: Uint8Array, inflate: KeyInInflate): Promise<string | null> {
   const list = keyInZipList(bytes);
   if (!list.length) return null;
-  const part = (name: string) => keyInZipText(bytes, list.find((e) => e.name === name), inflate);
+  const part = (name: string) =>
+    keyInZipText(
+      bytes,
+      list.find((e) => e.name === name),
+      inflate,
+    );
   if (list.some((e) => e.name === 'word/document.xml')) {
     const doc = await part('word/document.xml');
     return doc == null ? null : keyInDocxWords(doc) || null;
@@ -390,7 +416,12 @@ export interface KeyInFileWords {
 /** Reads every kind of file that needs no reader of its own, and says what the screen must do for photos and PDFs. */
 export async function keyInFileWords(bytes: Uint8Array, name: string, type: string, inflate: KeyInInflate): Promise<KeyInFileWords> {
   const kind = keyInFileKind(name, type, bytes.subarray(0, 16));
-  const done = (words: string | null, problem: KeyInFileProblem | null = null): KeyInFileWords => ({ kind, words: words && words.trim() ? words : null, next: null, problem: words && words.trim() ? null : (problem ?? 'empty') });
+  const done = (words: string | null, problem: KeyInFileProblem | null = null): KeyInFileWords => ({
+    kind,
+    words: words && words.trim() ? words : null,
+    next: null,
+    problem: words && words.trim() ? null : (problem ?? 'empty'),
+  });
   if (bytes.length > KEY_IN_FILE_RULE.maxFileBytes) return { kind, words: null, next: null, problem: 'too-big' };
   if (kind === 'image') return { kind, words: null, next: 'photo', problem: null };
   if (kind === 'pdf') return { kind, words: null, next: 'pdf', problem: null };

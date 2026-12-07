@@ -1,174 +1,172 @@
-import { eInvoiceRefOf } from "./einvoice-qr";
+import { eInvoiceRefOf } from './einvoice-qr';
 import { ArrivalCashService } from './arrival-cash';
 import { sqlArPayload, sqlEnqueue } from './sql-posting';
 import { ExceptionalGuardCashService } from './exceptional-guard-cash';
-import { finBudgetInForce } from "./finance-plan3";
-import { finBudgetRevisionAction } from "./finance-plan3";
-import { finLeadAuthors } from "./finance-plan3";
-import { finPlan3View } from "./finance-plan3";
-import { finSeqNext } from "./finance-plan3";
-import { finThreeStatementAction } from "./finance-plan3";
-import { AccessDenied } from "./access";
-import { GROUP_EMPLOYER_ID } from "./access";
-import { FinanceDeskService } from "./finance";
-import { finCovers } from "./finance";
-import { finMatchPayouts } from "./finance-payouts";
-import { finUnmatchPayouts } from "./finance-payouts";
-import { ageTotal } from "./finance";
-import { finArActive } from "./finance";
-import { finMatchReceipts } from "./finance";
-import { finUnmatchReceipts } from "./finance";
-import { finArStale } from "./finance";
-import { finAutoReconcile } from "./finance";
-import { finBankRecResult } from "./finance";
-import { finBankRecStale } from "./finance";
-import { finAfterPayment } from "./finance";
-import { finDefaults } from "./finance";
-import { FIN_AUTO } from "./finance";
-import { finActor } from "./finance";
-import { finCloseCheck } from "./finance";
-import { isFinCoo } from "./finance";
-import { isLead } from "./finance";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinActor } from "./finance";
-import { RULES } from "./rules";
-import { finPurchasesToPay } from "./finance";
-import { finCreditAction } from "./finance-credit";
-import { finCreditHome } from "./finance-credit";
-import { finCreditView } from "./finance-credit";
-import { finSupplierStatementAction } from "./finance-supplier-statements";
-import { finSupplierStatementHome } from "./finance-supplier-statements";
-import { finSupplierStatementsView } from "./finance-supplier-statements";
-import { finAssetAction } from "./finance-yearend";
-import { finAuditRequestAction } from "./finance-yearend";
-import { finScheduleAction } from "./finance-yearend";
-import { finWhtAction } from "./finance-yearend";
-import { finYearEndHome } from "./finance-yearend";
-import { finYearEndView } from "./finance-yearend";
-import { finBankingHome } from "./finance-banking";
-import { finBankingView } from "./finance-banking";
-import { finChargeAction } from "./finance-banking";
-import { finFdAction } from "./finance-banking";
-import { finMatchFds } from "./finance-banking";
-import { finUnmatchFds } from "./finance-banking";
-import { finContractEndHome } from "./finance-contract-end";
-import { finContractEndView } from "./finance-contract-end";
-import { finDepositAction } from "./finance-contract-end";
-import { finMatchDeposits } from "./finance-contract-end";
-import { finUnmatchDeposits } from "./finance-contract-end";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import { dateOf } from "./time";
-import { toMs } from "./time";
-import { FIN_PLAN_LINES } from "./types";
-import type { Contract } from "./types";
-import type { PurRequest } from "./types";
-import type { FinAgeBuckets } from "./types";
-import type { FinAgeing } from "./types";
-import type { FinArCase } from "./types";
-import type { FinArReason } from "./types";
-import type { FinEInvoice } from "./types";
-import type { FinEInvoiceMonth } from "./types";
-import type { FinPayee } from "./types";
-import type { FinPayeeKind } from "./types";
-import type { FinPlan } from "./types";
-import type { FinPlanFigures } from "./types";
-import type { FinPlanLine } from "./types";
-import type { FinSign } from "./types";
-import type { FinSst } from "./types";
-import type { FinCustomsClaim } from "./types";
-import type { FinSstReturn } from "./types";
-import type { FinStatement } from "./types";
-import type { FinStatementLine } from "./types";
-import type { FinBankRec } from "./types";
-import type { FinLedgerLine } from "./types";
-import type { FinSettingsValues } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-import { FinMatchRule } from "./types";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { jaOwns } from "./service";
-import type { HomeItem } from "./service";
-import type { HomeLink } from "./service";
-import type { HomeTile } from "./service";
-import { finTaxCalendar } from "./finance-tax-calendar";
-import { finTaxFile } from "./finance-tax-calendar";
-import { finAdvanceAction } from "./finance-cash";
-import { finAdvanceAdd } from "./finance-cash";
-import { finAdvanceOverdue } from "./finance-cash";
-import { finAdvancePrecheck } from "./finance-cash";
-import { finCardAction } from "./finance-cash";
-import { finCashHome } from "./finance-cash";
-import { finCashMine } from "./finance-cash";
-import { finCashView } from "./finance-cash";
-import { finMandateAction } from "./finance-cash";
-import { finPettyAction } from "./finance-cash";
-import { finPettyTopUpLink } from "./finance-cash";
-import { finPettyTopUpPrecheck } from "./finance-cash";
-import type { FinCashCtx } from "./finance-cash";
-import { FIN_REGULAR_RULE } from "./finance-regular";
-import { finGuaranteeAction } from "./finance-regular";
-import { finHostelPaidOn } from "./finance-regular";
-import { finHostelUnseen } from "./finance-regular";
-import { finMatchRegular } from "./finance-regular";
-import { finRegularAction } from "./finance-regular";
-import { finRegularDues } from "./finance-regular";
-import { finRegularExpected } from "./finance-regular";
-import { finRegularHome } from "./finance-regular";
-import { finRegularState } from "./finance-regular";
-import { finRegularView } from "./finance-regular";
-import { finUnmatchRegular } from "./finance-regular";
-import type { FinRegularCtx } from "./finance-regular";
-import type { FinCheckSection } from "./types";
-import type { HostelBill } from "./types";
-import type { StaffPayLine } from "./types";
-import type { StaffPayRun } from "./types";
-import { finStampAction } from "./finance-stamp";
-import { finStampHome } from "./finance-stamp";
-import { finStampView } from "./finance-stamp";
-import { finIcAction } from "./finance-intercompany";
-import { finIcExceptions } from "./finance-intercompany";
-import { finIcPairs } from "./finance-intercompany";
-import { finIcView } from "./finance-intercompany";
-import { finCoaAction } from "./finance-ledger";
-import { finFiguresAction } from "./finance-ledger";
-import { finLedgerView } from "./finance-ledger";
-import { finSqlApply } from "./finance-ledger";
-import { finSqlBlockers } from "./finance-ledger";
-import { finSqlDiscoveryAction } from "./finance-ledger";
-import type { SqlAccountReader } from "./finance-ledger";
-import { finCash13 } from "./finance-forecast13";
-import { finCash13Action } from "./finance-forecast13";
-import { finDashboardRow } from "./finance-pack";
-import { finPackData } from "./finance-pack";
-import { finPackReview } from "./finance-pack";
-import { finDailyCashAction } from "./finance-daily-cash";
-import { finDailyCashCollectorView } from "./finance-daily-cash";
-import { finDailyCashHome } from "./finance-daily-cash";
-import { finDailyCashView } from "./finance-daily-cash";
-import type { FinDailyCashCtx } from "./finance-daily-cash";
-import { finAllocateAction } from "./finance-billing";
-import { finBillingAction } from "./finance-billing";
-import { finGovtAction } from "./finance-billing";
-import { finMatchGovt } from "./finance-billing";
-import { finMoneyInHome } from "./finance-billing";
-import { finMoneyInView } from "./finance-billing";
-import { finUnmatchGovt } from "./finance-billing";
-import type { EvidenceDoc } from "./types";
-import { finDailyCashDecisions } from "./finance-daily-cash";
-import { finDailyCashReceiptsDue } from "./finance-daily-cash";
-import { sha256Hex } from "./audit";
-
-
+import { finBudgetInForce } from './finance-plan3';
+import { finBudgetRevisionAction } from './finance-plan3';
+import { finLeadAuthors } from './finance-plan3';
+import { finPlan3View } from './finance-plan3';
+import { finSeqNext } from './finance-plan3';
+import { finThreeStatementAction } from './finance-plan3';
+import { AccessDenied } from './access';
+import { GROUP_EMPLOYER_ID } from './access';
+import { FinanceDeskService } from './finance';
+import { finCovers } from './finance';
+import { finMatchPayouts } from './finance-payouts';
+import { finUnmatchPayouts } from './finance-payouts';
+import { ageTotal } from './finance';
+import { finArActive } from './finance';
+import { finMatchReceipts } from './finance';
+import { finUnmatchReceipts } from './finance';
+import { finArStale } from './finance';
+import { finAutoReconcile } from './finance';
+import { finBankRecResult } from './finance';
+import { finBankRecStale } from './finance';
+import { finAfterPayment } from './finance';
+import { finDefaults } from './finance';
+import { FIN_AUTO } from './finance';
+import { finActor } from './finance';
+import { finCloseCheck } from './finance';
+import { isFinCoo } from './finance';
+import { isLead } from './finance';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinActor } from './finance';
+import { RULES } from './rules';
+import { finPurchasesToPay } from './finance';
+import { finCreditAction } from './finance-credit';
+import { finCreditHome } from './finance-credit';
+import { finCreditView } from './finance-credit';
+import { finSupplierStatementAction } from './finance-supplier-statements';
+import { finSupplierStatementHome } from './finance-supplier-statements';
+import { finSupplierStatementsView } from './finance-supplier-statements';
+import { finAssetAction } from './finance-yearend';
+import { finAuditRequestAction } from './finance-yearend';
+import { finScheduleAction } from './finance-yearend';
+import { finWhtAction } from './finance-yearend';
+import { finYearEndHome } from './finance-yearend';
+import { finYearEndView } from './finance-yearend';
+import { finBankingHome } from './finance-banking';
+import { finBankingView } from './finance-banking';
+import { finChargeAction } from './finance-banking';
+import { finFdAction } from './finance-banking';
+import { finMatchFds } from './finance-banking';
+import { finUnmatchFds } from './finance-banking';
+import { finContractEndHome } from './finance-contract-end';
+import { finContractEndView } from './finance-contract-end';
+import { finDepositAction } from './finance-contract-end';
+import { finMatchDeposits } from './finance-contract-end';
+import { finUnmatchDeposits } from './finance-contract-end';
+import type { Store } from './store';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import { dateOf } from './time';
+import { toMs } from './time';
+import { FIN_PLAN_LINES } from './types';
+import type { Contract } from './types';
+import type { PurRequest } from './types';
+import type { FinAgeBuckets } from './types';
+import type { FinAgeing } from './types';
+import type { FinArCase } from './types';
+import type { FinArReason } from './types';
+import type { FinEInvoice } from './types';
+import type { FinEInvoiceMonth } from './types';
+import type { FinPayee } from './types';
+import type { FinPayeeKind } from './types';
+import type { FinPlan } from './types';
+import type { FinPlanFigures } from './types';
+import type { FinPlanLine } from './types';
+import type { FinSign } from './types';
+import type { FinSst } from './types';
+import type { FinCustomsClaim } from './types';
+import type { FinSstReturn } from './types';
+import type { FinStatement } from './types';
+import type { FinStatementLine } from './types';
+import type { FinBankRec } from './types';
+import type { FinLedgerLine } from './types';
+import type { FinSettingsValues } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
+import { FinMatchRule } from './types';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { jaOwns } from './service';
+import type { HomeItem } from './service';
+import type { HomeLink } from './service';
+import type { HomeTile } from './service';
+import { finTaxCalendar } from './finance-tax-calendar';
+import { finTaxFile } from './finance-tax-calendar';
+import { finAdvanceAction } from './finance-cash';
+import { finAdvanceAdd } from './finance-cash';
+import { finAdvanceOverdue } from './finance-cash';
+import { finAdvancePrecheck } from './finance-cash';
+import { finCardAction } from './finance-cash';
+import { finCashHome } from './finance-cash';
+import { finCashMine } from './finance-cash';
+import { finCashView } from './finance-cash';
+import { finMandateAction } from './finance-cash';
+import { finPettyAction } from './finance-cash';
+import { finPettyTopUpLink } from './finance-cash';
+import { finPettyTopUpPrecheck } from './finance-cash';
+import type { FinCashCtx } from './finance-cash';
+import { FIN_REGULAR_RULE } from './finance-regular';
+import { finGuaranteeAction } from './finance-regular';
+import { finHostelPaidOn } from './finance-regular';
+import { finHostelUnseen } from './finance-regular';
+import { finMatchRegular } from './finance-regular';
+import { finRegularAction } from './finance-regular';
+import { finRegularDues } from './finance-regular';
+import { finRegularExpected } from './finance-regular';
+import { finRegularHome } from './finance-regular';
+import { finRegularState } from './finance-regular';
+import { finRegularView } from './finance-regular';
+import { finUnmatchRegular } from './finance-regular';
+import type { FinRegularCtx } from './finance-regular';
+import type { FinCheckSection } from './types';
+import type { HostelBill } from './types';
+import type { StaffPayLine } from './types';
+import type { StaffPayRun } from './types';
+import { finStampAction } from './finance-stamp';
+import { finStampHome } from './finance-stamp';
+import { finStampView } from './finance-stamp';
+import { finIcAction } from './finance-intercompany';
+import { finIcExceptions } from './finance-intercompany';
+import { finIcPairs } from './finance-intercompany';
+import { finIcView } from './finance-intercompany';
+import { finCoaAction } from './finance-ledger';
+import { finFiguresAction } from './finance-ledger';
+import { finLedgerView } from './finance-ledger';
+import { finSqlApply } from './finance-ledger';
+import { finSqlBlockers } from './finance-ledger';
+import { finSqlDiscoveryAction } from './finance-ledger';
+import type { SqlAccountReader } from './finance-ledger';
+import { finCash13 } from './finance-forecast13';
+import { finCash13Action } from './finance-forecast13';
+import { finDashboardRow } from './finance-pack';
+import { finPackData } from './finance-pack';
+import { finPackReview } from './finance-pack';
+import { finDailyCashAction } from './finance-daily-cash';
+import { finDailyCashCollectorView } from './finance-daily-cash';
+import { finDailyCashHome } from './finance-daily-cash';
+import { finDailyCashView } from './finance-daily-cash';
+import type { FinDailyCashCtx } from './finance-daily-cash';
+import { finAllocateAction } from './finance-billing';
+import { finBillingAction } from './finance-billing';
+import { finGovtAction } from './finance-billing';
+import { finMatchGovt } from './finance-billing';
+import { finMoneyInHome } from './finance-billing';
+import { finMoneyInView } from './finance-billing';
+import { finUnmatchGovt } from './finance-billing';
+import type { EvidenceDoc } from './types';
+import { finDailyCashDecisions } from './finance-daily-cash';
+import { finDailyCashReceiptsDue } from './finance-daily-cash';
+import { sha256Hex } from './audit';
 
 const prevMonth = (period: string) => {
   const [y, m] = period.split('-').map(Number);
@@ -224,7 +222,8 @@ export function finPlanProfit(plan: FinPlan, i: number): { budget: number; actua
 
 export function finVarianceFigures(plan: FinPlan, key: string): { budget: number; actual: number | null } | null {
   const m = /^(\d{4})-(\d{2}):([a-z_]+)$/.exec(key);
-  if (m && m[3] === 'profit' && Number(m[1]) === plan.year && Number(m[2]) >= 1 && Number(m[2]) <= 12) return finPlanProfit(plan, Number(m[2]) - 1);
+  if (m && m[3] === 'profit' && Number(m[1]) === plan.year && Number(m[2]) >= 1 && Number(m[2]) <= 12)
+    return finPlanProfit(plan, Number(m[2]) - 1);
   if (!m || Number(m[1]) !== plan.year || !(FIN_PLAN_LINES as readonly string[]).includes(m[3])) return null;
   const i = Number(m[2]) - 1;
   if (i < 0 || i > 11) return null;
@@ -232,8 +231,14 @@ export function finVarianceFigures(plan: FinPlan, key: string): { budget: number
   // The budget in force: approved revisions apply from their month (3 Nov 2026).
   return { budget: finBudgetInForce(plan)[line]?.[i] ?? 0, actual: plan.actuals[line]?.[i] ?? null };
 }
-export const finSameFigures = (a: { budget: number; actual: number | null } | undefined, b: { budget: number; actual: number | null } | undefined) =>
-  !!a && !!b && Math.abs(a.budget - b.budget) < 0.005 && (a.actual == null ? b.actual == null : b.actual != null && Math.abs(a.actual - b.actual) < 0.005);
+export const finSameFigures = (
+  a: { budget: number; actual: number | null } | undefined,
+  b: { budget: number; actual: number | null } | undefined,
+) =>
+  !!a &&
+  !!b &&
+  Math.abs(a.budget - b.budget) < 0.005 &&
+  (a.actual == null ? b.actual == null : b.actual != null && Math.abs(a.actual - b.actual) < 0.005);
 
 /** The service tax inside a receipt that includes it (Fauzan, 1 Nov 2026: 8/108 of the payment received). */
 export function finSstOnReceipt(received: number, rate: number): number {
@@ -276,7 +281,12 @@ export function parseStatementCsv(csv: string): Omit<FinStatementLine, 'id' | 'm
     .map((l) => l.trim())
     .filter(Boolean);
   if (rows.length > 3000) throw new BadRequest('At most 3,000 lines per statement.');
-  const sep = rows.some((r) => r.includes('\t')) && !rows.some((r) => r.includes(',')) ? '\t' : rows.slice(0, 5).every((r) => r.includes(';') && !r.includes(',')) ? ';' : ',';
+  const sep =
+    rows.some((r) => r.includes('\t')) && !rows.some((r) => r.includes(','))
+      ? '\t'
+      : rows.slice(0, 5).every((r) => r.includes(';') && !r.includes(','))
+        ? ';'
+        : ',';
   const split = (line: string) => {
     const out: string[] = [];
     let cur = '';
@@ -302,11 +312,15 @@ export function parseStatementCsv(csv: string): Omit<FinStatementLine, 'id' | 'm
     let m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$/.exec(d);
     if (m) return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     m = /^(\d{1,2})[\s-]([A-Za-z]{3})[A-Za-z]*[\s-](\d{2}|\d{4})$/.exec(d);
-    if (m && MONTHS.includes(m[2].toUpperCase())) return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${String(MONTHS.indexOf(m[2].toUpperCase()) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    if (m && MONTHS.includes(m[2].toUpperCase()))
+      return `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${String(MONTHS.indexOf(m[2].toUpperCase()) + 1).padStart(2, '0')}-${m[1].padStart(2, '0')}`;
     return null;
   };
   const num = (v: string) => {
-    let t = (v ?? '').trim().toUpperCase().replace(/RM|,|\s/g, '');
+    let t = (v ?? '')
+      .trim()
+      .toUpperCase()
+      .replace(/RM|,|\s/g, '');
     if (t === '' || t === '-') return 0;
     let sign = 1;
     if (t.endsWith('DR')) {
@@ -338,7 +352,8 @@ export function parseStatementCsv(csv: string): Omit<FinStatementLine, 'id' | 'm
       }
     : null;
   if (map && map.date < 0) throw new BadRequest('The header has no date column.');
-  if (map && map.amount < 0 && (map.debit < 0 || map.credit < 0)) throw new BadRequest('The header needs an amount column, or both debit (withdrawal) and credit (deposit) columns.');
+  if (map && map.amount < 0 && (map.debit < 0 || map.credit < 0))
+    throw new BadRequest('The header needs an amount column, or both debit (withdrawal) and credit (deposit) columns.');
   const lines: Omit<FinStatementLine, 'id' | 'match'>[] = [];
   rows.forEach((r, i) => {
     if (map && i === 0) return;
@@ -360,7 +375,10 @@ export function parseStatementCsv(csv: string): Omit<FinStatementLine, 'id' | 'm
     } else {
       if (c.length === 4) amount = num(c[3]);
       else if (c.length === 5) amount = num(c[4]) - num(c[3]);
-      else throw new BadRequest(`Line ${i + 1}: expected 4 columns (date, description, reference, amount) or 5 (… debit, credit), or a header row naming the columns.`);
+      else
+        throw new BadRequest(
+          `Line ${i + 1}: expected 4 columns (date, description, reference, amount) or 5 (… debit, credit), or a header row naming the columns.`,
+        );
       description = c[1] ?? '';
       ref = c[2] ?? '';
     }
@@ -414,18 +432,39 @@ export function finArReminders(f: FinStatus, today: IsoDate) {
 }
 
 /** Learned explanations (A6): the unmatched lines of a statement a rule fits are explained by Prima. */
-export function finApplyMatchRules(f: FinStatus, st: FinStatement, at: IsoDateTime): { statement: FinStatement; rules: FinMatchRule[]; applied: number } {
+export function finApplyMatchRules(
+  f: FinStatus,
+  st: FinStatement,
+  at: IsoDateTime,
+): { statement: FinStatement; rules: FinMatchRule[]; applied: number } {
   const rules = (f.matchRules ?? []).map((r) => ({ ...r }));
   let applied = 0;
   const lines = st.lines.map((l) => {
     if (l.match) return l;
     const text = norm(`${l.description} ${l.ref}`);
-    const fits = rules.filter((r) => (r.bankId == null || r.bankId === st.bankId) && (r.direction === 'in' ? l.amount > 0 : l.amount < 0) && Math.abs(l.amount) <= r.maxAmount + 0.005 && r.pattern.length >= 3 && text.includes(r.pattern));
+    const fits = rules.filter(
+      (r) =>
+        (r.bankId == null || r.bankId === st.bankId) &&
+        (r.direction === 'in' ? l.amount > 0 : l.amount < 0) &&
+        Math.abs(l.amount) <= r.maxAmount + 0.005 &&
+        r.pattern.length >= 3 &&
+        text.includes(r.pattern),
+    );
     // Two rules that fit differently leave it for a person.
     if (fits.length !== 1) return l;
     fits[0].used += 1;
     applied += 1;
-    return { ...l, match: { kind: 'other' as const, note: `${fits[0].note} (remembered rule)`, by: FIN_AUTO.by, byId: FIN_AUTO.byId, at, ruleId: fits[0].id } };
+    return {
+      ...l,
+      match: {
+        kind: 'other' as const,
+        note: `${fits[0].note} (remembered rule)`,
+        by: FIN_AUTO.by,
+        byId: FIN_AUTO.byId,
+        at,
+        ruleId: fits[0].id,
+      },
+    };
   });
   return { statement: { ...st, lines }, rules, applied };
 }
@@ -439,7 +478,10 @@ const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
 export function parseLedgerCsv(csv: string): Omit<FinLedgerLine, 'id'>[] {
   if (typeof csv !== 'string' || !csv.trim()) throw new BadRequest("Paste SQL Account's ledger for this bank account as CSV.");
   if (csv.length > 600_000) throw new BadRequest('The ledger is too large; export one month at a time.');
-  const rows = csv.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const rows = csv
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
   if (rows.length > 5000) throw new BadRequest('At most 5,000 ledger lines per month.');
   const split = (line: string) => {
     const out: string[] = [];
@@ -479,7 +521,12 @@ export function parseLedgerCsv(csv: string): Omit<FinLedgerLine, 'id'>[] {
     else if (c.length === 5) amount = num(c[3]) - num(c[4]);
     else throw new BadRequest(`Ledger line ${i + 1}: expected date, document no, description, then debit and credit (or one amount).`);
     if (!Number.isFinite(amount)) throw new BadRequest(`Ledger line ${i + 1}: the amount is not a number.`);
-    out.push({ date, docNo: (c[1] ?? '').slice(0, 60), description: noSecrets((c[2] ?? '').slice(0, 200), `Ledger line ${i + 1}`), amount: round2(amount) });
+    out.push({
+      date,
+      docNo: (c[1] ?? '').slice(0, 60),
+      description: noSecrets((c[2] ?? '').slice(0, 200), `Ledger line ${i + 1}`),
+      amount: round2(amount),
+    });
   });
   if (!out.length) throw new BadRequest('No ledger lines found.');
   return out;
@@ -487,18 +534,90 @@ export function parseLedgerCsv(csv: string): Omit<FinLedgerLine, 'id'>[] {
 
 /** Which Checks section each kind of Finance home item belongs to. */
 export const FIN_CHECK_SECTION_OF: Record<string, FinCheckSection> = {
-  'ss.toCheck': 'out', 'ss.toReview': 'out', 'cr.overridesToSee': 'in', 'cr.balanceStale': 'in', 'ye.toPost': 'tax', 'ye.whtLate': 'tax', 'ye.whtSoon': 'tax', 'ye.whtToCheck': 'tax', 'ye.auditMine': 'tax', 'ye.auditLate': 'tax',
-  verify: 'out', 'reg.late': 'out', 'reg.dueSoon': 'out', 'reg.toPay': 'out', 'reg.noBill': 'out', 'reg.toCheck': 'out', 'reg.gToCheck': 'out', 'reg.expiring': 'out',
-  'reg.gExpiring': 'out', 'reg.gClaim': 'out', 'reg.gWaiting': 'out', 'reg.hostelUnseen': 'out', 'reg.hostelOverdue': 'out', 'dc.toApprove': 'out', 'dc.toPrepare': 'out',
-  'dc.toTransfer': 'out', 'dc.toClose': 'out', 'dc.toSettle': 'out', 'dc.lateSettle': 'out', 'dc.differences': 'out', 'cash.mandateIssues': 'out', 'cash.mandateToCheck': 'out', 'cash.mandateMissing': 'out',
-  bankFail: 'bank', 'reg.notSeen': 'bank', 'bk.fdDecide': 'bank', 'bk.fdMatured': 'bank', 'bk.fdToCheck': 'bank', 'bk.chargesOver': 'bank',
-  arStale: 'in', arToReview: 'in', writeOffs: 'in', arApprove: 'in', ageReview: 'in', receiptsWaiting: 'in', 'mi.billMissing': 'in', 'mi.billToCheck': 'in',
-  'mi.govtStale': 'in', 'mi.govtOverdue': 'in', 'mi.govtFollowToday': 'in', 'mi.unidentified': 'in', 'mi.unidentifiedLate': 'in', 'mi.allocToCheck': 'in',
-  'ce.endsLate': 'in', 'ce.endsOpen': 'in', 'ce.depositToCheck': 'in', 'ce.retentionToUpdate': 'in',
-  'stamp.stampLate': 'in', 'stamp.stampDue': 'in', 'stamp.stampToCheck': 'in', 'stamp.refundLate': 'in', 'stamp.refundOpen': 'in',
-  'cash.advOverdue': 'cash', 'cash.advToCheck': 'cash', 'cash.pettyToCheck': 'cash', 'cash.cardToCheck': 'cash', 'cash.pettyCount': 'cash', 'cash.pettyTopUp': 'cash',
-  'cash.cardLoad': 'cash', 'cash.cardToReview': 'cash', 'c13.short': 'cash', 'c13.review': 'cash',
-  sstLate: 'tax', sstSoon: 'tax', einvLate: 'tax', einvReview: 'tax', varOwn: 'tax', varLate: 'tax', varAccept: 'tax', budgets: 'tax', budgetNext: 'tax', 'tax.late': 'tax', 'tax.due': 'tax', icOpen: 'tax',
+  'ss.toCheck': 'out',
+  'ss.toReview': 'out',
+  'cr.overridesToSee': 'in',
+  'cr.balanceStale': 'in',
+  'ye.toPost': 'tax',
+  'ye.whtLate': 'tax',
+  'ye.whtSoon': 'tax',
+  'ye.whtToCheck': 'tax',
+  'ye.auditMine': 'tax',
+  'ye.auditLate': 'tax',
+  verify: 'out',
+  'reg.late': 'out',
+  'reg.dueSoon': 'out',
+  'reg.toPay': 'out',
+  'reg.noBill': 'out',
+  'reg.toCheck': 'out',
+  'reg.gToCheck': 'out',
+  'reg.expiring': 'out',
+  'reg.gExpiring': 'out',
+  'reg.gClaim': 'out',
+  'reg.gWaiting': 'out',
+  'reg.hostelUnseen': 'out',
+  'reg.hostelOverdue': 'out',
+  'dc.toApprove': 'out',
+  'dc.toPrepare': 'out',
+  'dc.toTransfer': 'out',
+  'dc.toClose': 'out',
+  'dc.toSettle': 'out',
+  'dc.lateSettle': 'out',
+  'dc.differences': 'out',
+  'cash.mandateIssues': 'out',
+  'cash.mandateToCheck': 'out',
+  'cash.mandateMissing': 'out',
+  bankFail: 'bank',
+  'reg.notSeen': 'bank',
+  'bk.fdDecide': 'bank',
+  'bk.fdMatured': 'bank',
+  'bk.fdToCheck': 'bank',
+  'bk.chargesOver': 'bank',
+  arStale: 'in',
+  arToReview: 'in',
+  writeOffs: 'in',
+  arApprove: 'in',
+  ageReview: 'in',
+  receiptsWaiting: 'in',
+  'mi.billMissing': 'in',
+  'mi.billToCheck': 'in',
+  'mi.govtStale': 'in',
+  'mi.govtOverdue': 'in',
+  'mi.govtFollowToday': 'in',
+  'mi.unidentified': 'in',
+  'mi.unidentifiedLate': 'in',
+  'mi.allocToCheck': 'in',
+  'ce.endsLate': 'in',
+  'ce.endsOpen': 'in',
+  'ce.depositToCheck': 'in',
+  'ce.retentionToUpdate': 'in',
+  'stamp.stampLate': 'in',
+  'stamp.stampDue': 'in',
+  'stamp.stampToCheck': 'in',
+  'stamp.refundLate': 'in',
+  'stamp.refundOpen': 'in',
+  'cash.advOverdue': 'cash',
+  'cash.advToCheck': 'cash',
+  'cash.pettyToCheck': 'cash',
+  'cash.cardToCheck': 'cash',
+  'cash.pettyCount': 'cash',
+  'cash.pettyTopUp': 'cash',
+  'cash.cardLoad': 'cash',
+  'cash.cardToReview': 'cash',
+  'c13.short': 'cash',
+  'c13.review': 'cash',
+  sstLate: 'tax',
+  sstSoon: 'tax',
+  einvLate: 'tax',
+  einvReview: 'tax',
+  varOwn: 'tax',
+  varLate: 'tax',
+  varAccept: 'tax',
+  budgets: 'tax',
+  budgetNext: 'tax',
+  'tax.late': 'tax',
+  'tax.due': 'tax',
+  icOpen: 'tax',
 };
 
 export class FinanceControlsService {
@@ -528,7 +647,11 @@ export class FinanceControlsService {
   private async change<T>(
     user: User,
     companyId: Id,
-    fn: (f: FinStatus, a: FinActor, s: FinSettingsValues) => { patch: Partial<FinStatus>; action: string; summary: string; result: T; also?: (tx: Store) => Promise<void> },
+    fn: (
+      f: FinStatus,
+      a: FinActor,
+      s: FinSettingsValues,
+    ) => { patch: Partial<FinStatus>; action: string; summary: string; result: T; also?: (tx: Store) => Promise<void> },
   ) {
     return this.store.transaction(async (tx) => {
       const a = await this.desk.actorFor(user);
@@ -548,7 +671,8 @@ export class FinanceControlsService {
     const was = new Set((before.arCases ?? []).flatMap((c) => (c.receipts ?? []).filter((r) => r.matched).map((r) => `${c.id}.${r.id}`)));
     for (const c of after.arCases ?? [])
       for (const r of c.receipts ?? [])
-        if (r.matched && !was.has(`${c.id}.${r.id}`)) await sqlEnqueue(tx, after, 'receipt', `${c.id}.${r.id}`, sqlArPayload(after, c, r), this.now());
+        if (r.matched && !was.has(`${c.id}.${r.id}`))
+          await sqlEnqueue(tx, after, 'receipt', `${c.id}.${r.id}`, sqlArPayload(after, c, r), this.now());
   }
 
   // ---------- Payees: paid to the right person ----------
@@ -563,7 +687,8 @@ export class FinanceControlsService {
         const regNo = noSecrets(text(input.regNo, 'Registration number (SSM, KWSP, LHDN or Customs)', 3, 40), 'Registration number');
         const bank = text(input.bank, 'Bank', 2, 60);
         const accountLast4 = typeof input.accountLast4 === 'string' ? input.accountLast4.trim() : '';
-        if (!/^\d{4}$/.test(accountLast4)) throw new BadRequest('Give only the last 4 digits of the account. The full number stays in SQL Account and the bank portal.');
+        if (!/^\d{4}$/.test(accountLast4))
+          throw new BadRequest('Give only the last 4 digits of the account. The full number stays in SQL Account and the bank portal.');
         const accountName = noSecrets(text(input.accountName, 'Account name as the bank shows it', 2, 120), 'Account name');
         if (payees.some((p) => p.status !== 'blocked' && norm(p.regNo) === norm(regNo)))
           throw new BadRequest('A payee with this registration number is already on the list. Change its bank details instead.');
@@ -580,14 +705,20 @@ export class FinanceControlsService {
           verified: null,
           history: [],
         };
-        return { patch: { payees: [...payees, p] }, action: 'finance.payee.added', summary: `Payee ${p.name} (${p.bank} ****${p.accountLast4}) added; waiting for call-back verification.`, result: p };
+        return {
+          patch: { payees: [...payees, p] },
+          action: 'finance.payee.added',
+          summary: `Payee ${p.name} (${p.bank} ****${p.accountLast4}) added; waiting for call-back verification.`,
+          result: p,
+        };
       }
       const p = payees.find((x) => x.id === input.payeeId);
       if (!p) throw new NotFound('Payee');
       const enteredBy = p.entered.byId;
       if (action === 'verify') {
         if (p.status !== 'pending') throw new BadRequest(`${p.name} is ${p.status}, not waiting for verification.`);
-        if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO verifies payees)');
+        if (!this.reviewer(a))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO verifies payees)');
         if (enteredBy === user.id) throw new AccessDenied('view', '(nobody verifies bank details they entered or changed)');
         const method = (['callback', 'document', 'bank_name_check'] as const).find((m) => m === input.method);
         if (!method) throw new BadRequest('How was it verified: callback, document or bank_name_check?');
@@ -619,7 +750,10 @@ export class FinanceControlsService {
           status: 'pending',
           entered: this.sign(user, source),
           verified: null,
-          history: [...p.history, { bank: p.bank, accountLast4: p.accountLast4, accountName: p.accountName, until: this.now(), by: user.name }],
+          history: [
+            ...p.history,
+            { bank: p.bank, accountLast4: p.accountLast4, accountName: p.accountName, until: this.now(), by: user.name },
+          ],
         };
         const held = (f.payments ?? []).filter((x) => x.payeeId === p.id && ['prepared', 'reviewed', 'approved'].includes(x.status)).length;
         return {
@@ -632,8 +766,17 @@ export class FinanceControlsService {
       if (action === 'block' || action === 'unblock') {
         if (!this.senior(a)) throw new AccessDenied('view', '(the team leader, the Finance Director or the CEO blocks payees)');
         const why = requireReason(input.comment, `${action} the payee`);
-        const next: FinPayee = { ...p, status: action === 'block' ? 'blocked' : 'pending', verified: action === 'block' ? p.verified : null };
-        return { patch: { payees: payees.map((x) => (x.id === p.id ? next : x)) }, action: `finance.payee.${action}`, summary: `Payee ${p.name} ${action}ed: ${why}`, result: next };
+        const next: FinPayee = {
+          ...p,
+          status: action === 'block' ? 'blocked' : 'pending',
+          verified: action === 'block' ? p.verified : null,
+        };
+        return {
+          patch: { payees: payees.map((x) => (x.id === p.id ? next : x)) },
+          action: `finance.payee.${action}`,
+          summary: `Payee ${p.name} ${action}ed: ${why}`,
+          result: next,
+        };
       }
       throw new BadRequest('Unknown payee action.');
     });
@@ -648,7 +791,8 @@ export class FinanceControlsService {
     const lines = st.lines.map((l) => {
       if (l.match || l.amount >= 0) return l;
       const cands = payments.filter(
-        (p) => p.status === 'released' && !taken.has(p.id) && p.bankId === st.bankId && Math.abs(p.amount + l.amount) < 0.005 && p.releasedOn,
+        (p) =>
+          p.status === 'released' && !taken.has(p.id) && p.bankId === st.bankId && Math.abs(p.amount + l.amount) < 0.005 && p.releasedOn,
       );
       const byRef = cands.filter((p) => p.bankRef && norm(`${l.ref} ${l.description}`).includes(norm(p.bankRef)));
       const byDate = cands.filter((p) => Math.abs(daysBetween(p.releasedOn!, l.date)) <= ctl.matchDays);
@@ -665,7 +809,14 @@ export class FinanceControlsService {
   // ---------- Regular payments and guarantees (Fauzan, 2 Nov 2026) ----------
 
   private ctx(user: User, a: FinActor): FinRegularCtx {
-    return { user, a, today: this.today(), sign: (comment = '') => this.sign(user, comment), reviewer: this.reviewer(a), senior: this.senior(a) };
+    return {
+      user,
+      a,
+      today: this.today(),
+      sign: (comment = '') => this.sign(user, comment),
+      reviewer: this.reviewer(a),
+      senior: this.senior(a),
+    };
   }
 
   /**
@@ -686,11 +837,19 @@ export class FinanceControlsService {
 
   /** Hire purchase, loans, bills, rent, insurance, statutory, zakat, tax and levies: add, check, change, end, bill, look again. */
   async regularAction(user: User, companyId: Id, action: string, input: Record<string, unknown>) {
-    if (action === 'prepareDue') return this.prepareRegularDue(user, companyId, { items: Array.isArray(input.items) ? (input.items as { regularId: Id; period: string; sqlRef?: string }[]).slice(0, 100) : undefined });
+    if (action === 'prepareDue')
+      return this.prepareRegularDue(user, companyId, {
+        items: Array.isArray(input.items) ? (input.items as { regularId: Id; period: string; sqlRef?: string }[]).slice(0, 100) : undefined,
+      });
     if (action === 'approveBatch') return this.desk.approveRegularBatch(user, companyId, input);
     const hostel = action === 'rematch' ? await this.hostelBills(companyId) : [];
     const contracts = action === 'rematch' ? await this.contractsOf([companyId]) : [];
-    const runs = action === 'bill' ? (await this.store.list('staffPayRuns', { companyId: [companyId] })).filter((r) => r.companyId === companyId && finPayrollFinal(r.stage)) : [];
+    const runs =
+      action === 'bill'
+        ? (await this.store.list('staffPayRuns', { companyId: [companyId] })).filter(
+            (r) => r.companyId === companyId && finPayrollFinal(r.stage),
+          )
+        : [];
     const payrollOwes = (wage: string, body: string) => this.payrollOwes(runs, wage, body);
     return this.change<unknown>(user, companyId, (f, a, s) => {
       if (action === 'rematch') {
@@ -703,14 +862,26 @@ export class FinanceControlsService {
         return {
           also: this.stampHostel(f, hostel, rg.hostelSeen, () => false),
           patch: found
-            ? { statements: po?.statements ?? fd?.statements ?? dp?.statements ?? rg.statements, regular: rg.regular, guarantees: rg.guarantees, ...(dp ? { clientDeposits: dp.deposits } : {}), ...(fd ? { fixedDeposits: fd.fds } : {}), ...(po ? { payouts: po.payouts } : {}) }
+            ? {
+                statements: po?.statements ?? fd?.statements ?? dp?.statements ?? rg.statements,
+                regular: rg.regular,
+                guarantees: rg.guarantees,
+                ...(dp ? { clientDeposits: dp.deposits } : {}),
+                ...(fd ? { fixedDeposits: fd.fds } : {}),
+                ...(po ? { payouts: po.payouts } : {}),
+              }
             : {},
           action: 'finance.regular.rematched',
           summary: `Looked again on the loaded bank statements: ${found} direct debit(s), collateral or deposit refund(s) or hostel payment(s) found.`,
           result: { found },
         };
       }
-      return finRegularAction({ ...this.ctx(user, a), payrollOwes, unusualPct: { high: s.regularHighPct, low: s.regularLowPct } }, f, action, input);
+      return finRegularAction(
+        { ...this.ctx(user, a), payrollOwes, unusualPct: { high: s.regularHighPct, low: s.regularLowPct } },
+        f,
+        action,
+        input,
+      );
     });
   }
 
@@ -728,18 +899,25 @@ export class FinanceControlsService {
     const st = await this.desk.settings();
     const f0 = await this.store.get('finStatus', `fin-${companyId}`);
     if (!f0 || !(await this.desk.companies(user)).includes(companyId)) throw new NotFound('Company books');
-    const runs = (await this.store.list('staffPayRuns', { companyId: [companyId] })).filter((r) => r.companyId === companyId && finPayrollFinal(r.stage));
+    const runs = (await this.store.list('staffPayRuns', { companyId: [companyId] })).filter(
+      (r) => r.companyId === companyId && finPayrollFinal(r.stage),
+    );
     const wanted = input.items?.length ? new Map(input.items.map((x) => [`${x.regularId}:${x.period}`, x])) : null;
     const candidates = (f0.regular ?? []).flatMap((r) =>
       r.status !== 'active' || r.method !== 'transfer'
         ? []
         : finRegularDues(r, addDays(today, FIN_REGULAR_RULE.aheadDays))
-            .filter((d) => (wanted ? wanted.has(`${r.id}:${d.period}`) : ['due', 'late', 'no_bill'].includes(finRegularState(f0, r, d, today, st))))
+            .filter((d) =>
+              wanted ? wanted.has(`${r.id}:${d.period}`) : ['due', 'late', 'no_bill'].includes(finRegularState(f0, r, d, today, st)),
+            )
             .filter((d) => !(d.paymentId && (f0.payments ?? []).some((p) => p.id === d.paymentId && p.status !== 'cancelled')))
             .map((d) => ({ r, d })),
     );
     // Bills worked out by the payroll are recorded by Prima first (A1/A2), so nobody types them.
-    const fromPayroll = candidates.filter(({ r, d }) => !d.bill && r.amount == null && ((r.kind === 'statutory' && r.fromPayroll) || (r.kind === 'zakat' && r.zakatFor === 'staff')));
+    const fromPayroll = candidates.filter(
+      ({ r, d }) =>
+        !d.bill && r.amount == null && ((r.kind === 'statutory' && r.fromPayroll) || (r.kind === 'zakat' && r.zakatFor === 'staff')),
+    );
     const filled: string[] = [];
     if (fromPayroll.length)
       await this.change(user, companyId, (f) => {
@@ -748,10 +926,38 @@ export class FinanceControlsService {
           const wage = prevMonth(d.period);
           const owed = r.body ? this.payrollOwes(runs, wage, r.body) : null;
           if (owed == null || owed <= 0) continue;
-          regular = regular.map((x) => (x.id !== r.id ? x : { ...x, dues: [...x.dues.filter((y) => y.period !== d.period), { ...d, bill: { by: FIN_AUTO.by, byId: FIN_AUTO.byId, at: this.now(), comment: '', amount: owed, doc: `Prima staff payroll ${wage}: ${r.body} list`, unusual: null } }] }));
+          regular = regular.map((x) =>
+            x.id !== r.id
+              ? x
+              : {
+                  ...x,
+                  dues: [
+                    ...x.dues.filter((y) => y.period !== d.period),
+                    {
+                      ...d,
+                      bill: {
+                        by: FIN_AUTO.by,
+                        byId: FIN_AUTO.byId,
+                        at: this.now(),
+                        comment: '',
+                        amount: owed,
+                        doc: `Prima staff payroll ${wage}: ${r.body} list`,
+                        unusual: null,
+                      },
+                    },
+                  ],
+                },
+          );
           filled.push(`${r.name} ${d.period} RM${owed.toFixed(2)}`);
         }
-        return { patch: filled.length ? { regular } : {}, action: 'finance.regular.bill_auto', summary: filled.length ? `Prima recorded from the approved staff payroll: ${filled.join('; ')}.` : 'No payroll amounts to record yet.', result: null };
+        return {
+          patch: filled.length ? { regular } : {},
+          action: 'finance.regular.bill_auto',
+          summary: filled.length
+            ? `Prima recorded from the approved staff payroll: ${filled.join('; ')}.`
+            : 'No payroll amounts to record yet.',
+          result: null,
+        };
       });
     const f = (await this.store.get('finStatus', `fin-${companyId}`))!;
     const prepared: { id: Id; regularId: Id; period: string; amount: number }[] = [];
@@ -926,13 +1132,19 @@ export class FinanceControlsService {
         dueOn: this.today(),
         purpose: `Petty cash top-up ${pre.pc.office}: ${pre.vouchers.length} voucher(s) ${pre.vouchers[0].date} to ${pre.vouchers[pre.vouchers.length - 1].date}`,
         sqlRef: typeof input.sqlRef === 'string' && input.sqlRef.trim() ? input.sqlRef : `PC-${pre.pc.id}-${pre.pc.topUps.length + 1}`,
-        evidence: pre.vouchers.slice(0, RULES.financePayments.value.maxEvidence - 1).map((v) => v.receipt).concat([`Petty cash vouchers ${pre.vouchers.map((v) => v.id.split('-').pop()).join(', ')}`]),
+        evidence: pre.vouchers
+          .slice(0, RULES.financePayments.value.maxEvidence - 1)
+          .map((v) => v.receipt)
+          .concat([`Petty cash vouchers ${pre.vouchers.map((v) => v.id.split('-').pop()).join(', ')}`]),
         notDuplicate: 'Petty cash top-up for the vouchers listed',
       });
       // Re-checked under the lock: vouchers added meanwhile wait for the next top-up.
-      return this.change<unknown>(user, companyId, (f) => finPettyTopUpLink(f, { ...pre, pc: (f.pettyCash ?? []).find((x) => x.id === pre.pc.id) ?? pre.pc }, p.id, this.now()));
+      return this.change<unknown>(user, companyId, (f) =>
+        finPettyTopUpLink(f, { ...pre, pc: (f.pettyCash ?? []).find((x) => x.id === pre.pc.id) ?? pre.pc }, p.id, this.now()),
+      );
     }
-    if (a && action !== 'voucher') return this.change<unknown>(user, companyId, (f, a2) => finPettyAction({ ...ctx, a: a2 }, f, action, input));
+    if (a && action !== 'voucher')
+      return this.change<unknown>(user, companyId, (f, a2) => finPettyAction({ ...ctx, a: a2 }, f, action, input));
     return this.ownChange(user, companyId, (f) => finPettyAction(ctx, f, action, input));
   }
 
@@ -942,7 +1154,8 @@ export class FinanceControlsService {
     const ctx = await this.cashCtx(user, a);
     const f0 = await this.store.get('finStatus', `fin-${companyId}`);
     const holder = (f0?.cards ?? []).some((c) => c.id === input.cardId && c.holderId === user.id);
-    if (a && !(holder && action === 'explain')) return this.change<unknown>(user, companyId, (f, a2) => finCardAction({ ...ctx, a: a2 }, f, action, input));
+    if (a && !(holder && action === 'explain'))
+      return this.change<unknown>(user, companyId, (f, a2) => finCardAction({ ...ctx, a: a2 }, f, action, input));
     return this.ownChange(user, companyId, (f) => finCardAction(ctx, f, action, input));
   }
 
@@ -950,7 +1163,11 @@ export class FinanceControlsService {
    * A change by the person an advance, card or float belongs to, who may be outside Finance: the row is read by id and
    * the module checks the record is theirs. Nothing else on the books is shown to them.
    */
-  private async ownChange<T>(user: User, companyId: Id, fn: (f: FinStatus) => { patch: Partial<FinStatus>; action: string; summary: string; result: T }) {
+  private async ownChange<T>(
+    user: User,
+    companyId: Id,
+    fn: (f: FinStatus) => { patch: Partial<FinStatus>; action: string; summary: string; result: T },
+  ) {
     if (typeof companyId !== 'string' || companyId.length > 120) throw new NotFound('Company books');
     return this.store.transaction(async (tx) => {
       await tx.lock?.('finStatus', `fin-${companyId}`);
@@ -977,20 +1194,27 @@ export class FinanceControlsService {
   /** Statement figures for FS-01 to FS-12: record (Finance staff), review (someone else). */
   async figuresAction(user: User, companyId: Id, action: string, input: Record<string, unknown>) {
     const ctx = await this.cashCtx(user, await this.desk.actorFor(user));
-    return this.change<unknown>(user, companyId, (f, a) => finFiguresAction({ ...ctx, a, reviewer: this.reviewer(a), senior: this.senior(a) }, f, this.desk.closePeriod(), action, input));
+    return this.change<unknown>(user, companyId, (f, a) =>
+      finFiguresAction({ ...ctx, a, reviewer: this.reviewer(a), senior: this.senior(a) }, f, this.desk.closePeriod(), action, input),
+    );
   }
 
   /** Chart of accounts and cost dimension mapping: propose (Finance staff), approve or return (FD or CEO, not the proposer). */
   async coaAction(user: User, companyId: Id, action: string, input: Record<string, unknown>) {
     const ctx = await this.cashCtx(user, await this.desk.actorFor(user));
     const contractIds = (await this.contractsOf([companyId])).map((c) => c.id);
-    return this.change<unknown>(user, companyId, (f, a) => finCoaAction({ ...ctx, a }, f, contractIds, this.desk.closePeriod(), action, input));
+    return this.change<unknown>(user, companyId, (f, a) =>
+      finCoaAction({ ...ctx, a }, f, contractIds, this.desk.closePeriod(), action, input),
+    );
   }
 
   /** SQL Account set-up (record, confirm) and, only when switched on with a reader installed, one read-only pull. */
   async sqlAction(user: User, companyId: Id, action: string, input: Record<string, unknown>) {
     const ctx = await this.cashCtx(user, await this.desk.actorFor(user));
-    if (action !== 'pull') return this.change<unknown>(user, companyId, (f, a) => finSqlDiscoveryAction({ ...ctx, a, senior: this.senior(a) }, f, action, input));
+    if (action !== 'pull')
+      return this.change<unknown>(user, companyId, (f, a) =>
+        finSqlDiscoveryAction({ ...ctx, a, senior: this.senior(a) }, f, action, input),
+      );
     const p = this.desk.closePeriod();
     const reader = this.sqlReader;
     const f0 = await this.store.get('finStatus', `fin-${companyId}`);
@@ -999,7 +1223,12 @@ export class FinanceControlsService {
     const snapshot = await reader.readPeriod(f0.sqlDiscovery.companyFile, p);
     return this.change<unknown>(user, companyId, (f, a) => {
       if (a.kind === 'viewer' || a.kind === 'coo') throw new AccessDenied('view', '(Finance staff)');
-      const { patch, sync } = finSqlApply(f, snapshot, p, this.now(), { by: 'SQL Account connector (read-only)', byId: `sql:${user.id}`, at: this.now(), comment: `Pulled by ${user.name}` });
+      const { patch, sync } = finSqlApply(f, snapshot, p, this.now(), {
+        by: 'SQL Account connector (read-only)',
+        byId: `sql:${user.id}`,
+        at: this.now(),
+        comment: `Pulled by ${user.name}`,
+      });
       return {
         patch,
         action: sync.status === 'accepted' ? 'finance.sql.read' : 'finance.sql.rejected',
@@ -1019,7 +1248,9 @@ export class FinanceControlsService {
     const contracts = await this.contractsOf([companyId]);
     const clients = (await this.store.list('clientAccounts', { companyId: [companyId] })).filter((x) => x.companyId === companyId);
     const ctx = await this.cashCtx(user, await this.desk.actorFor(user));
-    return this.change<unknown>(user, companyId, (f, a) => finBillingAction({ ...ctx, a }, f, contracts, addMonthsP(this.desk.closePeriod(), -2), action, input, clients));
+    return this.change<unknown>(user, companyId, (f, a) =>
+      finBillingAction({ ...ctx, a }, f, contracts, addMonthsP(this.desk.closePeriod(), -2), action, input, clients),
+    );
   }
 
   /** Stamp duty: add, stamped, check, cancelled (opens the refund), docs, submit, outcome, received. */
@@ -1064,9 +1295,15 @@ export class FinanceControlsService {
    * The COO or CEO holding the cash: received, pay, give_back (the COO is not a Finance actor, so these go through
    * the company's row directly, for companies he can see).
    */
-  arrivalCashView(user: User, companyId: Id) { return new ArrivalCashService(this.store, () => this.now()).view(user, companyId); }
-  arrivalCashEvidence(user: User, companyId: Id, docId: Id) { return new ArrivalCashService(this.store, () => this.now()).evidence(user, companyId, docId); }
-  arrivalCashAction(user: User, companyId: Id, action: string, input: Record<string, unknown>) { return new ArrivalCashService(this.store, () => this.now()).action(user, companyId, action, input); }
+  arrivalCashView(user: User, companyId: Id) {
+    return new ArrivalCashService(this.store, () => this.now()).view(user, companyId);
+  }
+  arrivalCashEvidence(user: User, companyId: Id, docId: Id) {
+    return new ArrivalCashService(this.store, () => this.now()).evidence(user, companyId, docId);
+  }
+  arrivalCashAction(user: User, companyId: Id, action: string, input: Record<string, unknown>) {
+    return new ArrivalCashService(this.store, () => this.now()).action(user, companyId, action, input);
+  }
   exceptionalCashEvidence(user: User, companyId: Id, docId: Id) {
     return new ExceptionalGuardCashService(this.store, this.desk, () => this.now()).evidence(user, companyId, docId);
   }
@@ -1079,14 +1316,19 @@ export class FinanceControlsService {
 
   async dailyCashAction(user: User, companyId: Id, action: string, input: Record<string, unknown>) {
     if (!['receipt', 'giveBack', 'settle', 'acceptDifference', 'bank', 'cancel'].includes(action))
-      throw new BadRequest('Legacy daily cash is closed to new activity. DOA submits the manually OM-requested, CEO-approved guard list through exceptional cash.');
+      throw new BadRequest(
+        'Legacy daily cash is closed to new activity. DOA submits the manually OM-requested, CEO-approved guard list through exceptional cash.',
+      );
 
     // How each person is paid (Fauzan, 6 Nov 2026): the Director Office lists for cash, the COO or CEO decides, the COO
     // approves a consent letter. None of them is a Finance actor, so these go through the company's row directly.
     const outside: Record<string, [(u: User) => boolean, string]> = {
       listCash: [(u) => this.isDirectorOffice(u), '(only the Director Office lists people for cash)'],
       unlistCash: [(u) => this.isDirectorOffice(u), '(only the Director Office lists people for cash)'],
-      decideCash: [(u) => !u.integration && u.opsTier === 'ceo' && ['director','pwvsb_officer'].includes(u.role), '(only the CEO approves cash)'],
+      decideCash: [
+        (u) => !u.integration && u.opsTier === 'ceo' && ['director', 'pwvsb_officer'].includes(u.role),
+        '(only the CEO approves cash)',
+      ],
       approveConsent: [(u) => this.isConsentApprover(u), '(only the COO approves a consent letter)'],
     };
     if (action === 'receipt') return this.dailyCashReceipt(user, companyId, input);
@@ -1143,7 +1385,11 @@ export class FinanceControlsService {
       await tx.lock?.('finStatus', `fin-${companyId}`);
       const f = await tx.get('finStatus', `fin-${companyId}`);
       if (!f) throw new NotFound('Company books');
-      const out = finDailyCashAction(ctx, f, 'receipt', { listId: input.listId, payoutId: input.payoutId, doc: { id: doc.id, name, sha256 } });
+      const out = finDailyCashAction(ctx, f, 'receipt', {
+        listId: input.listId,
+        payoutId: input.payoutId,
+        doc: { id: doc.id, name, sha256 },
+      });
       if (await tx.get('evidenceDocs', doc.id)) throw new BadRequest(`"${name}" was already given as proof.`);
       await tx.insert('evidenceDocs', doc);
       await tx.update('finStatus', f.id, out.patch);
@@ -1154,13 +1400,19 @@ export class FinanceControlsService {
 
   /** The COO's or CEO's own daily cash: handed to them, people to pay today, what to give back. */
   async dailyCashMine(user: User) {
-    const who = { directorOffice: this.isDirectorOffice(user), collector: this.isCollector(user), consentApprover: this.isConsentApprover(user) };
+    const who = {
+      directorOffice: this.isDirectorOffice(user),
+      collector: this.isCollector(user),
+      consentApprover: this.isConsentApprover(user),
+    };
     if (!who.directorOffice && !who.collector && !who.consentApprover) return { lists: [], collectors: [], decisions: [], receipts: [] };
     const ids = await this.desk.companies(user);
     const rows = (await this.store.list('finStatus', { companyId: ids })).filter((f) => ids.includes(f.companyId));
     const today = this.today();
     return {
-      lists: who.collector ? rows.flatMap((f) => finDailyCashCollectorView(f, user, today).map((l) => ({ ...l, companyId: f.companyId }))) : [],
+      lists: who.collector
+        ? rows.flatMap((f) => finDailyCashCollectorView(f, user, today).map((l) => ({ ...l, companyId: f.companyId })))
+        : [],
       collectors: [],
       /** People waiting for the Director Office, the COO or CEO, or the COO (Fauzan, 6 Nov 2026). */
       decisions: [] as ReturnType<typeof finDailyCashDecisions>,
@@ -1170,22 +1422,73 @@ export class FinanceControlsService {
   }
 
   /** Home lines for the COO or CEO holding daily cash. */
-  async dailyCashCollectorHome(user: User): Promise<{ tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'finance' | 'doa' } }[]> {
+  async dailyCashCollectorHome(
+    user: User,
+  ): Promise<{ tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'finance' | 'doa' } }[]> {
     const { lists, decisions, receipts } = await this.dailyCashMine(user);
     // The Director Office works from its own screen; the COO and CEO from Finance.
     const go = { view: this.isDirectorOffice(user) ? ('doa' as const) : ('finance' as const) };
     const out: { tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'finance' | 'doa' } }[] = [];
     const need = (k: string) => decisions.reduce((n, l) => n + l.people.filter((p) => p.need === k).length, 0);
-    if (need('list')) out.push({ tone: 'warn', tag: 'Finance', title: `${need('list')} person(s) asked to be paid daily in cash`, detail: 'List each one for cash with the reason, for the COO or CEO to decide', go });
-    if (receipts.length) out.push({ tone: 'warn', tag: 'Finance', title: `${receipts.length} daily cash payment(s) waiting for the signed receipt`, detail: 'Collect the signed paper and upload it', go });
-    if (need('decide')) out.push({ tone: 'warn', tag: 'Finance', title: `${need('decide')} daily cash request(s) to give or refuse`, detail: 'Listed by the Director Office; everyone else is paid by bank or e-wallet', go });
-    if (need('consent')) out.push({ tone: 'warn', tag: 'Finance', title: `${need('consent')} consent letter(s) to approve for daily pay`, detail: "Paid into a relative's or friend's account; check the Commissioner for Oaths stamp", go });
+    if (need('list'))
+      out.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${need('list')} person(s) asked to be paid daily in cash`,
+        detail: 'List each one for cash with the reason, for the COO or CEO to decide',
+        go,
+      });
+    if (receipts.length)
+      out.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${receipts.length} daily cash payment(s) waiting for the signed receipt`,
+        detail: 'Collect the signed paper and upload it',
+        go,
+      });
+    if (need('decide'))
+      out.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${need('decide')} daily cash request(s) to give or refuse`,
+        detail: 'Listed by the Director Office; everyone else is paid by bank or e-wallet',
+        go,
+      });
+    if (need('consent'))
+      out.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${need('consent')} consent letter(s) to approve for daily pay`,
+        detail: "Paid into a relative's or friend's account; check the Commissioner for Oaths stamp",
+        go,
+      });
     const confirm = lists.reduce((n, l) => n + l.toConfirm.length, 0);
     const today = lists.reduce((n, l) => n + l.dueToday.length, 0);
     const back = lists.filter((l) => l.giveBackDue).length;
-    if (confirm) out.push({ tone: 'crit', tag: 'Finance', title: `${confirm} daily cash handover(s) to count and confirm`, detail: 'Count the cash Finance gave you and confirm the amount', go });
-    if (today) out.push({ tone: 'warn', tag: 'Finance', title: `${today} person(s) to pay in cash today`, detail: 'Check the IC or passport, pay, and attach the signed pay sheet', go });
-    if (back) out.push({ tone: 'warn', tag: 'Finance', title: `${back} daily cash list(s) ended: give back the unpaid cash`, detail: 'Finance counts it and banks it', go });
+    if (confirm)
+      out.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${confirm} daily cash handover(s) to count and confirm`,
+        detail: 'Count the cash Finance gave you and confirm the amount',
+        go,
+      });
+    if (today)
+      out.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${today} person(s) to pay in cash today`,
+        detail: 'Check the IC or passport, pay, and attach the signed pay sheet',
+        go,
+      });
+    if (back)
+      out.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${back} daily cash list(s) ended: give back the unpaid cash`,
+        detail: 'Finance counts it and banks it',
+        go,
+      });
     return out;
   }
 
@@ -1205,7 +1508,15 @@ export class FinanceControlsService {
       const nameOf = await this.desk.companyNamer(tx);
       const known = new Set([GROUP_EMPLOYER_ID, ...(await tx.list('companies')).map((c) => c.id)]);
       const out = finIcAction(
-        { user, actsOn: (id) => id === companyId, reviewer: this.reviewer(a), companyName: (id) => (known.has(id) ? nameOf(id) : null), maxPeriod: this.desk.closePeriod(), sign: (c = '') => this.sign(user, c), explainMax: (await this.desk.settings(tx)).icExplainMax },
+        {
+          user,
+          actsOn: (id) => id === companyId,
+          reviewer: this.reviewer(a),
+          companyName: (id) => (known.has(id) ? nameOf(id) : null),
+          maxPeriod: this.desk.closePeriod(),
+          sign: (c = '') => this.sign(user, c),
+          explainMax: (await this.desk.settings(tx)).icExplainMax,
+        },
         g,
         companyId,
         action,
@@ -1226,17 +1537,53 @@ export class FinanceControlsService {
     const runs = await this.payRunsOf(companyId);
     const payDay = (await this.desk.settings()).staffPayDay;
     return this.change<unknown>(user, companyId, (f, a) =>
-      finCash13Action({ user, a, reviewer: this.reviewer(a), today: this.today(), sign: (c = '') => this.sign(user, c), payDay }, f, runs, action, input),
+      finCash13Action(
+        { user, a, reviewer: this.reviewer(a), today: this.today(), sign: (c = '') => this.sign(user, c), payDay },
+        f,
+        runs,
+        action,
+        input,
+      ),
     );
   }
 
   // ---------- Monthly pack and dashboard (Fauzan, 2 Nov 2026) ----------
 
-  private async packOf(user: User, f: FinStatus, period: string, ctx: { contracts: Contract[]; group: FinStatus | null | undefined; nameOf: (id: Id) => string; s: Awaited<ReturnType<FinanceDeskService['settings']>>; purs: PurRequest[] }) {
+  private async packOf(
+    user: User,
+    f: FinStatus,
+    period: string,
+    ctx: {
+      contracts: Contract[];
+      group: FinStatus | null | undefined;
+      nameOf: (id: Id) => string;
+      s: Awaited<ReturnType<FinanceDeskService['settings']>>;
+      purs: PurRequest[];
+    },
+  ) {
     const close = (f.closes ?? []).find((c) => c.period === period) ?? null;
-    const check = finCloseCheck(f, close, period, this.now(), ctx.s, ctx.contracts.filter((c) => c.companyId === f.companyId), ctx.group ?? null, ctx.nameOf, ctx.purs.filter((r) => r.companyId === f.companyId));
+    const check = finCloseCheck(
+      f,
+      close,
+      period,
+      this.now(),
+      ctx.s,
+      ctx.contracts.filter((c) => c.companyId === f.companyId),
+      ctx.group ?? null,
+      ctx.nameOf,
+      ctx.purs.filter((r) => r.companyId === f.companyId),
+    );
     const open = check.blockers.length + check.exceptions.filter((e) => !e.explained).length;
-    return finPackData(f, { period, today: this.today(), contracts: ctx.contracts, group: ctx.group, runs: await this.payRunsOf(f.companyId), nameOf: ctx.nameOf, openExceptions: open, payDay: (await this.desk.settings()).staffPayDay });
+    return finPackData(f, {
+      period,
+      today: this.today(),
+      contracts: ctx.contracts,
+      group: ctx.group,
+      runs: await this.payRunsOf(f.companyId),
+      nameOf: ctx.nameOf,
+      openExceptions: open,
+      payDay: (await this.desk.settings()).staffPayDay,
+    });
   }
   private async packCtx(companyIds: Id[]) {
     return {
@@ -1258,7 +1605,12 @@ export class FinanceControlsService {
     const p = typeof period === 'string' && /^\d{4}-\d{2}$/.test(period) && period <= close ? period : close;
     const reviewed = (f.packReviews ?? []).find((r) => r.period === p) ?? null;
     const data = reviewed ? reviewed.snapshot : await this.packOf(user, f, p, await this.packCtx([companyId]));
-    return { data, reviewed: reviewed ? { by: reviewed.sign.by, at: reviewed.sign.at, comment: reviewed.sign.comment } : null, periods: [close, addMonthsP(close, -1), addMonthsP(close, -2)], mayReview: this.reviewer(a) && !reviewed && data.close.status === 'approved' };
+    return {
+      data,
+      reviewed: reviewed ? { by: reviewed.sign.by, at: reviewed.sign.at, comment: reviewed.sign.comment } : null,
+      periods: [close, addMonthsP(close, -1), addMonthsP(close, -2)],
+      mayReview: this.reviewer(a) && !reviewed && data.close.status === 'approved',
+    };
   }
 
   /** Review the month's pack once, with a comment; the figures are kept as reviewed. */
@@ -1283,13 +1635,31 @@ export class FinanceControlsService {
       const reviewed = (f.packReviews ?? []).find((r) => r.period === period) ?? null;
       out.push(finDashboardRow(reviewed ? reviewed.snapshot : await this.packOf(user, f, period, ctx), reviewed));
     }
-    const sum = (k: 'cash' | 'profitMonth' | 'budgetProfitMonth' | 'profitYtd' | 'budgetProfitYtd' | 'over90' | 'collateral') => round2(out.reduce((n, r) => n + (r[k] ?? 0), 0));
+    const sum = (k: 'cash' | 'profitMonth' | 'budgetProfitMonth' | 'profitYtd' | 'budgetProfitYtd' | 'over90' | 'collateral') =>
+      round2(out.reduce((n, r) => n + (r[k] ?? 0), 0));
     return {
       period,
       rows: out.sort((x, y) => x.company.localeCompare(y.company)),
-      totals: { cash: sum('cash'), profitMonth: sum('profitMonth'), budgetProfitMonth: sum('budgetProfitMonth'), profitYtd: sum('profitYtd'), budgetProfitYtd: sum('budgetProfitYtd'), over90: sum('over90'), collateral: sum('collateral') },
+      totals: {
+        cash: sum('cash'),
+        profitMonth: sum('profitMonth'),
+        budgetProfitMonth: sum('budgetProfitMonth'),
+        profitYtd: sum('profitYtd'),
+        budgetProfitYtd: sum('budgetProfitYtd'),
+        over90: sum('over90'),
+        collateral: sum('collateral'),
+      },
       // Approved payments not yet released, due within 7 days (Fauzan, 2 Nov 2026: A17 key numbers).
-      due7: round2(rows.reduce((n, f) => n + (f.payments ?? []).filter((p) => p.status === 'approved' && p.dueOn <= addDays(this.today(), 7)).reduce((m, p) => m + p.amount, 0), 0)),
+      due7: round2(
+        rows.reduce(
+          (n, f) =>
+            n +
+            (f.payments ?? [])
+              .filter((p) => p.status === 'approved' && p.dueOn <= addDays(this.today(), 7))
+              .reduce((m, p) => m + p.amount, 0),
+          0,
+        ),
+      ),
       attention: {
         shortOfCash: out.filter((r) => r.firstShortWeek).length,
         closeOpen: out.filter((r) => r.closeStatus !== 'approved').length,
@@ -1313,16 +1683,27 @@ export class FinanceControlsService {
     // A company with no statement or ageing for the month is unknown, never counted as zero (Unknown is never fine).
     const cashUnknown = d.rows.filter((r) => r.cash == null).length;
     const ageUnknown = d.rows.filter((r) => r.over90 == null).length;
-    const unknownNote = (n: number, what: string) => `${n} of ${d.rows.length} compan${d.rows.length === 1 ? 'y' : 'ies'} with no ${what} for ${d.period}`;
+    const unknownNote = (n: number, what: string) =>
+      `${n} of ${d.rows.length} compan${d.rows.length === 1 ? 'y' : 'ies'} with no ${what} for ${d.period}`;
     return [
       {
         label: 'Cash in the banks (RM thousand)',
         value: cashUnknown === d.rows.length ? 'UNKNOWN' : k(d.totals.cash),
         tone: cashUnknown === d.rows.length ? 'neutral' : d.attention.shortOfCash ? 'warn' : cashUnknown ? 'neutral' : 'ok',
-        note: cashUnknown ? unknownNote(cashUnknown, 'bank statement') : d.attention.shortOfCash ? `${d.attention.shortOfCash} short within 13 weeks` : `Bank statements for ${d.period}`,
+        note: cashUnknown
+          ? unknownNote(cashUnknown, 'bank statement')
+          : d.attention.shortOfCash
+            ? `${d.attention.shortOfCash} short within 13 weeks`
+            : `Bank statements for ${d.period}`,
         go,
       },
-      { label: 'Payments due in 7 days (RM thousand)', value: k(d.due7), tone: 'neutral', note: 'Approved, not yet released', go: { view: 'finance', tab: 'payments' } },
+      {
+        label: 'Payments due in 7 days (RM thousand)',
+        value: k(d.due7),
+        tone: 'neutral',
+        note: 'Approved, not yet released',
+        go: { view: 'finance', tab: 'payments' },
+      },
       {
         label: 'Invoices over 90 days (RM thousand)',
         value: ageUnknown === d.rows.length ? 'UNKNOWN' : k(d.totals.over90),
@@ -1330,7 +1711,13 @@ export class FinanceControlsService {
         note: ageUnknown ? unknownNote(ageUnknown, 'ageing') : `${d.attention.over90} compan${d.attention.over90 === 1 ? 'y' : 'ies'}`,
         go,
       },
-      { label: `Companies not closed for ${d.period}`, value: d.attention.closeOpen, tone: d.attention.closeOpen ? 'warn' : 'ok', note: `of ${d.rows.length}`, go: { view: 'finance', tab: 'close' } },
+      {
+        label: `Companies not closed for ${d.period}`,
+        value: d.attention.closeOpen,
+        tone: d.attention.closeOpen ? 'warn' : 'ok',
+        note: `of ${d.rows.length}`,
+        go: { view: 'finance', tab: 'close' },
+      },
     ];
   }
 
@@ -1360,7 +1747,17 @@ export class FinanceControlsService {
     const rows = await this.store.list('finStatus');
     const today = this.today();
     return rows.flatMap((f) =>
-      (f.advances ?? []).filter((x) => finAdvanceOverdue(x, f, today)).map((x) => ({ id: x.id, companyId: f.companyId, name: x.name, purpose: x.purpose, amount: x.amount, settleBy: x.settleBy, days: daysBetween(x.settleBy, today) })),
+      (f.advances ?? [])
+        .filter((x) => finAdvanceOverdue(x, f, today))
+        .map((x) => ({
+          id: x.id,
+          companyId: f.companyId,
+          name: x.name,
+          purpose: x.purpose,
+          amount: x.amount,
+          settleBy: x.settleBy,
+          days: daysBetween(x.settleBy, today),
+        })),
     );
   }
 
@@ -1374,18 +1771,31 @@ export class FinanceControlsService {
     return this.change<unknown>(user, companyId, (f, a, s) => {
       const recs = f.bankRecs ?? [];
       const save = (r: FinBankRec) => ({ bankRecs: [...recs.filter((x) => x.id !== r.id), r] });
-      const result = (r: FinBankRec) => finBankRecResult((f.statements ?? []).find((x) => x.id === r.statementId)!, r, this.now());
+      const result = (r: FinBankRec) =>
+        finBankRecResult(
+          (f.statements ?? []).find((x) => x.id === r.statementId)!,
+          r,
+          this.now(),
+        );
       if (action === 'run') {
         const bank = f.banks.find((b) => b.id === input.bankId);
         if (!bank) throw new BadRequest("Choose one of this company's bank accounts.");
         const p = period(input.period);
         const st = (f.statements ?? []).find((x) => x.bankId === bank.id && x.period === p);
         if (!st) throw new BadRequest(`Load the ${p} bank statement for ${bank.bank} ${bank.accountMasked} first.`);
-        const released = (f.payments ?? []).filter((x) => x.bankId === bank.id && x.releasedOn?.slice(0, 7) === p && x.steps.some((t) => t.step === 'released' && t.byId === user.id));
-        if (released.length) throw new AccessDenied('view', `(you recorded ${released.length} release(s) from this account in ${p}; someone who did not pay from it reconciles it)`);
+        const released = (f.payments ?? []).filter(
+          (x) =>
+            x.bankId === bank.id && x.releasedOn?.slice(0, 7) === p && x.steps.some((t) => t.step === 'released' && t.byId === user.id),
+        );
+        if (released.length)
+          throw new AccessDenied(
+            'view',
+            `(you recorded ${released.length} release(s) from this account in ${p}; someone who did not pay from it reconciles it)`,
+          );
         const id = `rec-${bank.id}-${p}`;
         const prior = recs.find((x) => x.id === id);
-        if (prior?.reviewed && (prior.statementVersion ?? 1) === (st.version ?? 1) && !isLead(a)) throw new AccessDenied('view', '(a reviewed reconciliation is redone only by the Finance Director or the CEO)');
+        if (prior?.reviewed && (prior.statementVersion ?? 1) === (st.version ?? 1) && !isLead(a))
+          throw new AccessDenied('view', '(a reviewed reconciliation is redone only by the Finance Director or the CEO)');
         const opening = money(input.ledgerOpening, 'SQL Account opening balance for the month', true);
         const closing = money(input.ledgerClosing, 'SQL Account closing balance for the month', true);
         const parsed = parseLedgerCsv(input.ledgerCsv as string);
@@ -1393,7 +1803,9 @@ export class FinanceControlsService {
         if (outside) throw new BadRequest(`A ledger line dated ${outside.date} is not in ${p}. Export one month at a time.`);
         const sum = round2(parsed.reduce((n, l) => n + l.amount, 0));
         if (Math.abs(round2(opening + sum) - closing) >= 0.005)
-          throw new BadRequest(`The ledger does not add up: opening RM${opening.toFixed(2)} + entries RM${sum.toFixed(2)} ≠ closing RM${closing.toFixed(2)}. Check the export is complete.`);
+          throw new BadRequest(
+            `The ledger does not add up: opening RM${opening.toFixed(2)} + entries RM${sum.toFixed(2)} ≠ closing RM${closing.toFixed(2)}. Check the export is complete.`,
+          );
         // Last month's items still outstanding are carried forward so they can clear this month.
         const prevP = addMonthsP(p, -1);
         const prev = recs.find((x) => x.bankId === bank.id && x.period === prevP);
@@ -1403,7 +1815,13 @@ export class FinanceControlsService {
         const prevStale = prev ? finBankRecStale(f, prev) : null;
         if (prevStale) throw new BadRequest(`Run the ${prevP} reconciliation again first: ${prevStale}.`);
         const prevRes = prev && prevSt ? finBankRecResult(prevSt, prev, this.now()) : null;
-        const carried: FinLedgerLine[] = prevRes ? [...prevRes.outstanding, ...prevRes.inTransit].map((g, i) => ({ ...g, id: `${id}-c${i + 1}`, carriedFrom: g.carriedFrom ?? prevP })) : [];
+        const carried: FinLedgerLine[] = prevRes
+          ? [...prevRes.outstanding, ...prevRes.inTransit].map((g, i) => ({
+              ...g,
+              id: `${id}-c${i + 1}`,
+              carriedFrom: g.carriedFrom ?? prevP,
+            }))
+          : [];
         // Bank items last month that SQL Account did not have yet (charges, interest): they may be posted this month.
         const carriedBank = prevRes
           ? prevRes.bankOnly.map((l, i) => {
@@ -1412,10 +1830,17 @@ export class FinanceControlsService {
             })
           : [];
         const carriedNotes = prevRes
-          ? prevRes.bankOnly.flatMap((l, i) => (l.explained ? [{ ...l.explained, lineId: `${id}-b${i + 1}`, note: `${l.explained.note} (from ${prevP})` }] : []))
+          ? prevRes.bankOnly.flatMap((l, i) =>
+              l.explained ? [{ ...l.explained, lineId: `${id}-b${i + 1}`, note: `${l.explained.note} (from ${prevP})` }] : [],
+            )
           : [];
         const ledger: FinLedgerLine[] = [...carried, ...parsed.map((l, i) => ({ ...l, id: `${id}-g${i + 1}` }))];
-        const auto = finAutoReconcile({ ...st, carried: carriedBank } as typeof st, ledger, s.matchDays).map((x) => ({ ...x, by: `auto (${user.name})`, byId: user.id, at: this.now() }));
+        const auto = finAutoReconcile({ ...st, carried: carriedBank } as typeof st, ledger, s.matchDays).map((x) => ({
+          ...x,
+          by: `auto (${user.name})`,
+          byId: user.id,
+          at: this.now(),
+        }));
         const rec: FinBankRec = {
           id,
           bankId: bank.id,
@@ -1449,7 +1874,8 @@ export class FinanceControlsService {
       const stale = finBankRecStale(f, rec);
       if (stale) throw new BadRequest(`Run the ${rec.period} reconciliation again: ${stale}.`);
       if (rec.reviewed && action !== 'review') {
-        if (!isLead(a)) throw new AccessDenied('view', '(this reconciliation is reviewed; only the Finance Director or the CEO reopens it)');
+        if (!isLead(a))
+          throw new AccessDenied('view', '(this reconciliation is reviewed; only the Finance Director or the CEO reopens it)');
       }
       // Every change raises the revision and records who made it (review finding, 1 Nov 2026).
       const touched = (next: FinBankRec): FinBankRec => ({
@@ -1468,10 +1894,20 @@ export class FinanceControlsService {
         if (ls.some((x) => !x) || gs.some((x) => !x)) throw new NotFound('Line');
         const bankSum = round2(ls.reduce((n, l) => n + l!.amount, 0));
         const bookSum = round2(gs.reduce((n, g) => n + g!.amount, 0));
-        if (Math.abs(bankSum - bookSum) >= 0.005) throw new BadRequest(`They do not agree: bank RM${bankSum.toFixed(2)}, SQL Account RM${bookSum.toFixed(2)}.`);
+        if (Math.abs(bankSum - bookSum) >= 0.005)
+          throw new BadRequest(`They do not agree: bank RM${bankSum.toFixed(2)}, SQL Account RM${bookSum.toFixed(2)}.`);
         const note = requireComment(input.comment, 'match by hand');
-        const next: FinBankRec = touched({ ...rec, pairs: [...rec.pairs, { lineIds, ledgerIds, how: 'hand', by: user.name, byId: user.id, at: this.now(), note }], reviewed: null });
-        return { patch: save(next), action: 'finance.bankrec.matched', summary: `${rec.id}: ${lineIds.length} bank line(s) matched by hand to ${ledgerIds.length} SQL entr(ies), RM${bankSum.toFixed(2)}: ${note}`, result: { rec: next, result: result(next) } };
+        const next: FinBankRec = touched({
+          ...rec,
+          pairs: [...rec.pairs, { lineIds, ledgerIds, how: 'hand', by: user.name, byId: user.id, at: this.now(), note }],
+          reviewed: null,
+        });
+        return {
+          patch: save(next),
+          action: 'finance.bankrec.matched',
+          summary: `${rec.id}: ${lineIds.length} bank line(s) matched by hand to ${ledgerIds.length} SQL entr(ies), RM${bankSum.toFixed(2)}: ${note}`,
+          result: { rec: next, result: result(next) },
+        };
       }
       if (action === 'unmatch') {
         if (!this.senior(a)) throw new AccessDenied('view', '(the team leader, the Finance Director or the CEO unmatches)');
@@ -1480,33 +1916,59 @@ export class FinanceControlsService {
         const pair = rec.pairs.find((x) => x.lineIds.includes(lineId) || x.ledgerIds.includes(lineId));
         if (!pair) throw new BadRequest('That line is not matched.');
         const next: FinBankRec = touched({ ...rec, pairs: rec.pairs.filter((x) => x !== pair), reviewed: null });
-        return { patch: save(next), action: 'finance.bankrec.unmatched', summary: `${rec.id}: match undone: ${why}`, result: { rec: next, result: result(next) } };
+        return {
+          patch: save(next),
+          action: 'finance.bankrec.unmatched',
+          summary: `${rec.id}: match undone: ${why}`,
+          result: { rec: next, result: result(next) },
+        };
       }
       if (action === 'explain') {
         const lineId = String(input.lineId ?? '');
         const r = result(rec);
-        if (!r.bankOnly.some((l) => l.id === lineId)) throw new BadRequest('Only a bank line with no SQL Account entry is explained (bank charges, interest, a standing order).');
+        if (!r.bankOnly.some((l) => l.id === lineId))
+          throw new BadRequest('Only a bank line with no SQL Account entry is explained (bank charges, interest, a standing order).');
         const note = requireReason(input.comment, 'say what it is and its SQL Account posting reference');
-        const next: FinBankRec = touched({ ...rec, explained: [...rec.explained.filter((e) => e.lineId !== lineId), { lineId, note, by: user.name, byId: user.id, at: this.now() }], reviewed: null });
-        return { patch: save(next), action: 'finance.bankrec.explained', summary: `${rec.id}: bank line ${lineId} explained: ${note}`, result: { rec: next, result: result(next) } };
+        const next: FinBankRec = touched({
+          ...rec,
+          explained: [...rec.explained.filter((e) => e.lineId !== lineId), { lineId, note, by: user.name, byId: user.id, at: this.now() }],
+          reviewed: null,
+        });
+        return {
+          patch: save(next),
+          action: 'finance.bankrec.explained',
+          summary: `${rec.id}: bank line ${lineId} explained: ${note}`,
+          result: { rec: next, result: result(next) },
+        };
       }
       if (action === 'review') {
-        if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO reviews the reconciliation)');
+        if (!this.reviewer(a))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO reviews the reconciliation)');
         if (rec.run.byId === user.id) throw new AccessDenied('view', '(nobody reviews a reconciliation they ran)');
         // Review finding (1 Nov 2026): someone who matched by hand could review their own matching. Nobody who ran,
         // matched, unmatched or explained in it reviews it, and the review signs the revision the reviewer read.
         const made = new Set([rec.run.byId, ...(rec.contributors ?? []), ...rec.pairs.filter((x) => x.how === 'hand').map((x) => x.byId)]);
-        if (made.has(user.id)) throw new AccessDenied('view', '(nobody reviews a reconciliation they changed: you matched, unmatched or explained items in it)');
+        if (made.has(user.id))
+          throw new AccessDenied('view', '(nobody reviews a reconciliation they changed: you matched, unmatched or explained items in it)');
         if (rec.reviewed) throw new BadRequest('Already reviewed.');
         const r = result(rec);
         if (Math.abs(r.difference) >= 0.005) throw new BadRequest(`The bank and SQL Account still differ by RM${r.difference.toFixed(2)}.`);
-        if (r.unexplained.length) throw new BadRequest(`${r.unexplained.length} bank item(s) not in SQL Account still need posting or explaining.`);
-        if (input.rev !== (rec.rev ?? 1)) throw new BadRequest('The reconciliation changed after you opened it. Reload and check it again before reviewing.');
+        if (r.unexplained.length)
+          throw new BadRequest(`${r.unexplained.length} bank item(s) not in SQL Account still need posting or explaining.`);
+        if (input.rev !== (rec.rev ?? 1))
+          throw new BadRequest('The reconciliation changed after you opened it. Reload and check it again before reviewing.');
         const comment = requireComment(input.comment, 'review');
         if (r.stale.length && comment.length < 10)
-          throw new BadRequest(`${r.stale.length} item(s) have been outstanding for more than 60 days: say what is being done (at least 10 characters).`);
+          throw new BadRequest(
+            `${r.stale.length} item(s) have been outstanding for more than 60 days: say what is being done (at least 10 characters).`,
+          );
         const next: FinBankRec = { ...rec, reviewed: this.sign(user, comment) };
-        return { patch: save(next), action: 'finance.bankrec.reviewed', summary: `${rec.id} reviewed: ${comment}`, result: { rec: next, result: r } };
+        return {
+          patch: save(next),
+          action: 'finance.bankrec.reviewed',
+          summary: `${rec.id} reviewed: ${comment}`,
+          result: { rec: next, result: r },
+        };
       }
       throw new BadRequest('Unknown reconciliation action.');
     });
@@ -1523,7 +1985,12 @@ export class FinanceControlsService {
    * FWM and the company see it was paid, from which account and on which day. `drop` names bills whose bank record no
    * longer holds (their statement replaced or the line unmatched); they lose it unless found again.
    */
-  private stampHostel(f: FinStatus, bills: HostelBill[], seen: { billId: Id; statementId: Id; lineId: Id; date: IsoDate; amount: number; bankId: Id }[], drop: (b: HostelBill) => boolean) {
+  private stampHostel(
+    f: FinStatus,
+    bills: HostelBill[],
+    seen: { billId: Id; statementId: Id; lineId: Id; date: IsoDate; amount: number; bankId: Id }[],
+    drop: (b: HostelBill) => boolean,
+  ) {
     const at = this.now();
     const label = (bankId: Id) => {
       const bk = f.banks.find((x) => x.id === bankId);
@@ -1533,12 +2000,35 @@ export class FinanceControlsService {
       for (const b of bills) {
         const hit = seen.find((x) => x.billId === b.id);
         if (hit) {
-          const bankSeen = { statementId: hit.statementId, lineId: hit.lineId, date: hit.date, amount: hit.amount, bank: label(hit.bankId), at };
+          const bankSeen = {
+            statementId: hit.statementId,
+            lineId: hit.lineId,
+            date: hit.date,
+            amount: hit.amount,
+            bank: label(hit.bankId),
+            at,
+          };
           await tx.update('hostelBills', b.id, { bankSeen });
-          await tx.audit({ at, actor: 'Prima', companyId: b.companyId, action: 'hostel.bank_seen', entity: 'hostel_bill', entityId: b.id, summary: `${b.kind.toLowerCase()} ${b.period}: RM${hit.amount.toFixed(2)} seen leaving ${bankSeen.bank} on ${hit.date}.` });
+          await tx.audit({
+            at,
+            actor: 'Prima',
+            companyId: b.companyId,
+            action: 'hostel.bank_seen',
+            entity: 'hostel_bill',
+            entityId: b.id,
+            summary: `${b.kind.toLowerCase()} ${b.period}: RM${hit.amount.toFixed(2)} seen leaving ${bankSeen.bank} on ${hit.date}.`,
+          });
         } else if (b.bankSeen && drop(b)) {
           await tx.update('hostelBills', b.id, { bankSeen: null });
-          await tx.audit({ at, actor: 'Prima', companyId: b.companyId, action: 'hostel.bank_unseen', entity: 'hostel_bill', entityId: b.id, summary: `${b.kind.toLowerCase()} ${b.period}: no longer matched to a bank statement line.` });
+          await tx.audit({
+            at,
+            actor: 'Prima',
+            companyId: b.companyId,
+            action: 'hostel.bank_unseen',
+            entity: 'hostel_bill',
+            entityId: b.id,
+            summary: `${b.kind.toLowerCase()} ${b.period}: no longer matched to a bank statement line.`,
+          });
         }
       }
     };
@@ -1557,19 +2047,33 @@ export class FinanceControlsService {
     if (!bill) throw new NotFound('Hostel bill');
     return this.change<unknown>(user, companyId, (f, a, s) => {
       if (a.kind === 'viewer' || a.kind === 'coo') throw new AccessDenied('view', '(Finance staff record payments)');
-      if (bill.status === 'paid') throw new BadRequest(bill.financePaid ? 'Finance has already recorded this payment.' : 'The company already marked it paid with the slip.');
+      if (bill.status === 'paid')
+        throw new BadRequest(
+          bill.financePaid ? 'Finance has already recorded this payment.' : 'The company already marked it paid with the slip.',
+        );
       if (bill.status !== 'coo_approved') throw new BadRequest('Record the payment once the COO has approved the bill.');
       const bank = f.banks.find((b) => b.id === input.bankId);
       if (!bank) throw new BadRequest("Choose the company's bank account it was paid from.");
       const on = isoDate(input.on, 'Day paid');
       const today = this.today();
       if (on > today) throw new BadRequest('The day paid cannot be in the future.');
-      if (bill.cooApproval && on < dateOf(bill.cooApproval.at)) throw new BadRequest('A bill is paid after the COO approves it, not before.');
+      if (bill.cooApproval && on < dateOf(bill.cooApproval.at))
+        throw new BadRequest('A bill is paid after the COO approves it, not before.');
       const ref = noSecrets(text(input.ref, 'Bank reference', 3, 60), 'Bank reference');
       // Paid for exactly the approved amount (Fauzan, 2 Nov 2026). The amount is not typed; if sent it must agree.
-      if (input.amount != null && Math.abs(Number(input.amount) - bill.amount) >= 0.005) throw new BadRequest(`Pay exactly the approved RM${bill.amount.toFixed(2)}.`);
+      if (input.amount != null && Math.abs(Number(input.amount) - bill.amount) >= 0.005)
+        throw new BadRequest(`Pay exactly the approved RM${bill.amount.toFixed(2)}.`);
       const sign = this.sign(user);
-      const financePaid = { bankId: bank.id, bank: `${bank.bank} ${bank.accountMasked}`, on, ref, amount: bill.amount, by: sign.by, byId: sign.byId, at: sign.at };
+      const financePaid = {
+        bankId: bank.id,
+        bank: `${bank.bank} ${bank.accountMasked}`,
+        on,
+        ref,
+        amount: bill.amount,
+        by: sign.by,
+        byId: sign.byId,
+        at: sign.at,
+      };
       const paid: HostelBill = { ...bill, status: 'paid', financePaid };
       const rg = finMatchRegular(f, f.statements ?? [], [paid], s, today, this.now());
       const hit = rg.hostelSeen[0];
@@ -1610,29 +2114,49 @@ export class FinanceControlsService {
         // A statement starts where last month's ended; otherwise a month or some lines are missing.
         const prev = statements.find((x) => x.bankId === bank.id && x.period === addMonthsP(p, -1));
         if (prev && Math.abs(prev.closing - opening) >= 0.005)
-          throw new BadRequest(`The opening balance RM${opening.toFixed(2)} is not last month's closing RM${prev.closing.toFixed(2)}. Check this is the next statement and that last month's was complete.`);
+          throw new BadRequest(
+            `The opening balance RM${opening.toFixed(2)} is not last month's closing RM${prev.closing.toFixed(2)}. Check this is the next statement and that last month's was complete.`,
+          );
         const parsed = parseStatementCsv(input.csv as string);
         const outside = parsed.find((l) => l.date.slice(0, 7) !== p);
         if (outside) throw new BadRequest(`A line dated ${outside.date} is not in ${p}. Load one month at a time.`);
         const sum = round2(parsed.reduce((n, l) => n + l.amount, 0));
         if (Math.abs(round2(opening + sum) - closing) >= 0.005)
-          throw new BadRequest(`The statement does not add up: opening RM${opening.toFixed(2)} + lines RM${sum.toFixed(2)} ≠ closing RM${closing.toFixed(2)}. Check the file is complete.`);
+          throw new BadRequest(
+            `The statement does not add up: opening RM${opening.toFixed(2)} + lines RM${sum.toFixed(2)} ≠ closing RM${closing.toFixed(2)}. Check the file is complete.`,
+          );
         const source = text(input.source, 'Where the statement came from (bank portal file name)', 3, 200);
         const id = `stmt-${bank.id}-${p}`;
         const prior = statements.find((x) => x.id === id);
         // Standards review (1 Nov 2026): the bank reconciliation is done by someone independent of paying. Whoever
         // recorded a release from this account in this month does not load its statement.
-        const released = (f.payments ?? []).filter((x) => x.bankId === bank.id && x.releasedOn?.slice(0, 7) === p && x.steps.some((s) => s.step === 'released' && s.byId === user.id));
+        const released = (f.payments ?? []).filter(
+          (x) =>
+            x.bankId === bank.id && x.releasedOn?.slice(0, 7) === p && x.steps.some((s) => s.step === 'released' && s.byId === user.id),
+        );
         if (released.length)
-          throw new AccessDenied('view', `(you recorded ${released.length} release(s) from this account in ${p}; someone who did not pay from it loads and matches its statement)`);
-        if (prior && !this.senior(a)) throw new AccessDenied('view', '(only the team leader, the Finance Director or the CEO replaces a loaded statement)');
+          throw new AccessDenied(
+            'view',
+            `(you recorded ${released.length} release(s) from this account in ${p}; someone who did not pay from it loads and matches its statement)`,
+          );
+        if (prior && !this.senior(a))
+          throw new AccessDenied('view', '(only the team leader, the Finance Director or the CEO replaces a loaded statement)');
         // Review finding (Arisha main, 1 Nov 2026): a replacement statement reused the old line ids by position, so the
         // old matches and the reconciliation's review carried over to different lines. The same file loaded again changes
         // nothing; a different one is a new version with new line ids, and a reconciliation run on the old one goes stale.
         const content = (o: number, c: number, ls: { date: string; description: string; ref: string; amount: number }[]) =>
           JSON.stringify([o, c, ls.map((l) => [l.date, l.description, l.ref, l.amount])]);
         if (prior && content(prior.opening, prior.closing, prior.lines) === content(opening, closing, parsed))
-          return { patch: {}, action: 'finance.statement.unchanged', summary: `${bank.bank} ${bank.accountMasked} statement ${p}: the same statement was loaded again; nothing changed.`, result: { statement: prior, matched: prior.lines.filter((l) => l.match).length, out: prior.lines.filter((l) => l.amount < 0).length } };
+          return {
+            patch: {},
+            action: 'finance.statement.unchanged',
+            summary: `${bank.bank} ${bank.accountMasked} statement ${p}: the same statement was loaded again; nothing changed.`,
+            result: {
+              statement: prior,
+              matched: prior.lines.filter((l) => l.match).length,
+              out: prior.lines.filter((l) => l.amount < 0).length,
+            },
+          };
         const version = prior ? (prior.version ?? 1) + 1 : 1;
         // Payments cleared by an earlier load of this statement are un-cleared first.
         const base = (f.payments ?? []).map((x) => (x.cleared?.statementId === id ? { ...x, cleared: null } : x));
@@ -1651,19 +2175,50 @@ export class FinanceControlsService {
         const out = m.statement.lines.filter((l) => l.amount < 0).length;
         // Customer receipts (1 Nov 2026): those found on an earlier load of this statement are taken back, then every
         // waiting receipt is looked for again on the statements now loaded.
-        const rc = finMatchReceipts([...statements.filter((x) => x.id !== id), m.statement], finUnmatchReceipts(f.arCases ?? [], (x) => x.statementId === id), s.matchDays, this.now());
+        const rc = finMatchReceipts(
+          [...statements.filter((x) => x.id !== id), m.statement],
+          finUnmatchReceipts(f.arCases ?? [], (x) => x.statementId === id),
+          s.matchDays,
+          this.now(),
+        );
         // Regular payments (Fauzan, 2 Nov 2026): direct debits, guarantee collateral back and hostel bills paid.
         // Government claims (2 Nov 2026): payments found on an earlier load are taken back, then looked for again.
-        const gv = f.govtClaims?.length ? finMatchGovt(rc.statements, finUnmatchGovt(f.govtClaims, (x) => x.statementId === id, this.now()), this.now()) : null;
+        const gv = f.govtClaims?.length
+          ? finMatchGovt(
+              rc.statements,
+              finUnmatchGovt(f.govtClaims, (x) => x.statementId === id, this.now()),
+              this.now(),
+            )
+          : null;
         const back = finUnmatchRegular(f, (x) => x.statementId === id);
         const rg = finMatchRegular({ ...f, ...back }, gv?.statements ?? rc.statements, hostel, s, this.today(), this.now());
         const regPatch = f.regular?.length || f.guarantees?.length ? { regular: rg.regular, guarantees: rg.guarantees } : {};
         // Client deposits and retention paid back (suggestion 3): taken back from an earlier load, then looked for again.
-        const dp = f.clientDeposits?.length ? finMatchDeposits(rg.statements, finUnmatchDeposits(f.clientDeposits, (x) => x.statementId === id), contracts, this.now()) : null;
+        const dp = f.clientDeposits?.length
+          ? finMatchDeposits(
+              rg.statements,
+              finUnmatchDeposits(f.clientDeposits, (x) => x.statementId === id),
+              contracts,
+              this.now(),
+            )
+          : null;
         // Fixed deposits placed and uplifted (suggestion 15).
-        const fdm = f.fixedDeposits?.length ? finMatchFds(dp?.statements ?? rg.statements, finUnmatchFds(f.fixedDeposits, (x) => x.statementId === id), this.now()) : null;
+        const fdm = f.fixedDeposits?.length
+          ? finMatchFds(
+              dp?.statements ?? rg.statements,
+              finUnmatchFds(f.fixedDeposits, (x) => x.statementId === id),
+              this.now(),
+            )
+          : null;
         // Salary, claim, advance and loan payouts (Fauzan, 23 Nov 2026, B1): taken back from an earlier load, then looked for again.
-        const po = f.payouts?.length ? finMatchPayouts(finUnmatchPayouts(f.payouts, (x) => x.statementId === id), fdm?.statements ?? dp?.statements ?? rg.statements, s, this.now()) : null;
+        const po = f.payouts?.length
+          ? finMatchPayouts(
+              finUnmatchPayouts(f.payouts, (x) => x.statementId === id),
+              fdm?.statements ?? dp?.statements ?? rg.statements,
+              s,
+              this.now(),
+            )
+          : null;
         const afterDp = po?.statements ?? fdm?.statements ?? dp?.statements ?? rg.statements;
         // Learned explanations (A6) last, on what is still unmatched in this statement.
         const mine = afterDp.find((x) => x.id === id)!;
@@ -1672,18 +2227,34 @@ export class FinanceControlsService {
         return {
           // A hostel bill found on an earlier load of this statement is found again or loses its bank record.
           also: this.stampHostel(f, hostel, rg.hostelSeen, (b) => b.bankSeen?.statementId === id),
-          patch: { statements: finalStatements, payments: m.payments, ...(f.arCases?.length ? { arCases: rc.cases } : {}), ...(gv ? { govtClaims: gv.claims } : {}), ...regPatch, ...(dp ? { clientDeposits: dp.deposits } : {}), ...(fdm ? { fixedDeposits: fdm.fds } : {}), ...(po ? { payouts: po.payouts } : {}), ...(ru ? { matchRules: ru.rules } : {}) },
+          patch: {
+            statements: finalStatements,
+            payments: m.payments,
+            ...(f.arCases?.length ? { arCases: rc.cases } : {}),
+            ...(gv ? { govtClaims: gv.claims } : {}),
+            ...regPatch,
+            ...(dp ? { clientDeposits: dp.deposits } : {}),
+            ...(fdm ? { fixedDeposits: fdm.fds } : {}),
+            ...(po ? { payouts: po.payouts } : {}),
+            ...(ru ? { matchRules: ru.rules } : {}),
+          },
           action: 'finance.statement.loaded',
           summary: `${bank.bank} ${bank.accountMasked} statement ${p} loaded${prior ? ' (replacing the earlier load)' : ''}: ${parsed.length} lines, ${matched} of ${out} payments out matched.`,
           result: { statement: m.statement, matched, out },
         };
       }
       if (action === 'forget') {
-        if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO removes a remembered rule)');
+        if (!this.reviewer(a))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO removes a remembered rule)');
         const r = (f.matchRules ?? []).find((x) => x.id === input.ruleId);
         if (!r) throw new NotFound('Rule');
         const why = requireReason(input.comment, 'remove the rule');
-        return { patch: { matchRules: (f.matchRules ?? []).filter((x) => x.id !== r.id) }, action: 'finance.statement.rule_removed', summary: `Rule ${r.id} ("${r.pattern}") removed: ${why}`, result: { ok: true } };
+        return {
+          patch: { matchRules: (f.matchRules ?? []).filter((x) => x.id !== r.id) },
+          action: 'finance.statement.rule_removed',
+          summary: `Rule ${r.id} ("${r.pattern}") removed: ${why}`,
+          result: { ok: true },
+        };
       }
       if (action === 'applyRules') {
         let rules = f.matchRules ?? [];
@@ -1695,7 +2266,12 @@ export class FinanceControlsService {
           applied += r.applied;
           return r.statement;
         });
-        return { patch: applied ? { statements: next, matchRules: rules } : {}, action: 'finance.statement.rules_applied', summary: `Remembered rules explained ${applied} bank line(s).`, result: { applied } };
+        return {
+          patch: applied ? { statements: next, matchRules: rules } : {},
+          action: 'finance.statement.rules_applied',
+          summary: `Remembered rules explained ${applied} bank line(s).`,
+          result: { applied },
+        };
       }
       const st = statements.find((x) => x.id === input.statementId);
       if (!st) throw new NotFound('Statement');
@@ -1706,15 +2282,20 @@ export class FinanceControlsService {
         const p = (f.payments ?? []).find((x) => x.id === input.paymentId);
         if (!p || p.status !== 'released' || p.cleared) throw new BadRequest('Choose a released payment that is not matched yet.');
         if (p.bankId !== st.bankId) throw new BadRequest('That payment was made from another bank account.');
-        if (Math.abs(p.amount + line.amount) >= 0.005) throw new BadRequest(`Amounts differ: the payment is RM${p.amount.toFixed(2)}, the bank line RM${(-line.amount).toFixed(2)}.`);
+        if (Math.abs(p.amount + line.amount) >= 0.005)
+          throw new BadRequest(`Amounts differ: the payment is RM${p.amount.toFixed(2)}, the bank line RM${(-line.amount).toFixed(2)}.`);
         if (p.steps.some((s) => ['prepared', 'resubmitted', 'approved', 'released'].includes(s.step) && s.byId === user.id))
           throw new AccessDenied('view', '(nobody matches by hand a payment they prepared, approved or released)');
         const comment = requireComment(input.comment, 'match by hand');
-        const lines = st.lines.map((l) => (l.id === line.id ? { ...l, match: { kind: 'payment' as const, paymentId: p.id, by: user.name, at: this.now() } } : l));
+        const lines = st.lines.map((l) =>
+          l.id === line.id ? { ...l, match: { kind: 'payment' as const, paymentId: p.id, by: user.name, at: this.now() } } : l,
+        );
         return {
           patch: {
             statements: statements.map((x) => (x.id === st.id ? { ...st, lines } : x)),
-            payments: (f.payments ?? []).map((x) => (x.id === p.id ? { ...x, cleared: { statementId: st.id, lineId: line.id, date: line.date } } : x)),
+            payments: (f.payments ?? []).map((x) =>
+              x.id === p.id ? { ...x, cleared: { statementId: st.id, lineId: line.id, date: line.date } } : x,
+            ),
           },
           action: 'finance.statement.matched',
           summary: `Bank line ${line.date} RM${line.amount.toFixed(2)} matched by hand to payment ${p.id}: ${comment}`,
@@ -1723,29 +2304,59 @@ export class FinanceControlsService {
       }
       // Insider test (1 Nov 2026): whoever recorded a release from this account in the statement's month does not
       // explain away or unmatch its bank lines (the same rule as loading the statement).
-      const paidFrom = (f.payments ?? []).some((x) => x.bankId === st.bankId && x.releasedOn?.slice(0, 7) === st.period && x.steps.some((s) => s.step === 'released' && s.byId === user.id));
+      const paidFrom = (f.payments ?? []).some(
+        (x) =>
+          x.bankId === st.bankId &&
+          x.releasedOn?.slice(0, 7) === st.period &&
+          x.steps.some((s) => s.step === 'released' && s.byId === user.id),
+      );
       if ((action === 'explain' || action === 'unmatch') && paidFrom)
-        throw new AccessDenied('view', `(you released payments from this account in ${st.period}; someone who did not pay from it explains or unmatches its lines)`);
+        throw new AccessDenied(
+          'view',
+          `(you released payments from this account in ${st.period}; someone who did not pay from it explains or unmatches its lines)`,
+        );
       if (action === 'explain') {
         // Bank charges, receipts and transfers between the company's own accounts are explained, not matched.
-        if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO explains bank lines)');
+        if (!this.reviewer(a))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO explains bank lines)');
         if (line.match) throw new BadRequest('That line is already matched.');
         const note = requireReason(input.comment, 'explain this bank line');
-        const lines = st.lines.map((l) => (l.id === line.id ? { ...l, match: { kind: 'other' as const, note, by: user.name, byId: user.id, at: this.now() } } : l));
+        const lines = st.lines.map((l) =>
+          l.id === line.id ? { ...l, match: { kind: 'other' as const, note, by: user.name, byId: user.id, at: this.now() } } : l,
+        );
         // A6: "remember this" makes a rule from the line's words, for this account, up to a cap (default twice this amount).
         let rule: FinMatchRule | null = null;
         if (input.remember === true) {
           const words = typeof input.pattern === 'string' && input.pattern.trim() ? input.pattern : line.description.replace(/\d+/g, ' ');
           const pattern = norm(words).slice(0, 40);
           if (pattern.length < 3) throw new BadRequest('Give the words that identify this kind of line (at least 3 letters).');
-          const cap = input.maxAmount == null || input.maxAmount === '' ? round2(Math.abs(line.amount) * 2) : money(input.maxAmount, 'Up to amount');
-          if (cap > RULES.financeControls.value.ruleMaxAmount) throw new BadRequest(`A remembered rule covers lines up to RM${RULES.financeControls.value.ruleMaxAmount.toLocaleString('en-MY')}; larger ones are explained one by one.`);
+          const cap =
+            input.maxAmount == null || input.maxAmount === '' ? round2(Math.abs(line.amount) * 2) : money(input.maxAmount, 'Up to amount');
+          if (cap > RULES.financeControls.value.ruleMaxAmount)
+            throw new BadRequest(
+              `A remembered rule covers lines up to RM${RULES.financeControls.value.ruleMaxAmount.toLocaleString('en-MY')}; larger ones are explained one by one.`,
+            );
           const list = f.matchRules ?? [];
-          if (list.some((r) => r.pattern === pattern && r.bankId === st.bankId)) throw new BadRequest('A rule with these words is already remembered for this account.');
-          rule = { id: `rule-${f.companyId}-${String(list.length + 1).padStart(3, '0')}`, bankId: st.bankId, pattern, direction: line.amount > 0 ? 'in' : 'out', maxAmount: cap, note, by: user.name, byId: user.id, at: this.now(), used: 0 };
+          if (list.some((r) => r.pattern === pattern && r.bankId === st.bankId))
+            throw new BadRequest('A rule with these words is already remembered for this account.');
+          rule = {
+            id: `rule-${f.companyId}-${String(list.length + 1).padStart(3, '0')}`,
+            bankId: st.bankId,
+            pattern,
+            direction: line.amount > 0 ? 'in' : 'out',
+            maxAmount: cap,
+            note,
+            by: user.name,
+            byId: user.id,
+            at: this.now(),
+            used: 0,
+          };
         }
         return {
-          patch: { statements: statements.map((x) => (x.id === st.id ? { ...st, lines } : x)), ...(rule ? { matchRules: [...(f.matchRules ?? []), rule] } : {}) },
+          patch: {
+            statements: statements.map((x) => (x.id === st.id ? { ...st, lines } : x)),
+            ...(rule ? { matchRules: [...(f.matchRules ?? []), rule] } : {}),
+          },
           action: 'finance.statement.explained',
           summary: `Bank line ${line.date} RM${line.amount.toFixed(2)} explained: ${note}${rule ? `. Remembered as rule ${rule.id}: "${rule.pattern}", money ${rule.direction}, up to RM${rule.maxAmount.toFixed(2)}` : ''}`,
           result: { ok: true, rule },
@@ -1760,9 +2371,15 @@ export class FinanceControlsService {
             statements: statements.map((x) => (x.id === st.id ? { ...st, lines } : x)),
             payments: (f.payments ?? []).map((x) => (x.cleared?.lineId === line.id ? { ...x, cleared: null } : x)),
             ...(line.match?.kind === 'receipt' ? { arCases: finUnmatchReceipts(f.arCases ?? [], (x) => x.lineId === line.id) } : {}),
-            ...(line.match?.kind === 'regular' || line.match?.kind === 'guarantee' ? finUnmatchRegular(f, (x) => x.lineId === line.id) : {}),
-            ...(line.match?.kind === 'govt' ? { govtClaims: finUnmatchGovt(f.govtClaims ?? [], (x) => x.lineId === line.id, this.now()) } : {}),
-            ...(line.match?.kind === 'deposit' ? { clientDeposits: finUnmatchDeposits(f.clientDeposits ?? [], (x) => x.lineId === line.id) } : {}),
+            ...(line.match?.kind === 'regular' || line.match?.kind === 'guarantee'
+              ? finUnmatchRegular(f, (x) => x.lineId === line.id)
+              : {}),
+            ...(line.match?.kind === 'govt'
+              ? { govtClaims: finUnmatchGovt(f.govtClaims ?? [], (x) => x.lineId === line.id, this.now()) }
+              : {}),
+            ...(line.match?.kind === 'deposit'
+              ? { clientDeposits: finUnmatchDeposits(f.clientDeposits ?? [], (x) => x.lineId === line.id) }
+              : {}),
             ...(line.match?.kind === 'fd' ? { fixedDeposits: finUnmatchFds(f.fixedDeposits ?? [], (x) => x.lineId === line.id) } : {}),
             ...(line.match?.kind === 'payout' ? { payouts: finUnmatchPayouts(f.payouts ?? [], (x) => x.lineId === line.id) } : {}),
           },
@@ -1822,7 +2439,12 @@ export class FinanceControlsService {
         if (cur.prepared.byId === user.id) throw new AccessDenied('view', '(nobody reviews the ageing they recorded)');
         const comment = requireComment(input.comment, 'review');
         const next = { ...cur, reviewed: this.sign(user, comment) };
-        return { patch: { ageing: list.map((x) => (x.period === p ? next : x)) }, action: 'finance.ageing.reviewed', summary: `Ageing ${p} reviewed: ${comment}`, result: next };
+        return {
+          patch: { ageing: list.map((x) => (x.period === p ? next : x)) },
+          action: 'finance.ageing.reviewed',
+          summary: `Ageing ${p} reviewed: ${comment}`,
+          result: next,
+        };
       }
       throw new BadRequest('Unknown ageing action.');
     });
@@ -1845,10 +2467,16 @@ export class FinanceControlsService {
         if (typeof input.required !== 'boolean') throw new BadRequest('Say whether this company must issue e-Invoices (yes or no).');
         const required = input.required;
         // Standards review (1 Nov 2026): switching a tax check off is the Finance Director's or the CEO's decision.
-        if (!required && !isLead(a)) throw new AccessDenied('view', '(only the Finance Director or the CEO records that a company does not need e-Invoices)');
+        if (!required && !isLead(a))
+          throw new AccessDenied('view', '(only the Finance Director or the CEO records that a company does not need e-Invoices)');
         if (!required && revenue >= ev.exemptBelow)
-          throw new BadRequest(`Turnover of RM${revenue.toLocaleString('en-MY')} is RM${ev.exemptBelow.toLocaleString('en-MY')} or more: this company must issue e-Invoices.`);
-        const basis = requireReason(input.basis, required && revenue < ev.exemptBelow ? 'say why it issues e-Invoices voluntarily' : 'note the basis (turnover, tax agent advice)');
+          throw new BadRequest(
+            `Turnover of RM${revenue.toLocaleString('en-MY')} is RM${ev.exemptBelow.toLocaleString('en-MY')} or more: this company must issue e-Invoices.`,
+          );
+        const basis = requireReason(
+          input.basis,
+          required && revenue < ev.exemptBelow ? 'say why it issues e-Invoices voluntarily' : 'note the basis (turnover, tax agent advice)',
+        );
         const startOn = required ? isoDate(input.startOn, 'Date e-Invoicing started for this company') : null;
         const via = (['sql_account', 'portal', 'other'] as const).find((v) => v === input.via) ?? 'sql_account';
         const next = { ...ei, setup: { required, basis, startOn, via, revenue, set: this.sign(user) } };
@@ -1875,7 +2503,9 @@ export class FinanceControlsService {
         const submitting = n('submitting', 'Stuck in Submitting');
         const notSubmitted = n('notSubmitted', 'Not submitted');
         if (valid + invalid + submitting + notSubmitted !== issued)
-          throw new BadRequest(`Valid + invalid + submitting + not submitted (${valid + invalid + submitting + notSubmitted}) must equal the documents issued (${issued}).`);
+          throw new BadRequest(
+            `Valid + invalid + submitting + not submitted (${valid + invalid + submitting + notSubmitted}) must equal the documents issued (${issued}).`,
+          );
         const consolidatedNeeded = input.consolidatedNeeded === true;
         let consolidated: FinEInvoiceMonth['consolidated'] = null;
         if (typeof input.consolidatedUuid === 'string' && input.consolidatedUuid.trim()) {
@@ -1883,10 +2513,13 @@ export class FinanceControlsService {
           // (MyInvois' 26-character document UUID, or a standard UUID); Prima does not confirm it with MyInvois.
           const uuid = input.consolidatedUuid.trim();
           if (!/^[A-Z0-9]{26}$/.test(uuid) && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid))
-            throw new BadRequest('The consolidated e-Invoice UUID must be the 26-character MyInvois document UUID (capital letters and digits) as SQL Account shows it.');
+            throw new BadRequest(
+              'The consolidated e-Invoice UUID must be the 26-character MyInvois document UUID (capital letters and digits) as SQL Account shows it.',
+            );
           const submittedOn = isoDate(input.consolidatedOn, 'Date the consolidated e-Invoice was submitted');
           if (submittedOn > this.today()) throw new BadRequest('The consolidated e-Invoice submission date cannot be in the future.');
-          if (submittedOn < `${p}-01`) throw new BadRequest(`The consolidated e-Invoice for ${p} cannot be submitted before the month started.`);
+          if (submittedOn < `${p}-01`)
+            throw new BadRequest(`The consolidated e-Invoice for ${p} cannot be submitted before the month started.`);
           consolidated = { uuid, submittedOn };
         } else if (input.consolidatedOn != null && input.consolidatedOn !== '') {
           throw new BadRequest('Give the consolidated e-Invoice UUID with its submission date.');
@@ -1920,8 +2553,16 @@ export class FinanceControlsService {
           return JSON.stringify(rest);
         };
         if (cur && counts(cur) === counts(m) && cur.source === m.source)
-          return { patch: {}, action: 'finance.einvoice.unchanged', summary: `e-Invoice ${p}: the same counts were sent again; nothing changed.`, result: cur };
-        if (cur?.reviewed) throw new BadRequest('That month is reviewed. The team leader, the Finance Director or the CEO reopens it (with a reason) before new counts are recorded.');
+          return {
+            patch: {},
+            action: 'finance.einvoice.unchanged',
+            summary: `e-Invoice ${p}: the same counts were sent again; nothing changed.`,
+            result: cur,
+          };
+        if (cur?.reviewed)
+          throw new BadRequest(
+            'That month is reviewed. The team leader, the Finance Director or the CEO reopens it (with a reason) before new counts are recorded.',
+          );
         m.rev = (cur?.rev ?? 1) + (cur ? 1 : 0);
         m.reopened = cur?.reopened;
         return {
@@ -1937,19 +2578,36 @@ export class FinanceControlsService {
         if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy or the team leader reviews the e-Invoice check)');
         if (cur.prepared.byId === user.id) throw new AccessDenied('view', '(nobody reviews the e-Invoice check they recorded)');
         // Review finding (1 Nov 2026): a review opened on old counts signed new ones. The reviewer signs the revision read.
-        if (input.rev !== (cur.rev ?? 1)) throw new BadRequest('The counts changed after you opened them. Reload and check the new counts before reviewing.');
+        if (input.rev !== (cur.rev ?? 1))
+          throw new BadRequest('The counts changed after you opened them. Reload and check the new counts before reviewing.');
         const comment = requireComment(input.comment, 'review');
         const next = { ...cur, reviewed: this.sign(user, comment) };
-        return { patch: put({ ...ei, months: ei.months.map((x) => (x.period === p ? next : x)) }), action: 'finance.einvoice.reviewed', summary: `e-Invoice ${p} reviewed: ${comment}`, result: next };
+        return {
+          patch: put({ ...ei, months: ei.months.map((x) => (x.period === p ? next : x)) }),
+          action: 'finance.einvoice.reviewed',
+          summary: `e-Invoice ${p} reviewed: ${comment}`,
+          result: next,
+        };
       }
       if (action === 'reopen') {
         if (!cur) throw new NotFound('e-Invoice check');
         if (!cur.reviewed) throw new BadRequest('That month is not reviewed; record the new counts directly.');
-        if (!this.senior(a)) throw new AccessDenied('view', '(the team leader, the Finance Director or the CEO reopens a reviewed e-Invoice check)');
+        if (!this.senior(a))
+          throw new AccessDenied('view', '(the team leader, the Finance Director or the CEO reopens a reviewed e-Invoice check)');
         const why = requireReason(input.comment, 'reopen it');
         const rev = (cur.rev ?? 1) + 1;
-        const next: FinEInvoiceMonth = { ...cur, reviewed: null, rev, reopened: [...(cur.reopened ?? []), { ...this.sign(user, why), rev }] };
-        return { patch: put({ ...ei, months: ei.months.map((x) => (x.period === p ? next : x)) }), action: 'finance.einvoice.reopened', summary: `e-Invoice ${p} reopened (revision ${rev}): ${why}`, result: next };
+        const next: FinEInvoiceMonth = {
+          ...cur,
+          reviewed: null,
+          rev,
+          reopened: [...(cur.reopened ?? []), { ...this.sign(user, why), rev }],
+        };
+        return {
+          patch: put({ ...ei, months: ei.months.map((x) => (x.period === p ? next : x)) }),
+          action: 'finance.einvoice.reopened',
+          summary: `e-Invoice ${p} reopened (revision ${rev}): ${why}`,
+          result: next,
+        };
       }
       throw new BadRequest('Unknown e-Invoice action.');
     });
@@ -1973,7 +2631,16 @@ export class FinanceControlsService {
       dueOn,
       consolidateBy,
       late: !!ei.setup?.required && !record && this.today() > dueOn,
-      history: [...ei.months].sort((x, y) => y.period.localeCompare(x.period)).slice(0, 12).map((m) => ({ period: m.period, issued: m.issued, valid: m.valid, open: m.invalid + m.submitting + m.notSubmitted, reviewed: !!m.reviewed })),
+      history: [...ei.months]
+        .sort((x, y) => y.period.localeCompare(x.period))
+        .slice(0, 12)
+        .map((m) => ({
+          period: m.period,
+          issued: m.issued,
+          valid: m.valid,
+          open: m.invalid + m.submitting + m.notSubmitted,
+          reviewed: !!m.reviewed,
+        })),
       paymentsWithout,
     };
   }
@@ -1995,9 +2662,15 @@ export class FinanceControlsService {
         if (!isLead(a)) throw new AccessDenied('view', '(the Finance Director or the CEO records the signed audit)');
         const date = isoDate(input.date, 'Financial year end of the latest signed audited accounts');
         if (date > today) throw new BadRequest('That year has not ended.');
-        if (audited && date < audited) throw new BadRequest(`Audited accounts are already recorded to ${audited}; a signed audit is not undone.`);
+        if (audited && date < audited)
+          throw new BadRequest(`Audited accounts are already recorded to ${audited}; a signed audit is not undone.`);
         const next = { date, set: this.sign(user, requireComment(input.comment, 'record the audit report (auditor and date signed)')) };
-        return { patch: { auditedTo: next }, action: 'finance.ar.audited', summary: `Audited accounts signed to ${date}: ${next.set.comment}`, result: next };
+        return {
+          patch: { auditedTo: next },
+          action: 'finance.ar.audited',
+          summary: `Audited accounts signed to ${date}: ${next.set.comment}`,
+          result: next,
+        };
       }
       if (action === 'fdReview') {
         // Fauzan, 1 Nov 2026: after 90 days the team follows up every month and the Finance Director is told and checks it is done.
@@ -2007,23 +2680,48 @@ export class FinanceControlsService {
         const stale = over.filter((c) => finArStale(c, this.now()));
         const comment = requireComment(input.comment, 'review');
         if (stale.length && comment.length < 10)
-          throw new BadRequest(`${stale.length} invoice(s) have no follow-up this month: say what you have told the team (at least 10 characters).`);
-        const entry = { month, sign: this.sign(user, comment), cases: over.length, unpaid: round2(over.reduce((n, c) => n + c.outstanding, 0)) };
+          throw new BadRequest(
+            `${stale.length} invoice(s) have no follow-up this month: say what you have told the team (at least 10 characters).`,
+          );
+        const entry = {
+          month,
+          sign: this.sign(user, comment),
+          cases: over.length,
+          unpaid: round2(over.reduce((n, c) => n + c.outstanding, 0)),
+        };
         const list = [...(f.arReviews ?? []).filter((x) => x.month !== month), entry].slice(-24);
-        return { patch: { arReviews: list }, action: 'finance.ar.fdreview', summary: `Overdue invoices reviewed for ${month}: ${over.length} over ${rule.caseFromDays} days, RM${entry.unpaid.toFixed(2)} unpaid, ${stale.length} without follow-up. ${comment}`, result: entry };
+        return {
+          patch: { arReviews: list },
+          action: 'finance.ar.fdreview',
+          summary: `Overdue invoices reviewed for ${month}: ${over.length} over ${rule.caseFromDays} days, RM${entry.unpaid.toFixed(2)} unpaid, ${stale.length} without follow-up. ${comment}`,
+          result: entry,
+        };
       }
       const save = (c: FinArCase) => ({ arCases: [...cases.filter((x) => x.id !== c.id), c] });
-      const logOf = (kind: string, textv: string, on?: IsoDate) => ({ kind, text: textv, by: user.name, byId: user.id, at: this.now(), ...(on ? { on } : {}) });
+      const logOf = (kind: string, textv: string, on?: IsoDate) => ({
+        kind,
+        text: textv,
+        by: user.name,
+        byId: user.id,
+        at: this.now(),
+        ...(on ? { on } : {}),
+      });
       if (action === 'open') {
         const invoiceNo = text(input.invoiceNo, 'SQL Account invoice number', 2, 40);
-        if (cases.some((c) => c.invoiceNo === invoiceNo && ['open', 'reissue_pending', 'provision_pending', 'writeoff_pending'].includes(c.status)))
+        if (
+          cases.some(
+            (c) => c.invoiceNo === invoiceNo && ['open', 'reissue_pending', 'provision_pending', 'writeoff_pending'].includes(c.status),
+          )
+        )
           throw new BadRequest(`Invoice ${invoiceNo} already has an open case.`);
         const invoiceDate = isoDate(input.invoiceDate, 'Invoice date');
         if (invoiceDate > today) throw new BadRequest('The invoice date is in the future.');
         const amount = money(input.amount, 'Invoice amount');
         const outstanding = input.outstanding == null || input.outstanding === '' ? amount : money(input.outstanding, 'Still unpaid');
         if (outstanding > amount) throw new BadRequest('Unpaid cannot be more than the invoice.');
-        const reason = (['wrong_payer', 'site_changed', 'dispute', 'refused', 'insolvent', 'govt_late', 'other'] as FinArReason[]).find((r) => r === input.reason);
+        const reason = (['wrong_payer', 'site_changed', 'dispute', 'refused', 'insolvent', 'govt_late', 'other'] as FinArReason[]).find(
+          (r) => r === input.reason,
+        );
         if (!reason) throw new BadRequest('Why is it stuck: wrong payer, site changed, dispute, refused, insolvent or other?');
         const c: FinArCase = {
           id: `ar-${f.companyId}-${invoiceNo.replace(/[^A-Za-z0-9]/g, '')}-${cases.length + 1}`,
@@ -2032,7 +2730,10 @@ export class FinanceControlsService {
           customer: noSecrets(text(input.customer, 'Customer billed', 2, 160), 'Customer'),
           amount,
           outstanding,
-          eInvoiceUuid: typeof input.eInvoiceUuid === 'string' && input.eInvoiceUuid.trim() ? text(eInvoiceRefOf(input.eInvoiceUuid), 'e-Invoice UUID', 10, 80) : null,
+          eInvoiceUuid:
+            typeof input.eInvoiceUuid === 'string' && input.eInvoiceUuid.trim()
+              ? text(eInvoiceRefOf(input.eInvoiceUuid), 'e-Invoice UUID', 10, 80)
+              : null,
           reason,
           detail: requireReason(input.detail, 'say what happened'),
           status: 'open',
@@ -2043,15 +2744,26 @@ export class FinanceControlsService {
           provision: null,
           writeOff: null,
         };
-        return { patch: save(c), action: 'finance.ar.opened', summary: `Invoice case ${invoiceNo} ${c.customer} RM${outstanding.toFixed(2)} unpaid: ${reason}. ${c.detail}`, result: c };
+        return {
+          patch: save(c),
+          action: 'finance.ar.opened',
+          summary: `Invoice case ${invoiceNo} ${c.customer} RM${outstanding.toFixed(2)} unpaid: ${reason}. ${c.detail}`,
+          result: c,
+        };
       }
       const c = cases.find((x) => x.id === input.caseId);
       if (!c) throw new NotFound('Invoice case');
       const active = ['open', 'reissue_pending', 'provision_pending', 'writeoff_pending'].includes(c.status);
-      const pendingBy = (): string | undefined => (c.status === 'reissue_pending' ? c.reissue?.requested.byId : c.status === 'provision_pending' ? c.provision?.requested.byId : c.writeOff?.requested.byId);
+      const pendingBy = (): string | undefined =>
+        c.status === 'reissue_pending'
+          ? c.reissue?.requested.byId
+          : c.status === 'provision_pending'
+            ? c.provision?.requested.byId
+            : c.writeOff?.requested.byId;
       if (action === 'note') {
         if (!active) throw new BadRequest('The case is closed.');
-        const kind = (['follow_up', 'reminder', 'demand_letter', 'lawyer', 'call', 'meeting'] as const).find((k) => k === input.kind) ?? 'follow_up';
+        const kind =
+          (['follow_up', 'reminder', 'demand_letter', 'lawyer', 'call', 'meeting'] as const).find((k) => k === input.kind) ?? 'follow_up';
         const textv = requireReason(input.text, 'say what was done');
         const nextOn = input.nextOn ? isoDate(input.nextOn, 'Next follow-up') : c.nextOn;
         const next = { ...c, log: [...c.log, logOf(kind, textv)], nextOn };
@@ -2063,16 +2775,35 @@ export class FinanceControlsService {
         if (!active || c.status !== 'open') throw new BadRequest('Record payments on an open case (return the pending request first).');
         const got = money(input.amount, 'Amount received');
         const waiting = round2((c.receipts ?? []).filter((r) => !r.matched).reduce((n, r) => n + r.amount, 0));
-        if (got + waiting > c.outstanding + 0.005) throw new BadRequest(`RM${got.toFixed(2)} is more than the RM${round2(c.outstanding - waiting).toFixed(2)} unpaid (RM${waiting.toFixed(2)} already waiting for the bank statement).`);
+        if (got + waiting > c.outstanding + 0.005)
+          throw new BadRequest(
+            `RM${got.toFixed(2)} is more than the RM${round2(c.outstanding - waiting).toFixed(2)} unpaid (RM${waiting.toFixed(2)} already waiting for the bank statement).`,
+          );
         const ref = text(input.ref, 'SQL Account receipt number', 2, 40);
         const on = isoDate(input.on ?? today, 'Date the money came in');
         if (on > today) throw new BadRequest('The date the money came in is in the future.');
         const bank = f.banks.find((b) => b.id === input.bankId);
-        if (!bank) throw new BadRequest('Which of this company\'s bank accounts was it paid into?');
+        if (!bank) throw new BadRequest("Which of this company's bank accounts was it paid into?");
         const receipts = c.receipts ?? [];
         if (receipts.some((r) => norm(r.ref) === norm(ref))) throw new BadRequest(`Receipt ${ref} is already recorded on this invoice.`);
         const r = { id: `${c.id}-r${receipts.length + 1}`, amount: got, ref, on, bankId: bank.id, ...this.sign(user), matched: null };
-        const m = finMatchReceipts(f.statements ?? [], cases.map((x) => (x.id === c.id ? { ...c, receipts: [...receipts, r], log: [...c.log, logOf('payment', `RM${got.toFixed(2)} recorded as received ${on} (${ref}), waiting for the bank statement`)] } : x)), s.matchDays, this.now());
+        const m = finMatchReceipts(
+          f.statements ?? [],
+          cases.map((x) =>
+            x.id === c.id
+              ? {
+                  ...c,
+                  receipts: [...receipts, r],
+                  log: [
+                    ...c.log,
+                    logOf('payment', `RM${got.toFixed(2)} recorded as received ${on} (${ref}), waiting for the bank statement`),
+                  ],
+                }
+              : x,
+          ),
+          s.matchDays,
+          this.now(),
+        );
         const next = m.cases.find((x) => x.id === c.id)!;
         const found = !!next.receipts!.find((x) => x.id === r.id)!.matched;
         return {
@@ -2088,10 +2819,13 @@ export class FinanceControlsService {
         const creditNoteDate = isoDate(input.creditNoteDate ?? today, 'Credit note date');
         if (creditNoteDate > today) throw new BadRequest('The credit note date is in the future.');
         if (audited && creditNoteDate <= audited)
-          throw new BadRequest(`The accounts to ${audited} are audited and signed. Date the credit note in the current open month, never back in the audited year.`);
+          throw new BadRequest(
+            `The accounts to ${audited} are audited and signed. Date the credit note in the current open month, never back in the audited year.`,
+          );
         if (method === 'cancel72h') {
           if (!c.eInvoiceUuid) throw new BadRequest('Only a validated e-Invoice is cancelled in MyInvois; otherwise issue a credit note.');
-          if (daysBetween(c.invoiceDate, today) > 3) throw new BadRequest('After 72 hours an e-Invoice cannot be cancelled: issue a credit note.');
+          if (daysBetween(c.invoiceDate, today) > 3)
+            throw new BadRequest('After 72 hours an e-Invoice cannot be cancelled: issue a credit note.');
         }
         const creditNoteNo = method === 'credit_note' ? text(input.creditNoteNo, 'SQL Account credit note number', 2, 40) : null;
         const reissue = {
@@ -2105,26 +2839,59 @@ export class FinanceControlsService {
           requested: this.sign(user),
           approved: null,
         } as NonNullable<FinArCase['reissue']>;
-        if (Math.abs(reissue.newAmount - c.amount) >= 0.005 && reissue.note.length < 20) throw new BadRequest('The new invoice amount differs: explain why in the note.');
-        const next: FinArCase = { ...c, status: 'reissue_pending', reissue, log: [...c.log, logOf('reissue', `${method === 'cancel72h' ? 'Cancel in MyInvois' : `Credit note ${creditNoteNo}`} and new invoice ${reissue.newInvoiceNo} to ${reissue.newCustomer}`)] };
-        return { patch: save(next), action: 'finance.ar.reissue', summary: `Invoice ${c.invoiceNo} to be reversed and re-issued as ${reissue.newInvoiceNo} to ${reissue.newCustomer}.`, result: next };
+        if (Math.abs(reissue.newAmount - c.amount) >= 0.005 && reissue.note.length < 20)
+          throw new BadRequest('The new invoice amount differs: explain why in the note.');
+        const next: FinArCase = {
+          ...c,
+          status: 'reissue_pending',
+          reissue,
+          log: [
+            ...c.log,
+            logOf(
+              'reissue',
+              `${method === 'cancel72h' ? 'Cancel in MyInvois' : `Credit note ${creditNoteNo}`} and new invoice ${reissue.newInvoiceNo} to ${reissue.newCustomer}`,
+            ),
+          ],
+        };
+        return {
+          patch: save(next),
+          action: 'finance.ar.reissue',
+          summary: `Invoice ${c.invoiceNo} to be reversed and re-issued as ${reissue.newInvoiceNo} to ${reissue.newCustomer}.`,
+          result: next,
+        };
       }
       if (action === 'provision') {
         if (c.status !== 'open') throw new BadRequest('Only an open case gets a provision.');
         const amount = money(input.amount, 'Provision');
         if (amount > c.outstanding + 0.005) throw new BadRequest('The provision cannot be more than the unpaid amount.');
         const why = requireReason(input.comment, 'say why it may not be paid');
-        const next: FinArCase = { ...c, status: 'provision_pending', provision: { amount, requested: this.sign(user, why), approved: null }, log: [...c.log, logOf('provision', `Provision RM${amount.toFixed(2)} asked: ${why}`)] };
-        return { patch: save(next), action: 'finance.ar.provision', summary: `Invoice ${c.invoiceNo}: doubtful debt provision RM${amount.toFixed(2)} asked.`, result: next };
+        const next: FinArCase = {
+          ...c,
+          status: 'provision_pending',
+          provision: { amount, requested: this.sign(user, why), approved: null },
+          log: [...c.log, logOf('provision', `Provision RM${amount.toFixed(2)} asked: ${why}`)],
+        };
+        return {
+          patch: save(next),
+          action: 'finance.ar.provision',
+          summary: `Invoice ${c.invoiceNo}: doubtful debt provision RM${amount.toFixed(2)} asked.`,
+          result: next,
+        };
       }
       if (action === 'writeoff') {
         if (c.status !== 'open') throw new BadRequest('Only an open case is written off.');
         const age = daysBetween(c.invoiceDate, today);
         if (age < rule.writeOffMinDays && c.reason !== 'insolvent')
-          throw new BadRequest(`The invoice is ${age} days old. Bad debt is written off after ${rule.writeOffMinDays} days of recovery steps, or earlier only when the customer is insolvent.`);
-        const evidence = Array.isArray(input.evidence) ? input.evidence.map((e, i) => noSecrets(text(e, `Evidence ${i + 1}`, 3, 300), `Evidence ${i + 1}`)).slice(0, 10) : [];
+          throw new BadRequest(
+            `The invoice is ${age} days old. Bad debt is written off after ${rule.writeOffMinDays} days of recovery steps, or earlier only when the customer is insolvent.`,
+          );
+        const evidence = Array.isArray(input.evidence)
+          ? input.evidence.map((e, i) => noSecrets(text(e, `Evidence ${i + 1}`, 3, 300), `Evidence ${i + 1}`)).slice(0, 10)
+          : [];
         if (evidence.length < s.writeOffMinEvidence)
-          throw new BadRequest(`Attach at least ${s.writeOffMinEvidence} pieces of evidence of recovery steps (demand letter, lawyer's letter, liquidation or bankruptcy notice).`);
+          throw new BadRequest(
+            `Attach at least ${s.writeOffMinEvidence} pieces of evidence of recovery steps (demand letter, lawyer's letter, liquidation or bankruptcy notice).`,
+          );
         const amount = input.amount == null || input.amount === '' ? c.outstanding : money(input.amount, 'Amount to write off');
         if (amount > c.outstanding + 0.005) throw new BadRequest('The write-off cannot be more than the unpaid amount.');
         const writeOff = {
@@ -2137,11 +2904,22 @@ export class FinanceControlsService {
           sstPaid: input.sstPaid == null || input.sstPaid === '' ? 0 : money(input.sstPaid, 'Service tax already paid on this invoice'),
           sstRelief: null,
         };
-        const next: FinArCase = { ...c, status: 'writeoff_pending', writeOff, log: [...c.log, logOf('writeoff', `Write-off RM${amount.toFixed(2)} asked`)] };
-        return { patch: save(next), action: 'finance.ar.writeoff', summary: `Invoice ${c.invoiceNo} ${c.customer}: bad debt write-off RM${amount.toFixed(2)} asked.`, result: next };
+        const next: FinArCase = {
+          ...c,
+          status: 'writeoff_pending',
+          writeOff,
+          log: [...c.log, logOf('writeoff', `Write-off RM${amount.toFixed(2)} asked`)],
+        };
+        return {
+          patch: save(next),
+          action: 'finance.ar.writeoff',
+          summary: `Invoice ${c.invoiceNo} ${c.customer}: bad debt write-off RM${amount.toFixed(2)} asked.`,
+          result: next,
+        };
       }
       if (action === 'approve' || action === 'return') {
-        if (!['reissue_pending', 'provision_pending', 'writeoff_pending'].includes(c.status)) throw new BadRequest('Nothing is waiting for approval on this case.');
+        if (!['reissue_pending', 'provision_pending', 'writeoff_pending'].includes(c.status))
+          throw new BadRequest('Nothing is waiting for approval on this case.');
         // Fauzan, 1 Nov 2026: only the Finance Director, the CEO and the COO approve anything; in Finance, the FD or the CEO.
         if (!isLead(a)) throw new AccessDenied('view', '(only the Finance Director or the CEO approves this)');
         if (pendingBy() === user.id) throw new AccessDenied('view', '(nobody approves what they asked for)');
@@ -2155,7 +2933,12 @@ export class FinanceControlsService {
             writeOff: c.status === 'writeoff_pending' ? null : c.writeOff,
             log: [...c.log, logOf('returned', why)],
           };
-          return { patch: save(next), action: 'finance.ar.returned', summary: `Invoice ${c.invoiceNo}: request returned. ${why}`, result: next };
+          return {
+            patch: save(next),
+            action: 'finance.ar.returned',
+            summary: `Invoice ${c.invoiceNo}: request returned. ${why}`,
+            result: next,
+          };
         }
         const ok = this.sign(user, requireComment(input.comment, 'approve'));
         let next: FinArCase;
@@ -2166,10 +2949,16 @@ export class FinanceControlsService {
           next = { ...c, status: outstanding <= 0.005 ? 'written_off' : 'open', outstanding, writeOff: { ...c.writeOff!, approved: ok } };
         }
         next = { ...next, log: [...next.log, logOf('approved', ok.comment)] };
-        return { patch: save(next), action: `finance.ar.approved`, summary: `Invoice ${c.invoiceNo}: ${c.status.replace('_pending', '')} approved by ${user.name}: ${ok.comment}`, result: next };
+        return {
+          patch: save(next),
+          action: `finance.ar.approved`,
+          summary: `Invoice ${c.invoiceNo}: ${c.status.replace('_pending', '')} approved by ${user.name}: ${ok.comment}`,
+          result: next,
+        };
       }
       if (action === 'sstRelief') {
-        if (c.status !== 'written_off' || !c.writeOff?.approved) throw new BadRequest('SST bad debt relief is claimed after the write-off is approved.');
+        if (c.status !== 'written_off' || !c.writeOff?.approved)
+          throw new BadRequest('SST bad debt relief is claimed after the write-off is approved.');
         if (!(c.writeOff.sstPaid > 0)) throw new BadRequest('No service tax was paid on this invoice, so there is nothing to reclaim.');
         if (c.writeOff.sstRelief) throw new BadRequest('A Customs claim is already prepared for this invoice.');
         const sst = f.sst ?? { registered: true, sstNo: null, cycleStartMonth: 1, last12Months: null, returns: [] };
@@ -2183,7 +2972,10 @@ export class FinanceControlsService {
         const next: FinArCase = {
           ...c,
           writeOff: { ...c.writeOff, sstRelief: { ref: claim.id, on: today, by: user.name } },
-          log: [...c.log, logOf('sst_relief', `Customs claim ${claim.id} prepared for SST bad debt relief RM${c.writeOff.sstPaid.toFixed(2)}`)],
+          log: [
+            ...c.log,
+            logOf('sst_relief', `Customs claim ${claim.id} prepared for SST bad debt relief RM${c.writeOff.sstPaid.toFixed(2)}`),
+          ],
         };
         return {
           patch: { ...save(next), sst: { ...sst, claims: [...(sst.claims ?? []), claim] } },
@@ -2194,7 +2986,8 @@ export class FinanceControlsService {
       }
       if (action === 'close') {
         if (c.status !== 'open') throw new BadRequest('Only an open case is closed this way.');
-        if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO closes a case)');
+        if (!this.reviewer(a))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO closes a case)');
         const why = requireReason(input.comment, 'say why it is settled');
         const next: FinArCase = { ...c, status: 'closed', log: [...c.log, logOf('closed', why)] };
         return { patch: save(next), action: 'finance.ar.closed', summary: `Invoice ${c.invoiceNo} case closed: ${why}`, result: next };
@@ -2210,7 +3003,12 @@ export class FinanceControlsService {
     const audited = f.auditedTo?.date ?? null;
     const cases = [...(f.arCases ?? [])]
       .sort((x, y) => Number(finArActive(y)) - Number(finArActive(x)) || x.invoiceDate.localeCompare(y.invoiceDate))
-      .map((c) => ({ ...c, ageDays: daysBetween(c.invoiceDate, today), priorYear: !!audited && c.invoiceDate <= audited, stale: finArStale(c, this.now()) }));
+      .map((c) => ({
+        ...c,
+        ageDays: daysBetween(c.invoiceDate, today),
+        priorYear: !!audited && c.invoiceDate <= audited,
+        stale: finArStale(c, this.now()),
+      }));
     const close = this.desk.closePeriod();
     const age = (f.ageing ?? []).find((x) => x.period === close) ?? null;
     const covered = round2(cases.filter((c) => finArActive(c)).reduce((n, c) => n + c.outstanding, 0));
@@ -2218,7 +3016,11 @@ export class FinanceControlsService {
     const over = cases.filter((c) => finArActive(c) && c.ageDays >= rule.caseFromDays);
     return {
       month,
-      over90: { cases: over.length, unpaid: round2(over.reduce((n, c) => n + c.outstanding, 0)), noFollowUp: over.filter((c) => c.stale).length },
+      over90: {
+        cases: over.length,
+        unpaid: round2(over.reduce((n, c) => n + c.outstanding, 0)),
+        noFollowUp: over.filter((c) => c.stale).length,
+      },
       fdReview: (f.arReviews ?? []).find((x) => x.month === month) ?? null,
       fdReviews: [...(f.arReviews ?? [])].reverse().slice(0, 6),
       auditedTo: f.auditedTo ?? null,
@@ -2237,7 +3039,9 @@ export class FinanceControlsService {
     o: { kind: FinCustomsClaim['kind']; amount: unknown; reason: string; documents: unknown; returnId?: Id | null; caseId?: Id | null },
   ): FinCustomsClaim {
     const min = RULES.financeSst.value.claimMinDocs;
-    const documents = Array.isArray(o.documents) ? o.documents.map((d, i) => noSecrets(text(d, `Document ${i + 1}`, 3, 300), `Document ${i + 1}`)).slice(0, 30) : [];
+    const documents = Array.isArray(o.documents)
+      ? o.documents.map((d, i) => noSecrets(text(d, `Document ${i + 1}`, 3, 300), `Document ${i + 1}`)).slice(0, 30)
+      : [];
     if (documents.length < min)
       throw new BadRequest(
         `Customs needs the full documents: list at least ${min} (invoice and credit notes, the SST-02 and payment receipt, the customer's payment record, the write-off approval and recovery evidence).`,
@@ -2266,13 +3070,21 @@ export class FinanceControlsService {
       if (action === 'setup') {
         if (!isLead(a)) throw new AccessDenied('view', '(the Finance Director or the CEO sets up SST)');
         const registered = input.registered === true;
-        if (!registered && !isLead(a)) throw new AccessDenied('view', '(only the Finance Director or the CEO records that a company is not registered for SST)');
+        if (!registered && !isLead(a))
+          throw new AccessDenied('view', '(only the Finance Director or the CEO records that a company is not registered for SST)');
         const sstNo = registered ? noSecrets(text(input.sstNo, 'SST registration number', 5, 40), 'SST number') : null;
         const cycle = Number(input.cycleStartMonth);
-        if (!Number.isInteger(cycle) || cycle < 1 || cycle > 12) throw new BadRequest('The first month of the taxable period cycle (1 to 12), as in the Customs registration letter.');
-        const last12 = input.last12Months == null || input.last12Months === '' ? null : money(input.last12Months, 'Taxable services, last 12 months');
+        if (!Number.isInteger(cycle) || cycle < 1 || cycle > 12)
+          throw new BadRequest('The first month of the taxable period cycle (1 to 12), as in the Customs registration letter.');
+        const last12 =
+          input.last12Months == null || input.last12Months === '' ? null : money(input.last12Months, 'Taxable services, last 12 months');
         const next = { ...sst, registered, sstNo, cycleStartMonth: cycle, last12Months: last12 };
-        return { patch: put(next), action: 'finance.sst.setup', summary: `SST ${registered ? `registered ${sstNo}` : 'not registered'}, cycle from month ${cycle}.`, result: next };
+        return {
+          patch: put(next),
+          action: 'finance.sst.setup',
+          summary: `SST ${registered ? `registered ${sstNo}` : 'not registered'}, cycle from month ${cycle}.`,
+          result: next,
+        };
       }
       if (action === 'prepare') {
         if (!sst.registered) throw new BadRequest('Set up the SST registration first.');
@@ -2287,8 +3099,10 @@ export class FinanceControlsService {
         // against the SST on the invoices those receipts paid; the declared tax must equal it unless explained.
         // Review finding (Arisha main, 1 Nov 2026): every new return carries both sides of the comparison; the older
         // value x rate path is only read back for returns stored before this change.
-        if (input.received == null || input.received === '') throw new BadRequest('Give the money received for taxable services in the period (SST included).');
-        if (input.invoiceSst == null || input.invoiceSst === '') throw new BadRequest('Give the SST shown on the invoices those receipts paid, so Prima can compare the two.');
+        if (input.received == null || input.received === '')
+          throw new BadRequest('Give the money received for taxable services in the period (SST included).');
+        if (input.invoiceSst == null || input.invoiceSst === '')
+          throw new BadRequest('Give the SST shown on the invoices those receipts paid, so Prima can compare the two.');
         const received = money(input.received, 'Money received for taxable services (SST included)');
         const invoiceSst = money(input.invoiceSst, 'SST on the invoices those receipts paid');
         const byReceipts: number | null = finSstOnReceipt(received, rule.rate);
@@ -2337,7 +3151,12 @@ export class FinanceControlsService {
           documents: input.documents,
           returnId: typeof input.returnId === 'string' && sst.returns.some((r) => r.id === input.returnId) ? input.returnId : null,
         });
-        return { patch: put({ ...sst, claims: [...(sst.claims ?? []), claim] }), action: 'finance.sst.claim', summary: `Customs claim ${claim.id} prepared: RM${claim.amount.toFixed(2)} wrong payment.`, result: claim };
+        return {
+          patch: put({ ...sst, claims: [...(sst.claims ?? []), claim] }),
+          action: 'finance.sst.claim',
+          summary: `Customs claim ${claim.id} prepared: RM${claim.amount.toFixed(2)} wrong payment.`,
+          result: claim,
+        };
       }
       if (action === 'claimSubmit' || action === 'claimResult') {
         const claims = sst.claims ?? [];
@@ -2347,8 +3166,16 @@ export class FinanceControlsService {
         let next: typeof cl;
         if (action === 'claimSubmit') {
           if (cl.submitted) throw new BadRequest('Already submitted.');
-          if (cl.prepared.byId === user.id) throw new AccessDenied('view', '(someone other than the preparer checks the documents and submits the claim)');
-          next = { ...cl, submitted: { ...this.sign(user, requireComment(input.comment, 'submit')), ref: text(input.ref, 'Customs claim reference', 3, 60), on: isoDate(input.on ?? this.today(), 'Date submitted') } };
+          if (cl.prepared.byId === user.id)
+            throw new AccessDenied('view', '(someone other than the preparer checks the documents and submits the claim)');
+          next = {
+            ...cl,
+            submitted: {
+              ...this.sign(user, requireComment(input.comment, 'submit')),
+              ref: text(input.ref, 'Customs claim reference', 3, 60),
+              on: isoDate(input.on ?? this.today(), 'Date submitted'),
+            },
+          };
         } else {
           if (!cl.submitted) throw new BadRequest('Submit the claim first.');
           if (cl.result) throw new BadRequest('Customs has already answered.');
@@ -2356,7 +3183,15 @@ export class FinanceControlsService {
           if (!outcome) throw new BadRequest('Did Customs approve or reject it?');
           const amount = outcome === 'approved' ? money(input.amount, 'Amount Customs approved') : 0;
           if (amount > cl.amount + 0.005) throw new BadRequest('Customs cannot approve more than was claimed.');
-          next = { ...cl, result: { ...this.sign(user, requireComment(input.comment, 'record Customs’ answer')), outcome, amount, on: isoDate(input.on ?? this.today(), 'Date of the answer') } };
+          next = {
+            ...cl,
+            result: {
+              ...this.sign(user, requireComment(input.comment, 'record Customs’ answer')),
+              outcome,
+              amount,
+              on: isoDate(input.on ?? this.today(), 'Date of the answer'),
+            },
+          };
         }
         return {
           patch: put({ ...sst, claims: claims.map((x) => (x.id === cl.id ? next : x)) }),
@@ -2373,7 +3208,12 @@ export class FinanceControlsService {
         if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy or the team leader reviews SST returns)');
         if (ret.prepared.byId === user.id) throw new AccessDenied('view', '(nobody reviews the return they prepared)');
         const next = { ...ret, reviewed: this.sign(user, requireComment(input.comment, 'review')) };
-        return { patch: save(next), action: 'finance.sst.reviewed', summary: `SST-02 ${ret.from} reviewed: ${next.reviewed!.comment}`, result: next };
+        return {
+          patch: save(next),
+          action: 'finance.sst.reviewed',
+          summary: `SST-02 ${ret.from} reviewed: ${next.reviewed!.comment}`,
+          result: next,
+        };
       }
       if (action === 'file') {
         if (!ret.reviewed) throw new BadRequest('Review it before filing.');
@@ -2384,18 +3224,32 @@ export class FinanceControlsService {
         const filedOn = isoDate(input.filedOn ?? this.today(), 'Filing date');
         if (filedOn > this.today()) throw new BadRequest('The filing date cannot be in the future.');
         const next = { ...ret, filed: { ...this.sign(user, requireComment(input.comment, 'record the filing')), ackRef, filedOn } };
-        return { patch: save(next), action: 'finance.sst.filed', summary: `SST-02 ${ret.from} filed in MySST on ${filedOn}, ack ${ackRef}${filedOn > ret.dueOn ? ' (LATE)' : ''}.`, result: next };
+        return {
+          patch: save(next),
+          action: 'finance.sst.filed',
+          summary: `SST-02 ${ret.from} filed in MySST on ${filedOn}, ack ${ackRef}${filedOn > ret.dueOn ? ' (LATE)' : ''}.`,
+          result: next,
+        };
       }
       if (action === 'linkPayment') {
         // The tax goes to Customs through a normal Prima payment: same separation of duties and payee verification.
         const p = (f.payments ?? []).find((x) => x.id === input.paymentId);
-        if (!p || ['cancelled', 'returned'].includes(p.status)) throw new BadRequest('Choose a live payment to the Royal Malaysian Customs Department.');
+        if (!p || ['cancelled', 'returned'].includes(p.status))
+          throw new BadRequest('Choose a live payment to the Royal Malaysian Customs Department.');
         if (p.payeeKind !== 'tax') throw new BadRequest('The payment must be to a tax payee (the Royal Malaysian Customs Department).');
         if (Math.abs(p.amount - ret.declared) >= 0.005)
-          throw new BadRequest(`The payment is RM${p.amount.toFixed(2)} but the return declares RM${ret.declared.toFixed(2)}. Customs must be paid exactly the declared tax.`);
-        if (sst.returns.some((r) => r.id !== ret.id && r.paymentId === p.id)) throw new BadRequest('That payment already pays another return.');
+          throw new BadRequest(
+            `The payment is RM${p.amount.toFixed(2)} but the return declares RM${ret.declared.toFixed(2)}. Customs must be paid exactly the declared tax.`,
+          );
+        if (sst.returns.some((r) => r.id !== ret.id && r.paymentId === p.id))
+          throw new BadRequest('That payment already pays another return.');
         const next = { ...ret, paymentId: p.id };
-        return { patch: save(next), action: 'finance.sst.payment', summary: `SST-02 ${ret.from} paid by payment ${p.id} (RM${p.amount.toFixed(2)}, ${p.status}).`, result: next };
+        return {
+          patch: save(next),
+          action: 'finance.sst.payment',
+          summary: `SST-02 ${ret.from} paid by payment ${p.id} (RM${p.amount.toFixed(2)}, ${p.status}).`,
+          result: next,
+        };
       }
       throw new BadRequest('Unknown SST action.');
     });
@@ -2420,7 +3274,7 @@ export class FinanceControlsService {
     }
     const returns = due.map((per) => {
       const r = sst.returns.find((x) => x.from === per.from) ?? null;
-      const pay = r?.paymentId ? (f.payments ?? []).find((p) => p.id === r.paymentId) ?? null : null;
+      const pay = r?.paymentId ? ((f.payments ?? []).find((p) => p.id === r.paymentId) ?? null) : null;
       const paidOn = pay?.status === 'released' ? pay.releasedOn : null;
       const expected = r ? (r.received != null ? finSstOnReceipt(r.received, r.rate) : round2(r.taxableValue * r.rate)) : null;
       const problems: string[] = [];
@@ -2439,10 +3293,27 @@ export class FinanceControlsService {
       const tone: 'ok' | 'warn' | 'crit' = !problems.length ? 'ok' : today > per.dueOn ? 'crit' : 'warn';
       // Older returns were prepared on value x rate, before the receipts comparison: shown as such, kept apart.
       const basis: 'receipts' | 'legacy' | null = !r ? null : r.received != null && r.invoiceSst != null ? 'receipts' : 'legacy';
-      return { ...per, record: r, expected, basis, payment: pay ? { id: pay.id, amount: pay.amount, status: pay.status, releasedOn: pay.releasedOn } : null, problems, penalty, tone };
+      return {
+        ...per,
+        record: r,
+        expected,
+        basis,
+        payment: pay ? { id: pay.id, amount: pay.amount, status: pay.status, releasedOn: pay.releasedOn } : null,
+        problems,
+        penalty,
+        tone,
+      };
     });
     const mustRegister = !sst.registered && (sst.last12Months ?? 0) > rule.threshold;
-    return { registered: sst.registered, sstNo: sst.sstNo, cycleStartMonth: sst.cycleStartMonth, last12Months: sst.last12Months, mustRegister, returns, claims: [...(sst.claims ?? [])].reverse() };
+    return {
+      registered: sst.registered,
+      sstNo: sst.sstNo,
+      cycleStartMonth: sst.cycleStartMonth,
+      last12Months: sst.last12Months,
+      mustRegister,
+      returns,
+      claims: [...(sst.claims ?? [])].reverse(),
+    };
   }
 
   // ---------- Budget and forecast ----------
@@ -2475,26 +3346,46 @@ export class FinanceControlsService {
       const plan = plans.find((p) => p.year === year) ?? blank;
       const save = (next: FinPlan) => ({ plans: [...plans.filter((p) => p.year !== year), next] });
       if (action === 'draft') {
-        if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO prepares the budget)');
-        if (plan.budget.status === 'approved' || plan.budget.status === 'submitted') throw new BadRequest(`The ${year} budget is ${plan.budget.status}; it is not changed now (use the forecast).`);
+        if (!this.reviewer(a))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO prepares the budget)');
+        if (plan.budget.status === 'approved' || plan.budget.status === 'submitted')
+          throw new BadRequest(`The ${year} budget is ${plan.budget.status}; it is not changed now (use the forecast).`);
         const months = this.figures(input.months, 'Budget');
         const assumptions = text(input.assumptions, 'Assumptions (guards, rates, new contracts, wage changes)', 10, 2000);
-        const authorIds = [...new Set([...(plan.budget.authorIds ?? []), ...(plan.budget.prepared ? [plan.budget.prepared.byId] : []), user.id])];
+        const authorIds = [
+          ...new Set([...(plan.budget.authorIds ?? []), ...(plan.budget.prepared ? [plan.budget.prepared.byId] : []), user.id]),
+        ];
         const leadAuthors = finLeadAuthors(a, plan.budget.leadAuthors, 'budget');
         // A change to a budget already drafted names the edit it was shown (stale screens); the first draft starts at 1.
         const seq = plan.budget.prepared ? finSeqNext(plan.budget, input, 'budget') : 1;
-        const next = { ...plan, budget: { ...plan.budget, months, assumptions, status: 'draft' as const, seq, prepared: this.sign(user), authorIds, leadAuthors } };
-        return { patch: save(next), action: 'finance.budget.drafted', summary: `Budget ${year} drafted: revenue RM${sum(months.revenue).toFixed(2)}.`, result: next };
+        const next = {
+          ...plan,
+          budget: { ...plan.budget, months, assumptions, status: 'draft' as const, seq, prepared: this.sign(user), authorIds, leadAuthors },
+        };
+        return {
+          patch: save(next),
+          action: 'finance.budget.drafted',
+          summary: `Budget ${year} drafted: revenue RM${sum(months.revenue).toFixed(2)}.`,
+          result: next,
+        };
       }
       if (action === 'submit') {
-        if (plan.budget.status !== 'draft' && plan.budget.status !== 'returned') throw new BadRequest('Only a draft or returned budget is submitted.');
+        if (plan.budget.status !== 'draft' && plan.budget.status !== 'returned')
+          throw new BadRequest('Only a draft or returned budget is submitted.');
         if (!plan.budget.prepared) throw new BadRequest('Draft it first.');
         const seq = finSeqNext(plan.budget, input, 'budget');
         // The recorded preparer stays; the submitter is added to the authors, so neither can approve it.
         const authorIds = [...new Set([...(plan.budget.authorIds ?? []), plan.budget.prepared.byId, user.id])];
         const next = {
           ...plan,
-          budget: { ...plan.budget, status: 'submitted' as const, seq, authorIds, leadAuthors: finLeadAuthors(a, plan.budget.leadAuthors, 'budget'), submitted: this.sign(user, typeof input.comment === 'string' ? input.comment.trim().slice(0, 500) : '') },
+          budget: {
+            ...plan.budget,
+            status: 'submitted' as const,
+            seq,
+            authorIds,
+            leadAuthors: finLeadAuthors(a, plan.budget.leadAuthors, 'budget'),
+            submitted: this.sign(user, typeof input.comment === 'string' ? input.comment.trim().slice(0, 500) : ''),
+          },
         };
         return { patch: save(next), action: 'finance.budget.submitted', summary: `Budget ${year} submitted for approval.`, result: next };
       }
@@ -2506,13 +3397,37 @@ export class FinanceControlsService {
         // D3 (Fauzan, 23 Nov 2026): a budget whose yearly spending is above the company's limit set by the FD is approved by the CEO.
         const spend = Object.entries(plan.budget.months).reduce((n, [line, arr]) => (line === 'revenue' ? n : n + sum(arr ?? [])), 0);
         if (action === 'approve' && f.budgetLimit && spend > f.budgetLimit.amount && a.kind !== 'ceo')
-          throw new AccessDenied('view', `(spending RM${spend.toFixed(2)} is above this company's budget limit of RM${f.budgetLimit.amount.toFixed(2)}: the CEO approves it)`);
+          throw new AccessDenied(
+            'view',
+            `(spending RM${spend.toFixed(2)} is above this company's budget limit of RM${f.budgetLimit.amount.toFixed(2)}: the CEO approves it)`,
+          );
         const seq = finSeqNext(plan.budget, input, 'budget');
         const next =
           action === 'approve'
-            ? { ...plan, budget: { ...plan.budget, status: 'approved' as const, seq, approved: this.sign(user, requireComment(input.comment, 'approve')) } }
-            : { ...plan, budget: { ...plan.budget, status: 'returned' as const, seq, returned: this.sign(user, requireReason(input.comment, 'return it')) } };
-        return { patch: save(next), action: `finance.budget.${action}`, summary: `Budget ${year} ${action === 'approve' ? 'approved' : 'returned'}.`, result: next };
+            ? {
+                ...plan,
+                budget: {
+                  ...plan.budget,
+                  status: 'approved' as const,
+                  seq,
+                  approved: this.sign(user, requireComment(input.comment, 'approve')),
+                },
+              }
+            : {
+                ...plan,
+                budget: {
+                  ...plan.budget,
+                  status: 'returned' as const,
+                  seq,
+                  returned: this.sign(user, requireReason(input.comment, 'return it')),
+                },
+              };
+        return {
+          patch: save(next),
+          action: `finance.budget.${action}`,
+          summary: `Budget ${year} ${action === 'approve' ? 'approved' : 'returned'}.`,
+          result: next,
+        };
       }
       if (action === 'actuals') {
         const month = period(input.month);
@@ -2530,31 +3445,56 @@ export class FinanceControlsService {
         }
         if (!Object.keys(vals).length) throw new BadRequest('Give the month’s actual figures from the SQL Account profit and loss.');
         const next = { ...plan, actuals };
-        return { patch: save(next), action: 'finance.plan.actuals', summary: `Actuals ${month} recorded from SQL Account (${text(input.source, 'The SQL Account P&L filed', 3, 300)}).`, result: next };
+        return {
+          patch: save(next),
+          action: 'finance.plan.actuals',
+          summary: `Actuals ${month} recorded from SQL Account (${text(input.source, 'The SQL Account P&L filed', 3, 300)}).`,
+          result: next,
+        };
       }
       if (action === 'forecast') {
-        if (!this.reviewer(a)) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO re-forecasts)');
+        if (!this.reviewer(a))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO re-forecasts)');
         const asOf = period(input.asOf, 'Forecast as of month');
         // Fauzan, 1 Nov 2026: "we do forecast on quarterly and yearly".
-        const kind: 'quarterly' | 'yearly' | null = input.kind === 'yearly' ? 'yearly' : input.kind == null || input.kind === 'quarterly' ? 'quarterly' : null;
+        const kind: 'quarterly' | 'yearly' | null =
+          input.kind === 'yearly' ? 'yearly' : input.kind == null || input.kind === 'quarterly' ? 'quarterly' : null;
         if (!kind) throw new BadRequest('A forecast is quarterly or yearly.');
         if (asOf > this.desk.closePeriod()) throw new BadRequest('A forecast is made as of a month that has closed.');
         if (kind === 'quarterly') {
-          if (Number(asOf.slice(0, 4)) !== year) throw new BadRequest(`A quarterly forecast for ${year} is made after a ${year} quarter closes.`);
-          if (Number(asOf.slice(5)) % 3 !== 0) throw new BadRequest('A quarterly forecast is made as of a quarter end (March, June, September or December).');
+          if (Number(asOf.slice(0, 4)) !== year)
+            throw new BadRequest(`A quarterly forecast for ${year} is made after a ${year} quarter closes.`);
+          if (Number(asOf.slice(5)) % 3 !== 0)
+            throw new BadRequest('A quarterly forecast is made as of a quarter end (March, June, September or December).');
         } else if (Number(asOf.slice(0, 4)) > year) throw new BadRequest(`The yearly forecast for ${year} is made before the year ends.`);
         const months = this.figures(input.months, 'Forecast');
         const note = requireReason(input.note, 'say what changed since the last forecast');
         const same = (x: (typeof plan.forecasts)[number]) => x.asOf === asOf && (x.kind ?? 'quarterly') === kind;
         const next = { ...plan, forecasts: [...plan.forecasts.filter((x) => !same(x)), { asOf, months, note, by: this.sign(user), kind }] };
-        return { patch: save(next), action: 'finance.plan.forecast', summary: `${kind === 'yearly' ? 'Yearly' : 'Quarterly'} forecast ${year} as of ${asOf}: revenue RM${sum(months.revenue).toFixed(2)}. ${note}`, result: next };
+        return {
+          patch: save(next),
+          action: 'finance.plan.forecast',
+          summary: `${kind === 'yearly' ? 'Yearly' : 'Quarterly'} forecast ${year} as of ${asOf}: revenue RM${sum(months.revenue).toFixed(2)}. ${note}`,
+          result: next,
+        };
       }
       if (['revise', 'submitRevision', 'approveRevision', 'returnRevision', 'withdrawRevision'].includes(action)) {
-        const out = finBudgetRevisionAction({ user, a, close: this.desk.closePeriod(), sign: (c = '') => this.sign(user, c) }, plan, action, input);
+        const out = finBudgetRevisionAction(
+          { user, a, close: this.desk.closePeriod(), sign: (c = '') => this.sign(user, c) },
+          plan,
+          action,
+          input,
+        );
         return { patch: save(out.plan), action: `finance.budget.${action}`, summary: out.summary, result: out.result };
       }
       if (['fc3Save', 'fc3Submit', 'fc3Approve', 'fc3Return', 'fc3Withdraw'].includes(action)) {
-        const out = finThreeStatementAction({ user, a, close: this.desk.closePeriod(), sign: (c = '') => this.sign(user, c), reviewer: this.reviewer(a) }, f, plan, action, input);
+        const out = finThreeStatementAction(
+          { user, a, close: this.desk.closePeriod(), sign: (c = '') => this.sign(user, c), reviewer: this.reviewer(a) },
+          f,
+          plan,
+          action,
+          input,
+        );
         return { patch: save(out.plan), action: `finance.plan3.${action}`, summary: out.summary, result: out.result };
       }
       if (action === 'explain') {
@@ -2562,7 +3502,10 @@ export class FinanceControlsService {
         const why = requireReason(input.text, 'explain the variance');
         const figures = finVarianceFigures(plan, key);
         if (!figures) throw new BadRequest('Which variance? Give the month and line, e.g. 2026-09:revenue.');
-        const next = { ...plan, variances: [...plan.variances.filter((v) => v.key !== key), { key, text: why, by: this.sign(user), figures, accepted: null }] };
+        const next = {
+          ...plan,
+          variances: [...plan.variances.filter((v) => v.key !== key), { key, text: why, by: this.sign(user), figures, accepted: null }],
+        };
         return { patch: save(next), action: 'finance.plan.variance', summary: `Variance ${key} explained: ${why}`, result: next };
       }
       if (action === 'acceptVariance') {
@@ -2574,10 +3517,20 @@ export class FinanceControlsService {
         if (v.by.byId === user.id) throw new AccessDenied('view', '(nobody accepts their own explanation)');
         const figures = finVarianceFigures(plan, key)!;
         if (!finSameFigures(v.figures, figures))
-          throw new BadRequest(`The figures changed after this was explained (now budget RM${figures.budget.toFixed(2)}, actual ${figures.actual == null ? 'none' : `RM${figures.actual.toFixed(2)}`}); the team explains it again first.`);
+          throw new BadRequest(
+            `The figures changed after this was explained (now budget RM${figures.budget.toFixed(2)}, actual ${figures.actual == null ? 'none' : `RM${figures.actual.toFixed(2)}`}); the team explains it again first.`,
+          );
         const comment = requireComment(input.comment, 'accept the explanation');
-        const next = { ...plan, variances: plan.variances.map((x) => (x.key === key ? { ...x, accepted: { ...this.sign(user, comment), figures } } : x)) };
-        return { patch: save(next), action: 'finance.plan.variance.accepted', summary: `Variance ${key} explanation accepted: ${comment}`, result: next };
+        const next = {
+          ...plan,
+          variances: plan.variances.map((x) => (x.key === key ? { ...x, accepted: { ...this.sign(user, comment), figures } } : x)),
+        };
+        return {
+          patch: save(next),
+          action: 'finance.plan.variance.accepted',
+          summary: `Variance ${key} explanation accepted: ${comment}`,
+          result: next,
+        };
       }
       throw new BadRequest('Unknown plan action.');
     });
@@ -2586,7 +3539,21 @@ export class FinanceControlsService {
   /** Budget against actual by month, the latest forecast, and the variances still to explain. */
   planView(f: FinStatus, year: number, ctl: FinSettingsValues = finDefaults()) {
     const plan = (f.plans ?? []).find((p) => p.year === year) ?? null;
-    if (!plan) return { ...finPlan3View(f, null), year, plan: null, months: [], toExplain: [], toAccept: [] as { key: string; text: string; by: string; byId: string }[], forecastDue: false, forecastsOwed: [] as { asOf: string; dueOn: string; overdue: boolean }[], yearlyDue: false, quarterEnd: false, latestForecast: null, latestKind: null };
+    if (!plan)
+      return {
+        ...finPlan3View(f, null),
+        year,
+        plan: null,
+        months: [],
+        toExplain: [],
+        toAccept: [] as { key: string; text: string; by: string; byId: string }[],
+        forecastDue: false,
+        forecastsOwed: [] as { asOf: string; dueOn: string; overdue: boolean }[],
+        yearlyDue: false,
+        quarterEnd: false,
+        latestForecast: null,
+        latestKind: null,
+      };
     const close = this.desk.closePeriod();
     const latest = [...plan.forecasts].sort((a, b) => b.asOf.localeCompare(a.asOf))[0] ?? null;
     const inForce = finBudgetInForce(plan);
@@ -2612,7 +3579,9 @@ export class FinanceControlsService {
     const owner = `Team ${f.team} leader`;
     const dueOf = (m: string) => `${addMonthsP(m, 1)}-${String(ctl.varianceByDay).padStart(2, '0')}`;
     const toExplain = months.flatMap((m) =>
-      m.rows.filter((r) => r.off && !r.explained).map((r) => ({ month: m.month, ...r, owner, dueOn: dueOf(m.month), overdue: this.today() > dueOf(m.month) })),
+      m.rows
+        .filter((r) => r.off && !r.explained)
+        .map((r) => ({ month: m.month, ...r, owner, dueOn: dueOf(m.month), overdue: this.today() > dueOf(m.month) })),
     );
     const toAccept = plan.variances
       .filter((v) => months.some((m) => m.rows.some((r) => r.key === v.key && r.off && r.explained != null)))
@@ -2626,7 +3595,11 @@ export class FinanceControlsService {
     const quarterEnd = Number(close.slice(5)) % 3 === 0;
     const qFloor = (m: string) => `${m.slice(0, 4)}-${String(Math.floor(Number(m.slice(5)) / 3) * 3).padStart(2, '0')}`.replace(/-00$/, '');
     const approvedMonth = plan.budget.approved ? dateOf(plan.budget.approved.at).slice(0, 7) : null;
-    const fromQ = approvedMonth ? (qFloor(approvedMonth).length === 4 ? `${Number(approvedMonth.slice(0, 4)) - 1}-12` : qFloor(approvedMonth)) : null;
+    const fromQ = approvedMonth
+      ? qFloor(approvedMonth).length === 4
+        ? `${Number(approvedMonth.slice(0, 4)) - 1}-12`
+        : qFloor(approvedMonth)
+      : null;
     const done = new Set(plan.forecasts.filter((x) => (x.kind ?? 'quarterly') === 'quarterly').map((x) => x.asOf));
     const forecastsOwed =
       plan.budget.status === 'approved' && fromQ
@@ -2639,7 +3612,8 @@ export class FinanceControlsService {
             })
         : [];
     const forecastDue = forecastsOwed.some((x) => x.overdue);
-    const yearlyDue = plan.budget.status === 'approved' && this.today().slice(0, 4) >= String(year) && !plan.forecasts.some((x) => x.kind === 'yearly');
+    const yearlyDue =
+      plan.budget.status === 'approved' && this.today().slice(0, 4) >= String(year) && !plan.forecasts.some((x) => x.kind === 'yearly');
     return {
       year,
       plan,
@@ -2683,11 +3657,22 @@ export class FinanceControlsService {
           !m && l.amount < 0
             ? payments
                 .filter((x) => x.status === 'released' && !x.cleared && x.bankId === b.id && Math.abs(x.amount + l.amount) < 0.005)
-                .map((x) => ({ paymentId: x.id, payee: x.payee, amount: x.amount, releasedOn: x.releasedOn, days: x.releasedOn ? Math.abs(daysBetween(x.releasedOn, l.date)) : 99 }))
+                .map((x) => ({
+                  paymentId: x.id,
+                  payee: x.payee,
+                  amount: x.amount,
+                  releasedOn: x.releasedOn,
+                  days: x.releasedOn ? Math.abs(daysBetween(x.releasedOn, l.date)) : 99,
+                }))
                 .sort((x, y) => x.days - y.days)
                 .slice(0, 3)
             : [];
-        return { ...l, payee: p?.payee ?? null, nameSeen: p ? first.length < 3 || norm(`${l.description} ${l.ref}`).includes(first) : null, suggest };
+        return {
+          ...l,
+          payee: p?.payee ?? null,
+          nameSeen: p ? first.length < 3 || norm(`${l.description} ${l.ref}`).includes(first) : null,
+          suggest,
+        };
       });
       return {
         bank: { id: b.id, bank: b.bank, accountMasked: b.accountMasked },
@@ -2705,7 +3690,11 @@ export class FinanceControlsService {
       };
     });
     const uncleared = (f.payments ?? []).filter(
-      (p) => p.status === 'released' && !p.cleared && p.releasedOn && (toMs(this.now()) - toMs(`${p.releasedOn}T00:00:00+08:00`)) / 86_400_000 >= ctl.unclearedDays,
+      (p) =>
+        p.status === 'released' &&
+        !p.cleared &&
+        p.releasedOn &&
+        (toMs(this.now()) - toMs(`${p.releasedOn}T00:00:00+08:00`)) / 86_400_000 >= ctl.unclearedDays,
     );
     const fyEnd = f.fyEnd;
     const [y] = today.split('-').map(Number);
@@ -2714,7 +3703,9 @@ export class FinanceControlsService {
     const circulateBy = lastDayOf(addMonthsP(lastFy.slice(0, 7), RULES.financeControls.value.auditCirculateMonths));
     const payees = (f.payees ?? []).map((p) => ({
       ...p,
-      held: (f.payments ?? []).filter((x) => x.payeeId === p.id && p.status !== 'verified' && ['prepared', 'reviewed', 'approved'].includes(x.status)).length,
+      held: (f.payments ?? []).filter(
+        (x) => x.payeeId === p.id && p.status !== 'verified' && ['prepared', 'reviewed', 'approved'].includes(x.status),
+      ).length,
     }));
     return {
       companyId,
@@ -2723,15 +3714,26 @@ export class FinanceControlsService {
       statements,
       matchRules: f.matchRules ?? [],
       reminders: finArReminders(f, today),
-      taxCalendar: finTaxCalendar(f, Number(today.slice(0, 4)), today, ctl).filter((x) => x.status !== 'upcoming' || daysBetween(today, x.dueOn) <= 62),
+      taxCalendar: finTaxCalendar(f, Number(today.slice(0, 4)), today, ctl).filter(
+        (x) => x.status !== 'upcoming' || daysBetween(today, x.dueOn) <= 62,
+      ),
       uncleared: uncleared.map((p) => ({ id: p.id, payee: p.payee, amount: p.amount, releasedOn: p.releasedOn })),
       afterPayment: (f.payments ?? [])
         .filter((p) => p.status === 'released')
         .sort((a2, b) => (b.releasedOn ?? '').localeCompare(a2.releasedOn ?? ''))
         .slice(0, 50)
         .map((p) => ({ id: p.id, payee: p.payee, amount: p.amount, releasedOn: p.releasedOn, ...finAfterPayment(f, p, ctl) })),
-      ageing: { record: age, dueOn: ageingDueOn, late: !age && today > ageingDueOn, arTotal: age ? ageTotal(age.ar) : null, apTotal: age ? ageTotal(age.ap) : null },
-      ageingHistory: [...(f.ageing ?? [])].sort((a2, b) => b.period.localeCompare(a2.period)).slice(0, 12).map((x) => ({ period: x.period, ar: ageTotal(x.ar), over90: x.ar.over90, ap: ageTotal(x.ap), reviewed: !!x.reviewed })),
+      ageing: {
+        record: age,
+        dueOn: ageingDueOn,
+        late: !age && today > ageingDueOn,
+        arTotal: age ? ageTotal(age.ar) : null,
+        apTotal: age ? ageTotal(age.ap) : null,
+      },
+      ageingHistory: [...(f.ageing ?? [])]
+        .sort((a2, b) => b.period.localeCompare(a2.period))
+        .slice(0, 12)
+        .map((x) => ({ period: x.period, ar: ageTotal(x.ar), over90: x.ar.over90, ap: ageTotal(x.ap), reviewed: !!x.reviewed })),
       sst: this.sstView(f, ctl),
       einvoice: this.einvoiceView(f, ctl),
       ar: this.arView(f),
@@ -2742,7 +3744,9 @@ export class FinanceControlsService {
       settings: ctl,
       ...finRegularView(f, today, ctl),
       cash: await (async () => {
-        const users = (await this.store.list('users')).filter((u) => !u.integration && !(u.accessClosedFrom && u.accessClosedFrom <= today) && u.role !== 'guard' && u.role !== 'site_device');
+        const users = (await this.store.list('users')).filter(
+          (u) => !u.integration && !(u.accessClosedFrom && u.accessClosedFrom <= today) && u.role !== 'guard' && u.role !== 'site_device',
+        );
         // Who can hold a card, keep petty cash or be on a bank mandate: the company's own staff first, then PWVSB central staff
         // (who also act for the companies PWVSB manages).
         const own = (u: User) => u.companyIds.includes(companyId);
@@ -2756,7 +3760,9 @@ export class FinanceControlsService {
       hostel: await (async () => {
         const bills = await this.hostelBills(companyId);
         const unseen = new Set(finHostelUnseen(f, bills, ctl, today).map((b) => b.id));
-        const found = new Set((f.statements ?? []).flatMap((x) => x.lines.flatMap((l) => (l.match?.kind === 'hostel' ? [l.match.hostelBillId] : []))));
+        const found = new Set(
+          (f.statements ?? []).flatMap((x) => x.lines.flatMap((l) => (l.match?.kind === 'hostel' ? [l.match.hostelBillId] : []))),
+        );
         const hostels = bills.length ? await this.store.list('hostels', { companyId: [companyId] }) : [];
         const mayRecord = a.kind !== 'viewer' && a.kind !== 'coo';
         return bills
@@ -2773,7 +3779,11 @@ export class FinanceControlsService {
             dueOn: b.dueOn,
             status: b.status,
             paidOn: finHostelPaidOn(b),
-            paidBy: b.financePaid ? (`Finance: ${b.financePaid.bank}, ref ${b.financePaid.ref}` as string) : b.slip ? 'Company, slip on file' : null,
+            paidBy: b.financePaid
+              ? (`Finance: ${b.financePaid.bank}, ref ${b.financePaid.ref}` as string)
+              : b.slip
+                ? 'Company, slip on file'
+                : null,
             onStatement: found.has(b.id),
             unseen: unseen.has(b.id),
             overdue: b.status !== 'paid' && b.dueOn < today,
@@ -2783,32 +3793,65 @@ export class FinanceControlsService {
       moneyIn: await (async () => {
         const contracts = await this.contractsOf([companyId]);
         const clients = (await this.store.list('clientAccounts', { companyId: [companyId] })).filter((x) => x.companyId === companyId);
-        const asked = typeof billPeriod === 'string' && /^\d{4}-\d{2}$/.test(billPeriod) && billPeriod <= close && billPeriod >= addMonthsP(close, -2) ? billPeriod : close;
-        return { ...finMoneyInView(f, contracts, clients, asked, today), periods: [close, addMonthsP(close, -1), addMonthsP(close, -2)], stamp: finStampView(f, contracts, today) };
+        const asked =
+          typeof billPeriod === 'string' && /^\d{4}-\d{2}$/.test(billPeriod) && billPeriod <= close && billPeriod >= addMonthsP(close, -2)
+            ? billPeriod
+            : close;
+        return {
+          ...finMoneyInView(f, contracts, clients, asked, today),
+          periods: [close, addMonthsP(close, -1), addMonthsP(close, -2)],
+          stamp: finStampView(f, contracts, today),
+        };
       })(),
       contractEnd: finContractEndView(f, await this.contractsOf([companyId]), today, (await this.desk.settings()).retentionPromptMonths),
       banking: finBankingView(f, close, today),
       yearEnd: finYearEndView(f, today, await this.desk.settings()),
       supplierStatements: finSupplierStatementsView(f, today),
-      credit: finCreditView(f, (await this.store.list('clientAccounts', { companyId: [companyId] })).filter((x) => x.companyId === companyId), today),
+      credit: finCreditView(
+        f,
+        (await this.store.list('clientAccounts', { companyId: [companyId] })).filter((x) => x.companyId === companyId),
+        today,
+      ),
       intercompany: await (async () => {
         const g = companyId === GROUP_EMPLOYER_ID ? f : await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
         const nameOf = await this.desk.companyNamer();
-        const companies = [GROUP_EMPLOYER_ID, ...(await this.store.list('companies')).map((c) => c.id)].filter((id) => id !== companyId).map((id) => ({ id, name: nameOf(id) }));
+        const companies = [GROUP_EMPLOYER_ID, ...(await this.store.list('companies')).map((c) => c.id)]
+          .filter((id) => id !== companyId)
+          .map((id) => ({ id, name: nameOf(id) }));
         const periods = [close, addMonthsP(close, -1), addMonthsP(close, -2)];
-        return { pairs: finIcView(g, companyId, periods, nameOf), companies, periods, explainMax: (await this.desk.settings()).icExplainMax };
+        return {
+          pairs: finIcView(g, companyId, periods, nameOf),
+          companies,
+          periods,
+          explainMax: (await this.desk.settings()).icExplainMax,
+        };
       })(),
       cash13: finCash13(f, await this.payRunsOf(companyId), today, (await this.desk.settings()).staffPayDay),
       ledger: await (async () => {
         const g = companyId === GROUP_EMPLOYER_ID ? f : await this.store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
-        const ic = g ? finIcPairs(g, close).filter((x) => x.a === companyId || x.b === companyId).map((x) => ({ status: x.status, diff: x.difference ?? 0 })) : null;
+        const ic = g
+          ? finIcPairs(g, close)
+              .filter((x) => x.a === companyId || x.b === companyId)
+              .map((x) => ({ status: x.status, diff: x.difference ?? 0 }))
+          : null;
         return finLedgerView(f, close, ic, this.sqlConnectorOn, !!this.sqlReader);
       })(),
       dailyCash: await (async () => {
         const users = await this.store.list('users');
-        return { lists: finDailyCashView(f, today), collectors: users.filter((u) => this.isCollector(u) && !u.accessClosedFrom).map((u) => ({ id: u.id, name: `${u.name} (${u.opsTier === 'ceo' ? 'CEO' : 'COO'})` })), rules: RULES.financeDailyCash.value };
+        return {
+          lists: finDailyCashView(f, today),
+          collectors: users
+            .filter((u) => this.isCollector(u) && !u.accessClosedFrom)
+            .map((u) => ({ id: u.id, name: `${u.name} (${u.opsTier === 'ceo' ? 'CEO' : 'COO'})` })),
+          rules: RULES.financeDailyCash.value,
+        };
       })(),
-      audit: { lastFyEnd: lastFy, circulateBy, lodgeBy: addDays(circulateBy, RULES.financeControls.value.ssmLodgeDays), formCBy: lastDayOf(addMonthsP(lastFy.slice(0, 7), 7)) },
+      audit: {
+        lastFyEnd: lastFy,
+        circulateBy,
+        lodgeBy: addDays(circulateBy, RULES.financeControls.value.ssmLodgeDays),
+        formCBy: lastDayOf(addMonthsP(lastFy.slice(0, 7), 7)),
+      },
     };
   }
 
@@ -2843,7 +3886,9 @@ export class FinanceControlsService {
     const rows = (await this.store.list('finStatus', { companyId: ids })).filter((f) => finCovers(a, f));
     const today = this.today();
     const st = await this.desk.settings();
-    const [purs, sups] = ids.length ? await Promise.all([this.store.list('purRequests', { companyId: ids }), this.store.list('purSuppliers', { companyId: ids })]) : [[], []];
+    const [purs, sups] = ids.length
+      ? await Promise.all([this.store.list('purRequests', { companyId: ids }), this.store.list('purSuppliers', { companyId: ids })])
+      : [[], []];
     let purToPay = 0;
     const allClients = ids.length ? await this.store.list('clientAccounts', { companyId: ids }) : [];
     const cr = { overridesToSee: 0, balanceStale: 0 };
@@ -2870,13 +3915,41 @@ export class FinanceControlsService {
     let varAccept = 0;
     const bankFail: string[] = [];
     let receiptsWaiting = 0;
-    const reg = { toCheck: 0, toPay: 0, dueSoon: 0, late: 0, noBill: 0, notSeen: 0, expiring: 0, gToCheck: 0, gExpiring: 0, gClaim: 0, gWaiting: 0, collateral: 0, hostelUnseen: 0, hostelOverdue: 0 };
+    const reg = {
+      toCheck: 0,
+      toPay: 0,
+      dueSoon: 0,
+      late: 0,
+      noBill: 0,
+      notSeen: 0,
+      expiring: 0,
+      gToCheck: 0,
+      gExpiring: 0,
+      gClaim: 0,
+      gWaiting: 0,
+      collateral: 0,
+      hostelUnseen: 0,
+      hostelOverdue: 0,
+    };
     const hostelOf = new Map<Id, HostelBill[]>();
     if (!jaOwns('hostels'))
-      for (const b of await this.store.list('hostelBills', { companyId: rows.map((r) => r.companyId) })) hostelOf.set(b.companyId, [...(hostelOf.get(b.companyId) ?? []), b]);
+      for (const b of await this.store.list('hostelBills', { companyId: rows.map((r) => r.companyId) }))
+        hostelOf.set(b.companyId, [...(hostelOf.get(b.companyId) ?? []), b]);
     const tax = { due: [] as string[], late: [] as string[] };
     const cctx = await this.cashCtx(user, a);
-    const cash = { mandateMissing: 0, mandateIssues: [] as string[], mandateToCheck: 0, advOverdue: 0, advToCheck: 0, pettyToCheck: 0, pettyCount: 0, pettyTopUp: 0, cardToCheck: 0, cardToReview: 0, cardLoad: 0 };
+    const cash = {
+      mandateMissing: 0,
+      mandateIssues: [] as string[],
+      mandateToCheck: 0,
+      advOverdue: 0,
+      advToCheck: 0,
+      pettyToCheck: 0,
+      pettyCount: 0,
+      pettyTopUp: 0,
+      cardToCheck: 0,
+      cardToReview: 0,
+      cardLoad: 0,
+    };
     const allContracts = await this.contractsOf(rows.map((r) => r.companyId));
     const stamp = { stampLate: 0, stampDue: 0, stampToCheck: 0, refundOpen: 0, refundLate: 0 };
     const dc = { toApprove: 0, toPrepare: 0, toTransfer: 0, toClose: 0, toSettle: 0, lateSettle: 0, differences: 0 };
@@ -2886,17 +3959,48 @@ export class FinanceControlsService {
     const ce = { endsOpen: 0, endsLate: 0, depositToCheck: 0, retentionToUpdate: 0 };
     const bk = { fdDecide: 0, fdMatured: 0, fdToCheck: 0, chargesOver: 0 };
     const ye = { whtLate: 0, whtSoon: 0, whtToCheck: 0, toPost: 0, auditMine: 0, auditLate: 0 };
-    const mi = { billMissing: 0, billToCheck: 0, govtOverdue: 0, govtOverdueAmount: 0, govtStale: 0, govtFollowToday: 0, unidentified: 0, unidentifiedLate: 0, allocToCheck: 0 };
+    const mi = {
+      billMissing: 0,
+      billToCheck: 0,
+      govtOverdue: 0,
+      govtOverdueAmount: 0,
+      govtStale: 0,
+      govtFollowToday: 0,
+      unidentified: 0,
+      unidentifiedLate: 0,
+      allocToCheck: 0,
+    };
     // Counters by name, to see which company each piece of work comes from.
     const counters = (): Record<string, number> => ({
-      verify, ageReview, sstSoon, sstLate, budgets, einvReview, arApprove, writeOffs, arStale, arToReview, einvLate, varOwn, varLate, varAccept, receiptsWaiting, icOpen, purToPay, budgetNext,
+      verify,
+      ageReview,
+      sstSoon,
+      sstLate,
+      budgets,
+      einvReview,
+      arApprove,
+      writeOffs,
+      arStale,
+      arToReview,
+      einvLate,
+      varOwn,
+      varLate,
+      varAccept,
+      receiptsWaiting,
+      icOpen,
+      purToPay,
+      budgetNext,
       bankFail: bankFail.length,
       'tax.late': tax.late.length,
       'tax.due': tax.due.length,
       'c13.short': c13.short.length,
       'c13.review': c13.review,
       'cash.mandateIssues': cash.mandateIssues.length,
-      ...Object.fromEntries(Object.entries({ reg, mi, stamp, dc, cash, ce, bk, ye, cr, ss }).flatMap(([p, o]) => Object.entries(o).flatMap(([k, v]) => (typeof v === 'number' ? [[`${p}.${k}`, v]] : []))) as [string, number][]),
+      ...Object.fromEntries(
+        Object.entries({ reg, mi, stamp, dc, cash, ce, bk, ye, cr, ss }).flatMap(([p, o]) =>
+          Object.entries(o).flatMap(([k, v]) => (typeof v === 'number' ? [[`${p}.${k}`, v]] : [])),
+        ) as [string, number][],
+      ),
     });
     for (const f of rows) {
       const before = counters();
@@ -2905,7 +4009,8 @@ export class FinanceControlsService {
       if (finCovers(a, f)) {
         icOpen += finIcExceptions(icGroup, f.companyId, this.desk.closePeriod()).length;
         const fc = finCash13(f, await this.payRunsOf(f.companyId), today, (await this.desk.settings()).staffPayDay);
-        if (fc.firstShort && (a.kind === 'ceo' || a.kind === 'director' || this.reviewer(a))) c13.short.push(`${f.companyId}: week of ${fc.firstShort.from}, RM${fc.firstShort.closing.toFixed(2)}`);
+        if (fc.firstShort && (a.kind === 'ceo' || a.kind === 'director' || this.reviewer(a)))
+          c13.short.push(`${f.companyId}: week of ${fc.firstShort.from}, RM${fc.firstShort.closing.toFixed(2)}`);
         if (fc.reviewDue && this.reviewer(a) && a.kind !== 'ceo' && a.kind !== 'director' && (f.payments ?? []).length) c13.review++;
       }
       const eh = finContractEndHome(f, allContracts, today, user.id, this.reviewer(a), st.retentionPromptMonths);
@@ -2931,7 +4036,11 @@ export class FinanceControlsService {
       // Tax and statutory calendar (A10): deadlines within 14 days or past, not done.
       if (a.kind !== 'ceo')
         for (const x of finTaxCalendar(f, Number(today.slice(0, 4)), today, st))
-          if ((x.status === 'due' || (x.status === 'late' && daysBetween(x.dueOn, today) <= 62)) && !['epf', 'perkeso', 'pcb', 'hrd', 'cp204'].includes(x.key.split(':')[0])) (x.status === 'late' ? tax.late : tax.due).push(`${x.what} (${x.dueOn})`);
+          if (
+            (x.status === 'due' || (x.status === 'late' && daysBetween(x.dueOn, today) <= 62)) &&
+            !['epf', 'perkeso', 'pcb', 'hrd', 'cp204'].includes(x.key.split(':')[0])
+          )
+            (x.status === 'late' ? tax.late : tax.due).push(`${x.what} (${x.dueOn})`);
       const c = finRegularHome(f, a, user.id, today, st);
       for (const k of Object.keys(c) as (keyof typeof c)[]) reg[k] += c[k];
       const hb = hostelOf.get(f.companyId) ?? [];
@@ -2942,8 +4051,15 @@ export class FinanceControlsService {
       // check goes to the leaders, the Finance Director and the CEO at once, not only at the close.
       if (a.kind !== 'data_entry')
         for (const p of f.payments ?? [])
-          if (p.status === 'released' && p.releasedOn && daysBetween(p.releasedOn, today) <= 62 && finAfterPayment(f, p, st).status === 'fail') bankFail.push(`${p.id} (${p.payee})`);
-      for (const c of f.arCases ?? []) for (const r of c.receipts ?? []) if (!r.matched && daysBetween(r.on, today) >= st.unclearedDays) receiptsWaiting += 1;
+          if (
+            p.status === 'released' &&
+            p.releasedOn &&
+            daysBetween(p.releasedOn, today) <= 62 &&
+            finAfterPayment(f, p, st).status === 'fail'
+          )
+            bankFail.push(`${p.id} (${p.payee})`);
+      for (const c of f.arCases ?? [])
+        for (const r of c.receipts ?? []) if (!r.matched && daysBetween(r.on, today) >= st.unclearedDays) receiptsWaiting += 1;
       // Variances (Fauzan, 1 Nov 2026): the team leader owns them by the due day; the FD and the CEO see late ones and
       // accept explanations.
       for (const plan of f.plans ?? []) {
@@ -2969,7 +4085,12 @@ export class FinanceControlsService {
         }
       }
       for (const c of f.arCases ?? []) {
-        const by = c.status === 'reissue_pending' ? c.reissue?.requested.byId : c.status === 'provision_pending' ? c.provision?.requested.byId : c.writeOff?.requested.byId;
+        const by =
+          c.status === 'reissue_pending'
+            ? c.reissue?.requested.byId
+            : c.status === 'provision_pending'
+              ? c.provision?.requested.byId
+              : c.writeOff?.requested.byId;
         if (by === user.id) continue;
         if (c.status === 'writeoff_pending' && isLead(a)) writeOffs += 1;
         else if ((c.status === 'reissue_pending' || c.status === 'provision_pending') && a.kind === 'director') arApprove += 1;
@@ -2978,20 +4099,32 @@ export class FinanceControlsService {
       if (ev.late) einvLate += 1;
       if (this.reviewer(a)) einvReview += (f.einvoice?.months ?? []).filter((x) => !x.reviewed && x.prepared.byId !== user.id).length;
       if (this.reviewer(a)) verify += (f.payees ?? []).filter((p) => p.status === 'pending' && p.entered.byId !== user.id).length;
-      if (a.kind === 'leader' || a.kind === 'deputy') ageReview += (f.ageing ?? []).filter((x) => !x.reviewed && x.prepared.byId !== user.id).length;
+      if (a.kind === 'leader' || a.kind === 'deputy')
+        ageReview += (f.ageing ?? []).filter((x) => !x.reviewed && x.prepared.byId !== user.id).length;
       const sv = this.sstView(f, st);
       for (const r of sv?.returns ?? []) {
         if (!r.problems.length) continue;
         if (today > r.dueOn) sstLate += 1;
         else if (daysBetween(today, r.dueOn) <= 14) sstSoon += 1;
       }
-      if (today.slice(5) >= '11-01' && a.kind !== 'ceo' && a.kind !== 'coo' && !(f.plans ?? []).some((p) => p.year === nextYear && ['submitted', 'approved'].includes(p.budget.status))) budgetNext += 1;
+      if (
+        today.slice(5) >= '11-01' &&
+        a.kind !== 'ceo' &&
+        a.kind !== 'coo' &&
+        !(f.plans ?? []).some((p) => p.year === nextYear && ['submitted', 'approved'].includes(p.budget.status))
+      )
+        budgetNext += 1;
       if (isLead(a))
         budgets += (f.plans ?? []).filter(
-          (p) => p.budget.status === 'submitted' && p.budget.prepared?.byId !== user.id && p.budget.submitted?.byId !== user.id && !(p.budget.authorIds ?? []).includes(user.id),
+          (p) =>
+            p.budget.status === 'submitted' &&
+            p.budget.prepared?.byId !== user.id &&
+            p.budget.submitted?.byId !== user.id &&
+            !(p.budget.authorIds ?? []).includes(user.id),
         ).length;
       const after = counters();
-      for (const k of Object.keys(after)) if (after[k] > (before[k] ?? 0)) (perCompany[f.companyId] ??= {})[k] = after[k] - (before[k] ?? 0);
+      for (const k of Object.keys(after))
+        if (after[k] > (before[k] ?? 0)) (perCompany[f.companyId] ??= {})[k] = after[k] - (before[k] ?? 0);
     }
     const items: HomeItem[] = [];
     // Each item opens the Checks tab on its section, at the company with the most of that work.
@@ -3004,20 +4137,110 @@ export class FinanceControlsService {
       }
       return { view: 'finance', tab: 'checks', section: FIN_CHECK_SECTION_OF[keys[0]], ...(best ? { companyId: best } : {}) };
     };
-    if (sstLate && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${sstLate} SST return(s) past the due date`, detail: 'Late payment adds 10%, then 15% and 15% more', go: go('sstLate') });
-    if (sstSoon && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${sstSoon} SST return(s) due within 14 days`, detail: 'Prepare, review, file in MySST and pay Customs', go: go('sstSoon') });
-    if (verify && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${verify} payee bank detail(s) to verify by call-back`, detail: 'Payments to them are held until verified', go: go('verify') });
-    if (arStale) items.push({ tone: 'crit', tag: 'Finance', title: `${arStale} invoice(s) over 90 days with no follow-up this month`, detail: 'Every overdue invoice is chased at least monthly (government sites included)', go: go('arStale') });
+    if (sstLate && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${sstLate} SST return(s) past the due date`,
+        detail: 'Late payment adds 10%, then 15% and 15% more',
+        go: go('sstLate'),
+      });
+    if (sstSoon && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${sstSoon} SST return(s) due within 14 days`,
+        detail: 'Prepare, review, file in MySST and pay Customs',
+        go: go('sstSoon'),
+      });
+    if (verify && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${verify} payee bank detail(s) to verify by call-back`,
+        detail: 'Payments to them are held until verified',
+        go: go('verify'),
+      });
+    if (arStale)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${arStale} invoice(s) over 90 days with no follow-up this month`,
+        detail: 'Every overdue invoice is chased at least monthly (government sites included)',
+        go: go('arStale'),
+      });
     if (arToReview)
-      items.push({ tone: 'warn', tag: 'Finance', title: `Review overdue invoices for ${arToReview} company(ies) this month`, detail: `RM${arUnpaid.toLocaleString('en-MY', { maximumFractionDigits: 0 })} unpaid over 90 days; check the follow-ups and sign off`, go: go('arToReview') });
-    if (writeOffs) items.push({ tone: 'warn', tag: 'Finance', title: `${writeOffs} bad debt write-off(s) waiting for your approval`, detail: 'Check the recovery evidence; approve with a comment, or return', go: go('writeOffs') });
-    if (arApprove) items.push({ tone: 'warn', tag: 'Finance', title: `${arApprove} invoice re-issue(s) or provision(s) to approve`, detail: 'Credit note and new invoice, or doubtful debt', go: go('arApprove') });
-    if (einvLate && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${einvLate} company(ies) with no e-Invoice check for last month`, detail: 'Count from SQL Account MyInvois Transaction', go: go('einvLate') });
-    if (einvReview && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${einvReview} e-Invoice check(s) to review`, detail: 'Every sales document validated by LHDN', go: go('einvReview') });
-    if (ageReview) items.push({ tone: 'warn', tag: 'Finance', title: `${ageReview} monthly ageing(s) to review`, detail: 'Agree to the ledger', go: go('ageReview') });
-    if (varOwn) items.push({ tone: varOwnLate ? 'crit' : 'warn', tag: 'Finance', title: `${varOwn} budget variance(s) to explain${varOwnLate ? `, ${varOwnLate} past the due day` : ''}`, detail: `You own them; explain by day ${st.varianceByDay} of the month after`, go: go('varOwn') });
-    if (varLate) items.push({ tone: 'crit', tag: 'Finance', title: `${varLate} budget variance(s) not explained by the due day`, detail: 'The team leader owns each one', go: go('varLate') });
-    if (varAccept) items.push({ tone: 'warn', tag: 'Finance', title: `${varAccept} variance explanation(s) to accept`, detail: 'Accept with a comment, or ask the team to explain again', go: go('varAccept') });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `Review overdue invoices for ${arToReview} company(ies) this month`,
+        detail: `RM${arUnpaid.toLocaleString('en-MY', { maximumFractionDigits: 0 })} unpaid over 90 days; check the follow-ups and sign off`,
+        go: go('arToReview'),
+      });
+    if (writeOffs)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${writeOffs} bad debt write-off(s) waiting for your approval`,
+        detail: 'Check the recovery evidence; approve with a comment, or return',
+        go: go('writeOffs'),
+      });
+    if (arApprove)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${arApprove} invoice re-issue(s) or provision(s) to approve`,
+        detail: 'Credit note and new invoice, or doubtful debt',
+        go: go('arApprove'),
+      });
+    if (einvLate && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${einvLate} company(ies) with no e-Invoice check for last month`,
+        detail: 'Count from SQL Account MyInvois Transaction',
+        go: go('einvLate'),
+      });
+    if (einvReview && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${einvReview} e-Invoice check(s) to review`,
+        detail: 'Every sales document validated by LHDN',
+        go: go('einvReview'),
+      });
+    if (ageReview)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ageReview} monthly ageing(s) to review`,
+        detail: 'Agree to the ledger',
+        go: go('ageReview'),
+      });
+    if (varOwn)
+      items.push({
+        tone: varOwnLate ? 'crit' : 'warn',
+        tag: 'Finance',
+        title: `${varOwn} budget variance(s) to explain${varOwnLate ? `, ${varOwnLate} past the due day` : ''}`,
+        detail: `You own them; explain by day ${st.varianceByDay} of the month after`,
+        go: go('varOwn'),
+      });
+    if (varLate)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${varLate} budget variance(s) not explained by the due day`,
+        detail: 'The team leader owns each one',
+        go: go('varLate'),
+      });
+    if (varAccept)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${varAccept} variance explanation(s) to accept`,
+        detail: 'Accept with a comment, or ask the team to explain again',
+        go: go('varAccept'),
+      });
     if (budgetNext)
       items.push({
         tone: today > budgetDue ? 'crit' : 'warn',
@@ -3026,90 +4249,569 @@ export class FinanceControlsService {
         detail: `Due by ${budgetDue}; the FD or the CEO approves it`,
         go: go('budgetNext'),
       });
-    if (budgets) items.push({ tone: 'warn', tag: 'Finance', title: `${budgets} budget(s) waiting for your approval`, detail: 'Approve with a comment, or return', go: go('budgets') });
+    if (budgets)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${budgets} budget(s) waiting for your approval`,
+        detail: 'Approve with a comment, or return',
+        go: go('budgets'),
+      });
     if (bankFail.length)
-      items.push({ tone: 'crit', tag: 'Finance', title: `${bankFail.length} payment(s) failed the automatic check against the bank statement`, detail: bankFail.slice(0, 4).join(', ') + (bankFail.length > 4 ? ` and ${bankFail.length - 4} more` : ''), go: go('bankFail') });
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${bankFail.length} payment(s) failed the automatic check against the bank statement`,
+        detail: bankFail.slice(0, 4).join(', ') + (bankFail.length > 4 ? ` and ${bankFail.length - 4} more` : ''),
+        go: go('bankFail'),
+      });
     // Regular payments and guarantees (Fauzan, 2 Nov 2026).
     if (reg.notSeen && a.kind !== 'data_entry')
-      items.push({ tone: 'crit', tag: 'Finance', title: `${reg.notSeen} direct debit(s) not on the bank statement`, detail: 'Hire purchase, loan or bill: bounced, changed or stopped? Call the bank or financier', go: go('reg.notSeen') });
-    if (reg.late && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${reg.late} regular payment(s) past the due date`, detail: 'Instalments, bills, EPF/SOCSO/PCB, zakat: late charges and penalties run', go: go('reg.late') });
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${reg.notSeen} direct debit(s) not on the bank statement`,
+        detail: 'Hire purchase, loan or bill: bounced, changed or stopped? Call the bank or financier',
+        go: go('reg.notSeen'),
+      });
+    if (reg.late && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${reg.late} regular payment(s) past the due date`,
+        detail: 'Instalments, bills, EPF/SOCSO/PCB, zakat: late charges and penalties run',
+        go: go('reg.late'),
+      });
     const few = (xs: string[]) => xs.slice(0, 3).join('; ') + (xs.length > 3 ? ` and ${xs.length - 3} more` : '');
-    if (tax.late.length) items.push({ tone: 'crit', tag: 'Finance', title: `${tax.late.length} tax or statutory deadline(s) passed without a filing recorded`, detail: few(tax.late), go: go('tax.late') });
-    if (tax.due.length) items.push({ tone: 'warn', tag: 'Finance', title: `${tax.due.length} tax or statutory deadline(s) in the next 14 days`, detail: few(tax.due), go: go('tax.due') });
-    if (reg.dueSoon && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${reg.dueSoon} regular payment(s) due today or tomorrow, not prepared yet`, detail: 'Press "Prepare all due": Prima fills them in for review', go: go('reg.dueSoon') });
-    if (reg.toPay && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${reg.toPay} regular payment(s) due within 7 days to prepare`, detail: 'Press "Prepare all due" on the regular payments list: Prima fills in the payee, amount, account and document for review', go: go('reg.toPay') });
-    if (reg.noBill && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${reg.noBill} bill(s) or contribution file(s) not recorded`, detail: 'Record the amount with the document; the payment must equal it', go: go('reg.noBill') });
-    if (reg.toCheck || reg.gToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${reg.toCheck + reg.gToCheck} regular payment(s) or guarantee(s) to check`, detail: 'Check against the agreement, bill or letter; nobody checks their own entry', go: go('reg.toCheck', 'reg.gToCheck') });
-    if (reg.expiring && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${reg.expiring} insurance polic(ies) ending within 60 days`, detail: 'Renew before cover lapses', go: go('reg.expiring') });
-    if (reg.gExpiring) items.push({ tone: 'warn', tag: 'Finance', title: `${reg.gExpiring} IG/BG expiring within 60 days`, detail: 'Extend it, or get the client’s release letter', go: go('reg.gExpiring') });
-    if (reg.gClaim) items.push({ tone: 'crit', tag: 'Finance', title: `${reg.gClaim} IG/BG released or expired: claim back the cash collateral`, detail: 'Send the claim to the insurer or bank with the release letter', go: go('reg.gClaim') });
-    if (reg.gWaiting) items.push({ tone: 'warn', tag: 'Finance', title: `${reg.gWaiting} collateral claim(s) with no refund after 30 days`, detail: 'Follow up the insurer or bank', go: go('reg.gWaiting') });
+    if (tax.late.length)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${tax.late.length} tax or statutory deadline(s) passed without a filing recorded`,
+        detail: few(tax.late),
+        go: go('tax.late'),
+      });
+    if (tax.due.length)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${tax.due.length} tax or statutory deadline(s) in the next 14 days`,
+        detail: few(tax.due),
+        go: go('tax.due'),
+      });
+    if (reg.dueSoon && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${reg.dueSoon} regular payment(s) due today or tomorrow, not prepared yet`,
+        detail: 'Press "Prepare all due": Prima fills them in for review',
+        go: go('reg.dueSoon'),
+      });
+    if (reg.toPay && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${reg.toPay} regular payment(s) due within 7 days to prepare`,
+        detail: 'Press "Prepare all due" on the regular payments list: Prima fills in the payee, amount, account and document for review',
+        go: go('reg.toPay'),
+      });
+    if (reg.noBill && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${reg.noBill} bill(s) or contribution file(s) not recorded`,
+        detail: 'Record the amount with the document; the payment must equal it',
+        go: go('reg.noBill'),
+      });
+    if (reg.toCheck || reg.gToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${reg.toCheck + reg.gToCheck} regular payment(s) or guarantee(s) to check`,
+        detail: 'Check against the agreement, bill or letter; nobody checks their own entry',
+        go: go('reg.toCheck', 'reg.gToCheck'),
+      });
+    if (reg.expiring && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${reg.expiring} insurance polic(ies) ending within 60 days`,
+        detail: 'Renew before cover lapses',
+        go: go('reg.expiring'),
+      });
+    if (reg.gExpiring)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${reg.gExpiring} IG/BG expiring within 60 days`,
+        detail: 'Extend it, or get the client’s release letter',
+        go: go('reg.gExpiring'),
+      });
+    if (reg.gClaim)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${reg.gClaim} IG/BG released or expired: claim back the cash collateral`,
+        detail: 'Send the claim to the insurer or bank with the release letter',
+        go: go('reg.gClaim'),
+      });
+    if (reg.gWaiting)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${reg.gWaiting} collateral claim(s) with no refund after 30 days`,
+        detail: 'Follow up the insurer or bank',
+        go: go('reg.gWaiting'),
+      });
     if (reg.hostelUnseen && a.kind !== 'data_entry')
-      items.push({ tone: 'crit', tag: 'Finance', title: `${reg.hostelUnseen} hostel bill(s) marked paid but not on the company's bank statement`, detail: 'The company uploaded a slip; the money is not seen leaving its account', go: go('reg.hostelUnseen') });
-    if (reg.hostelOverdue && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${reg.hostelOverdue} hostel bill(s) past the due date and not paid`, detail: 'Paid by the company through FWM; Finance monitors', go: go('reg.hostelOverdue') });
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${reg.hostelUnseen} hostel bill(s) marked paid but not on the company's bank statement`,
+        detail: 'The company uploaded a slip; the money is not seen leaving its account',
+        go: go('reg.hostelUnseen'),
+      });
+    if (reg.hostelOverdue && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${reg.hostelOverdue} hostel bill(s) past the due date and not paid`,
+        detail: 'Paid by the company through FWM; Finance monitors',
+        go: go('reg.hostelOverdue'),
+      });
     if (receiptsWaiting && a.kind !== 'ceo')
-      items.push({ tone: 'warn', tag: 'Finance', title: `${receiptsWaiting} customer receipt(s) not found on the bank statement after ${st.unclearedDays} days`, detail: 'The invoice stays unpaid until the money is seen in the bank', go: go('receiptsWaiting') });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${receiptsWaiting} customer receipt(s) not found on the bank statement after ${st.unclearedDays} days`,
+        detail: 'The invoice stays unpaid until the money is seen in the bank',
+        go: go('receiptsWaiting'),
+      });
     // Money in (Fauzan, 2 Nov 2026): contracts not billed, government claims, unidentified money in.
-    if (mi.billMissing && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${mi.billMissing} contract(s) with no invoice recorded for ${this.desk.closePeriod()}`, detail: 'Record the SQL Account invoice number, or why there is none', go: go('mi.billMissing') });
-    if (mi.billToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${mi.billToCheck} "no invoice" reason(s) to check`, detail: 'A month a contract was not billed; nobody checks their own', go: go('mi.billToCheck') });
+    if (mi.billMissing && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${mi.billMissing} contract(s) with no invoice recorded for ${this.desk.closePeriod()}`,
+        detail: 'Record the SQL Account invoice number, or why there is none',
+        go: go('mi.billMissing'),
+      });
+    if (mi.billToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${mi.billToCheck} "no invoice" reason(s) to check`,
+        detail: 'A month a contract was not billed; nobody checks their own',
+        go: go('mi.billToCheck'),
+      });
     // Government usually pays late (Fauzan, 11 Nov 2026): lateness alone is never a red alarm; it shows on the
     // government claims tracker. A missed follow-up is a reminder to Finance, and a late claim an information line.
-    if (mi.govtStale) items.push({ tone: 'warn', tag: 'Finance', title: `${mi.govtStale} late government claim(s) not followed up`, detail: 'Call the agency and record what they said', go: go('mi.govtStale') });
-    else if (mi.govtOverdue && isLead(a)) items.push({ tone: 'info', tag: 'Finance', title: `${mi.govtOverdue} government claim(s) past the expected payment date`, detail: `RM${mi.govtOverdueAmount.toLocaleString('en-MY', { minimumFractionDigits: 2 })} waiting; followed up`, go: go('mi.govtOverdue') });
-    if (mi.govtFollowToday && !mi.govtStale && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${mi.govtFollowToday} government claim(s) to follow up today`, detail: 'Record who you spoke to and the next date', go: go('mi.govtFollowToday', 'mi.govtStale') });
-    if (mi.unidentifiedLate) items.push({ tone: 'crit', tag: 'Finance', title: `${mi.unidentifiedLate} money-in line(s) unidentified for more than ${RULES.financeMoneyIn.value.unidentifiedDays} days`, detail: 'Find the payer and allocate it to the invoice', go: go('mi.unidentifiedLate') });
-    else if (mi.unidentified && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${mi.unidentified} money-in line(s) to identify`, detail: `Allocate within ${RULES.financeMoneyIn.value.unidentifiedDays} days of the bank date`, go: go('mi.unidentified') });
-    if (stamp.stampLate && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${stamp.stampLate} agreement(s) past the 30-day stamping limit`, detail: 'Stamp in STAMPS now; late penalties grow', go: go('stamp.stampLate') });
-    if (stamp.stampDue && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${stamp.stampDue} agreement(s) to stamp within 7 days`, detail: 'Stamp in STAMPS and record the certificate', go: go('stamp.stampDue') });
-    if (stamp.stampToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${stamp.stampToCheck} stamp certificate(s) to check`, detail: 'Against the STAMPS certificate; nobody checks their own', go: go('stamp.stampToCheck') });
-    if (stamp.refundLate) items.push({ tone: 'crit', tag: 'Finance', title: `${stamp.refundLate} stamp duty refund(s) late`, detail: 'Cancelled agreements: submit the refund, chase LHDN or the money', go: go('stamp.refundLate') });
-    else if (stamp.refundOpen && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${stamp.refundOpen} stamp duty refund(s) to submit`, detail: 'Cancelled agreements: prepare the documents; someone else submits', go: go('stamp.refundOpen') });
+    if (mi.govtStale)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${mi.govtStale} late government claim(s) not followed up`,
+        detail: 'Call the agency and record what they said',
+        go: go('mi.govtStale'),
+      });
+    else if (mi.govtOverdue && isLead(a))
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${mi.govtOverdue} government claim(s) past the expected payment date`,
+        detail: `RM${mi.govtOverdueAmount.toLocaleString('en-MY', { minimumFractionDigits: 2 })} waiting; followed up`,
+        go: go('mi.govtOverdue'),
+      });
+    if (mi.govtFollowToday && !mi.govtStale && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${mi.govtFollowToday} government claim(s) to follow up today`,
+        detail: 'Record who you spoke to and the next date',
+        go: go('mi.govtFollowToday', 'mi.govtStale'),
+      });
+    if (mi.unidentifiedLate)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${mi.unidentifiedLate} money-in line(s) unidentified for more than ${RULES.financeMoneyIn.value.unidentifiedDays} days`,
+        detail: 'Find the payer and allocate it to the invoice',
+        go: go('mi.unidentifiedLate'),
+      });
+    else if (mi.unidentified && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${mi.unidentified} money-in line(s) to identify`,
+        detail: `Allocate within ${RULES.financeMoneyIn.value.unidentifiedDays} days of the bank date`,
+        go: go('mi.unidentified'),
+      });
+    if (stamp.stampLate && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${stamp.stampLate} agreement(s) past the 30-day stamping limit`,
+        detail: 'Stamp in STAMPS now; late penalties grow',
+        go: go('stamp.stampLate'),
+      });
+    if (stamp.stampDue && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${stamp.stampDue} agreement(s) to stamp within 7 days`,
+        detail: 'Stamp in STAMPS and record the certificate',
+        go: go('stamp.stampDue'),
+      });
+    if (stamp.stampToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${stamp.stampToCheck} stamp certificate(s) to check`,
+        detail: 'Against the STAMPS certificate; nobody checks their own',
+        go: go('stamp.stampToCheck'),
+      });
+    if (stamp.refundLate)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${stamp.refundLate} stamp duty refund(s) late`,
+        detail: 'Cancelled agreements: submit the refund, chase LHDN or the money',
+        go: go('stamp.refundLate'),
+      });
+    else if (stamp.refundOpen && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${stamp.refundOpen} stamp duty refund(s) to submit`,
+        detail: 'Cancelled agreements: prepare the documents; someone else submits',
+        go: go('stamp.refundOpen'),
+      });
     // Contract ends and money held by clients (suggestions 3 and 24, A11).
-    if (ce.endsLate && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${ce.endsLate} ended contract(s) with follow-ups past their date`, detail: 'Final invoice, deposit or retention, IG/BG collateral, stamp duty refund', go: go('ce.endsLate') });
-    else if (ce.endsOpen && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${ce.endsOpen} ended contract(s) with follow-ups open`, detail: 'Prima listed what to do: final invoice, money held by the client, guarantees', go: go('ce.endsOpen') });
-    if (ce.retentionToUpdate && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${ce.retentionToUpdate} retention sum(s) due a status update`, detail: `Retention still held by a client is updated every ${st.retentionPromptMonths} months until it is claimed back`, go: go('ce.retentionToUpdate') });
-    if (ce.depositToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${ce.depositToCheck} client deposit(s) or retention to check`, detail: 'Against the contract or the receipt; nobody checks their own', go: go('ce.depositToCheck') });
+    if (ce.endsLate && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${ce.endsLate} ended contract(s) with follow-ups past their date`,
+        detail: 'Final invoice, deposit or retention, IG/BG collateral, stamp duty refund',
+        go: go('ce.endsLate'),
+      });
+    else if (ce.endsOpen && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ce.endsOpen} ended contract(s) with follow-ups open`,
+        detail: 'Prima listed what to do: final invoice, money held by the client, guarantees',
+        go: go('ce.endsOpen'),
+      });
+    if (ce.retentionToUpdate && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ce.retentionToUpdate} retention sum(s) due a status update`,
+        detail: `Retention still held by a client is updated every ${st.retentionPromptMonths} months until it is claimed back`,
+        go: go('ce.retentionToUpdate'),
+      });
+    if (ce.depositToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ce.depositToCheck} client deposit(s) or retention to check`,
+        detail: 'Against the contract or the receipt; nobody checks their own',
+        go: go('ce.depositToCheck'),
+      });
     // Fixed deposits and bank charges (suggestions 15 and 16).
-    if (bk.fdMatured && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${bk.fdMatured} fixed deposit(s) matured with no decision`, detail: 'Renew it or uplift it; the bank may renew at its own rate', go: go('bk.fdMatured') });
-    if (bk.fdDecide && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${bk.fdDecide} fixed deposit(s) maturing within ${RULES.financeBanking.value.maturityAlertDays} days`, detail: 'Decide: renew (with the new rate) or uplift', go: go('bk.fdDecide') });
-    if (bk.fdToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${bk.fdToCheck} fixed deposit(s) to check`, detail: "Against the bank's placement confirmation; nobody checks their own", go: go('bk.fdToCheck') });
-    if (bk.chargesOver) items.push({ tone: 'warn', tag: 'Finance', title: `${bk.chargesOver} account(s) charged more than the bank agreed`, detail: 'Ask the bank for a refund, or explain why the charges are right', go: go('bk.chargesOver') });
-    if (purToPay && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${purToPay} purchase(s) matched and posted, ready to pay`, detail: 'Order, goods received and invoice agree in Procurement; New payment fills it from the purchase', go: { view: 'finance', tab: 'payments' } });
-    if (ss.toCheck && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${ss.toCheck} big supplier statement(s) to agree for last quarter`, detail: "Compare the supplier's statement with SQL Account; explain any difference", go: go('ss.toCheck') });
-    if (ss.toReview) items.push({ tone: 'warn', tag: 'Finance', title: `${ss.toReview} supplier statement check(s) to review`, detail: 'Nobody reviews their own', go: go('ss.toReview') });
-    if (cr.overridesToSee) items.push({ tone: 'warn', tag: 'Finance', title: `${cr.overridesToSee} post(s) added for clients Finance warned about`, detail: 'Over the credit limit or unpaid over 90 days; Operations gave a reason. Say what Finance does', go: go('cr.overridesToSee') });
-    if (cr.balanceStale && a.kind !== 'ceo') items.push({ tone: 'info', tag: 'Finance', title: `${cr.balanceStale} client balance(s) to refresh for the credit limit`, detail: "From SQL Account's customer statement: owed now and the oldest unpaid invoice", go: go('cr.balanceStale') });
-    if (ye.whtLate) items.push({ tone: 'crit', tag: 'Finance', title: `${ye.whtLate} withholding tax payment(s) to LHDN late`, detail: 'Pay it now with the 10% penalty; Prima works out the amount', go: go('ye.whtLate') });
-    if (ye.whtSoon && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${ye.whtSoon} withholding tax payment(s) due to LHDN within 7 days`, detail: 'One month after paying the non-resident', go: go('ye.whtSoon') });
-    if (ye.whtToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${ye.whtToCheck} withholding tax payment(s) to check`, detail: "Against LHDN's receipt and the rate; nobody checks their own", go: go('ye.whtToCheck') });
-    if (ye.toPost && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${ye.toPost} prepayment or accrual month(s) to post`, detail: 'Post the journal in SQL Account and record its number', go: go('ye.toPost') });
-    if (ye.auditMine) items.push({ tone: 'warn', tag: 'Finance', title: `${ye.auditMine} auditor request(s) for you to send`, detail: 'Send it to the auditor and record what was sent', go: go('ye.auditMine') });
-    if (ye.auditLate && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${ye.auditLate} auditor request(s) past their due day`, detail: 'Chase the owner; the audit waits on them', go: go('ye.auditLate') });
+    if (bk.fdMatured && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${bk.fdMatured} fixed deposit(s) matured with no decision`,
+        detail: 'Renew it or uplift it; the bank may renew at its own rate',
+        go: go('bk.fdMatured'),
+      });
+    if (bk.fdDecide && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${bk.fdDecide} fixed deposit(s) maturing within ${RULES.financeBanking.value.maturityAlertDays} days`,
+        detail: 'Decide: renew (with the new rate) or uplift',
+        go: go('bk.fdDecide'),
+      });
+    if (bk.fdToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${bk.fdToCheck} fixed deposit(s) to check`,
+        detail: "Against the bank's placement confirmation; nobody checks their own",
+        go: go('bk.fdToCheck'),
+      });
+    if (bk.chargesOver)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${bk.chargesOver} account(s) charged more than the bank agreed`,
+        detail: 'Ask the bank for a refund, or explain why the charges are right',
+        go: go('bk.chargesOver'),
+      });
+    if (purToPay && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${purToPay} purchase(s) matched and posted, ready to pay`,
+        detail: 'Order, goods received and invoice agree in Procurement; New payment fills it from the purchase',
+        go: { view: 'finance', tab: 'payments' },
+      });
+    if (ss.toCheck && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ss.toCheck} big supplier statement(s) to agree for last quarter`,
+        detail: "Compare the supplier's statement with SQL Account; explain any difference",
+        go: go('ss.toCheck'),
+      });
+    if (ss.toReview)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ss.toReview} supplier statement check(s) to review`,
+        detail: 'Nobody reviews their own',
+        go: go('ss.toReview'),
+      });
+    if (cr.overridesToSee)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${cr.overridesToSee} post(s) added for clients Finance warned about`,
+        detail: 'Over the credit limit or unpaid over 90 days; Operations gave a reason. Say what Finance does',
+        go: go('cr.overridesToSee'),
+      });
+    if (cr.balanceStale && a.kind !== 'ceo')
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${cr.balanceStale} client balance(s) to refresh for the credit limit`,
+        detail: "From SQL Account's customer statement: owed now and the oldest unpaid invoice",
+        go: go('cr.balanceStale'),
+      });
+    if (ye.whtLate)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${ye.whtLate} withholding tax payment(s) to LHDN late`,
+        detail: 'Pay it now with the 10% penalty; Prima works out the amount',
+        go: go('ye.whtLate'),
+      });
+    if (ye.whtSoon && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ye.whtSoon} withholding tax payment(s) due to LHDN within 7 days`,
+        detail: 'One month after paying the non-resident',
+        go: go('ye.whtSoon'),
+      });
+    if (ye.whtToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ye.whtToCheck} withholding tax payment(s) to check`,
+        detail: "Against LHDN's receipt and the rate; nobody checks their own",
+        go: go('ye.whtToCheck'),
+      });
+    if (ye.toPost && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ye.toPost} prepayment or accrual month(s) to post`,
+        detail: 'Post the journal in SQL Account and record its number',
+        go: go('ye.toPost'),
+      });
+    if (ye.auditMine)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${ye.auditMine} auditor request(s) for you to send`,
+        detail: 'Send it to the auditor and record what was sent',
+        go: go('ye.auditMine'),
+      });
+    if (ye.auditLate && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${ye.auditLate} auditor request(s) past their due day`,
+        detail: 'Chase the owner; the audit waits on them',
+        go: go('ye.auditLate'),
+      });
     // Intercompany and the 13-week cash forecast (Fauzan, 2 Nov 2026).
-    if (icOpen && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${icOpen} intercompany balance(s) not agreed for ${this.desk.closePeriod()}`, detail: 'Record your side, or correct it; both sides must come to RM0.00', go: go('icOpen') });
-    if (c13.short.length) items.push({ tone: 'crit', tag: 'Finance', title: `${c13.short.length} company(ies) short of cash within 13 weeks`, detail: few(c13.short), go: go('c13.short') });
-    if (c13.review) items.push({ tone: 'info', tag: 'Finance', title: `${c13.review} 13-week cash forecast(s) to review this week`, detail: 'Look over the weeks ahead and add what Prima cannot know', go: go('c13.review') });
+    if (icOpen && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${icOpen} intercompany balance(s) not agreed for ${this.desk.closePeriod()}`,
+        detail: 'Record your side, or correct it; both sides must come to RM0.00',
+        go: go('icOpen'),
+      });
+    if (c13.short.length)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${c13.short.length} company(ies) short of cash within 13 weeks`,
+        detail: few(c13.short),
+        go: go('c13.short'),
+      });
+    if (c13.review)
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${c13.review} 13-week cash forecast(s) to review this week`,
+        detail: 'Look over the weeks ahead and add what Prima cannot know',
+        go: go('c13.review'),
+      });
     // Daily cash pay (Fauzan, 2 Nov 2026).
-    if (dc.toApprove) items.push({ tone: 'crit', tag: 'Finance', title: `${dc.toApprove} daily cash list(s) to approve`, detail: 'Only the Finance Director approves; cash is prepared after', go: go('dc.toApprove') });
-    if (dc.toPrepare && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${dc.toPrepare} approved daily cash list(s): prepare the cash`, detail: 'Withdraw only the pay of the people given cash and hand it to the COO or CEO', go: go('dc.toPrepare') });
+    if (dc.toApprove)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${dc.toApprove} daily cash list(s) to approve`,
+        detail: 'Only the Finance Director approves; cash is prepared after',
+        go: go('dc.toApprove'),
+      });
+    if (dc.toPrepare && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${dc.toPrepare} approved daily cash list(s): prepare the cash`,
+        detail: 'Withdraw only the pay of the people given cash and hand it to the COO or CEO',
+        go: go('dc.toPrepare'),
+      });
     // Bank or e-wallet only (Fauzan, 6 Nov 2026).
-    if (dc.toTransfer && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${dc.toTransfer} daily cash list(s) with days to pay by transfer`, detail: 'Pay each worked day to the bank account or e-wallet and record the reference', go: go('dc.toTransfer') });
-    if (dc.toClose && a.kind !== 'ceo') items.push({ tone: 'info', tag: 'Finance', title: `${dc.toClose} daily cash list(s) ended: close them`, detail: 'Paid by transfer only; no cash to count', go: go('dc.toClose') });
-    if (dc.toSettle && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${dc.toSettle} daily cash list(s) to settle`, detail: 'Count the unpaid cash given back and bank it', go: go('dc.toSettle') });
-    if (dc.lateSettle) items.push({ tone: 'crit', tag: 'Finance', title: `${dc.lateSettle} daily cash list(s) not settled in time`, detail: 'Cash still out after the list ended', go: go('dc.lateSettle') });
-    if (dc.differences) items.push({ tone: 'crit', tag: 'Finance', title: `${dc.differences} daily cash difference(s) to accept`, detail: 'Cash withdrawn not matched by payments and cash given back', go: go('dc.differences') });
-    if (mi.allocToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${mi.allocToCheck} money-in allocation(s) to check`, detail: 'Against the remittance or the payer; nobody checks their own', go: go('mi.allocToCheck') });
+    if (dc.toTransfer && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${dc.toTransfer} daily cash list(s) with days to pay by transfer`,
+        detail: 'Pay each worked day to the bank account or e-wallet and record the reference',
+        go: go('dc.toTransfer'),
+      });
+    if (dc.toClose && a.kind !== 'ceo')
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${dc.toClose} daily cash list(s) ended: close them`,
+        detail: 'Paid by transfer only; no cash to count',
+        go: go('dc.toClose'),
+      });
+    if (dc.toSettle && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${dc.toSettle} daily cash list(s) to settle`,
+        detail: 'Count the unpaid cash given back and bank it',
+        go: go('dc.toSettle'),
+      });
+    if (dc.lateSettle)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${dc.lateSettle} daily cash list(s) not settled in time`,
+        detail: 'Cash still out after the list ended',
+        go: go('dc.lateSettle'),
+      });
+    if (dc.differences)
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${dc.differences} daily cash difference(s) to accept`,
+        detail: 'Cash withdrawn not matched by payments and cash given back',
+        go: go('dc.differences'),
+      });
+    if (mi.allocToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${mi.allocToCheck} money-in allocation(s) to check`,
+        detail: 'Against the remittance or the payer; nobody checks their own',
+        go: go('mi.allocToCheck'),
+      });
     // Bank mandates, advances, petty cash and cards (Fauzan, 2 Nov 2026).
-    if (cash.mandateIssues.length && a.kind !== 'data_entry') items.push({ tone: 'crit', tag: 'Finance', title: `${cash.mandateIssues.length} bank mandate(s) to update or confirm with the bank`, detail: few(cash.mandateIssues), go: go('cash.mandateIssues') });
-    if (cash.mandateToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${cash.mandateToCheck} bank mandate(s) to check`, detail: 'Against the bank’s confirmation and the board resolution', go: go('cash.mandateToCheck') });
-    if (cash.mandateMissing && isLead(a)) items.push({ tone: 'info', tag: 'Finance', title: `${cash.mandateMissing} bank account(s) with no mandate recorded`, detail: 'Record who signs and approves in the bank portal, so releases are checked against it', go: go('cash.mandateMissing') });
-    if (cash.advOverdue && a.kind !== 'ceo') items.push({ tone: 'crit', tag: 'Finance', title: `${cash.advOverdue} staff advance(s) past the settle-by date`, detail: 'Chase the receipts, or recover through payroll; no new advance to them meanwhile', go: go('cash.advOverdue') });
-    if (cash.advToCheck && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${cash.advToCheck} advance settlement(s) to check`, detail: 'Receipts against the amounts, and any cash paid back seen in the bank', go: go('cash.advToCheck') });
-    if (cash.pettyToCheck || cash.cardToCheck) items.push({ tone: 'warn', tag: 'Finance', title: `${cash.pettyToCheck + cash.cardToCheck} petty cash float(s) or card(s) to check`, detail: 'Nobody checks their own entry', go: go('cash.pettyToCheck', 'cash.cardToCheck') });
-    if (cash.pettyCount && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${cash.pettyCount} petty cash count(s) due`, detail: 'Count the cash with the custodian; someone other than the custodian records it', go: go('cash.pettyCount') });
-    if (cash.pettyTopUp && a.kind !== 'ceo') items.push({ tone: 'info', tag: 'Finance', title: `${cash.pettyTopUp} petty cash float(s) half spent`, detail: 'Prepare the top-up: Prima fills it in from the vouchers', go: go('cash.pettyTopUp') });
-    if (cash.cardLoad && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${cash.cardLoad} card statement(s) for last month not loaded`, detail: 'Load them so the holders can explain each line', go: go('cash.cardLoad') });
-    if (cash.cardToReview && a.kind !== 'ceo') items.push({ tone: 'warn', tag: 'Finance', title: `${cash.cardToReview} card statement(s) explained and waiting for review`, detail: 'Receipts against the lines; personal use paid back', go: go('cash.cardToReview') });
+    if (cash.mandateIssues.length && a.kind !== 'data_entry')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${cash.mandateIssues.length} bank mandate(s) to update or confirm with the bank`,
+        detail: few(cash.mandateIssues),
+        go: go('cash.mandateIssues'),
+      });
+    if (cash.mandateToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${cash.mandateToCheck} bank mandate(s) to check`,
+        detail: 'Against the bank’s confirmation and the board resolution',
+        go: go('cash.mandateToCheck'),
+      });
+    if (cash.mandateMissing && isLead(a))
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${cash.mandateMissing} bank account(s) with no mandate recorded`,
+        detail: 'Record who signs and approves in the bank portal, so releases are checked against it',
+        go: go('cash.mandateMissing'),
+      });
+    if (cash.advOverdue && a.kind !== 'ceo')
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${cash.advOverdue} staff advance(s) past the settle-by date`,
+        detail: 'Chase the receipts, or recover through payroll; no new advance to them meanwhile',
+        go: go('cash.advOverdue'),
+      });
+    if (cash.advToCheck && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${cash.advToCheck} advance settlement(s) to check`,
+        detail: 'Receipts against the amounts, and any cash paid back seen in the bank',
+        go: go('cash.advToCheck'),
+      });
+    if (cash.pettyToCheck || cash.cardToCheck)
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${cash.pettyToCheck + cash.cardToCheck} petty cash float(s) or card(s) to check`,
+        detail: 'Nobody checks their own entry',
+        go: go('cash.pettyToCheck', 'cash.cardToCheck'),
+      });
+    if (cash.pettyCount && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${cash.pettyCount} petty cash count(s) due`,
+        detail: 'Count the cash with the custodian; someone other than the custodian records it',
+        go: go('cash.pettyCount'),
+      });
+    if (cash.pettyTopUp && a.kind !== 'ceo')
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${cash.pettyTopUp} petty cash float(s) half spent`,
+        detail: 'Prepare the top-up: Prima fills it in from the vouchers',
+        go: go('cash.pettyTopUp'),
+      });
+    if (cash.cardLoad && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${cash.cardLoad} card statement(s) for last month not loaded`,
+        detail: 'Load them so the holders can explain each line',
+        go: go('cash.cardLoad'),
+      });
+    if (cash.cardToReview && a.kind !== 'ceo')
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${cash.cardToReview} card statement(s) explained and waiting for review`,
+        detail: 'Receipts against the lines; personal use paid back',
+        go: go('cash.cardToReview'),
+      });
     return { items, perCompany };
   }
 }

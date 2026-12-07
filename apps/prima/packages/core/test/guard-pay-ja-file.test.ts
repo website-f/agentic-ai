@@ -19,9 +19,19 @@ describe('JA salary file beside the guard pay run', () => {
 
     const paid = run.lines.filter((l) => l.net > 0).slice(0, 3);
     expect(paid.length).toBe(3);
-    const row = (l: (typeof paid)[number], net: number) => ({ staffNo: l.staffNo, basic: String(l.gross), gross: String(l.gross), net: String(net) });
+    const row = (l: (typeof paid)[number], net: number) => ({
+      staffNo: l.staffNo,
+      basic: String(l.gross),
+      gross: String(l.gross),
+      net: String(net),
+    });
     const cm = ds.users.find((u) => u.role === 'company_manager' && u.companyIds.includes('co-sasa'))!;
-    const up = await svc.jaUploadPay(cm, { companyId: 'co-sasa', period: '2026-10', fileName: 'ja-oct.csv', rows: [row(paid[0], paid[0].net), row(paid[1], paid[1].net + 0.5), row(paid[2], paid[2].net - 120)] });
+    const up = await svc.jaUploadPay(cm, {
+      companyId: 'co-sasa',
+      period: '2026-10',
+      fileName: 'ja-oct.csv',
+      rows: [row(paid[0], paid[0].net), row(paid[1], paid[1].net + 0.5), row(paid[2], paid[2].net - 120)],
+    });
     expect(up.accepted).toBe(3);
 
     const view = await svc.guardPayRun(prep, run.id);
@@ -36,7 +46,13 @@ describe('JA salary file beside the guard pay run', () => {
   });
 
   it('counts a JA line with no Prima line as only in JA', () => {
-    const r = guardPayJaGuards([{ personId: 'p1', staffNo: 's-1', name: 'A', gross: 100, net: 90 }], [{ staffNo: 'S-1', gross: 100, net: 90 }, { staffNo: 'S-2', gross: 50, net: 45 }]);
+    const r = guardPayJaGuards(
+      [{ personId: 'p1', staffNo: 's-1', name: 'A', gross: 100, net: 90 }],
+      [
+        { staffNo: 'S-1', gross: 100, net: 90 },
+        { staffNo: 'S-2', gross: 50, net: 45 },
+      ],
+    );
     expect(r).toMatchObject({ same: 1, differCount: 0, onlyPrimaCount: 0, onlyJaCount: 1 });
     expect(r.onlyJa[0].staffNo).toBe('S-2');
   });

@@ -61,14 +61,17 @@ describe('Payment approval: only the right person, never their own, never edited
     await expect(svc.finance.paymentStep(de1, T1, p.id, 'review', { comment: 'ok' })).rejects.toThrow();
     await svc.finance.paymentStep(dep, T1, p.id, 'review', { comment: 'Agrees to the invoice.' });
     // Data entry, the reviewer, the team leader, the COO (Finance subject), ACT and HR never approve a Finance payment.
-    for (const u of [de1, de2, dep, lead, coo, act, hr]) await expect(svc.finance.paymentStep(u, T1, p.id, 'approve', { comment: 'ok' })).rejects.toThrow();
+    for (const u of [de1, de2, dep, lead, coo, act, hr])
+      await expect(svc.finance.paymentStep(u, T1, p.id, 'approve', { comment: 'ok' })).rejects.toThrow();
     // A blank or whitespace comment is refused for the FD too.
     await expect(svc.finance.paymentStep(fd, T1, p.id, 'approve', { comment: '   ' })).rejects.toThrow();
     expect((await svc.finance.paymentStep(fd, T1, p.id, 'approve', { comment: 'Approved.' })).status).toBe('approved');
     // After approval: no second approval, no edit, no resubmission, and the approver does not release.
     await expect(svc.finance.paymentStep(ceo, T1, p.id, 'approve', { comment: 'Again' })).rejects.toThrow();
     await expect(svc.finance.paymentStep(de1, T1, p.id, 'resubmit', { amount: 9999, comment: 'Changed after approval' })).rejects.toThrow();
-    await expect(svc.finance.paymentStep(fd, T1, p.id, 'release', { bankRef: 'M2U-1234', accountLast4: '1000', accountName: 'x' })).rejects.toThrow();
+    await expect(
+      svc.finance.paymentStep(fd, T1, p.id, 'release', { bankRef: 'M2U-1234', accountLast4: '1000', accountName: 'x' }),
+    ).rejects.toThrow();
     // The FD who prepares a payment does not approve it; the CEO does.
     const own = await svc.finance.createPayment(fd, T1, pay(ds));
     await svc.finance.paymentStep(dep, T1, own.id, 'review', { comment: 'Agrees.' });
@@ -124,7 +127,12 @@ describe('Payment requests: correction keeps documents; nobody acts on their own
     await R.step(ogm, CO, r.id, 'head', { comment: 'Headcount agrees.' });
     await R.step(lead, CO, r.id, 'return', { comment: 'The overtime figure does not match JA.' });
     await expect(R.step(lead, CO, r.id, 'resubmit', { ...salary, amount: 1 })).rejects.toThrow();
-    const back = await R.step(cm, CO, r.id, 'resubmit', { ...salary, amount: 47900, evidence: ['ja-ot-corrected.pdf'], comment: 'OT corrected' });
+    const back = await R.step(cm, CO, r.id, 'resubmit', {
+      ...salary,
+      amount: 47900,
+      evidence: ['ja-ot-corrected.pdf'],
+      comment: 'OT corrected',
+    });
     expect(back.status).toBe('head_review');
     expect(back.evidence).toEqual(['ja-payroll-oct.pdf', 'ja-ot-corrected.pdf']);
     expect(back.steps.map((s) => s.step)).toEqual(['head_approved', 'returned', 'resubmitted']);
@@ -140,34 +148,55 @@ describe('Payment requests: correction keeps documents; nobody acts on their own
 });
 
 describe('Daily cash custody', () => {
-  const people = [{ name: 'Ali bin Abu', idLast4: '1234', work: 'Harvest', dailyRate: 100, days: ['2026-10-30', '2026-10-31'], pay: 'cash' }];
+  const people = [
+    { name: 'Ali bin Abu', idLast4: '1234', work: 'Harvest', dailyRate: 100, days: ['2026-10-30', '2026-10-31'], pay: 'cash' },
+  ];
   // Cash only when the Director Office lists the person and the COO or CEO gives it (Fauzan, 6 Nov 2026).
   const amountOf = async (svc: PrimaService, doa: Awaited<ReturnType<PrimaService['user']>>, listId: string, personId: string) =>
     (await svc.financeControls.dailyCashMine(doa)).decisions.find((d) => d.id === listId)!.people.find((p) => p.id === personId)!.amount;
   const giveCash = async (svc: Awaited<ReturnType<typeof fresh>>['svc'], listId: string, personId: string) => {
     const [doa, ceo] = await who(svc, 'u-pwvsb-doa', 'u-fauzan');
-    await svc.financeControls.dailyCashAction(doa, CO, 'listCash', { listId, personId, reason: 'Will not work unless paid in cash daily (mock)', site: 'Harvest site (mock)', amount: await amountOf(svc, doa, listId, personId) });
-    await svc.financeControls.dailyCashAction(ceo, CO, 'decideCash', { listId, personId, give: true, comment: 'Cash given for this list (mock)' });
+    await svc.financeControls.dailyCashAction(doa, CO, 'listCash', {
+      listId,
+      personId,
+      reason: 'Will not work unless paid in cash daily (mock)',
+      site: 'Harvest site (mock)',
+      amount: await amountOf(svc, doa, listId, personId),
+    });
+    await svc.financeControls.dailyCashAction(ceo, CO, 'decideCash', {
+      listId,
+      personId,
+      give: true,
+      comment: 'Cash given for this list (mock)',
+    });
   };
   // The Director Office uploads each signed receipt before Finance settles (Fauzan, 6 Nov 2026).
   const uploadReceipts = async (svc: Awaited<ReturnType<typeof fresh>>['svc'], listId: string) => {
     const doa = await svc.user('u-pwvsb-doa');
     for (const r of (await svc.financeControls.dailyCashMine(doa)).receipts.filter((x) => x.listId === listId))
-      await svc.financeControls.dailyCashAction(doa, CO, 'receipt', { listId, payoutId: r.payoutId, name: 'Signed receipt (mock).png', data: `data:image/png;base64,${Buffer.from(`mock ${listId} ${r.payoutId}`).toString('base64')}` });
+      await svc.financeControls.dailyCashAction(doa, CO, 'receipt', {
+        listId,
+        payoutId: r.payoutId,
+        name: 'Signed receipt (mock).png',
+        data: `data:image/png;base64,${Buffer.from(`mock ${listId} ${r.payoutId}`).toString('base64')}`,
+      });
   };
   it('8 November: legacy add cannot bypass the manual guard-cash handover', async () => {
     const { svc } = fresh();
-    for (const id of ['u-fin-t1-de1','u-fd','u-fauzan','u-coo','u-pwvsb-doa']) await expect(svc.financeControls.dailyCashAction(await svc.user(id), CO, 'add', {})).rejects.toThrow(/Legacy daily cash/);
+    for (const id of ['u-fin-t1-de1', 'u-fd', 'u-fauzan', 'u-coo', 'u-pwvsb-doa'])
+      await expect(svc.financeControls.dailyCashAction(await svc.user(id), CO, 'add', {})).rejects.toThrow(/Legacy daily cash/);
   });
 
   it('8 November: legacy approve cannot bypass the manual guard-cash handover', async () => {
     const { svc } = fresh();
-    for (const id of ['u-fin-t1-de1','u-fd','u-fauzan','u-coo','u-pwvsb-doa']) await expect(svc.financeControls.dailyCashAction(await svc.user(id), CO, 'approve', {})).rejects.toThrow(/Legacy daily cash/);
+    for (const id of ['u-fin-t1-de1', 'u-fd', 'u-fauzan', 'u-coo', 'u-pwvsb-doa'])
+      await expect(svc.financeControls.dailyCashAction(await svc.user(id), CO, 'approve', {})).rejects.toThrow(/Legacy daily cash/);
   });
 
   it('8 November: legacy pay cannot bypass the manual guard-cash handover', async () => {
     const { svc } = fresh();
-    for (const id of ['u-fin-t1-de1','u-fd','u-fauzan','u-coo','u-pwvsb-doa']) await expect(svc.financeControls.dailyCashAction(await svc.user(id), CO, 'pay', {})).rejects.toThrow(/Legacy daily cash/);
+    for (const id of ['u-fin-t1-de1', 'u-fd', 'u-fauzan', 'u-coo', 'u-pwvsb-doa'])
+      await expect(svc.financeControls.dailyCashAction(await svc.user(id), CO, 'pay', {})).rejects.toThrow(/Legacy daily cash/);
   });
 });
 
@@ -206,7 +235,8 @@ describe('Statutory tables: built-in copies and estimates are never treated as v
     const { svc, ds } = fresh();
     const P = TODAY.slice(0, 7);
     ds.staffPayRuns = ds.staffPayRuns.filter((r) => r.id !== `sp-${GROUP_EMPLOYER_ID}-${P}`);
-    for (const p of ds.people.filter((x) => x.companyId === GROUP_EMPLOYER_ID && !x.bank)) p.bank = { bank: 'Maybank', accountMasked: '****0001' };
+    for (const p of ds.people.filter((x) => x.companyId === GROUP_EMPLOYER_ID && !x.bank))
+      p.bank = { bank: 'Maybank', accountMasked: '****0001' };
     const [hr, cos, fd, de1] = await who(svc, 'u-pwvsb-hr', 'u-cos', 'u-fd', 'u-fin-t1-de1');
     const run = await svc.prepareStaffPay(hr, GROUP_EMPLOYER_ID, P);
     expect(run.lines.length).toBeGreaterThan(0);
@@ -225,6 +255,7 @@ describe('Payment requests menu (found in the browser run, 2 Nov 2026)', () => {
     const { svc } = fresh();
     for (const id of ['u-ogm', 'u-opsdir', 'u-fin-t1-lead', 'u-fin-t1-dep', 'u-fd', 'u-coo', 'u-fauzan', 'u-cm-sasa'])
       expect([id, finRequestInMenu(await svc.user(id))]).toEqual([id, true]);
-    for (const id of ['u-fin-t1-de1', 'u-pwvsb-hr', 'u-guard-sasa-1']) expect([id, finRequestInMenu(await svc.user(id))]).toEqual([id, false]);
+    for (const id of ['u-fin-t1-de1', 'u-pwvsb-hr', 'u-guard-sasa-1'])
+      expect([id, finRequestInMenu(await svc.user(id))]).toEqual([id, false]);
   });
 });

@@ -1,10 +1,10 @@
-import { AccessDenied } from "./access";
-import { isHrAdmin } from "./hr";
-import { isHrDirector } from "./access";
-import { BadRequest } from "./service";
-import type { Store } from "./store";
-import type { Id, IsoDate, IsoDateTime, User } from "./types";
-import { registerWall } from "./walls";
+import { AccessDenied } from './access';
+import { isHrAdmin } from './hr';
+import { isHrDirector } from './access';
+import { BadRequest } from './service';
+import type { Store } from './store';
+import type { Id, IsoDate, IsoDateTime, User } from './types';
+import { registerWall } from './walls';
 
 /**
  * Part N17 (Fauzan, 14 Nov 2026: "Let hr administrator key in the system. As the list usually changes per year."):
@@ -34,12 +34,16 @@ export interface McPanelItem {
 }
 
 /** The same place however it is typed: letters and digits only, lower case. */
-export const panelKey = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
+export const panelKey = (name: string) =>
+  name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]/g, '');
 
 /** Reads "government hospital", "klinik kerajaan", "private clinic", "hospital swasta" and the like. */
 export function panelTypeOf(raw: unknown): McPanelType | null {
   const s = String(raw ?? '').toLowerCase();
-  if ((s in MC_PANEL_TYPE_LABEL)) return s as McPanelType;
+  if (s in MC_PANEL_TYPE_LABEL) return s as McPanelType;
   const gov = /gov|kerajaan|kk\b|kesihatan/.test(s);
   const priv = /priv|swasta|panel/.test(s);
   const hosp = /hosp/.test(s);
@@ -73,9 +77,13 @@ export interface ClaimClauseItem {
 }
 
 /** The claim limits HR's clauses set, or null where no line sets one (the rule's number then applies). */
-export function claimLimitsFrom(items: ClaimClauseItem[]): Partial<Record<'MEDICAL' | 'DENTAL' | 'OPTICAL' | 'CHECKUP', { rm: number; years: number }>> {
+export function claimLimitsFrom(
+  items: ClaimClauseItem[],
+): Partial<Record<'MEDICAL' | 'DENTAL' | 'OPTICAL' | 'CHECKUP', { rm: number; years: number }>> {
   const out: Partial<Record<'MEDICAL' | 'DENTAL' | 'OPTICAL' | 'CHECKUP', { rm: number; years: number }>> = {};
-  for (const x of items) if (x.claim && x.limitRm != null && x.limitRm >= 0 && !out[x.claim]) out[x.claim] = { rm: x.limitRm, years: x.years && x.years > 0 ? x.years : 1 };
+  for (const x of items)
+    if (x.claim && x.limitRm != null && x.limitRm >= 0 && !out[x.claim])
+      out[x.claim] = { rm: x.limitRm, years: x.years && x.years > 0 ? x.years : 1 };
   return out;
 }
 
@@ -92,7 +100,13 @@ export interface DisciplineStepItem {
   keep: string;
 }
 export type HrListItem = GuardCourseItem | ClaimClauseItem | DisciplineStepItem | McPanelItem;
-export type HrListItemOf<K extends HrListKind> = K extends 'guard_courses' ? GuardCourseItem : K extends 'claim_clauses' ? ClaimClauseItem : K extends 'mc_panel' ? McPanelItem : DisciplineStepItem;
+export type HrListItemOf<K extends HrListKind> = K extends 'guard_courses'
+  ? GuardCourseItem
+  : K extends 'claim_clauses'
+    ? ClaimClauseItem
+    : K extends 'mc_panel'
+      ? McPanelItem
+      : DisciplineStepItem;
 
 export interface HrList {
   id: Id;
@@ -119,17 +133,25 @@ registerWall('hr_lists', holdsHrLists);
 
 /** The version in force on a date: the latest whose start date has come. */
 export function hrListInForce(lists: HrList[], kind: HrListKind, on: IsoDate): HrList | null {
-  return lists.filter((l) => l.kind === kind && l.from <= on).sort((a, b) => a.from.localeCompare(b.from) || a.at.localeCompare(b.at)).at(-1) ?? null;
+  return (
+    lists
+      .filter((l) => l.kind === kind && l.from <= on)
+      .sort((a, b) => a.from.localeCompare(b.from) || a.at.localeCompare(b.at))
+      .at(-1) ?? null
+  );
 }
 
 const t = (v: unknown, what: string, max = 200) => {
-  const s = String(v ?? '').trim().replace(/\s+/g, ' ');
+  const s = String(v ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
   if (!s || s.length > max) throw new BadRequest(`${what}: 1 to ${max} characters.`);
   return s;
 };
 
 function itemsOf(kind: HrListKind, raw: unknown): HrListItem[] {
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > (kind === 'mc_panel' ? 2000 : 60)) throw new BadRequest(kind === 'mc_panel' ? 'Give 1 to 2,000 lines.' : 'Give 1 to 60 lines.');
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > (kind === 'mc_panel' ? 2000 : 60))
+    throw new BadRequest(kind === 'mc_panel' ? 'Give 1 to 2,000 lines.' : 'Give 1 to 60 lines.');
   return raw.map((x, i) => {
     const r = (x ?? {}) as Record<string, unknown>;
     const n = `Line ${i + 1}`;
@@ -140,7 +162,14 @@ function itemsOf(kind: HrListKind, raw: unknown): HrListItem[] {
     if (kind === 'mc_panel') {
       const type = panelTypeOf(r.type);
       if (!type) throw new BadRequest(`${n}: say government hospital, government clinic, private panel clinic or private hospital.`);
-      return { name: t(r.name, `${n} name`), type, place: String(r.place ?? '').trim().replace(/\s+/g, ' ').slice(0, 80) };
+      return {
+        name: t(r.name, `${n} name`),
+        type,
+        place: String(r.place ?? '')
+          .trim()
+          .replace(/\s+/g, ' ')
+          .slice(0, 80),
+      };
     }
     if (kind === 'claim_clauses') {
       const word = String(r.claim ?? '').trim();
@@ -148,7 +177,11 @@ function itemsOf(kind: HrListKind, raw: unknown): HrListItem[] {
       if (word && !claim) throw new BadRequest(`${n}: the claim is medical, dental, optical or check-up, or leave it empty.`);
       const num = (v: unknown, what: string, max: number) => {
         if (v == null || String(v).trim() === '') return null;
-        const x = Number(String(v).replace(/^RM\s*/i, '').replace(/,/g, ''));
+        const x = Number(
+          String(v)
+            .replace(/^RM\s*/i, '')
+            .replace(/,/g, ''),
+        );
         if (!Number.isFinite(x) || x < 0 || x > max) throw new BadRequest(`${n}: ${what} is a number from 0 to ${max}.`);
         return Math.round(x * 100) / 100;
       };
@@ -159,11 +192,18 @@ function itemsOf(kind: HrListKind, raw: unknown): HrListItem[] {
         clause: t(r.clause, `${n} clause`, 20),
         item: t(r.item, `${n} item`),
         covered: t(r.covered, `${n} covered`, 60),
-        note: String(r.note ?? '').trim().slice(0, 300),
+        note: String(r.note ?? '')
+          .trim()
+          .slice(0, 300),
         ...(claim ? { claim, limitRm, years: years ? Math.round(years) : 1 } : {}),
       };
     }
-    return { step: t(r.step, `${n} step`), when: t(r.when, `${n} when`, 300), by: t(r.by, `${n} decided by`), keep: t(r.keep, `${n} kept for`, 60) };
+    return {
+      step: t(r.step, `${n} step`),
+      when: t(r.when, `${n} when`, 300),
+      by: t(r.by, `${n} decided by`),
+      keep: t(r.keep, `${n} kept for`, 60),
+    };
   });
 }
 
@@ -185,7 +225,15 @@ export class HrListService {
   async inForce<K extends HrListKind>(kind: K, on: IsoDate) {
     const l = hrListInForce(await this.all(), kind, on);
     const items = (l?.items ?? []) as HrListItemOf<K>[];
-    return { kind, label: HR_LIST_LABEL[kind], set: !!l, from: l?.from ?? null, items, by: l?.by ?? null, note: l ? null : 'Not set by HR yet.' };
+    return {
+      kind,
+      label: HR_LIST_LABEL[kind],
+      set: !!l,
+      from: l?.from ?? null,
+      items,
+      by: l?.by ?? null,
+      note: l ? null : 'Not set by HR yet.',
+    };
   }
 
   /** The HR Administrator (keeps) and the HR Director (views): every version of the three lists. */
@@ -209,15 +257,33 @@ export class HrListService {
     if (!(kind in HR_LIST_LABEL)) throw new BadRequest('Unknown list.');
     if (!(await this.installed())) throw new BadRequest('HR lists are not switched on yet. Ask IT (module hr-lists-v1).');
     const from = String(input.from ?? '').trim();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(`${from}T00:00:00Z`))) throw new BadRequest('From: a date (YYYY-MM-DD), for example 2027-01-01.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || Number.isNaN(Date.parse(`${from}T00:00:00Z`)))
+      throw new BadRequest('From: a date (YYYY-MM-DD), for example 2027-01-01.');
     const reason = String(input.reason ?? '').trim();
     if (reason.length < 3) throw new BadRequest('Say why (a short reason is fine).');
     const items = itemsOf(kind, input.items);
     const at = this.now();
-    const row: HrList = { id: `hrl-${kind}-${from}-${Date.parse(at).toString(36)}`, kind, from, items, reason: reason.slice(0, 500), by: user.name, byId: user.id, at };
+    const row: HrList = {
+      id: `hrl-${kind}-${from}-${Date.parse(at).toString(36)}`,
+      kind,
+      from,
+      items,
+      reason: reason.slice(0, 500),
+      by: user.name,
+      byId: user.id,
+      at,
+    };
     await this.store.transaction(async (tx) => {
       await tx.insert('hrLists', row);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'hr.list_set', entity: 'hr_list', entityId: row.id, summary: `${HR_LIST_LABEL[kind]} from ${from}: ${items.length} line(s). ${row.reason}`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'hr.list_set',
+        entity: 'hr_list',
+        entityId: row.id,
+        summary: `${HR_LIST_LABEL[kind]} from ${from}: ${items.length} line(s). ${row.reason}`.slice(0, 900),
+      });
     });
     return row;
   }

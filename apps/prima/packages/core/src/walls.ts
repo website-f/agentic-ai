@@ -1,6 +1,4 @@
-import type { User } from "./types";
-
-
+import type { User } from './types';
 
 export type WallHolds = (user: User) => boolean;
 
@@ -18,7 +16,10 @@ export function registerWall(name: string, holds: WallHolds): void {
 /** The registered walls this person holds. A system feed holds none. */
 export function registeredWallsOf(user: User): string[] {
   if (user.integration) return [];
-  return [...WALLS.entries()].filter(([, holds]) => holds(user)).map(([name]) => name).sort();
+  return [...WALLS.entries()]
+    .filter(([, holds]) => holds(user))
+    .map(([name]) => name)
+    .sort();
 }
 
 export function registeredWallNames(): string[] {

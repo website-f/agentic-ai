@@ -2,7 +2,18 @@
 // Chairman's consent; staff payroll needs the Chief of Staff then the COO; a salary amount needs the HR Director then
 // the Vice Chairman's consent; every HR approval needs a comment. Mock data only, never staging.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, BadRequest, GROUP_EMPLOYER_ID, MemoryStore, PrimaService, generateDataset, inHrRollout, isHrAdmin, isJvBranch, myt } from '../src';
+import {
+  AccessDenied,
+  BadRequest,
+  GROUP_EMPLOYER_ID,
+  MemoryStore,
+  PrimaService,
+  generateDataset,
+  inHrRollout,
+  isHrAdmin,
+  isJvBranch,
+  myt,
+} from '../src';
 
 // These tests cover the Vice Chairman's consent on all staff leave and the guard leave ladder up to the CEO, which stay
 // available. Fauzan, 2 Dec 2026, set the defaults to unpaid leave only and to stop at the company head (rules
@@ -14,7 +25,11 @@ import { RULES as PINNED_RULES } from '../src';
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '10:30');
 let n = 0;
-const doc = () => ({ kind: 'document' as const, name: `Paper ${++n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 hr ${n}`).toString('base64')}` });
+const doc = () => ({
+  kind: 'document' as const,
+  name: `Paper ${++n}.pdf`,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 hr ${n}`).toString('base64')}`,
+});
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -25,7 +40,9 @@ describe('HR governs, the company monitors (Fauzan, 1 Nov 2026)', () => {
   it("refuses the company manager and admin executive on an office staff member's HR file, and lets HR keep it", async () => {
     const { svc, ds } = fresh();
     const [cm, ae, hr] = await Promise.all(['u-cm-arsh', 'u-ae-arsh', 'u-pwvsb-hr'].map((id) => svc.user(id)));
-    const staff = ds.people.find((p) => p.companyId === 'co-arsh' && p.role === 'office' && p.status === 'active' && p.id !== cm.personId && p.id !== ae.personId)!;
+    const staff = ds.people.find(
+      (p) => p.companyId === 'co-arsh' && p.role === 'office' && p.status === 'active' && p.id !== cm.personId && p.id !== ae.personId,
+    )!;
     // The company still sees the file, view only.
     const view = await svc.guardProfile(cm, staff.id);
     expect(view.hiring.canUpload).toBe(false);
@@ -41,19 +58,36 @@ describe('HR governs, the company monitors (Fauzan, 1 Nov 2026)', () => {
   it('refuses the company manager asking for an office staff member’s leave unless they are the line manager', async () => {
     const { svc, ds } = fresh();
     const cm = await svc.user('u-cm-sasa');
-    const staff = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'office' && p.status === 'active' && p.id !== cm.personId && (p.reportsTo ?? '').trim().toLowerCase() !== cm.name.trim().toLowerCase())!;
+    const staff = ds.people.find(
+      (p) =>
+        p.companyId === 'co-sasa' &&
+        p.role === 'office' &&
+        p.status === 'active' &&
+        p.id !== cm.personId &&
+        (p.reportsTo ?? '').trim().toLowerCase() !== cm.name.trim().toLowerCase(),
+    )!;
     await expect(
       svc.requestLeave(cm, { personId: staff.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' }),
     ).rejects.toBeInstanceOf(AccessDenied);
     staff.reportsTo = cm.name;
-    await expect(svc.requestLeave(cm, { personId: staff.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' })).resolves.toBeDefined();
+    await expect(
+      svc.requestLeave(cm, { personId: staff.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' }),
+    ).resolves.toBeDefined();
   });
 
   it('lets the company only view an office staff member’s SOCSO claims; HR starts them', async () => {
     const { svc, ds } = fresh();
     const [cm, hr] = await Promise.all(['u-cm-sasa', 'u-pwvsb-hr'].map((id) => svc.user(id)));
-    const staff = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'office' && p.status === 'active' && p.nationality === 'MY' && p.id !== cm.personId)!;
-    const input = { type: 'WORK_ACCIDENT' as const, incidentAt: '2026-10-25T09:00:00+08:00', toldAt: '2026-10-25T10:00:00+08:00', place: 'Office', description: 'Slipped on the stairs' };
+    const staff = ds.people.find(
+      (p) => p.companyId === 'co-sasa' && p.role === 'office' && p.status === 'active' && p.nationality === 'MY' && p.id !== cm.personId,
+    )!;
+    const input = {
+      type: 'WORK_ACCIDENT' as const,
+      incidentAt: '2026-10-25T09:00:00+08:00',
+      toldAt: '2026-10-25T10:00:00+08:00',
+      place: 'Office',
+      description: 'Slipped on the stairs',
+    };
     await expect(svc.startSocsoClaim(cm, staff.id, input)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.startSocsoClaim(hr, staff.id, input)).resolves.toBeDefined();
   });
@@ -62,16 +96,33 @@ describe('HR governs, the company monitors (Fauzan, 1 Nov 2026)', () => {
 describe('Staff leave: HR decides, the Vice Chairman consents (Fauzan, 1 Nov 2026)', () => {
   async function staffLeave() {
     const f = fresh();
-    const staff = f.ds.people.find((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && f.ds.users.some((u) => u.personId === p.id && u.department === 'it'))
-      ?? f.ds.people.find((p) => p.role === 'office' && p.status === 'active' && f.ds.users.some((u) => u.personId === p.id && u.department === 'it'))!;
+    const staff =
+      f.ds.people.find(
+        (p) =>
+          p.companyId === GROUP_EMPLOYER_ID &&
+          p.role === 'office' &&
+          p.status === 'active' &&
+          f.ds.users.some((u) => u.personId === p.id && u.department === 'it'),
+      ) ??
+      f.ds.people.find(
+        (p) => p.role === 'office' && p.status === 'active' && f.ds.users.some((u) => u.personId === p.id && u.department === 'it'),
+      )!;
     const asker = f.ds.users.find((u) => u.personId === staff.id)!;
-    const q = await f.svc.requestLeave(asker, { personId: staff.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-11', reason: 'Family matter' });
+    const q = await f.svc.requestLeave(asker, {
+      personId: staff.id,
+      kind: 'ANNUAL',
+      from: '2026-11-10',
+      to: '2026-11-11',
+      reason: 'Family matter',
+    });
     return { ...f, q, asker };
   }
 
   it('needs a comment from HR, keeps the request pending, and lets only the Vice Chairman finish it', async () => {
     const { svc, ds, q, asker } = await staffLeave();
-    const [hr, cos, coo, vc, fd, cm] = await Promise.all(['u-pwvsb-hr', 'u-cos', 'u-coo', 'u-vchair', 'u-fd', 'u-cm-sasa'].map((id) => svc.user(id)));
+    const [hr, cos, coo, vc, fd, cm] = await Promise.all(
+      ['u-pwvsb-hr', 'u-cos', 'u-coo', 'u-vchair', 'u-fd', 'u-cm-sasa'].map((id) => svc.user(id)),
+    );
     await expect(svc.decideLeave(hr, q.id, true, '  ')).rejects.toBeInstanceOf(BadRequest);
     await expect(svc.decideLeave(vc, q.id, true, 'Consent')).rejects.toBeInstanceOf(AccessDenied);
     const after = await svc.decideLeave(hr, q.id, true, 'Cover arranged');
@@ -119,7 +170,9 @@ describe('Staff leave: HR decides, the Vice Chairman consents (Fauzan, 1 Nov 202
   it('never lets the CEO, standing in for the Vice Chairman, consent to leave he approved for HR', async () => {
     const { svc, ds } = fresh();
     const ceo = await svc.user('u-fauzan');
-    const staff = ds.people.find((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && ds.users.some((u) => u.personId === p.id))!;
+    const staff = ds.people.find(
+      (p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && ds.users.some((u) => u.personId === p.id),
+    )!;
     const asker = ds.users.find((u) => u.personId === staff.id)!;
     const q = await svc.requestLeave(asker, { personId: staff.id, kind: 'ANNUAL', from: '2026-11-12', to: '2026-11-12', reason: 'Errand' });
     await svc.decideLeave(ceo, q.id, true, 'OK');
@@ -130,10 +183,13 @@ describe('Staff leave: HR decides, the Vice Chairman consents (Fauzan, 1 Nov 202
   it('leaves guard and officer leave unchanged: the OM decides in one step', async () => {
     const { svc, ds } = fresh();
     // Explicit ordinary-branch fixture: the default seed now demonstrates JV routing.
-    const q = ds.leaveRequests.find((r) => r.status === 'pending' && ds.people.find((p) => p.id === r.personId)!.role === 'guard' && r.kind === 'ANNUAL')!;
+    const q = ds.leaveRequests.find(
+      (r) => r.status === 'pending' && ds.people.find((p) => p.id === r.personId)!.role === 'guard' && r.kind === 'ANNUAL',
+    )!;
     const p = ds.people.find((x) => x.id === q.personId)!;
     const branch = ds.branches.find((b) => b.id === p.branchId)!;
-    branch.model = 'B'; branch.agreements = [];
+    branch.model = 'B';
+    branch.agreements = [];
     expect(isJvBranch(branch, TODAY)).toBe(false);
     q.requestedAt = NOW;
     const om = ds.users.find((u) => u.opsTier === 'om' && u.areaStates!.includes(ds.branches.find((b) => b.id === p.branchId)!.state))!;
@@ -180,7 +236,9 @@ describe('Salary amounts and the monthly payroll (Fauzan, 1 Nov 2026)', () => {
 
   it('runs the month through the Chief of Staff and then the COO; the Vice Chairman and Finance Director cannot approve it', async () => {
     const { svc, ds } = fresh();
-    const [hr, cos, dcos, coo, vc, fd] = await Promise.all(['u-pwvsb-hr', 'u-cos', 'u-dcos', 'u-coo', 'u-vchair', 'u-fd'].map((id) => svc.user(id)));
+    const [hr, cos, dcos, coo, vc, fd] = await Promise.all(
+      ['u-pwvsb-hr', 'u-cos', 'u-dcos', 'u-coo', 'u-vchair', 'u-fd'].map((id) => svc.user(id)),
+    );
     const run = ds.staffPayRuns.find((r) => r.stage === 'submitted')!;
     expect((await svc.staffPayRun(dcos, run.id)).can.approve).toBe(true);
     expect((await svc.staffPayRun(vc, run.id)).can.approve).toBe(false);

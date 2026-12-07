@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { RULES, groupDaysFor, guardHolidayCount, holidayListCheck } from '../src';
 
-const days = (n: number) => Array.from({ length: n }, (_, i) => ({ date: `2027-01-${String(i + 1).padStart(2, '0')}`, label: `Holiday ${i + 1}` }));
+const days = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ date: `2027-01-${String(i + 1).padStart(2, '0')}`, label: `Holiday ${i + 1}` }));
 
 describe('guard holiday count per state', () => {
   const by = RULES.guardPublicHolidays.value.byState;

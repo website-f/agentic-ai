@@ -1,0 +1,65 @@
+# Prettier (whole repo formatted 7 Dec 2026, Fauzan: "Yes proceed"). Code only: documents, data, SQL and settings files
+# keep their own layout, and the files below are written by a script or copied byte for byte from elsewhere.
+**/*.md
+**/*.json
+**/*.yml
+**/*.yaml
+**/*.html
+**/*.sql
+exports/
+data/
+ops/
+db/
+docs/
+**/dist/
+**/dist-demo/
+apps/guard-app/android/
+apps/guard-app/ios/
+# Written by scripts; a test or check compares them with the script's output.
+apps/api/src/org-links-catalog.ts
+apps/api/src/release-module-fingerprints.ts
+packages/core/src/workflow-catalogue.ts
+# Copied byte for byte from Prima Home (CLAUDE.md, docs/decisions/prima-home.md): never edit here.
+packages/core/src/gate-kit/
+
+# Read as exact source text by scripts/*.test.* (left as written, 7 Dec 2026)
+apps/api/src/arisha-transport.ts
+apps/api/src/arisha.ts
+apps/api/src/main.ts
+apps/web/src/App.tsx
+apps/web/src/Arisha.tsx
+apps/web/src/api/it-import-review-contract-client.ts
+apps/web/src/api/it-import-review-contract.ts
+apps/web/src/api/it-import-review-recovery.ts
+apps/web/src/api/it-import-review.ts
+apps/web/src/connections/m365/client.ts
+apps/web/src/connections/m365/state.ts
+apps/web/src/connections/mail/job-emails.tsx
+apps/web/src/connections/session.ts
+apps/web/src/hr-it/client.ts
+apps/web/src/hr-it/contract.ts
+apps/web/src/it-cleanup/client.ts
+apps/web/src/it-corrections/client.ts
+apps/web/src/it-guide/catalog.ts
+apps/web/src/it-manual/session.ts
+apps/web/src/it-metrics/client.ts
+apps/web/src/it-operations/client.ts
+apps/web/src/it-procurement/client.ts
+apps/web/src/offline/contract.ts
+apps/web/src/rental-correction/client.ts
+apps/web/src/rental-correction/contract.ts
+apps/web/src/ui.tsx
+apps/web/src/views/Connections.tsx
+apps/web/src/views/It.tsx
+apps/web/src/views/ItCleanup.tsx
+apps/web/src/views/ItManual.tsx
+apps/web/src/views/ItProcurement.tsx
+apps/web/src/views/Websites.tsx
+apps/web/src/views/it-import-review-state.ts
+infra/arisha-readiness.mjs
+scripts/hr-it-browser-smoke.mjs
+scripts/hr-leave-browser-uat.cjs
+scripts/it-manual-browser-smoke.mjs
+scripts/job-emails-browser.mjs
+scripts/release-artifact.mjs
+scripts/website-policy-browser-smoke.mjs

@@ -62,8 +62,16 @@ export const PLAYBOOKS: Playbook[] = [
         'Set up accounts and devices for new staff starting this week',
         'Account, M365 licence and device issued and recorded against the person before day one.',
       ),
-      w('it-ex-backup', 'Check the backup report', 'The weekly backup report is attached, with any failed job re-run or raised to the IT Lead.'),
-      m('it-ex-assets', 'Count your share of electronic assets', 'Each asset on your list is seen, tagged and its holder confirmed in Prima.'),
+      w(
+        'it-ex-backup',
+        'Check the backup report',
+        'The weekly backup report is attached, with any failed job re-run or raised to the IT Lead.',
+      ),
+      m(
+        'it-ex-assets',
+        'Count your share of electronic assets',
+        'Each asset on your list is seen, tagged and its holder confirmed in Prima.',
+      ),
     ],
     measures: [
       mz('it-tickets', 'Helpdesk tickets updated', ['it.ticket'], 15),
@@ -74,9 +82,18 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'it:lead',
     title: 'IT Lead',
     items: [
-      d('it-ld-queue', 'Check the team queue and reassign stuck tickets', 'No ticket is past its target time without a named owner and a next step.', '10:00'),
+      d(
+        'it-ld-queue',
+        'Check the team queue and reassign stuck tickets',
+        'No ticket is past its target time without a named owner and a next step.',
+        '10:00',
+      ),
       w('it-ld-maint', 'Plan next week’s maintenance', 'The maintenance list for next week is in Prima with an owner for each job.'),
-      m('it-ld-report', 'Monthly IT report to the IT Manager', 'Tickets, assets, licences and risks for the month, sent with the figures from Prima.'),
+      m(
+        'it-ld-report',
+        'Monthly IT report to the IT Manager',
+        'Tickets, assets, licences and risks for the month, sent with the figures from Prima.',
+      ),
     ],
     measures: [mz('it-maint', 'Maintenance and tickets', ['it.maintenance', 'it.ticket'], 8)],
   },
@@ -125,7 +142,11 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'finance:leader',
     title: 'Finance Team Leader',
     items: [
-      w('fin-ld-cash', 'Weekly cash position for your companies', 'Cash in bank, due payments and receipts for next week, sent to the Finance Director.'),
+      w(
+        'fin-ld-cash',
+        'Weekly cash position for your companies',
+        'Cash in bank, due payments and receipts for next week, sent to the Finance Director.',
+      ),
       m(
         'fin-ld-close',
         'Month-end close for your companies',
@@ -139,7 +160,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'hr',
     title: 'HR Admin',
     items: [
-      d('hr-leave', 'Answer leave and claims waiting more than one day', 'Each request has a decision or is sent to the right approver with a note.', '12:00'),
+      d(
+        'hr-leave',
+        'Answer leave and claims waiting more than one day',
+        'Each request has a decision or is sent to the right approver with a note.',
+        '12:00',
+      ),
       w('hr-hiring', 'Chase missing hiring documents', 'Every new hire’s checklist is complete or the gap has a date and an owner.'),
       m('hr-socso', 'Review open SOCSO cases', 'Each case has its next step and date written in Prima.'),
     ],
@@ -159,7 +185,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'fwm:executive',
     title: 'FWM Executive',
     items: [
-      d('fwm-ex-tasks', 'Follow up OM tasks due today', 'Each task has the proof uploaded and accepted, or a chaser sent with a new date.', '15:00'),
+      d(
+        'fwm-ex-tasks',
+        'Follow up OM tasks due today',
+        'Each task has the proof uploaded and accepted, or a chaser sent with a new date.',
+        '15:00',
+      ),
       w('fwm-ex-renew', 'Check permits and passports due in 120 days', 'Every renewal due has its papers started in Prima.'),
     ],
     measures: [mz('fwm-work', 'Foreign worker tasks and renewals', ['fwm.'], 8)],
@@ -169,7 +200,11 @@ export const PLAYBOOKS: Playbook[] = [
     title: 'FWM Manager or Deputy',
     items: [
       w('fwm-mg-ladder', 'Review renewals on the escalation ladder', 'Every renewal at 60 days or less has a named action and date.'),
-      m('fwm-mg-report', 'Monthly foreign worker report to the Chief of Staff', 'Headcount, renewals, Year 10 plans and hostel issues, from Prima.'),
+      m(
+        'fwm-mg-report',
+        'Monthly foreign worker report to the Chief of Staff',
+        'Headcount, renewals, Year 10 plans and hostel issues, from Prima.',
+      ),
     ],
     measures: [mz('fwm-work', 'Foreign worker decisions', ['fwm.'], 4)],
   },
@@ -177,7 +212,11 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'procurement:executive',
     title: 'Procurement Executive',
     items: [
-      d('pur-ex-requests', 'Process purchase requests', 'Each request has 3 quotes and the online price check attached, or a note on why not.'),
+      d(
+        'pur-ex-requests',
+        'Process purchase requests',
+        'Each request has 3 quotes and the online price check attached, or a note on why not.',
+      ),
       w('pur-ex-suppliers', 'Chase late deliveries', 'Each late order has a new delivery date from the supplier.'),
     ],
     measures: [mz('pur-work', 'Purchase requests handled', ['pur.', 'quotation.'], 5)],
@@ -186,7 +225,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'procurement:storekeeper',
     title: 'Storekeeper',
     items: [
-      d('store-issue', 'Record every issue and return at the store', 'Each item out or in is in Prima with the receiver’s name the same day.', '17:30'),
+      d(
+        'store-issue',
+        'Record every issue and return at the store',
+        'Each item out or in is in Prima with the receiver’s name the same day.',
+        '17:30',
+      ),
       m('store-count', 'Stock count', 'The count sheet is matched to Prima and differences explained.'),
     ],
     measures: [mz('store-work', 'Store issues and returns', ['store.'], 10)],
@@ -210,7 +254,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'arms_control',
     title: 'Arms Control',
     items: [
-      d('arms-count', 'Check the vault counts reported today', 'Every vault due a count has one recorded, and each difference is raised as a case.', '18:00'),
+      d(
+        'arms-count',
+        'Check the vault counts reported today',
+        'Every vault due a count has one recorded, and each difference is raised as a case.',
+        '18:00',
+      ),
       w('arms-requests', 'Review armed job requests', 'Each request is approved, refused or has a dated question.'),
     ],
     measures: [mz('arms-work', 'Arms records', ['arms.'], 10)],
@@ -255,7 +304,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'company_manager',
     title: 'Company Manager',
     items: [
-      d('cm-cover', 'Check guard cover and open cases for your company', 'Every unfilled post and open case past due has a named action.', '10:00'),
+      d(
+        'cm-cover',
+        'Check guard cover and open cases for your company',
+        'Every unfilled post and open case past due has a named action.',
+        '10:00',
+      ),
       w('cm-clients', 'Client follow-ups', 'Each client issue raised this week has a reply recorded.'),
       m('cm-branches', 'Review your branches’ scorecards', 'Each red or unknown measure has an action and a date.'),
     ],
@@ -274,7 +328,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'branch_manager',
     title: 'Branch Manager (far branch)',
     items: [
-      d('br-daily', 'Daily branch checklist with photo', 'Guard cover, posts visited and incidents checked, sent with a stamped photo by 10:00.', '10:00'),
+      d(
+        'br-daily',
+        'Daily branch checklist with photo',
+        'Guard cover, posts visited and incidents checked, sent with a stamped photo by 10:00.',
+        '10:00',
+      ),
       w('br-weekly', 'Weekly branch checklist', 'Client contact, vehicles, equipment and staff issues for the week, sent by Friday.'),
       m('br-monthly', 'Monthly branch checklist', 'Billing sent, collections chased, licences and training due, sent by the 25th.'),
     ],
@@ -302,7 +361,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'operations:patrol',
     title: 'Patrolling Officer',
     items: [
-      d('po-attendance', 'Check guard attendance on your sites', 'Every no-show on your sites has a replacement or is raised to the OM.', '09:00'),
+      d(
+        'po-attendance',
+        'Check guard attendance on your sites',
+        'Every no-show on your sites has a replacement or is raised to the OM.',
+        '09:00',
+      ),
       d(
         'po-patrol',
         'Patrol your route and scan every checkpoint',
@@ -317,7 +381,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'supervisor',
     title: 'Site Officer',
     items: [
-      d('so-handover', 'Shift handover and post check', 'Each post has its guard, log book signed, and any issue raised as a case.', '08:30'),
+      d(
+        'so-handover',
+        'Shift handover and post check',
+        'Each post has its guard, log book signed, and any issue raised as a case.',
+        '08:30',
+      ),
       w('so-training', 'Brief your guards on one SOP', 'The SOP briefed and the guards who attended, written in the site log.'),
     ],
     measures: [mz('so-work', 'Attendance and cases', ['attendance.', 'case.'], 10)],
@@ -326,7 +395,12 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'operations:senior',
     title: 'Senior Operations (COO, Operations Director, OGM)',
     items: [
-      w('ops-escalated', 'Review escalated cases and red branches', 'Each escalated case and red branch measure has your decision or a dated action.', 1),
+      w(
+        'ops-escalated',
+        'Review escalated cases and red branches',
+        'Each escalated case and red branch measure has your decision or a dated action.',
+        1,
+      ),
       m('ops-report', 'Monthly sector report', 'Cover, cases, clients and branches for your sector, from Prima.', 5),
     ],
     measures: [mz('ops-work', 'Cases and branch decisions', ['case.', 'branch.'], 2)],
@@ -344,7 +418,11 @@ export const PLAYBOOKS: Playbook[] = [
     key: 'finance:officer',
     title: 'Finance Officer',
     items: [
-      w('fin-of-update', 'Update the records you look after', 'Every record on your list is up to date, with differences raised to the Finance Director.'),
+      w(
+        'fin-of-update',
+        'Update the records you look after',
+        'Every record on your list is up to date, with differences raised to the Finance Director.',
+      ),
       m('fin-of-report', 'Monthly report to the Finance Director', 'Balances and issues for the month, from Prima and SQL Account.'),
     ],
     measures: [mz('fin-of-work', 'Finance and credit records', ['finance.', 'credit.', 'asset.'], 2)],
@@ -369,7 +447,10 @@ export function playbookKey(u: User): string {
   if (isOgm(u) || u.opsTier === 'ops_director' || u.opsTier === 'coo' || u.department === 'operations') return 'operations:senior';
   if (u.leadership === 'cos' || u.leadership === 'deputy_cos' || u.leadership === 'finance_director') return 'leadership';
   if (u.department === 'finance') return 'finance:officer';
-  if (u.department && ['hr', 'director_office', 'audit', 'legal', 'arms_control', 'cms', 'asset', 'transport', 'pdpa'].includes(u.department))
+  if (
+    u.department &&
+    ['hr', 'director_office', 'audit', 'legal', 'arms_control', 'cms', 'asset', 'transport', 'pdpa'].includes(u.department)
+  )
     return u.department;
   return 'none';
 }
@@ -432,16 +513,25 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
       () => find((x) => x.opsTier === 'patrol' && x.siteIds.some((s) => u.siteIds.includes(s))),
       () => find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])),
     );
-  if (u.branchId) return pick(() => find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])));
+  if (u.branchId)
+    return pick(() =>
+      find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])),
+    );
   if (u.role === 'admin_exec')
-    return pick(() => find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])));
+    return pick(() =>
+      find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])),
+    );
   if (u.role === 'company_manager') {
     // Sector heads (Fauzan, 28 Nov 2026: "We create sector head direct to ceo. Sector head cover 5 companies head"): a
     // sector head reports to the CEO; another company head in the sector reports to the sector head, else the COO.
     if (u.sectorOf?.length) return pick(ceo);
     const sector = () => sectorHeadOf(u, users);
     if (u.title.startsWith('General')) return pick(sector, coo);
-    return pick(() => find((x) => x.role === 'company_manager' && x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])), sector, coo);
+    return pick(
+      () => find((x) => x.role === 'company_manager' && x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])),
+      sector,
+      coo,
+    );
   }
   if (u.itRole === 'executive') return pick(() => find((x) => x.itRole === 'lead'));
   if (u.itRole === 'lead') return pick(() => find((x) => x.itRole === 'manager'));
@@ -451,7 +541,10 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
   // The Deputy Finance Director (Fauzan, 28 Nov 2026: "Yes and he also one of finance team") is the Finance team leader
   // named deputy of Finance in the org chart; the other team leaders report to them, they report to the FD.
   if (u.financeRole === 'leader' && !(u.deputyOf ?? []).includes('d_finance'))
-    return pick(() => find((x) => x.financeRole === 'leader' && !x.accessClosedFrom && (x.deputyOf ?? []).includes('d_finance')), () => find((x) => x.leadership === 'finance_director'));
+    return pick(
+      () => find((x) => x.financeRole === 'leader' && !x.accessClosedFrom && (x.deputyOf ?? []).includes('d_finance')),
+      () => find((x) => x.leadership === 'finance_director'),
+    );
   if (u.financeRole === 'leader' || u.department === 'finance') return pick(() => find((x) => x.leadership === 'finance_director'));
   if (u.fwmRole === 'executive' || u.fwmRole === 'despatch')
     return pick(
@@ -462,7 +555,11 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
   if (u.fwmRole === 'manager') return pick(cos);
   if (u.procRole === 'storekeeper') return pick(() => find((x) => x.procRole === 'executive'));
   // Procurement and Inventory sits under the OGM; the Inventory Manager, where there is one, leads it (org review, 23 Nov 2026).
-  if (u.procRole === 'executive') return pick(() => find((x) => x.procRole === 'manager'), () => find((x) => x.opsTier === 'ogm'));
+  if (u.procRole === 'executive')
+    return pick(
+      () => find((x) => x.procRole === 'manager'),
+      () => find((x) => x.opsTier === 'ogm'),
+    );
   if (u.procRole === 'manager') return pick(() => find((x) => x.opsTier === 'ogm'));
   if (u.actRole === 'auditor' || u.actRole === 'enforcement') return pick(() => find((x) => x.actRole === 'lead'));
   // The ACT Manager (C6, 11 Nov 2026) reports to the ACT Director (org review, 23 Nov 2026).
@@ -495,7 +592,11 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
   // named head above, else the COO.
   if ((u.headOf ?? []).includes('d_marketing') || (u.department as string | undefined) === 'marketing') return pick(coo);
   if (u.department === 'pdpa') return pick(() => find((x) => x.opsTier === 'ops_director'));
-  if (u.department === 'cms') return pick(() => named('d_arms_control'), () => find((x) => x.department === 'arms_control' && x.title.includes('Manager')));
+  if (u.department === 'cms')
+    return pick(
+      () => named('d_arms_control'),
+      () => find((x) => x.department === 'arms_control' && x.title.includes('Manager')),
+    );
   if (u.department === 'arms_control')
     return u.title.includes('Manager') || (u.headOf ?? []).includes('d_arms_control')
       ? pick(coo)
@@ -505,7 +606,8 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
   // the named Head of Transport above; the head, or staff with no head named, report to the OGM.
   if (u.department === 'transport') return pick(() => find((x) => x.opsTier === 'ogm'), coo);
   if (u.department === 'operations') return pick(coo);
-  if (u.department === 'hr' || u.department === 'director_office' || u.department === 'legal' || u.department === 'chief_of_staff') return pick(cos);
+  if (u.department === 'hr' || u.department === 'director_office' || u.department === 'legal' || u.department === 'chief_of_staff')
+    return pick(cos);
   return { manager: cos(), assumed: true };
 }
 

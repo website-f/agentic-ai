@@ -1,19 +1,14 @@
 # Prima Secure App
 
-Group operations platform for PWVSB Security Group. This repository holds **Wave 1**:
-people and site records, rosters, attendance, patrols, incidents and the case engine,
-licence and permit alerts, company walls and the audit trail.
+Group operations platform for PWVSB Security Group and its licensed security companies: people, sites and rosters,
+attendance and clocking files, cases and CMS, HR and staff payroll, guard pay (trial), finance, procurement and store,
+tenders, assets, IT, governance and the audit trail. Each company's records sit behind its own database wall.
 
-The master plan, architecture and workflows are in the project's Claude Doc
-"Prima Secure App: master plan, architecture and workflows". Where code and plan differ,
-the plan wins until it is changed.
-
-> **Status (30 Oct 2026): Azure staging deployed; not approved for production or real personal data.**
-> The CEO successfully signed in with Microsoft, and the separate staging-website verification workflow passed.
-> The current system retains seeded/mock scaffolding; the company and staff identities and operational data must
-> be verified before real-data onboarding. Arisha Azure OpenAI is still off as of the last Azure inspection.
-> For the latest context and open PR/activation gates, read [CLAUDE.md](CLAUDE.md) and
-> [the detailed handover](docs/CLAUDE_HANDOFF_2026-10-30.md). Always recheck current GitHub/Azure status.
+> **Status (6 Dec 2026): staging only. Not approved for production or real personal data.**
+> Source on `main` is not deployment: many workflows need a database module that the CEO runs in the one staging run
+> after everything is merged, and outside services (SQL Account, Planner, Teams, job-ad posting, Azure OpenAI) stay off
+> until each is switched on. Guard pay stays trial-only in production. Current rules: [CLAUDE.md](CLAUDE.md); what each
+> part does: [docs/system](docs/system/README.md); old hand-overs and test reports: [docs/archive](docs/archive/README.md).
 
 ## Layout
 
@@ -22,6 +17,10 @@ the plan wins until it is changed.
 | `packages/core` | Business rules, access rules, audit chain, case engine, mock data, and the `PrimaService` used by both the API and the browser demo |
 | `apps/api` | NestJS API on PostgreSQL. Every request runs inside a transaction with row-level security set to the user's companies |
 | `apps/web` | React PWA. Builds either the installable app (talks to the API) or a single-file test version that runs the same core in the browser |
+| `apps/cms` | CMS command-centre dashboard server |
+| `apps/guard-app` | Guard phone app shell (Capacitor, Android and iOS) |
+| `apps/sql-connector` | SQL Account office connector (runs on the office PC, calls Prima outbound only) |
+| `db/modules` | Database modules installed by the staging catch-up job; the release list is `db/release-manifest.json` |
 | `db/migrations` | SQL schema, row-level security policies, append-only audit log |
 | `docs/adr` | Architecture decisions |
 
@@ -55,6 +54,16 @@ DATABASE_URL=postgres://.../prima_test npm test -w @prima/api   # database compa
 
 The API tests reset the database they point at. Use a throwaway local database.
 
+```sh
+npm test -w @prima/cms        # CMS dashboard server
+npm run lint                  # correctness lint (eslint.config.mjs)
+npm run format:check          # Prettier on the files already formatted (.prettierignore lists them)
+node scripts/button-steps.cjs # final and money buttons carry their mark
+```
+
+Browser checks (`scripts/*-browser-*.{cjs,mjs}`) run against the test version on 127.0.0.1:4179 with
+`CI_SYNTHETIC_BROWSER=true`; screenshots go to the folder given, else `$UAT_SHOTS_DIR`, else the system temp folder.
+
 ## Rules the code enforces
 
 - A record belongs to exactly one company. The database refuses reads and writes outside
@@ -75,6 +84,5 @@ design: `docs/adr/0004-microsoft-sign-in.md`.
 
 ## Not done yet
 
-Device enrolment, offline queue for clock-ins, photo storage,
-notifications, SQL Account read link, hostel and foreign worker workflows (Wave 2),
-real data import. See the master plan, section 5.
+What is built, off, waiting for a module or not built is kept in `docs/system/05-status-and-gaps.md` and in CLAUDE.md.
+Items marked WAIT or DECIDE FIRST are not built.

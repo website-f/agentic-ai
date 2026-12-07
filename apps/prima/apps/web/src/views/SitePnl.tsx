@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { api, type SitePnl } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
+import { rmOr } from '../money';
+
+const rm = rmOr('Unknown');
 
 /**
  * Site profit and loss (Fauzan, 27 Nov 2026: "A proper pnl for site. To calculate om elaunce"). Each site's statement
@@ -12,7 +15,6 @@ import { Kpis } from '../kpis';
  * Prima monitors only; SQL Account is the book of record.
  */
 
-const rm = (n: number | null | undefined) => (n == null ? 'Unknown' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const rmK = (n: number | null | undefined) => (n == null ? 'Unknown' : `RM${Math.round(n).toLocaleString('en-MY')}`);
 
 function lastMonth() {
@@ -32,7 +34,14 @@ export function SitePnlPanel() {
     <section className="panel">
       <div className="panel-head" style={{ flexWrap: 'wrap', gap: 6 }}>
         <h3>Site profit and loss{data ? `, ${data.month}` : ''}</h3>
-        <input className="input" type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
+        <input
+          className="input"
+          type="month"
+          style={{ width: 160 }}
+          value={month}
+          onChange={(e) => e.target.value && setMonth(e.target.value)}
+          aria-label="Month"
+        />
       </div>
       {error ? (
         <ErrorNotice error={error} />
@@ -41,7 +50,8 @@ export function SitePnlPanel() {
       ) : (
         <>
           <Help className="notice" data-tone="info">
-            {data.basis}. Guard pay is what the JA Group app paid where it has sent the month, otherwise worked from basic pay and the hours clocked. A site is complete only when nothing is missing and the month is invoiced. {data.allowance.note}
+            {data.basis}. Guard pay is what the JA Group app paid where it has sent the month, otherwise worked from basic pay and the hours
+            clocked. A site is complete only when nothing is missing and the month is invoiced. {data.allowance.note}
           </Help>
           {!data.installed && (
             <p className="notice" data-tone="warn">
@@ -54,7 +64,11 @@ export function SitePnlPanel() {
             <Kpi label="Sites" value={data.totals.sites} tone="neutral" note={`${data.totals.complete} complete`} />
             <Kpi label="Sites at a loss" value={data.totals.lossSites} tone={data.totals.lossSites ? 'crit' : 'ok'} />
             <Kpi label="Income" value={rmK(data.totals.income)} tone={data.totals.income == null ? 'unknown' : 'neutral'} />
-            <Kpi label="Net profit" value={rmK(data.totals.netProfit)} tone={data.totals.netProfit == null ? 'unknown' : data.totals.netProfit < 0 ? 'crit' : 'ok'} />
+            <Kpi
+              label="Net profit"
+              value={rmK(data.totals.netProfit)}
+              tone={data.totals.netProfit == null ? 'unknown' : data.totals.netProfit < 0 ? 'crit' : 'ok'}
+            />
           </Kpis>
 
           <h4>Operations Managers</h4>
@@ -118,7 +132,13 @@ export function SitePnlPanel() {
               </thead>
               <tbody>
                 {data.sites.map((s) => (
-                  <SiteRow key={s.siteId} s={s} d={data} open={open === s.siteId} onOpen={() => setOpen(open === s.siteId ? null : s.siteId)} />
+                  <SiteRow
+                    key={s.siteId}
+                    s={s}
+                    d={data}
+                    open={open === s.siteId}
+                    onOpen={() => setOpen(open === s.siteId ? null : s.siteId)}
+                  />
                 ))}
               </tbody>
             </table>
@@ -140,12 +160,16 @@ export function SitePnlPanel() {
 function ProfitLevers({ d }: { d: SitePnl }) {
   const L = d.levers;
   if (!L.sites.length) return null;
-  const top = L.sites.filter((x) => (x.unbilledRm ?? 0) > 0 || x.renewalDue || (x.overdueDays ?? 0) > 30 || (x.leftThisMonth ?? 0) > 0).slice(0, 15);
+  const top = L.sites
+    .filter((x) => (x.unbilledRm ?? 0) > 0 || x.renewalDue || (x.overdueDays ?? 0) > 30 || (x.leftThisMonth ?? 0) > 0)
+    .slice(0, 15);
   return (
     <>
       <h4>Profit levers</h4>
       <Help className="muted small">
-        These move profit more than the award: hours clocked over what the contract pays for (priced at the site's guard cost per hour), overtime, contracts ending within {L.renewalWindowDays ?? 180} days (reprice with a wage-rise clause), client overdue days and guards who left.
+        These move profit more than the award: hours clocked over what the contract pays for (priced at the site's guard cost per hour),
+        overtime, contracts ending within {L.renewalWindowDays ?? 180} days (reprice with a wage-rise clause), client overdue days and
+        guards who left.
       </Help>
       {L.oms.length > 0 && (
         <div style={{ overflowX: 'auto' }}>
@@ -249,7 +273,14 @@ function SiteRow({ s, d, open, onOpen }: { s: Site; d: SitePnl; open: boolean; o
           {s.marginPct != null && <span className="muted small"> ({s.marginPct}%)</span>}
         </td>
         <td>
-          {s.closed ? <Chip tone="neutral">Closed</Chip> : null} {!s.complete ? <Chip tone="unknown">Incomplete</Chip> : s.netProfit != null && s.netProfit < 0 ? <Chip tone="crit">Loss</Chip> : <Chip tone="ok">Complete</Chip>}
+          {s.closed ? <Chip tone="neutral">Closed</Chip> : null}{' '}
+          {!s.complete ? (
+            <Chip tone="unknown">Incomplete</Chip>
+          ) : s.netProfit != null && s.netProfit < 0 ? (
+            <Chip tone="crit">Loss</Chip>
+          ) : (
+            <Chip tone="ok">Complete</Chip>
+          )}
         </td>
       </tr>
       {open && (
@@ -266,7 +297,17 @@ function SiteRow({ s, d, open, onOpen }: { s: Site; d: SitePnl; open: boolean; o
   );
 }
 
-function Lines({ title, lines, total, totalLabel }: { title: string; lines: { label: string; amount: number | null; note?: string }[]; total: number | null; totalLabel: string }) {
+function Lines({
+  title,
+  lines,
+  total,
+  totalLabel,
+}: {
+  title: string;
+  lines: { label: string; amount: number | null; note?: string }[];
+  total: number | null;
+  totalLabel: string;
+}) {
   return (
     <>
       <tr>
@@ -310,7 +351,9 @@ function Statement({ s }: { s: Site }) {
               <strong>{rm(s.grossProfit)}</strong>
             </td>
           </tr>
-          {s.overhead.lines.length > 0 && <Lines title="Site overhead" lines={s.overhead.lines} total={s.overhead.total} totalLabel="Total site overhead" />}
+          {s.overhead.lines.length > 0 && (
+            <Lines title="Site overhead" lines={s.overhead.lines} total={s.overhead.total} totalLabel="Total site overhead" />
+          )}
           <tr>
             <td>
               <strong>Net site profit (before team award)</strong>
@@ -368,16 +411,24 @@ function TeamAward({ t }: { t: Team | undefined }) {
         <>
           <div>
             Gross margin {t.pool.grossPct}%, net margin {t.pool.netPct}%: rate {pct(t.pool.rate)}
-            {t.pool.candidateRate !== t.pool.rate ? ` (lowered from ${pct(t.pool.candidateRate)} to keep the company over the floor)` : ''}. Pool {rm(t.pool.pool)}, employer cost reserve {rm(t.pool.employerCost)}, company keeps {rm(t.pool.retained)} ({t.pool.retainedPct}%).
+            {t.pool.candidateRate !== t.pool.rate ? ` (lowered from ${pct(t.pool.candidateRate)} to keep the company over the floor)` : ''}.
+            Pool {rm(t.pool.pool)}, employer cost reserve {rm(t.pool.employerCost)}, company keeps {rm(t.pool.retained)} (
+            {t.pool.retainedPct}%).
           </div>
           {t.allocation.allocations.map((a) => (
             <div key={a.role}>
               {a.label} {pct(a.share)}: {rm(a.amount)}
-              {a.vacant ? ' (no one verified in this role, stays with the company)' : `: ${a.people.map((x) => `${x.name} ${rm(x.amount)}`).join(', ')}`}
+              {a.vacant
+                ? ' (no one verified in this role, stays with the company)'
+                : `: ${a.people.map((x) => `${x.name} ${rm(x.amount)}`).join(', ')}`}
             </div>
           ))}
           <div className="muted">{t.creditNote}.</div>
-          <div className="muted">{t.teamAsAt === 'close' ? 'Team, sector and branch agreement as frozen when Finance closed the month.' : 'Team worked live for the month (frozen when Finance closes it).'}</div>
+          <div className="muted">
+            {t.teamAsAt === 'close'
+              ? 'Team, sector and branch agreement as frozen when Finance closed the month.'
+              : 'Team worked live for the month (frozen when Finance closes it).'}
+          </div>
           {t.status === 'ready' && <Chip tone="ok">Ready: all checks passed (Prima does not pay it)</Chip>}
           {t.held.map((h) => (
             <div key={h}>• Held: {h}</div>
@@ -400,14 +451,34 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
   // Start from the credit in force, so saving a change never silently drops an originator already recorded.
   // With no credit yet, start from Prima's suggestion (the owner of the client's won sales lead).
   const [origin, setOrigin] = useState<Record<string, string>>(() =>
-    Object.fromEntries(t?.credit?.originators.length ? t.credit.originators.map((o) => [o.id, String(o.weight)]) : (t?.creditSuggestion?.originators ?? []).map((o) => [o.id, '1'])),
+    Object.fromEntries(
+      t?.credit?.originators.length
+        ? t.credit.originators.map((o) => [o.id, String(o.weight)])
+        : (t?.creditSuggestion?.originators ?? []).map((o) => [o.id, '1']),
+    ),
   );
-  const people = [...new Map([...(t?.choices ?? []), ...(t?.credit?.originators ?? []).map((o) => ({ id: o.id, name: o.name })), ...(t?.creditSuggestion?.originators ?? [])].map((c) => [c.id, c])).values()];
+  const people = [
+    ...new Map(
+      [
+        ...(t?.choices ?? []),
+        ...(t?.credit?.originators ?? []).map((o) => ({ id: o.id, name: o.name })),
+        ...(t?.creditSuggestion?.originators ?? []),
+      ].map((c) => [c.id, c]),
+    ).values(),
+  ];
   const [parts, setParts] = useState<Record<string, string>>({});
   const [patrolRef, setPatrolRef] = useState('');
   // Set duty weights (Fauzan, 27 Nov 2026: "set weight"): start from the weights in force (defaults: OMs 1 each,
   // supervisors and patrol officers their hours). A role left all empty keeps the default.
-  const [weights, setWeights] = useState<Record<string, string>>(() => (t?.setWeights ? Object.fromEntries((t?.team ?? []).filter((x) => t?.setWeights?.roles.includes(x.role) && x.weight > 0).map((x) => [`${x.role}:${x.id}`, String(x.weight)])) : {}));
+  const [weights, setWeights] = useState<Record<string, string>>(() =>
+    t?.setWeights
+      ? Object.fromEntries(
+          (t?.team ?? [])
+            .filter((x) => t?.setWeights?.roles.includes(x.role) && x.weight > 0)
+            .map((x) => [`${x.role}:${x.id}`, String(x.weight)]),
+        )
+      : {},
+  );
   const [weightsFrom, setWeightsFrom] = useState(t?.setWeights?.from ?? d.month);
   const [receipt, setReceipt] = useState('');
   if (!t || !t.inScope) return null;
@@ -415,8 +486,11 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
   return (
     <div className="small" style={{ marginTop: 8 }}>
       <div>
-        Marketing credit: {t.credit ? `${t.credit.originators.map((o) => `${o.name} (${o.weight})`).join(', ') || 'cleared'} from ${t.credit.from}, ${t.credit.months} months` : 'none recorded'}. KPI:{' '}
-        {t.kpi ? `${t.kpi.score}/100 (${t.kpi.by})` : 'not scored'}. Invoice:{' '}
+        Marketing credit:{' '}
+        {t.credit
+          ? `${t.credit.originators.map((o) => `${o.name} (${o.weight})`).join(', ') || 'cleared'} from ${t.credit.from}, ${t.credit.months} months`
+          : 'none recorded'}
+        . KPI: {t.kpi ? `${t.kpi.score}/100 (${t.kpi.by})` : 'not scored'}. Invoice:{' '}
         {t.collection?.auto
           ? t.collection.auto.state === 'paid'
             ? `fully paid (${t.collection.receiptRef}, from Finance money in)`
@@ -429,7 +503,9 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
               : 'not fully paid'
             : 'not recorded as paid'}
         .
-        {t.marksFrozen && <div className="muted">The month is closed: its marketing credit, KPI and weights are frozen. Only the CEO can reopen it.</div>}
+        {t.marksFrozen && (
+          <div className="muted">The month is closed: its marketing credit, KPI and weights are frozen. Only the CEO can reopen it.</div>
+        )}
       </div>
       <CostChecks t={t} d={d} />
       <SpotCheck t={t} d={d} />
@@ -447,18 +523,32 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
                 {people.map((c) => (
                   <label key={c.id} className="small">
                     {c.name}{' '}
-                    <input className="input" style={{ width: 70 }} inputMode="decimal" placeholder="0" value={origin[c.id] ?? ''} onChange={(e) => setOrigin((x) => ({ ...x, [c.id]: e.target.value }))} />
+                    <input
+                      className="input"
+                      style={{ width: 70 }}
+                      inputMode="decimal"
+                      placeholder="0"
+                      value={origin[c.id] ?? ''}
+                      onChange={(e) => setOrigin((x) => ({ ...x, [c.id]: e.target.value }))}
+                    />
                   </label>
                 ))}
               </div>
               <div className="muted small">
-                {t.creditSuggestion ? `${t.creditSuggestion.note}. ` : ''}The credit runs {t.sector === 'government' ? 3 : 12} service months from the site's first contract{t.creditSuggestion?.startMonth ? ` (${t.creditSuggestion.startMonth})` : ''}; it is not typed.
+                {t.creditSuggestion ? `${t.creditSuggestion.note}. ` : ''}The credit runs {t.sector === 'government' ? 3 : 12} service
+                months from the site's first contract{t.creditSuggestion?.startMonth ? ` (${t.creditSuggestion.startMonth})` : ''}; it is
+                not typed.
               </div>
               {t.creditSuggestion?.marketingDept ? (
                 <button
                   className="btn"
                   disabled={act.busy || reason.trim().length < 10}
-                  onClick={() => act.run(() => api.recordSiteTeamMark({ siteId: t.siteId, kind: 'credit', month: d.month, reason, marketingDept: true }), 'Marketing department credit saved.')}
+                  onClick={() =>
+                    act.run(
+                      () => api.recordSiteTeamMark({ siteId: t.siteId, kind: 'credit', month: d.month, reason, marketingDept: true }),
+                      'Marketing department credit saved.',
+                    )
+                  }
                 >
                   Give the credit to the Marketing department
                 </button>
@@ -468,7 +558,16 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
                 disabled={act.busy || reason.trim().length < 10}
                 onClick={() =>
                   act.run(
-                    () => api.recordSiteTeamMark({ siteId: t.siteId, kind: 'credit', month: d.month, reason, originators: Object.entries(origin).filter(([, w]) => Number(w) > 0).map(([id, w]) => ({ id, weight: Number(w) })) }),
+                    () =>
+                      api.recordSiteTeamMark({
+                        siteId: t.siteId,
+                        kind: 'credit',
+                        month: d.month,
+                        reason,
+                        originators: Object.entries(origin)
+                          .filter(([, w]) => Number(w) > 0)
+                          .map(([id, w]) => ({ id, weight: Number(w) })),
+                      }),
                     'Marketing credit saved.',
                   )
                 }
@@ -477,17 +576,34 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
               </button>
               <h5>Duty weights (from a month until changed)</h5>
               <Help className="muted small">
-                Default: OMs share by the days each covered the site, supervisors and patrol officers by hours at the site. Fill a role to set its weights; anyone left empty in a filled role gets no share. Leave every box empty and save to go back to the defaults.
+                Default: OMs share by the days each covered the site, supervisors and patrol officers by hours at the site. Fill a role to
+                set its weights; anyone left empty in a filled role gets no share. Leave every box empty and save to go back to the
+                defaults.
               </Help>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {(t.team ?? []).map((x) => (
                   <label key={`${x.role}:${x.id}`} className="small">
                     {x.name} ({x.role === 'om' ? 'OM' : x.role === 'supervisor' ? 'supervisor' : 'patrol'}, now {x.weight}){' '}
-                    <input className="input" style={{ width: 70 }} inputMode="decimal" placeholder="–" aria-label={`Weight for ${x.name}`} value={weights[`${x.role}:${x.id}`] ?? ''} onChange={(e) => setWeights((w) => ({ ...w, [`${x.role}:${x.id}`]: e.target.value }))} />
+                    <input
+                      className="input"
+                      style={{ width: 70 }}
+                      inputMode="decimal"
+                      placeholder="–"
+                      aria-label={`Weight for ${x.name}`}
+                      value={weights[`${x.role}:${x.id}`] ?? ''}
+                      onChange={(e) => setWeights((w) => ({ ...w, [`${x.role}:${x.id}`]: e.target.value }))}
+                    />
                   </label>
                 ))}
                 <label className="small">
-                  From <input className="input" type="month" style={{ width: 150 }} value={weightsFrom} onChange={(e) => setWeightsFrom(e.target.value)} />
+                  From{' '}
+                  <input
+                    className="input"
+                    type="month"
+                    style={{ width: 150 }}
+                    value={weightsFrom}
+                    onChange={(e) => setWeightsFrom(e.target.value)}
+                  />
                 </label>
               </div>
               <button
@@ -503,7 +619,11 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
                         reason,
                         people: Object.entries(weights)
                           .filter(([, w]) => Number(w) > 0)
-                          .map(([k, w]) => ({ role: k.split(':')[0] as 'om' | 'supervisor' | 'patrol', id: k.slice(k.indexOf(':') + 1), weight: Number(w) })),
+                          .map(([k, w]) => ({
+                            role: k.split(':')[0] as 'om' | 'supervisor' | 'patrol',
+                            id: k.slice(k.indexOf(':') + 1),
+                            weight: Number(w),
+                          })),
                       }),
                     'Duty weights saved.',
                   )
@@ -512,7 +632,10 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
                 Save duty weights
               </button>
               <h5>Site KPI for {d.month} (% achieved)</h5>
-              <Help className="muted small">Prima proposes each part from its own records (shown in the box). Leave a box empty to accept the proposal, or type to change it. Patrols are in the JA Group app, so enter that part with the JA patrol report reference.</Help>
+              <Help className="muted small">
+                Prima proposes each part from its own records (shown in the box). Leave a box empty to accept the proposal, or type to
+                change it. Patrols are in the JA Group app, so enter that part with the JA patrol report reference.
+              </Help>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 {d.kpiParts.map((k) => {
                   const p = t.kpiProposal;
@@ -521,7 +644,14 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
                   return (
                     <label key={k.key} className="small" title={p?.notes[k.key] ?? ''}>
                       {k.label} ({k.weight}){' '}
-                      <input className="input" style={{ width: 80 }} inputMode="decimal" placeholder={hint} value={parts[k.key] ?? ''} onChange={(e) => setParts((x) => ({ ...x, [k.key]: e.target.value }))} />
+                      <input
+                        className="input"
+                        style={{ width: 80 }}
+                        inputMode="decimal"
+                        placeholder={hint}
+                        value={parts[k.key] ?? ''}
+                        onChange={(e) => setParts((x) => ({ ...x, [k.key]: e.target.value }))}
+                      />
                       {p?.notes[k.key] && <span className="muted"> {p.notes[k.key]}</span>}
                     </label>
                   );
@@ -529,7 +659,13 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
               </div>
               <label className="small">
                 JA patrol report reference{' '}
-                <input className="input" style={{ width: 160 }} value={patrolRef} onChange={(e) => setPatrolRef(e.target.value)} placeholder="e.g. PTL-2026-10" />
+                <input
+                  className="input"
+                  style={{ width: 160 }}
+                  value={patrolRef}
+                  onChange={(e) => setPatrolRef(e.target.value)}
+                  placeholder="e.g. PTL-2026-10"
+                />
               </label>
               <button
                 className="btn"
@@ -544,7 +680,9 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
                         reason,
                         patrolRef,
                         // Only the parts typed are sent; the rest take Prima's proposal.
-                        parts: Object.fromEntries(d.kpiParts.filter((k) => (parts[k.key] ?? '').trim() !== '').map((k) => [k.key, Number(parts[k.key])])),
+                        parts: Object.fromEntries(
+                          d.kpiParts.filter((k) => (parts[k.key] ?? '').trim() !== '').map((k) => [k.key, Number(parts[k.key])]),
+                        ),
                       }),
                     'KPI saved.',
                   )
@@ -557,8 +695,34 @@ function TeamChecks({ t, d }: { t: Team | undefined; d: SitePnl }) {
           {d.canMarkCollection && !t.collection?.auto && (
             <>
               <h5>Invoice for {d.month} fully paid (only when Finance has no SQL Account invoice recorded for it)</h5>
-              <Named label="Receipt reference"><input className="input" style={{ width: 200 }} placeholder="SQL Account receipt ref." value={receipt} onChange={(e) => setReceipt(e.target.value)} aria-label="Receipt reference" /></Named>{' '}
-              <button className="btn" disabled={act.busy || reason.trim().length < 10 || receipt.trim().length < 2} onClick={() => act.run(() => api.recordSiteTeamMark({ siteId: t.siteId, kind: 'collection', month: d.month, reason, paid: true, receiptRef: receipt }), 'Recorded as paid.')}>
+              <Named label="Receipt reference">
+                <input
+                  className="input"
+                  style={{ width: 200 }}
+                  placeholder="SQL Account receipt ref."
+                  value={receipt}
+                  onChange={(e) => setReceipt(e.target.value)}
+                  aria-label="Receipt reference"
+                />
+              </Named>{' '}
+              <button
+                className="btn"
+                disabled={act.busy || reason.trim().length < 10 || receipt.trim().length < 2}
+                onClick={() =>
+                  act.run(
+                    () =>
+                      api.recordSiteTeamMark({
+                        siteId: t.siteId,
+                        kind: 'collection',
+                        month: d.month,
+                        reason,
+                        paid: true,
+                        receiptRef: receipt,
+                      }),
+                    'Recorded as paid.',
+                  )
+                }
+              >
                 Record fully paid
               </button>
             </>
@@ -583,18 +747,54 @@ function EntryForm({ s, d }: { s: Site; d: SitePnl }) {
     <div className="panel" style={{ margin: '8px 0' }}>
       <h5>Record a client deduction or a site expense</h5>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <Named label="What for"><select className="input" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="What for">
-          {d.entryKinds.map((k) => (
-            <option key={k.kind} value={k.kind}>
-              {k.label}
-            </option>
-          ))}
-        </select></Named>
-        <Named label="Amount"><input className="input" style={{ width: 130 }} inputMode="decimal" placeholder="RM" value={amount} onChange={(e) => setAmount(e.target.value)} aria-label="Amount" /></Named>
-        <Named label="SQL Account reference"><input className="input" style={{ width: 180 }} placeholder="SQL Account ref." value={ref} onChange={(e) => setRef(e.target.value)} aria-label="SQL Account reference" /></Named>
-        {needsPo && <Named label="Purchase order number"><input className="input" style={{ width: 180 }} placeholder="Purchase order no." value={po} onChange={(e) => setPo(e.target.value)} aria-label="Purchase order number" /></Named>}
+        <Named label="What for">
+          <select className="input" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} aria-label="What for">
+            {d.entryKinds.map((k) => (
+              <option key={k.kind} value={k.kind}>
+                {k.label}
+              </option>
+            ))}
+          </select>
+        </Named>
+        <Named label="Amount">
+          <input
+            className="input"
+            style={{ width: 130 }}
+            inputMode="decimal"
+            placeholder="RM"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            aria-label="Amount"
+          />
+        </Named>
+        <Named label="SQL Account reference">
+          <input
+            className="input"
+            style={{ width: 180 }}
+            placeholder="SQL Account ref."
+            value={ref}
+            onChange={(e) => setRef(e.target.value)}
+            aria-label="SQL Account reference"
+          />
+        </Named>
+        {needsPo && (
+          <Named label="Purchase order number">
+            <input
+              className="input"
+              style={{ width: 180 }}
+              placeholder="Purchase order no."
+              value={po}
+              onChange={(e) => setPo(e.target.value)}
+              aria-label="Purchase order number"
+            />
+          </Named>
+        )}
       </div>
-      {needsPo && <div className="muted small">Site purchases need the Procurement purchase order with goods received. Over RM2,000, the cost is spread over 12 months.</div>}
+      {needsPo && (
+        <div className="muted small">
+          Site purchases need the Procurement purchase order with goods received. Over RM2,000, the cost is spread over 12 months.
+        </div>
+      )}
       <label className="field">
         <span>Why</span>
         <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
@@ -602,9 +802,23 @@ function EntryForm({ s, d }: { s: Site; d: SitePnl }) {
       <ErrorNotice error={act.error} />
       <button
         className="btn btn-primary"
-        disabled={act.busy || reason.trim().length < 10 || ref.trim().length < 2 || !(Number(amount) > 0) || (needsPo && po.trim().length < 2)}
+        disabled={
+          act.busy || reason.trim().length < 10 || ref.trim().length < 2 || !(Number(amount) > 0) || (needsPo && po.trim().length < 2)
+        }
         onClick={async () => {
-          const r = await act.run(() => api.addSitePnlEntry({ siteId: s.siteId, month: d.month, kind, amount: Number(amount), ref, reason, ...(needsPo ? { poRef: po } : {}) }), 'Recorded.');
+          const r = await act.run(
+            () =>
+              api.addSitePnlEntry({
+                siteId: s.siteId,
+                month: d.month,
+                kind,
+                amount: Number(amount),
+                ref,
+                reason,
+                ...(needsPo ? { poRef: po } : {}),
+              }),
+            'Recorded.',
+          );
           if (r) {
             setAmount('');
             setRef('');
@@ -624,7 +838,13 @@ function EntryForm({ s, d }: { s: Site; d: SitePnl }) {
               style={{ marginRight: 6 }}
               disabled={act.busy || reason.trim().length < 10 || ref.trim().length < 2}
               title="Give the reason and reference above first"
-              onClick={() => act.run(() => api.addSitePnlEntry({ siteId: s.siteId, month: d.month, kind: e.kind, amount: e.amount, ref, reason, reverses: e.id }), 'Reversed.')}
+              onClick={() =>
+                act.run(
+                  () =>
+                    api.addSitePnlEntry({ siteId: s.siteId, month: d.month, kind: e.kind, amount: e.amount, ref, reason, reverses: e.id }),
+                  'Reversed.',
+                )
+              }
             >
               Reverse {e.label} {rm(e.amount)}
             </button>
@@ -649,21 +869,29 @@ function OverheadRates({ d }: { d: SitePnl }) {
     <div className="panel" style={{ margin: 12 }}>
       <h4>Site overhead rates (percent of a site's income before SST)</h4>
       <p className="small">
-        {r.inForce ? `In force for ${d.month}: ${show(r.inForce.rates)} (from ${r.inForce.from}, set by ${r.inForce.by}).` : `No rates for ${d.month}: every site stays incomplete until the FD sets them.`}
+        {r.inForce
+          ? `In force for ${d.month}: ${show(r.inForce.rates)} (from ${r.inForce.from}, set by ${r.inForce.by}).`
+          : `No rates for ${d.month}: every site stays incomplete until the FD sets them.`}
         {r.later.map((x) => ` From ${x.from}: ${show(x.rates)}.`).join('')}
       </p>
       {r.canSet && (
         <>
-          <Help className="muted small">A quarter's rates are locked once it starts, so a change runs from the next quarter (or from this one if none was set yet). OM pay, supervisor and patrol pay and OM fuel are worked out by Prima itself.</Help>
+          <Help className="muted small">
+            A quarter's rates are locked once it starts, so a change runs from the next quarter (or from this one if none was set yet). OM
+            pay, supervisor and patrol pay and OM fuel are worked out by Prima itself.
+          </Help>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <label className="small">
-              HQ administration % <input className="input" style={{ width: 70 }} inputMode="decimal" value={hq} onChange={(e) => setHq(e.target.value)} />
+              HQ administration %{' '}
+              <input className="input" style={{ width: 70 }} inputMode="decimal" value={hq} onChange={(e) => setHq(e.target.value)} />
             </label>
             <label className="small">
-              Bad debt provision % <input className="input" style={{ width: 70 }} inputMode="decimal" value={bad} onChange={(e) => setBad(e.target.value)} />
+              Bad debt provision %{' '}
+              <input className="input" style={{ width: 70 }} inputMode="decimal" value={bad} onChange={(e) => setBad(e.target.value)} />
             </label>
             <label className="small">
-              Financing % <input className="input" style={{ width: 70 }} inputMode="decimal" value={fin} onChange={(e) => setFin(e.target.value)} />
+              Financing %{' '}
+              <input className="input" style={{ width: 70 }} inputMode="decimal" value={fin} onChange={(e) => setFin(e.target.value)} />
             </label>
           </div>
           <label className="field">
@@ -676,7 +904,15 @@ function OverheadRates({ d }: { d: SitePnl }) {
             disabled={act.busy || reason.trim().length < 10 || [hq, bad, fin].every((x) => x.trim() === '')}
             onClick={() =>
               act.run(
-                () => api.setSiteOverheadRates({ rates: { hqAdminPct: hq.trim() === '' ? null : Number(hq), badDebtPct: bad.trim() === '' ? null : Number(bad), financingPct: fin.trim() === '' ? null : Number(fin) }, reason }),
+                () =>
+                  api.setSiteOverheadRates({
+                    rates: {
+                      hqAdminPct: hq.trim() === '' ? null : Number(hq),
+                      badDebtPct: bad.trim() === '' ? null : Number(bad),
+                      financingPct: fin.trim() === '' ? null : Number(fin),
+                    },
+                    reason,
+                  }),
                 'Overhead rates saved.',
               )
             }
@@ -724,7 +960,9 @@ function Model4bHold({ d }: { d: SitePnl }) {
           <button
             className="btn btn-sm"
             disabled={act.busy || reason.trim().length < 20 || (step !== 'impose' && ref.trim().length < 3)}
-            onClick={() => act.run(() => api.model4bHoldAct({ step, ref, reason }), 'Saved.').then((ok) => ok && (setRef(''), setReason('')))}
+            onClick={() =>
+              act.run(() => api.model4bHoldAct({ step, ref, reason }), 'Saved.').then((ok) => ok && (setRef(''), setReason('')))
+            }
           >
             {label}
           </button>
@@ -755,7 +993,13 @@ function MonthApproval({ d }: { d: SitePnl }) {
             <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <ErrorNotice error={act.error} />
-          <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.model4bMonthApprove({ month: m.month, reason }), 'Approved.').then((ok) => ok && setReason(''))}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || reason.trim().length < 10}
+            onClick={() =>
+              act.run(() => api.model4bMonthApprove({ month: m.month, reason }), 'Approved.').then((ok) => ok && setReason(''))
+            }
+          >
             Approve this month's awards
           </button>
         </div>
@@ -798,7 +1042,8 @@ function CloseMonth({ d }: { d: SitePnl }) {
           </ul>
           {!c.closed && (
             <label className="small">
-              <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> I checked each item; say in the reason why the month can close (at least 30 characters).
+              <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> I checked each item; say in the
+              reason why the month can close (at least 30 characters).
             </label>
           )}
         </div>
@@ -808,13 +1053,23 @@ function CloseMonth({ d }: { d: SitePnl }) {
         <button
           className="btn btn-primary"
           disabled={act.busy || (c.outstanding.length ? !checked || reason.trim().length < 30 : reason.trim().length < 10)}
-          onClick={() => act.run(() => api.closeSitePnlMonth({ companyId, month: d.month, reason, ...(c.outstanding.length ? { outstandingChecked: true } : {}) }), 'Month closed.')}
+          onClick={() =>
+            act.run(
+              () =>
+                api.closeSitePnlMonth({ companyId, month: d.month, reason, ...(c.outstanding.length ? { outstandingChecked: true } : {}) }),
+              'Month closed.',
+            )
+          }
         >
           Close {d.month}
         </button>
       )}
       {c?.closed && d.canReopen && (
-        <button className="btn" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.closeSitePnlMonth({ companyId, month: d.month, reason, reopen: true }), 'Month reopened.')}>
+        <button
+          className="btn"
+          disabled={act.busy || reason.trim().length < 10}
+          onClick={() => act.run(() => api.closeSitePnlMonth({ companyId, month: d.month, reason, reopen: true }), 'Month reopened.')}
+        >
           Reopen {d.month}
         </button>
       )}
@@ -844,13 +1099,57 @@ function SpotCheck({ t, d }: { t: Team; d: SitePnl }) {
       )}
       {d.canActCheck && !t.spotCheck && (
         <div className="form">
-          <Named label="Day checked"><input className="input" type="date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} aria-label="Day checked" /></Named>
-          <input className="input" style={{ width: 90 }} value={f.expected} onChange={(e) => setF({ ...f, expected: e.target.value })} placeholder="Rostered" />
-          <input className="input" style={{ width: 90 }} value={f.seen} onChange={(e) => setF({ ...f, seen: e.target.value })} placeholder="Seen" />
-          <input className="input" style={{ width: 140 }} value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} placeholder="Report ref" />
+          <Named label="Day checked">
+            <input
+              className="input"
+              type="date"
+              value={f.on}
+              onChange={(e) => setF({ ...f, on: e.target.value })}
+              aria-label="Day checked"
+            />
+          </Named>
+          <input
+            className="input"
+            style={{ width: 90 }}
+            value={f.expected}
+            onChange={(e) => setF({ ...f, expected: e.target.value })}
+            placeholder="Rostered"
+          />
+          <input
+            className="input"
+            style={{ width: 90 }}
+            value={f.seen}
+            onChange={(e) => setF({ ...f, seen: e.target.value })}
+            placeholder="Seen"
+          />
+          <input
+            className="input"
+            style={{ width: 140 }}
+            value={f.ref}
+            onChange={(e) => setF({ ...f, ref: e.target.value })}
+            placeholder="Report ref"
+          />
           <input className="input" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} placeholder="What ACT saw" />
           <ErrorNotice error={act.error} />
-          <button className="btn btn-sm" disabled={act.busy || f.reason.trim().length < 10 || f.ref.trim().length < 3} onClick={() => act.run(() => api.recordSpotCheck({ siteId: t.siteId, month: d.month, on: f.on, seen: Number(f.seen), expected: Number(f.expected), ref: f.ref, reason: f.reason }), 'Spot check recorded.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || f.reason.trim().length < 10 || f.ref.trim().length < 3}
+            onClick={() =>
+              act.run(
+                () =>
+                  api.recordSpotCheck({
+                    siteId: t.siteId,
+                    month: d.month,
+                    on: f.on,
+                    seen: Number(f.seen),
+                    expected: Number(f.expected),
+                    ref: f.ref,
+                    reason: f.reason,
+                  }),
+                'Spot check recorded.',
+              )
+            }
+          >
             Record the spot check
           </button>
         </div>
@@ -877,17 +1176,29 @@ function CostChecks({ t, d }: { t: Team; d: SitePnl }) {
           {flags.map((f) => (
             <li key={f.key}>
               {f.text}
-              {f.cleared ? <span className="muted"> (cleared{t.costCleared ? ` by ${t.costCleared.by}: ${t.costCleared.reason}` : ''})</span> : <strong> holds the award</strong>}
+              {f.cleared ? (
+                <span className="muted"> (cleared{t.costCleared ? ` by ${t.costCleared.by}: ${t.costCleared.reason}` : ''})</span>
+              ) : (
+                <strong> holds the award</strong>
+              )}
             </li>
           ))}
         </ul>
       ) : (
         <div className="muted">No cost flags this month.</div>
       )}
-      {t.actSampled && <div className="muted">ACT checks this site this month ({t.actSampled === 'flagged' ? 'it has cost flags' : 'picked at random'}).</div>}
+      {t.actSampled && (
+        <div className="muted">
+          ACT checks this site this month ({t.actSampled === 'flagged' ? 'it has cost flags' : 'picked at random'}).
+        </div>
+      )}
       {t.actFinding && (
         <div>
-          ACT: {t.actFinding.result === 'clear' ? 'costs checked, nothing found' : `costs bloated by ${rm(t.actFinding.bloatedRm)}; recover ${t.actFinding.people.map((x) => `${x.name} ${rm(x.recover)}`).join(', ')} from later awards`} ({t.actFinding.by}: {t.actFinding.reason})
+          ACT:{' '}
+          {t.actFinding.result === 'clear'
+            ? 'costs checked, nothing found'
+            : `costs bloated by ${rm(t.actFinding.bloatedRm)}; recover ${t.actFinding.people.map((x) => `${x.name} ${rm(x.recover)}`).join(', ')} from later awards`}{' '}
+          ({t.actFinding.by}: {t.actFinding.reason})
         </div>
       )}
       {(canClear || canAct) && (
@@ -898,21 +1209,56 @@ function CostChecks({ t, d }: { t: Team; d: SitePnl }) {
           </label>
           <ErrorNotice error={act.error} />
           {canClear && (
-            <button className="btn" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.clearSiteCostFlags({ siteId: t.siteId, month: d.month, reason }), 'Cost checks cleared.')}>
+            <button
+              className="btn"
+              disabled={act.busy || reason.trim().length < 10}
+              onClick={() => act.run(() => api.clearSiteCostFlags({ siteId: t.siteId, month: d.month, reason }), 'Cost checks cleared.')}
+            >
               Clear the cost checks
             </button>
           )}
           {canAct && (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
-              <Named label="ACT result"><select className="input" value={result} onChange={(e) => setResult(e.target.value as 'clear' | 'bloated')} aria-label="ACT result">
-                <option value="clear">Clear</option>
-                <option value="bloated">Costs bloated</option>
-              </select></Named>
-              {result === 'bloated' && <Named label="Bloated amount"><input className="input" style={{ width: 130 }} inputMode="decimal" placeholder="Bloated RM" value={bloated} onChange={(e) => setBloated(e.target.value)} aria-label="Bloated amount" /></Named>}
+              <Named label="ACT result">
+                <select
+                  className="input"
+                  value={result}
+                  onChange={(e) => setResult(e.target.value as 'clear' | 'bloated')}
+                  aria-label="ACT result"
+                >
+                  <option value="clear">Clear</option>
+                  <option value="bloated">Costs bloated</option>
+                </select>
+              </Named>
+              {result === 'bloated' && (
+                <Named label="Bloated amount">
+                  <input
+                    className="input"
+                    style={{ width: 130 }}
+                    inputMode="decimal"
+                    placeholder="Bloated RM"
+                    value={bloated}
+                    onChange={(e) => setBloated(e.target.value)}
+                    aria-label="Bloated amount"
+                  />
+                </Named>
+              )}
               <button
                 className="btn"
                 disabled={act.busy || reason.trim().length < 10 || (result === 'bloated' && !(Number(bloated) > 0))}
-                onClick={() => act.run(() => api.recordActCostCheck({ siteId: t.siteId, month: d.month, result, reason, ...(result === 'bloated' ? { bloatedRm: Number(bloated) } : {}) }), 'ACT check recorded.')}
+                onClick={() =>
+                  act.run(
+                    () =>
+                      api.recordActCostCheck({
+                        siteId: t.siteId,
+                        month: d.month,
+                        result,
+                        reason,
+                        ...(result === 'bloated' ? { bloatedRm: Number(bloated) } : {}),
+                      }),
+                    'ACT check recorded.',
+                  )
+                }
               >
                 Record ACT check
               </button>

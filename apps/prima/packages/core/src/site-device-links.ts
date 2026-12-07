@@ -127,7 +127,11 @@ export function siteDeviceUser(site: { id: Id; companyId: Id; code: string; name
 export function inSiteDevicesRollout(user: User): boolean {
   return !user.integration && user.role === 'site_device' && (user.siteIds ?? []).length === 1;
 }
-registerRollout('site_devices', 'Site phones (the shared phone kept at each post, signed in with a Prima device code)', inSiteDevicesRollout);
+registerRollout(
+  'site_devices',
+  'Site phones (the shared phone kept at each post, signed in with a Prima device code)',
+  inSiteDevicesRollout,
+);
 
 /** Why a link cannot carry a phone's requests now, or null when it can. */
 export function linkRefusal(l: SiteDeviceLink | undefined, userId: Id): string | null {
@@ -145,11 +149,16 @@ export type EnrolResult = { ok: true; linkId: Id; userId: Id; siteCode: string; 
  * The phone types the code and sends its own key's fingerprint input (the key itself). Before any account: the store
  * reads only the line the code names. A wrong code counts toward the limit and is saved even though it is refused.
  */
-export async function enrolSitePhone(store: LinkStore, nowIso: IsoDateTime, input: { code: unknown; phoneKey: unknown; label?: unknown }): Promise<EnrolResult> {
+export async function enrolSitePhone(
+  store: LinkStore,
+  nowIso: IsoDateTime,
+  input: { code: unknown; phoneKey: unknown; label?: unknown },
+): Promise<EnrolResult> {
   const parsed = parseDeviceCode(input.code);
   const refuse = (message: string): EnrolResult => ({ ok: false, message });
   if (!parsed) return refuse('Type the code exactly as the OM shows it: 6 letters or digits, a dash, then 8.');
-  if (typeof input.phoneKey !== 'string' || !PHONE_KEY.test(input.phoneKey)) return refuse('This phone could not make its key. Open Prima in Chrome and try again.');
+  if (typeof input.phoneKey !== 'string' || !PHONE_KEY.test(input.phoneKey))
+    return refuse('This phone could not make its key. Open Prima in Chrome and try again.');
   await store.lock?.('siteDeviceLinks', parsed.linkId);
   const l = (await store.get('siteDeviceLinks', parsed.linkId)) as SiteDeviceLink | undefined;
   const wrong = 'This code is not right or has run out. Ask the OM to show a new one.';
@@ -159,12 +168,42 @@ export async function enrolSitePhone(store: LinkStore, nowIso: IsoDateTime, inpu
   if (codeHashOf(l.id, parsed.secret) !== l.codeHash) {
     const tries = l.tries + 1;
     await store.update('siteDeviceLinks', l.id, { tries, ...(tries >= max ? { codeHash: null } : {}) });
-    await store.audit({ at: nowIso, actor: 'site phone', companyId: l.companyId, action: 'site_device.wrong_code', entity: 'site_device_link', entityId: l.id, summary: `Wrong device code typed for a ${l.siteCode} site phone (${tries} of ${max})` });
+    await store.audit({
+      at: nowIso,
+      actor: 'site phone',
+      companyId: l.companyId,
+      action: 'site_device.wrong_code',
+      entity: 'site_device_link',
+      entityId: l.id,
+      summary: `Wrong device code typed for a ${l.siteCode} site phone (${tries} of ${max})`,
+    });
     return refuse(tries >= max ? 'Too many wrong codes. Ask the OM to show a new one.' : wrong);
   }
-  const label = typeof input.label === 'string' ? input.label.replace(/[^\w .,()/-]/g, '').trim().slice(0, 60) || null : null;
-  await store.update('siteDeviceLinks', l.id, { status: 'enrolled', codeHash: null, tries: 0, phoneKeyHash: phoneKeyHashOf(l.id, input.phoneKey), phoneLabel: label, enrolledAt: nowIso, lastSeenAt: nowIso });
-  await store.audit({ at: nowIso, actor: `site phone${label ? ` (${label})` : ''}`, companyId: l.companyId, action: 'site_device.enrol', entity: 'site_device_link', entityId: l.id, summary: `Site phone set up for ${l.siteCode} with the code the OM showed (asked by ${l.requestedBy}, approved by ${l.decidedBy})` });
+  const label =
+    typeof input.label === 'string'
+      ? input.label
+          .replace(/[^\w .,()/-]/g, '')
+          .trim()
+          .slice(0, 60) || null
+      : null;
+  await store.update('siteDeviceLinks', l.id, {
+    status: 'enrolled',
+    codeHash: null,
+    tries: 0,
+    phoneKeyHash: phoneKeyHashOf(l.id, input.phoneKey),
+    phoneLabel: label,
+    enrolledAt: nowIso,
+    lastSeenAt: nowIso,
+  });
+  await store.audit({
+    at: nowIso,
+    actor: `site phone${label ? ` (${label})` : ''}`,
+    companyId: l.companyId,
+    action: 'site_device.enrol',
+    entity: 'site_device_link',
+    entityId: l.id,
+    summary: `Site phone set up for ${l.siteCode} with the code the OM showed (asked by ${l.requestedBy}, approved by ${l.decidedBy})`,
+  });
   return { ok: true, linkId: l.id, userId: l.userId, siteCode: l.siteCode, siteName: l.siteName };
 }
 
@@ -175,9 +214,21 @@ export async function openSitePhoneSession(
   input: { linkId: unknown; phoneKey: unknown },
 ): Promise<{ ok: true; userId: Id; linkId: Id; expiresAt: IsoDateTime } | { ok: false; message: string }> {
   const refuse = { ok: false as const, message: 'This phone is not set up or was cut off. Ask the OM for a new device code.' };
-  if (typeof input.linkId !== 'string' || !LINK_ID.test(input.linkId) || typeof input.phoneKey !== 'string' || !PHONE_KEY.test(input.phoneKey)) return refuse;
+  if (
+    typeof input.linkId !== 'string' ||
+    !LINK_ID.test(input.linkId) ||
+    typeof input.phoneKey !== 'string' ||
+    !PHONE_KEY.test(input.phoneKey)
+  )
+    return refuse;
   const l = (await store.get('siteDeviceLinks', input.linkId)) as SiteDeviceLink | undefined;
-  if (!l || l.status !== 'enrolled' || !l.userId || !l.phoneKeyHash || phoneKeyHashOf(l.id, input.phoneKey) !== l.phoneKeyHash) return refuse;
+  if (!l || l.status !== 'enrolled' || !l.userId || !l.phoneKeyHash || phoneKeyHashOf(l.id, input.phoneKey) !== l.phoneKeyHash)
+    return refuse;
   await store.update('siteDeviceLinks', l.id, { lastSeenAt: nowIso });
-  return { ok: true, userId: l.userId, linkId: l.id, expiresAt: fromMs(toMs(nowIso) + RULES.siteDeviceLink.value.sessionHours * 3_600_000) };
+  return {
+    ok: true,
+    userId: l.userId,
+    linkId: l.id,
+    expiresAt: fromMs(toMs(nowIso) + RULES.siteDeviceLink.value.sessionHours * 3_600_000),
+  };
 }

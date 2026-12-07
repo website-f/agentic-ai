@@ -8,13 +8,15 @@ import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { SitePnlPanel } from './SitePnl';
 import { ProfitControlsPanel } from './ProfitControls';
 import { Kpis } from '../kpis';
+import { rmOr } from '../money';
+
+const rm = rmOr('Unknown');
 
 /**
  * Finance monitoring F1-F3 (Fauzan, 11 Nov 2026): unbilled sites, profit per site against a target margin, and one page
  * a month for the CEO. Prima monitors only; SQL Account stays the book of record.
  */
 
-const rm = (n: number | null | undefined) => (n == null ? 'Unknown' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const rmK = (n: number | null | undefined) => (n == null ? 'Unknown' : `RM${Math.round(n).toLocaleString('en-MY')}`);
 
 function lastMonth() {
@@ -53,7 +55,17 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
   const several = !companyId && companies.length > 1;
   const clear = async () => {
     if (!clearing) return;
-    const r = await act.run(() => api.finClearUnbilled({ companyId: clearing.companyId, period: data.period, siteId: clearing.siteId, kind: clearing.flag.kind, reason }), 'Flag cleared.');
+    const r = await act.run(
+      () =>
+        api.finClearUnbilled({
+          companyId: clearing.companyId,
+          period: data.period,
+          siteId: clearing.siteId,
+          kind: clearing.flag.kind,
+          reason,
+        }),
+      'Flag cleared.',
+    );
     if (r) {
       setClearing(null);
       setReason('');
@@ -63,7 +75,9 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
   const clearingRow = (x: UnbilledLine) => !!clearing && clearing.companyId === x.companyId && clearing.siteId === x.r.siteId;
   const columns: DtColumn<UnbilledLine>[] = [
     { id: 'site', label: 'Site', value: (x) => x.r.siteName, phone: 'title', render: (x) => <span data-no-translate>{x.r.siteName}</span> },
-    ...(several ? [{ id: 'company', label: 'Company', value: (x: UnbilledLine) => x.companyName, phone: 'sub' as const, hideBelow: 1100 }] : []),
+    ...(several
+      ? [{ id: 'company', label: 'Company', value: (x: UnbilledLine) => x.companyName, phone: 'sub' as const, hideBelow: 1100 }]
+      : []),
     {
       id: 'contract',
       label: 'Contract',
@@ -87,12 +101,30 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
       render: (x) => (
         <>
           {x.r.hoursBilled ?? '–'}
-          {x.r.hoursDifference != null && x.r.hoursDifference !== 0 && <span className="muted small"> ({x.r.hoursDifference > 0 ? '+' : ''}{x.r.hoursDifference})</span>}
+          {x.r.hoursDifference != null && x.r.hoursDifference !== 0 && (
+            <span className="muted small">
+              {' '}
+              ({x.r.hoursDifference > 0 ? '+' : ''}
+              {x.r.hoursDifference})
+            </span>
+          )}
         </>
       ),
     },
-    { id: 'expected', label: 'Expected', value: (x) => x.r.expected, sort: 'money', render: (x) => (x.r.expected == null ? '–' : rm(x.r.expected)) },
-    { id: 'invoiced', label: 'Invoiced', value: (x) => x.r.invoice?.amount, sort: 'money', render: (x) => (x.r.invoice ? `${x.r.invoice.no} ${rm(x.r.invoice.amount)}` : '–') },
+    {
+      id: 'expected',
+      label: 'Expected',
+      value: (x) => x.r.expected,
+      sort: 'money',
+      render: (x) => (x.r.expected == null ? '–' : rm(x.r.expected)),
+    },
+    {
+      id: 'invoiced',
+      label: 'Invoiced',
+      value: (x) => x.r.invoice?.amount,
+      sort: 'money',
+      render: (x) => (x.r.invoice ? `${x.r.invoice.no} ${rm(x.r.invoice.amount)}` : '–'),
+    },
     {
       id: 'flags',
       label: 'Flags',
@@ -111,7 +143,10 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
                 </div>
               ) : clearingRow(x) && clearing!.flag.kind === f.kind ? null : (
                 data.canClear && (
-                  <button className="link-button small" onClick={() => (setClearing({ companyId: x.companyId, siteId: x.r.siteId, flag: f }), setReason(''))}>
+                  <button
+                    className="link-button small"
+                    onClick={() => (setClearing({ companyId: x.companyId, siteId: x.r.siteId, flag: f }), setReason(''))}
+                  >
                     Clear with a reason
                   </button>
                 )
@@ -134,24 +169,54 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
       ],
     },
     { id: 'flag', label: 'Flags', value: (x) => x.r.flags.map((f) => f.kind), optionLabel: (k) => flagLabels.get(k) ?? k },
-    ...(several ? [{ id: 'company', label: 'Company', value: (x: UnbilledLine) => x.companyId, optionLabel: (id: string) => coNames.get(id) ?? id, allLabel: 'All companies' }] : []),
+    ...(several
+      ? [
+          {
+            id: 'company',
+            label: 'Company',
+            value: (x: UnbilledLine) => x.companyId,
+            optionLabel: (id: string) => coNames.get(id) ?? id,
+            allLabel: 'All companies',
+          },
+        ]
+      : []),
   ];
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Every site with guards is billed, {data.period}</h3>
         <Help className="muted small">
-          From attendance: every site where guards clocked hours, and every site with a live contract. A flag is cleared only by a Finance reviewer with a reason, never by whoever recorded the invoice.
+          From attendance: every site where guards clocked hours, and every site with a live contract. A flag is cleared only by a Finance
+          reviewer with a reason, never by whoever recorded the invoice.
         </Help>
-        <input className="input" type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
+        <input
+          className="input"
+          type="month"
+          style={{ width: 160 }}
+          value={month}
+          onChange={(e) => e.target.value && setMonth(e.target.value)}
+          aria-label="Month"
+        />
       </div>
       <ErrorNotice error={act.error} />
       <Kpis>
-        <Kpi label="Sites flagged" value={companies.reduce((k, c) => k + c.sitesFlagged, 0)} tone={companies.some((c) => c.sitesFlagged) ? 'crit' : 'ok'} />
+        <Kpi
+          label="Sites flagged"
+          value={companies.reduce((k, c) => k + c.sitesFlagged, 0)}
+          tone={companies.some((c) => c.sitesFlagged) ? 'crit' : 'ok'}
+        />
         <Kpi label="Open flags" value={companies.reduce((k, c) => k + c.open, 0)} tone={companies.some((c) => c.open) ? 'warn' : 'ok'} />
       </Kpis>
-      {companies.length === 0 && <p className="muted" style={{ padding: 12 }}>No site had guards or a live contract in {data.period}.</p>}
-      {companies.length > 0 && openCount === 0 && <p className="muted" style={{ padding: '0 12px' }}>No open flags: every site is billed.</p>}
+      {companies.length === 0 && (
+        <p className="muted" style={{ padding: 12 }}>
+          No site had guards or a live contract in {data.period}.
+        </p>
+      )}
+      {companies.length > 0 && openCount === 0 && (
+        <p className="muted" style={{ padding: '0 12px' }}>
+          No open flags: every site is billed.
+        </p>
+      )}
       {companies.length > 0 && (
         <div style={{ padding: '0 12px 12px' }}>
           <DataTable
@@ -195,11 +260,18 @@ export function UnbilledSitesPanel({ companyId }: { companyId?: string }) {
 type SiteRow = FinSiteProfit['sites'][number];
 
 /** A site's state in words, as its chip says it (the filter and the sort use it). */
-const siteStatus = (s: SiteRow) => (s.belowTarget ? 'Under target' : s.tone === 'unknown' ? 'Incomplete' : s.tone === 'crit' ? 'Loss' : 'OK');
+const siteStatus = (s: SiteRow) =>
+  s.belowTarget ? 'Under target' : s.tone === 'unknown' ? 'Incomplete' : s.tone === 'crit' ? 'Loss' : 'OK';
 
 const SITE_COLUMNS: DtColumn<SiteRow>[] = [
   { id: 'site', label: 'Site', value: (s) => s.siteName, phone: 'title', render: (s) => <span data-no-translate>{s.siteName}</span> },
-  { id: 'company', label: 'Company', value: (s) => s.companyName, phone: 'sub', render: (s) => <span data-no-translate>{s.companyName}</span> },
+  {
+    id: 'company',
+    label: 'Company',
+    value: (s) => s.companyName,
+    phone: 'sub',
+    render: (s) => <span data-no-translate>{s.companyName}</span>,
+  },
   { id: 'revenue', label: 'Revenue', value: (s) => s.revenue, sort: 'money', render: (s) => rmK(s.revenue) },
   {
     id: 'margin',
@@ -213,14 +285,27 @@ const SITE_COLUMNS: DtColumn<SiteRow>[] = [
       </>
     ),
   },
-  { id: 'target', label: 'Target', value: (s) => s.target?.pct, sort: 'number', phone: 'hidden', render: (s) => (s.target ? `${s.target.pct}%` : <span className="muted small">Target not set</span>) },
+  {
+    id: 'target',
+    label: 'Target',
+    value: (s) => s.target?.pct,
+    sort: 'number',
+    phone: 'hidden',
+    render: (s) => (s.target ? `${s.target.pct}%` : <span className="muted small">Target not set</span>),
+  },
   {
     id: 'status',
     label: 'Status',
     value: siteStatus,
     translate: true,
     render: (s) =>
-      s.belowTarget ? <Chip tone="crit">Under target by {s.belowTarget.gap} pts</Chip> : s.tone === 'unknown' ? <Chip tone="unknown">Incomplete</Chip> : <Chip tone={s.tone === 'crit' ? 'crit' : 'ok'}>{s.tone === 'crit' ? 'Loss' : 'OK'}</Chip>,
+      s.belowTarget ? (
+        <Chip tone="crit">Under target by {s.belowTarget.gap} pts</Chip>
+      ) : s.tone === 'unknown' ? (
+        <Chip tone="unknown">Incomplete</Chip>
+      ) : (
+        <Chip tone={s.tone === 'crit' ? 'crit' : 'ok'}>{s.tone === 'crit' ? 'Loss' : 'OK'}</Chip>
+      ),
   },
 ];
 const SITE_FILTERS: DtFilter<SiteRow>[] = [
@@ -252,12 +337,25 @@ export function SiteProfitPanel() {
       <div className="panel-head">
         <h3>Profit per site, {data.month}</h3>
         <Help className="notice" data-tone="info">
-          {data.basis}. Costs: guard pay (overtime at the pay law rate), employer EPF, SOCSO, EIS and levy, hostel, Goodwill items, shared costs per guard and the management fee where the FD or the CEO says it comes off site profit.
+          {data.basis}. Costs: guard pay (overtime at the pay law rate), employer EPF, SOCSO, EIS and levy, hostel, Goodwill items, shared
+          costs per guard and the management fee where the FD or the CEO says it comes off site profit.
         </Help>
-        <input className="input" type="month" style={{ width: 160 }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label="Month" />
+        <input
+          className="input"
+          type="month"
+          style={{ width: 160 }}
+          value={month}
+          onChange={(e) => e.target.value && setMonth(e.target.value)}
+          aria-label="Month"
+        />
       </div>
       <Kpis>
-        <Kpi label="Sites under target" value={data.belowTarget} tone={data.belowTarget ? 'crit' : 'ok'} note={data.targets.group?.pct == null ? 'Group target not set' : `Group target ${data.targets.group.pct}%`} />
+        <Kpi
+          label="Sites under target"
+          value={data.belowTarget}
+          tone={data.belowTarget ? 'crit' : 'ok'}
+          note={data.targets.group?.pct == null ? 'Group target not set' : `Group target ${data.targets.group.pct}%`}
+        />
         <Kpi label="Sites" value={data.sites.length} tone="neutral" />
       </Kpis>
       {/* P107: one data table (search, filters, sort, pages; cards on a phone); a row still opens its cost detail under it. */}
@@ -284,10 +382,14 @@ function SiteDetail({ s }: { s: SiteRow }) {
   return (
     <div className="small">
       <div>
-        Hours paid {s.clockedHours}, hours billed {s.contractedHours}. Guard pay {rm(s.guardCost)}, employer contributions {rm(s.statutory)}, hostel {rm(s.hostel)}, Goodwill items {rm(s.itemCharges)}
-        {s.sharedCosts.map((x) => `, ${x.label} ${x.amount == null ? 'rate not set' : rm(x.amount)}`).join('')}, management fee {s.managementFeeInProfit ? rm(s.managementFee) : 'not taken off'}.
+        Hours paid {s.clockedHours}, hours billed {s.contractedHours}. Guard pay {rm(s.guardCost)}, employer contributions {rm(s.statutory)}
+        , hostel {rm(s.hostel)}, Goodwill items {rm(s.itemCharges)}
+        {s.sharedCosts.map((x) => `, ${x.label} ${x.amount == null ? 'rate not set' : rm(x.amount)}`).join('')}, management fee{' '}
+        {s.managementFeeInProfit ? rm(s.managementFee) : 'not taken off'}.
       </div>
-      {s.belowTarget?.why.map((w) => <div key={w}>• {w}</div>)}
+      {s.belowTarget?.why.map((w) => (
+        <div key={w}>• {w}</div>
+      ))}
       {s.notes.map((x) => (
         <div key={x} className="muted">
           {x}
@@ -308,16 +410,25 @@ function TargetForm({ data, onSaved }: { data: FinSiteProfit; onSaved: () => voi
     <div className="panel" style={{ margin: 12 }}>
       <h4>Target margin (the FD or the CEO, with a reason)</h4>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <Named label="For"><Select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="For">
-          <option value="">Group default</option>
-          {data.targets.companies.map((c) => (
-            <option key={c.companyId} value={c.companyId}>
-              {c.name}
-              {c.own?.pct != null ? ` (now ${c.own.pct}%)` : ''}
-            </option>
-          ))}
-        </Select></Named>
-        <input className="input" style={{ width: 120 }} inputMode="decimal" placeholder="% (empty clears)" value={pct} onChange={(e) => setPct(e.target.value)} />
+        <Named label="For">
+          <Select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)} aria-label="For">
+            <option value="">Group default</option>
+            {data.targets.companies.map((c) => (
+              <option key={c.companyId} value={c.companyId}>
+                {c.name}
+                {c.own?.pct != null ? ` (now ${c.own.pct}%)` : ''}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <input
+          className="input"
+          style={{ width: 120 }}
+          inputMode="decimal"
+          placeholder="% (empty clears)"
+          value={pct}
+          onChange={(e) => setPct(e.target.value)}
+        />
       </div>
       <label className="field">
         <span>Why</span>
@@ -328,7 +439,10 @@ function TargetForm({ data, onSaved }: { data: FinSiteProfit; onSaved: () => voi
         className="btn btn-primary"
         disabled={act.busy || reason.trim().length < 10}
         onClick={async () => {
-          const r = await act.run(() => api.finSetSiteTarget({ companyId: companyId || null, pct: pct.trim() === '' ? null : Number(pct), reason }), 'Target saved.');
+          const r = await act.run(
+            () => api.finSetSiteTarget({ companyId: companyId || null, pct: pct.trim() === '' ? null : Number(pct), reason }),
+            'Target saved.',
+          );
           if (r) {
             setPct('');
             setReason('');
@@ -346,7 +460,11 @@ function TargetForm({ data, onSaved }: { data: FinSiteProfit; onSaved: () => voi
             className="input"
             style={{ width: 140 }}
             inputMode="decimal"
-            placeholder={(data.costRates.rates as Record<string, number | undefined>)[k] == null ? 'Rate not set' : String((data.costRates.rates as Record<string, number>)[k])}
+            placeholder={
+              (data.costRates.rates as Record<string, number | undefined>)[k] == null
+                ? 'Rate not set'
+                : String((data.costRates.rates as Record<string, number>)[k])
+            }
             value={rates[k] ?? ''}
             onChange={(e) => setRates((x) => ({ ...x, [k]: e.target.value }))}
           />
@@ -384,15 +502,34 @@ const RED = { color: 'var(--crit, #b42318)', fontWeight: 600 } as const;
 const red = (r: CeoRow, k: string) => (r.red.includes(k) ? RED : undefined);
 const closeText = (r: CeoRow) => (r.closed ? 'Closed' : r.closeStatus.replace('_', ' '));
 /** The figures a row shows in red, by the column that shows them. */
-const RED_LABEL: Record<string, string> = { cash: 'Cash short from', bankRec: 'Banks reconciled', close: 'Books closed', unbilled: 'Unbilled sites', belowTarget: 'Sites under target' };
+const RED_LABEL: Record<string, string> = {
+  cash: 'Cash short from',
+  bankRec: 'Banks reconciled',
+  close: 'Books closed',
+  unbilled: 'Unbilled sites',
+  belowTarget: 'Sites under target',
+};
 
 const CEO_COLUMNS: DtColumn<CeoRow>[] = [
   { id: 'company', label: 'Company', value: (r) => r.company, phone: 'title', render: (r) => <span data-no-translate>{r.company}</span> },
   { id: 'cash', label: 'Cash today', value: (r) => r.cash, sort: 'money', render: (r) => rmK(r.cash) },
-  { id: 'short', label: 'Cash short from', value: (r) => r.firstShortWeek, phone: 'hidden', render: (r) => <span style={red(r, 'cash')}>{r.firstShortWeek ?? '–'}</span> },
+  {
+    id: 'short',
+    label: 'Cash short from',
+    value: (r) => r.firstShortWeek,
+    phone: 'hidden',
+    render: (r) => <span style={red(r, 'cash')}>{r.firstShortWeek ?? '–'}</span>,
+  },
   { id: 'due30', label: 'Due in 30 days', value: (r) => r.due30, sort: 'money', phone: 'hidden', render: (r) => rmK(r.due30) },
   { id: 'over90', label: 'Debtors over 90 days', value: (r) => r.over90, sort: 'money', render: (r) => rmK(r.over90) },
-  { id: 'days', label: 'Days to collect', value: (r) => r.daysToCollect, sort: 'number', phone: 'hidden', render: (r) => (r.daysToCollect == null ? 'Unknown' : r.daysToCollect) },
+  {
+    id: 'days',
+    label: 'Days to collect',
+    value: (r) => r.daysToCollect,
+    sort: 'number',
+    phone: 'hidden',
+    render: (r) => (r.daysToCollect == null ? 'Unknown' : r.daysToCollect),
+  },
   {
     id: 'bankRec',
     label: 'Banks reconciled',
@@ -407,10 +544,36 @@ const CEO_COLUMNS: DtColumn<CeoRow>[] = [
       </span>
     ),
   },
-  { id: 'close', label: 'Books closed', value: closeText, translate: true, render: (r) => <span style={red(r, 'close')}>{closeText(r)}</span> },
-  { id: 'exceptions', label: 'Open exceptions', value: (r) => r.openExceptions, sort: 'number', phone: 'hidden', render: (r) => r.openExceptions },
-  { id: 'unbilled', label: 'Unbilled sites', value: (r) => r.unbilledSites, sort: 'number', render: (r) => <span style={red(r, 'unbilled')}>{r.unbilledSites}</span> },
-  { id: 'belowTarget', label: 'Sites under target', value: (r) => r.belowTarget, sort: 'number', phone: 'hidden', render: (r) => <span style={red(r, 'belowTarget')}>{r.belowTarget}</span> },
+  {
+    id: 'close',
+    label: 'Books closed',
+    value: closeText,
+    translate: true,
+    render: (r) => <span style={red(r, 'close')}>{closeText(r)}</span>,
+  },
+  {
+    id: 'exceptions',
+    label: 'Open exceptions',
+    value: (r) => r.openExceptions,
+    sort: 'number',
+    phone: 'hidden',
+    render: (r) => r.openExceptions,
+  },
+  {
+    id: 'unbilled',
+    label: 'Unbilled sites',
+    value: (r) => r.unbilledSites,
+    sort: 'number',
+    render: (r) => <span style={red(r, 'unbilled')}>{r.unbilledSites}</span>,
+  },
+  {
+    id: 'belowTarget',
+    label: 'Sites under target',
+    value: (r) => r.belowTarget,
+    sort: 'number',
+    phone: 'hidden',
+    render: (r) => <span style={red(r, 'belowTarget')}>{r.belowTarget}</span>,
+  },
   {
     id: 'pack',
     label: 'Pack reviewed by',
@@ -444,7 +607,8 @@ export function CeoSummaryTab() {
       <div className="panel-head">
         <h3>Monthly finance page, {data.period}</h3>
         <Help className="muted small">
-          {data.ready ? 'Ready: the month closed on the 15th.' : 'Not final yet: the month closes on the 15th.'} A figure from SQL Account older than {data.staleHours} hours shows Unknown. Read-only.
+          {data.ready ? 'Ready: the month closed on the 15th.' : 'Not final yet: the month closes on the 15th.'} A figure from SQL Account
+          older than {data.staleHours} hours shows Unknown. Read-only.
         </Help>
         <button className="btn no-print" onClick={() => window.print()}>
           Print
@@ -454,7 +618,11 @@ export function CeoSummaryTab() {
       <h4 style={{ margin: '12px 0 4px' }}>Group ({t.companies})</h4>
       <div className="kpis">
         <Kpi label="Cash today" value={t.cash == null ? `Unknown (${t.cashUnknown})` : rmK(t.cash)} />
-        <Kpi label="Cash short from" value={t.shortWithin4 ? `${t.shortWithin4} within 4 weeks` : '–'} tone={t.shortWithin4 ? 'crit' : undefined} />
+        <Kpi
+          label="Cash short from"
+          value={t.shortWithin4 ? `${t.shortWithin4} within 4 weeks` : '–'}
+          tone={t.shortWithin4 ? 'crit' : undefined}
+        />
         <Kpi label="Due in 30 days" value={rmK(t.due30)} />
         <Kpi label="Debtors over 90 days" value={rmK(t.over90)} />
         <Kpi label="Banks reconciled" value={`${t.bankRec.done} / ${t.bankRec.total}`} />

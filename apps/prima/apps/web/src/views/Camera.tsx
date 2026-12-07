@@ -219,7 +219,15 @@ export function EvidenceCamera({
         </div>
       ) : (
         <>
-          <Named label="Photo caption"><input className="input" aria-label="Photo caption" placeholder="What the photo shows" value={caption} onChange={(e) => setCaption(e.target.value)} /></Named>
+          <Named label="Photo caption">
+            <input
+              className="input"
+              aria-label="Photo caption"
+              placeholder="What the photo shows"
+              value={caption}
+              onChange={(e) => setCaption(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={error} />
           <div className="row">
             <button className="btn btn-primary" disabled={busy} onClick={send}>

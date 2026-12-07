@@ -44,7 +44,9 @@ export function DataCleanupView() {
       <section className="panel">
         <div className="panel-head">
           <h3>{en ? 'Data clean-up' : 'Semakan data'}</h3>
-          <span className="muted small">{en ? 'As at' : 'Pada'} {dateTimeLabel(data.asOf)}</span>
+          <span className="muted small">
+            {en ? 'As at' : 'Pada'} {dateTimeLabel(data.asOf)}
+          </span>
         </div>
         <div className="panel-body">
           <Help className="muted small">
@@ -65,14 +67,16 @@ export function DataCleanupView() {
               ))}
             </div>
             {data.companies.length > 1 && (
-              <Named label="Show company"><select className="select" aria-label="Show company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-                <option value="">{en ? 'Every company' : 'Semua syarikat'}</option>
-                {data.companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.code} ({c.open})
-                  </option>
-                ))}
-              </select></Named>
+              <Named label="Show company">
+                <select className="select" aria-label="Show company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+                  <option value="">{en ? 'Every company' : 'Semua syarikat'}</option>
+                  {data.companies.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} ({c.open})
+                    </option>
+                  ))}
+                </select>
+              </Named>
             )}
           </div>
         </div>
@@ -108,13 +112,24 @@ export function DataCleanupView() {
               .map((f) => (
                 <li key={f.id}>
                   <span className="dc-co">{f.companyCode}</span> <strong>{f.record}</strong>
-                  {f.with.length > 0 && <span className="muted"> · {en ? 'with' : 'dengan'} {f.with.join(', ')}</span>}
+                  {f.with.length > 0 && (
+                    <span className="muted">
+                      {' '}
+                      · {en ? 'with' : 'dengan'} {f.with.join(', ')}
+                    </span>
+                  )}
                 </li>
               ))}
           </ul>
         </section>
       ))}
-      {data.more > 0 && <p className="muted small">{en ? `${data.more} more lines; choose a company or a kind to see them.` : `${data.more} baris lagi; pilih syarikat atau jenis untuk melihatnya.`}</p>}
+      {data.more > 0 && (
+        <p className="muted small">
+          {en
+            ? `${data.more} more lines; choose a company or a kind to see them.`
+            : `${data.more} baris lagi; pilih syarikat atau jenis untuk melihatnya.`}
+        </p>
+      )}
     </div>
   );
 }

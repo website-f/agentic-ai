@@ -1,35 +1,33 @@
-import { webActive } from "./web-ticket-policy";
-import { webIt } from "./web-ticket-policy";
-import { webManager } from "./web-ticket-policy";
-import { webTicketPolicy } from "./web-ticket-policy";
-import { socialInactivityDays } from "./web-ticket-policy";
-import { isGroupLeader } from "./access";
-import { RULES } from "./rules";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import { dateOf } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import type { ItTicket } from "./types";
-import type { Company } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { CONNECTOR_INFO } from "./websites-connectors";
-import { dnsFingerprint } from "./websites-connectors";
-import { hostOf } from "./websites-connectors";
-import type { ConnectorKey } from "./websites-connectors";
-import type { ConnectorState } from "./websites-connectors";
-import type { DomainObserved } from "./websites-connectors";
-import type { SiteObserved } from "./websites-connectors";
-import type { SpInboxItem } from "./websites-connectors";
-import type { WebFeed } from "./websites-connectors";
-
-
+import { webActive } from './web-ticket-policy';
+import { webIt } from './web-ticket-policy';
+import { webManager } from './web-ticket-policy';
+import { webTicketPolicy } from './web-ticket-policy';
+import { socialInactivityDays } from './web-ticket-policy';
+import { isGroupLeader } from './access';
+import { RULES } from './rules';
+import type { Store } from './store';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import { dateOf } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import type { ItTicket } from './types';
+import type { Company } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { CONNECTOR_INFO } from './websites-connectors';
+import { dnsFingerprint } from './websites-connectors';
+import { hostOf } from './websites-connectors';
+import type { ConnectorKey } from './websites-connectors';
+import type { ConnectorState } from './websites-connectors';
+import type { DomainObserved } from './websites-connectors';
+import type { SiteObserved } from './websites-connectors';
+import type { SpInboxItem } from './websites-connectors';
+import type { WebFeed } from './websites-connectors';
 
 // ---------- Records ----------
 
@@ -53,7 +51,8 @@ export interface WebCompany {
   mailboxes?: WebMailboxes;
 }
 
-export type SocialPlatform = 'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'youtube' | 'x' | 'google_business' | 'whatsapp_business' | 'other';
+export type SocialPlatform =
+  'facebook' | 'instagram' | 'linkedin' | 'tiktok' | 'youtube' | 'x' | 'google_business' | 'whatsapp_business' | 'other';
 
 /** A company social media or online listing account. Who holds it and who can get in matters more than the posts. */
 export interface WebSocial {
@@ -229,7 +228,15 @@ export interface WebReview {
   } | null;
   changes: WebChange[];
   verified: { by: string; byId: Id; at: IsoDateTime } | null;
-  preparation: { previewUrl: string; previousVersion: string; desktopOk: boolean; mobileOk: boolean; summary: string; by: string; at: IsoDateTime } | null;
+  preparation: {
+    previewUrl: string;
+    previousVersion: string;
+    desktopOk: boolean;
+    mobileOk: boolean;
+    summary: string;
+    by: string;
+    at: IsoDateTime;
+  } | null;
   approvals: { decision: 'approve' | 'amend' | 'reject'; note: string; by: string; byId: Id; at: IsoDateTime }[];
   publication: { at: IsoDateTime; by: string; versionRef: string; liveUrl: string; issue: string; method: 'manual' } | null;
   tests: WebTest[];
@@ -257,7 +264,8 @@ export interface WebCheck {
 }
 
 export type IssueSeverity = 'critical' | 'high' | 'normal' | 'low';
-export type IssueCategory = 'DOWN' | 'SECURITY' | 'WRONG_INFO' | 'CLAIM' | 'FORM' | 'UNAUTHORISED' | 'DOMAIN' | 'EMAIL' | 'TEST_FAIL' | 'SOCIAL' | 'OTHER';
+export type IssueCategory =
+  'DOWN' | 'SECURITY' | 'WRONG_INFO' | 'CLAIM' | 'FORM' | 'UNAUTHORISED' | 'DOMAIN' | 'EMAIL' | 'TEST_FAIL' | 'SOCIAL' | 'OTHER';
 
 export interface WebIssue {
   id: Id;
@@ -280,7 +288,15 @@ export interface WebIssue {
   resolution: { note: string; evidence: string; by: string; at: IsoDateTime } | null;
   origin: { kind: 'manual' | 'review' | 'check' | 'dns' | 'connector' | 'sharepoint'; id: Id | null };
   /** An urgent content change approved outside the quarterly cycle. */
-  urgent: { reason: string; approvedBy: string; approvedById: Id; changed: string; publishedAt: IsoDateTime | null; checks: string; at: IsoDateTime } | null;
+  urgent: {
+    reason: string;
+    approvedBy: string;
+    approvedById: Id;
+    changed: string;
+    publishedAt: IsoDateTime | null;
+    checks: string;
+    at: IsoDateTime;
+  } | null;
   history: { at: IsoDateTime; by: string; text: string }[];
   /** The IT help request that carries this work in the IT ticket queue (Fauzan, 31 Oct 2026). */
   itTicketId?: Id | null;
@@ -464,8 +480,9 @@ export function socialFlags(a: WebSocial, today: IsoDate): string[] {
   if (a.ownership === 'personal' || a.ownership === 'unknown') out.push('Not held by a company business account');
   if (!a.recoveryEmail || PERSONAL_MAIL.test(a.recoveryEmail)) out.push('Recovery email is missing or personal');
   if (!a.accessReview || daysBetween(dateOf(a.accessReview.at), today) > 90) out.push('Access review due (every 90 days)');
-  if (a.status === 'active' && socialInactivityDays(a.lastPostOn,today)===null) out.push('Last post date not recorded: verify activity');
-  else if (a.status === 'active' && a.lastPostOn && socialInactivityDays(a.lastPostOn,today)! >= 180) out.push('No post in 180 days: company Manager review required');
+  if (a.status === 'active' && socialInactivityDays(a.lastPostOn, today) === null) out.push('Last post date not recorded: verify activity');
+  else if (a.status === 'active' && a.lastPostOn && socialInactivityDays(a.lastPostOn, today)! >= 180)
+    out.push('No post in 180 days: company Manager review required');
   if (!a.itAdminId) out.push('No IT administrator');
   return out;
 }
@@ -488,7 +505,7 @@ export function mailFlags(h: WebMailHealth | undefined): string[] {
 export function mailboxFlags(m: WebMailboxes | undefined, today: IsoDate): string[] {
   if (!m) return ['Mailboxes not reviewed'];
   const out: string[] = [];
-  if ([m.leaversPending, m.forwardingOutside, m.nearFull].some(x => x == null)) out.push('Some mailbox risk checks not checked');
+  if ([m.leaversPending, m.forwardingOutside, m.nearFull].some((x) => x == null)) out.push('Some mailbox risk checks not checked');
   if (m.leaversPending) out.push(`${m.leaversPending} leaver mailbox${m.leaversPending === 1 ? '' : 'es'} still open`);
   if (m.forwardingOutside) out.push(`${m.forwardingOutside} forwarding outside the company`);
   if (m.nearFull) out.push(`${m.nearFull} close to full`);
@@ -497,7 +514,12 @@ export function mailboxFlags(m: WebMailboxes | undefined, today: IsoDate): strin
 }
 
 /** Reads SPF, DMARC, DKIM and MX from public DNS answers (the email DNS connector). */
-export function mailHealthFromDns(x: { spf: string | null; dmarc: string | null; dkim: boolean; mx: string[] }): Omit<WebMailHealth, 'checkedAt' | 'checkedBy'> {
+export function mailHealthFromDns(x: {
+  spf: string | null;
+  dmarc: string | null;
+  dkim: boolean;
+  mx: string[];
+}): Omit<WebMailHealth, 'checkedAt' | 'checkedBy'> {
   const lookups = x.spf ? (x.spf.match(/\b(include|a|mx|ptr|exists|redirect)[:=\s]/gi) ?? []).length : 0;
   const policy = x.dmarc?.match(/\bp=(none|quarantine|reject)/i)?.[1]?.toLowerCase() as WebMailHealth['dmarc'] | undefined;
   return {
@@ -532,7 +554,6 @@ export const DNS_POST: [string, string][] = [
   ['others', 'Other affected services tested'],
   ['final', 'Final DNS set-up recorded'],
 ];
-
 
 // ---------- Dates ----------
 
@@ -597,7 +618,10 @@ const STAGE_LABEL: Record<ReviewStage, string> = {
 };
 
 const websiteQueues = new WeakMap<Store, Promise<unknown>>();
-const safeConnectorError = (error: string) => ['REQUEST_FAILED','PROVIDER_REJECTED','INVALID_RESPONSE','RESPONSE_TOO_LARGE','INCOMPLETE_RESPONSE','SYNC_TIMEOUT'].includes(error) ? error : 'REQUEST_FAILED';
+const safeConnectorError = (error: string) =>
+  ['REQUEST_FAILED', 'PROVIDER_REJECTED', 'INVALID_RESPONSE', 'RESPONSE_TOO_LARGE', 'INCOMPLETE_RESPONSE', 'SYNC_TIMEOUT'].includes(error)
+    ? error
+    : 'REQUEST_FAILED';
 export class WebsiteService {
   constructor(
     private store: Store,
@@ -607,12 +631,18 @@ export class WebsiteService {
 
   private serialize<T>(run: (service: WebsiteService) => Promise<T>): Promise<T> {
     const previous = websiteQueues.get(this.store) ?? Promise.resolve();
-    const next = previous.catch(() => undefined).then(() => this.store.transaction(async tx => {
-      await tx.lock?.('webSettings', 'settings');
-      return run(new WebsiteService(tx, this.clock, true));
-    }));
+    const next = previous
+      .catch(() => undefined)
+      .then(() =>
+        this.store.transaction(async (tx) => {
+          await tx.lock?.('webSettings', 'settings');
+          return run(new WebsiteService(tx, this.clock, true));
+        }),
+      );
     websiteQueues.set(this.store, next);
-    return next.finally(() => { if (websiteQueues.get(this.store) === next) websiteQueues.delete(this.store); });
+    return next.finally(() => {
+      if (websiteQueues.get(this.store) === next) websiteQueues.delete(this.store);
+    });
   }
 
   private now(): IsoDateTime {
@@ -684,7 +714,10 @@ export class WebsiteService {
     if (v.it) {
       for (const p of d.profiles) if (p.itAdminId === v.user.id || p.backupId === v.user.id) ids.add(p.companyId);
       for (const s of d.sites) {
-        const o = this.owners(s, d.profiles.find((p) => p.companyId === s.companyId));
+        const o = this.owners(
+          s,
+          d.profiles.find((p) => p.companyId === s.companyId),
+        );
         if (o.itAdminId === v.user.id || o.backupId === v.user.id) ids.add(s.companyId);
       }
       for (const x of d.domains) if (x.itAdminId === v.user.id || x.backupId === v.user.id) x.companyIds.forEach((c) => ids.add(c));
@@ -699,7 +732,13 @@ export class WebsiteService {
   private domainState(x: WebDomain, today: IsoDate, settings: WebSettings) {
     const days = x.expiresOn ? daysBetween(today, x.expiresOn) : null;
     const status: 'active' | 'expiring' | 'expired' | 'unknown' =
-      x.status === 'expired' || (days != null && days < 0) ? 'expired' : days == null || x.status === 'unknown' ? 'unknown' : days <= 60 ? 'expiring' : 'active';
+      x.status === 'expired' || (days != null && days < 0)
+        ? 'expired'
+        : days == null || x.status === 'unknown'
+          ? 'unknown'
+          : days <= 60
+            ? 'expiring'
+            : 'active';
     const steps = [...settings.domainReminderDays].sort((a, b) => b - a);
     const reminder = days == null ? null : (steps.filter((s) => days <= s).pop() ?? null);
     const lastRenewal = x.renewals[x.renewals.length - 1];
@@ -713,7 +752,15 @@ export class WebsiteService {
       r.stage !== 'done' &&
       (today > r.completeDue || (r.stage === 'request' && today > r.responseDue) || (r.stage === 'approval' && today > r.approvalDue));
     const label: 'not_started' | 'in_progress' | 'awaiting_approval' | 'completed' | 'overdue' =
-      r.stage === 'done' ? 'completed' : overdue ? 'overdue' : r.stage === 'approval' ? 'awaiting_approval' : r.stage === 'request' && !r.response ? 'not_started' : 'in_progress';
+      r.stage === 'done'
+        ? 'completed'
+        : overdue
+          ? 'overdue'
+          : r.stage === 'approval'
+            ? 'awaiting_approval'
+            : r.stage === 'request' && !r.response
+              ? 'not_started'
+              : 'in_progress';
     return { overdue, label, stageLabel: STAGE_LABEL[r.stage] };
   }
 
@@ -728,17 +775,21 @@ export class WebsiteService {
 
   /** The whole module for one person: what they may see, and the work waiting on them. */
   async board(user: User) {
-    const current=await this.store.get('users',user.id);
-    if(!webActive(current,this.today()))return {allowed:false as const};
-    user=current;
-    if (user.integration || user.role === 'site_device' || user.role === 'guard' || user.role === 'supervisor') return { allowed: false as const };
+    const current = await this.store.get('users', user.id);
+    if (!webActive(current, this.today())) return { allowed: false as const };
+    user = current;
+    if (user.integration || user.role === 'site_device' || user.role === 'guard' || user.role === 'supervisor')
+      return { allowed: false as const };
     const v = this.viewer(user);
     const d = await this.load();
     const today = this.today();
     const quarter = quarterOf(today);
     const month = monthOf(today);
     const visible = this.visibleCompanyIds(v, d);
-    const ownWork = d.issues.some(x=>x.reportedById===user.id) || v.it && (d.issues.some(x => x.ownerId === user.id) || d.profiles.some(p => (p.social ?? []).some(a => a.itAdminId === user.id)));
+    const ownWork =
+      d.issues.some((x) => x.reportedById === user.id) ||
+      (v.it &&
+        (d.issues.some((x) => x.ownerId === user.id) || d.profiles.some((p) => (p.social ?? []).some((a) => a.itAdminId === user.id))));
     if (!visible.size && !ownWork && !v.compliance && !v.itHead) return { allowed: false as const };
     const name = (id: Id | null | undefined) => (id ? (d.users.find((u) => u.id === id)?.name ?? id) : null);
     const coName = (id: Id) => d.companies.find((c) => c.id === id)?.name ?? id;
@@ -756,21 +807,34 @@ export class WebsiteService {
         const last = reviews.find((r) => r.stage === 'done') ?? null;
         const check = d.checks.find((c) => c.siteId === s.id && c.month === month) ?? null;
         const lastCheck = d.checks.filter((c) => c.siteId === s.id && c.doneAt).sort((a, b) => b.month.localeCompare(a.month))[0] ?? null;
-        const missing = [!o.itAdminId && 'IT administrator', !o.backupId && 'backup administrator', !o.contentOwnerId && 'content owner', !o.approverId && 'content approver'].filter(
-          Boolean,
-        ) as string[];
+        const missing = [
+          !o.itAdminId && 'IT administrator',
+          !o.backupId && 'backup administrator',
+          !o.contentOwnerId && 'content owner',
+          !o.approverId && 'content approver',
+        ].filter(Boolean) as string[];
         return {
           site: seesVault ? s : { ...s, vault: null, repoRef: s.repoRef ? '(IT only)' : '' },
           companyName: coName(s.companyId),
-          owners: { ...o, itAdmin: name(o.itAdminId), backup: name(o.backupId), contentOwner: name(o.contentOwnerId), approver: name(o.approverId) },
+          owners: {
+            ...o,
+            itAdmin: name(o.itAdminId),
+            backup: name(o.backupId),
+            contentOwner: name(o.contentOwnerId),
+            approver: name(o.approverId),
+          },
           missing,
           domains: d.domains.filter((x) => s.domainIds.includes(x.id)).map((x) => x.name),
           currentReview: current ? { id: current.id, ...this.reviewState(current, today) } : null,
-          lastReview: last ? { quarter: last.quarter, at: last.completed?.at ?? null, outstanding: last.completed?.outstanding.length ?? 0 } : null,
+          lastReview: last
+            ? { quarter: last.quarter, at: last.completed?.at ?? null, outstanding: last.completed?.outstanding.length ?? 0 }
+            : null,
           monthly: check ? this.checkState(check, today, d.settings) : null,
           lastCheckOn: lastCheck?.doneAt ? dateOf(lastCheck.doneAt) : null,
           openIssues: d.issues.filter((i) => i.siteId === s.id && (i.status === 'open' || i.status === 'in_progress')).length,
-          critical: d.issues.some((i) => i.siteId === s.id && i.severity === 'critical' && (i.status === 'open' || i.status === 'in_progress')),
+          critical: d.issues.some(
+            (i) => i.siteId === s.id && i.severity === 'critical' && (i.status === 'open' || i.status === 'in_progress'),
+          ),
           canEdit: canEditRecords || o.itAdminId === user.id || o.backupId === user.id,
         };
       });
@@ -778,7 +842,9 @@ export class WebsiteService {
     const domainRows = d.domains
       .filter((x) => x.companyIds.some((c) => visible.has(c)))
       .map((x) => ({
-        domain: seesVault ? x : { ...x, vault: null, accountOwner: v.finance && x.renewalOwnerId === user.id ? x.accountOwner : '(IT only)' },
+        domain: seesVault
+          ? x
+          : { ...x, vault: null, accountOwner: v.finance && x.renewalOwnerId === user.id ? x.accountOwner : '(IT only)' },
         companyNames: x.companyIds.map(coName),
         renewalOwner: name(x.renewalOwnerId),
         itAdmin: name(x.itAdminId),
@@ -796,7 +862,10 @@ export class WebsiteService {
       .filter((r) => visible.has(r.companyId) && (r.quarter === quarter.key || r.stage !== 'done'))
       .map((r) => {
         const s = d.sites.find((x) => x.id === r.siteId);
-        const o = this.owners(s ?? null, d.profiles.find((p) => p.companyId === r.companyId));
+        const o = this.owners(
+          s ?? null,
+          d.profiles.find((p) => p.companyId === r.companyId),
+        );
         return {
           review: r,
           siteName: s?.name ?? r.siteId,
@@ -807,18 +876,25 @@ export class WebsiteService {
           can: this.reviewPermissions(v, r, o, d.users),
         };
       })
-      .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.review.quarter.localeCompare(b.review.quarter) || a.companyName.localeCompare(b.companyName));
+      .sort(
+        (a, b) =>
+          Number(b.overdue) - Number(a.overdue) ||
+          a.review.quarter.localeCompare(b.review.quarter) ||
+          a.companyName.localeCompare(b.companyName),
+      );
 
     const socialRows = d.profiles
       .flatMap((p) =>
-        (p.social ?? []).filter(a => visible.has(p.companyId) || (v.it && a.itAdminId === user.id)).map((a) => ({
-          account: seesVault ? a : { ...a, vault: null },
-          companyName: coName(p.companyId),
-          platform: SOCIAL_PLATFORMS[a.platform],
-          flags: socialFlags(a, today),
-          itAdmin: name(a.itAdminId ?? p.itAdminId),
-          canEdit: v.itHead || v.admin || (v.it && a.itAdminId === user.id),
-        })),
+        (p.social ?? [])
+          .filter((a) => visible.has(p.companyId) || (v.it && a.itAdminId === user.id))
+          .map((a) => ({
+            account: seesVault ? a : { ...a, vault: null },
+            companyName: coName(p.companyId),
+            platform: SOCIAL_PLATFORMS[a.platform],
+            flags: socialFlags(a, today),
+            itAdmin: name(a.itAdminId ?? p.itAdminId),
+            canEdit: v.itHead || v.admin || (v.it && a.itAdminId === user.id),
+          })),
       )
       .sort((a, b) => b.flags.length - a.flags.length || a.companyName.localeCompare(b.companyName));
     const mailRows = d.domains
@@ -834,7 +910,12 @@ export class WebsiteService {
       }))
       .sort((a, b) => b.flags.length - a.flags.length);
     const mailboxRows = d.companies
-      .filter((c) => visible.has(c.id) && (d.domains.some((x) => x.m365Email && x.companyIds.includes(c.id)) || d.profiles.some((p) => p.companyId === c.id && p.mailboxes)))
+      .filter(
+        (c) =>
+          visible.has(c.id) &&
+          (d.domains.some((x) => x.m365Email && x.companyIds.includes(c.id)) ||
+            d.profiles.some((p) => p.companyId === c.id && p.mailboxes)),
+      )
       .map((c) => {
         const m = d.profiles.find((p) => p.companyId === c.id)?.mailboxes;
         return { companyId: c.id, companyName: c.name, mailboxes: m ?? null, flags: mailboxFlags(m, today), canEdit: v.it || v.admin };
@@ -860,9 +941,9 @@ export class WebsiteService {
       })
       .sort((a, b) => a.companyName.localeCompare(b.companyName));
 
-    const policies=await this.ticketPolicies(user);
+    const policies = await this.ticketPolicies(user);
     const issueRows = d.issues
-      .filter((i) => visible.has(i.companyId) || i.reportedById===user.id || (v.it && i.ownerId === user.id))
+      .filter((i) => visible.has(i.companyId) || i.reportedById === user.id || (v.it && i.ownerId === user.id))
       .map((i) => ({
         issue: i,
         companyName: coName(i.companyId),
@@ -870,11 +951,27 @@ export class WebsiteService {
         owner: name(i.ownerId),
         escalateTo: name(i.escalateToId),
         late: (i.status === 'open' || i.status === 'in_progress') && i.targetOn < today,
-        canWork: i.itTicketId ? (v.it && i.ownerId === user.id) : v.itHead || (v.it && i.ownerId === user.id),
-        ticketPolicy:i.itTicketId?policies[i.itTicketId]??null:null,
-        legacyActions:i.itTicketId?null:{canAssign:visible.has(i.companyId)&&v.itHead,canClose:i.status==='resolved'&&(visible.has(i.companyId)||(v.it&&i.ownerId===user.id))&&(v.itHead||i.reportedById===user.id),canReopen:(i.status==='resolved'||i.status==='closed')&&(visible.has(i.companyId)||(v.it&&i.ownerId===user.id))&&(v.itHead||i.reportedById===user.id)},
+        canWork: i.itTicketId ? v.it && i.ownerId === user.id : v.itHead || (v.it && i.ownerId === user.id),
+        ticketPolicy: i.itTicketId ? (policies[i.itTicketId] ?? null) : null,
+        legacyActions: i.itTicketId
+          ? null
+          : {
+              canAssign: visible.has(i.companyId) && v.itHead,
+              canClose:
+                i.status === 'resolved' &&
+                (visible.has(i.companyId) || (v.it && i.ownerId === user.id)) &&
+                (v.itHead || i.reportedById === user.id),
+              canReopen:
+                (i.status === 'resolved' || i.status === 'closed') &&
+                (visible.has(i.companyId) || (v.it && i.ownerId === user.id)) &&
+                (v.itHead || i.reportedById === user.id),
+            },
       }))
-      .sort((a, b) => Number(a.issue.status === 'closed' || a.issue.status === 'resolved') - Number(b.issue.status === 'closed' || b.issue.status === 'resolved') || sevRank(a.issue.severity) - sevRank(b.issue.severity));
+      .sort(
+        (a, b) =>
+          Number(a.issue.status === 'closed' || a.issue.status === 'resolved') -
+            Number(b.issue.status === 'closed' || b.issue.status === 'resolved') || sevRank(a.issue.severity) - sevRank(b.issue.severity),
+      );
 
     const dnsRows = d.dns
       .filter((c) => {
@@ -899,26 +996,48 @@ export class WebsiteService {
     const seesCoverage = v.group || v.itHead;
     const coverage = seesCoverage ? this.coverage(companyRows) : null;
 
-    const complianceQueue = v.compliance || v.proxy
-      ? d.reviews
-          .filter((r) => r.stage === 'compliance')
-          .map((r) => ({
-            reviewId: r.id,
-            companyName: coName(r.companyId),
-            siteName: d.sites.find((s) => s.id === r.siteId)?.name ?? r.siteId,
-            changes: r.changes.map((c, i) => ({ ...c, index: i })).filter((c) => c.compliance && !c.complianceDecision),
-          }))
-      : [];
+    const complianceQueue =
+      v.compliance || v.proxy
+        ? d.reviews
+            .filter((r) => r.stage === 'compliance')
+            .map((r) => ({
+              reviewId: r.id,
+              companyName: coName(r.companyId),
+              siteName: d.sites.find((s) => s.id === r.siteId)?.name ?? r.siteId,
+              changes: r.changes.map((c, i) => ({ ...c, index: i })).filter((c) => c.compliance && !c.complianceDecision),
+            }))
+        : [];
 
-    const todo = this.todo(v, { siteRows, domainRows, reviewRows, checkRows, issueRows, dnsRows, complianceQueue, settings: d.settings, today });
+    const todo = this.todo(v, {
+      siteRows,
+      domainRows,
+      reviewRows,
+      checkRows,
+      issueRows,
+      dnsRows,
+      complianceQueue,
+      settings: d.settings,
+      today,
+    });
     // Social media and email work for the people who own it; the IT Head sees one line each.
     const mineSocial = socialRows.filter((a) => a.flags.length && a.account.itAdminId === user.id);
-    for (const a of mineSocial) todo.push({ tone: 'warn', text: `${a.platform} ${a.account.name}: ${a.flags[0]}${a.flags.length > 1 ? ` (+${a.flags.length - 1} more)` : ''}`, go: { tab: 'social', id: a.account.id } });
+    for (const a of mineSocial)
+      todo.push({
+        tone: 'warn',
+        text: `${a.platform} ${a.account.name}: ${a.flags[0]}${a.flags.length > 1 ? ` (+${a.flags.length - 1} more)` : ''}`,
+        go: { tab: 'social', id: a.account.id },
+      });
     if (v.itHead || v.group) {
       const nS = socialRows.filter((a) => a.flags.length).length;
       const nM = mailRows.filter((m) => m.flags.length).length + mailboxRows.filter((m) => m.flags.length).length;
-      if (nS) todo.push({ tone: 'warn', text: `${nS} social media account${nS === 1 ? '' : 's'} need attention`, go: { tab: 'social', id: '' } });
-      if (nM) todo.push({ tone: 'warn', text: `${nM} email domain or mailbox review${nM === 1 ? '' : 's'} need attention`, go: { tab: 'email', id: '' } });
+      if (nS)
+        todo.push({ tone: 'warn', text: `${nS} social media account${nS === 1 ? '' : 's'} need attention`, go: { tab: 'social', id: '' } });
+      if (nM)
+        todo.push({
+          tone: 'warn',
+          text: `${nM} email domain or mailbox review${nM === 1 ? '' : 's'} need attention`,
+          go: { tab: 'email', id: '' },
+        });
     }
 
     const kpis = {
@@ -931,7 +1050,8 @@ export class WebsiteService {
       expiring30: domainRows.filter((x) => x.days != null && x.days >= 0 && x.days <= 30).length,
       expiring60: domainRows.filter((x) => x.days != null && x.days >= 0 && x.days <= 60).length,
       expired: domainRows.filter((x) => x.status === 'expired').length,
-      critical: issueRows.filter((i) => i.issue.severity === 'critical' && (i.issue.status === 'open' || i.issue.status === 'in_progress')).length,
+      critical: issueRows.filter((i) => i.issue.severity === 'critical' && (i.issue.status === 'open' || i.issue.status === 'in_progress'))
+        .length,
       checksDue: checkRows.filter((c) => c.status === 'not_started' || c.status === 'in_progress').length,
       checksOverdue: checkRows.filter((c) => c.status === 'overdue').length,
       awaitingApproval: reviewRows.filter((r) => r.review.stage === 'approval').length,
@@ -947,23 +1067,39 @@ export class WebsiteService {
     };
 
     const itTeam = d.users.filter((u) => u.department === 'it').map((u) => ({ id: u.id, name: u.name, itRole: u.itRole ?? null }));
-    const workload = v.itHead || v.group
-      ? itTeam.map((t) => ({
-          ...t,
-          sites: siteRows.filter((s) => s.owners.itAdminId === t.id).length,
-          backupFor: siteRows.filter((s) => s.owners.backupId === t.id).length,
-          checksOpen: checkRows.filter((c) => c.status !== 'completed' && c.status !== 'completed_issues' && c.status !== 'na' && (c.check.assignedToId ?? siteRows.find((s) => s.site.id === c.check.siteId)?.owners.itAdminId) === t.id).length,
-          reviewsOpen: reviewRows.filter((r) => r.review.stage !== 'done' && r.owners.itAdminId === t.id).length,
-          issuesOpen: issueRows.filter((i) => i.issue.ownerId === t.id && (i.issue.status === 'open' || i.issue.status === 'in_progress')).length,
-        }))
-      : [];
+    const workload =
+      v.itHead || v.group
+        ? itTeam.map((t) => ({
+            ...t,
+            sites: siteRows.filter((s) => s.owners.itAdminId === t.id).length,
+            backupFor: siteRows.filter((s) => s.owners.backupId === t.id).length,
+            checksOpen: checkRows.filter(
+              (c) =>
+                c.status !== 'completed' &&
+                c.status !== 'completed_issues' &&
+                c.status !== 'na' &&
+                (c.check.assignedToId ?? siteRows.find((s) => s.site.id === c.check.siteId)?.owners.itAdminId) === t.id,
+            ).length,
+            reviewsOpen: reviewRows.filter((r) => r.review.stage !== 'done' && r.owners.itAdminId === t.id).length,
+            issuesOpen: issueRows.filter((i) => i.issue.ownerId === t.id && (i.issue.status === 'open' || i.issue.status === 'in_progress'))
+              .length,
+          }))
+        : [];
 
     // People who can be named as owners.
-    const people = v.itHead || v.group
-      ? d.users
-          .filter((u) => !u.integration && u.role !== 'site_device' && u.role !== 'guard' && u.role !== 'supervisor')
-          .map((u) => ({ id: u.id, name: u.name, title: u.title, role: u.role, department: u.department ?? null, companyIds: u.companyIds }))
-      : [];
+    const people =
+      v.itHead || v.group
+        ? d.users
+            .filter((u) => !u.integration && u.role !== 'site_device' && u.role !== 'guard' && u.role !== 'supervisor')
+            .map((u) => ({
+              id: u.id,
+              name: u.name,
+              title: u.title,
+              role: u.role,
+              department: u.department ?? null,
+              companyIds: u.companyIds,
+            }))
+        : [];
 
     return {
       allowed: true as const,
@@ -972,7 +1108,7 @@ export class WebsiteService {
         tech: v.tech,
         proxy: v.proxy,
         itHead: v.itHead,
-        canDelegateIssue:webManager(user),
+        canDelegateIssue: webManager(user),
         it: v.it,
         group: v.group,
         cos: v.cos,
@@ -984,12 +1120,38 @@ export class WebsiteService {
       today,
       quarter,
       month,
-      settings: { id: d.settings.id, domainReminderDays: d.settings.domainReminderDays, renewalEscalateDays: d.settings.renewalEscalateDays, requestDay: d.settings.requestDay, responseDays: d.settings.responseDays, approvalDays: d.settings.approvalDays, responseReminderDays: d.settings.responseReminderDays, monthlyDueDay: d.settings.monthlyDueDay, issueTargetHours: d.settings.issueTargetHours, escalationIds: d.settings.escalationIds, blockSelfApproval: d.settings.blockSelfApproval, autoSchedule: d.settings.autoSchedule, checkReminderDays: d.settings.checkReminderDays, overdueEscalateDays: d.settings.overdueEscalateDays, lastScheduleRun: d.settings.lastScheduleRun, updatedBy: d.settings.updatedBy, updatedAt: d.settings.updatedAt },
+      settings: {
+        id: d.settings.id,
+        domainReminderDays: d.settings.domainReminderDays,
+        renewalEscalateDays: d.settings.renewalEscalateDays,
+        requestDay: d.settings.requestDay,
+        responseDays: d.settings.responseDays,
+        approvalDays: d.settings.approvalDays,
+        responseReminderDays: d.settings.responseReminderDays,
+        monthlyDueDay: d.settings.monthlyDueDay,
+        issueTargetHours: d.settings.issueTargetHours,
+        escalationIds: d.settings.escalationIds,
+        blockSelfApproval: d.settings.blockSelfApproval,
+        autoSchedule: d.settings.autoSchedule,
+        checkReminderDays: d.settings.checkReminderDays,
+        overdueEscalateDays: d.settings.overdueEscalateDays,
+        lastScheduleRun: d.settings.lastScheduleRun,
+        updatedBy: d.settings.updatedBy,
+        updatedAt: d.settings.updatedAt,
+      },
       integrations: (Object.keys(CONNECTOR_INFO) as ConnectorKey[]).map((key) => ({
         key,
         ...CONNECTOR_INFO[key],
         on: d.settings.connectorsOn[key],
-        state: v.itHead || v.admin ? (d.settings.connectorState[key] ? { ...d.settings.connectorState[key]!, error: d.settings.connectorState[key]!.error ? safeConnectorError(d.settings.connectorState[key]!.error) : '' } : null) : null,
+        state:
+          v.itHead || v.admin
+            ? d.settings.connectorState[key]
+              ? {
+                  ...d.settings.connectorState[key]!,
+                  error: d.settings.connectorState[key]!.error ? safeConnectorError(d.settings.connectorState[key]!.error) : '',
+                }
+              : null
+            : null,
       })),
       spInbox: v.itHead || v.admin ? d.settings.spInbox.filter((x) => x.state === 'new') : [],
       canConnect: v.admin,
@@ -1019,14 +1181,29 @@ export class WebsiteService {
       workload,
       itTeam,
       people,
-      notices: d.notices.filter((n) => n.toUserId === user.id).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 30),
-      lists: { topics: REVIEW_TOPICS, tests: REVIEW_TESTS, monthly: MONTHLY_ITEMS,
+      notices: d.notices
+        .filter((n) => n.toUserId === user.id)
+        .sort((a, b) => b.at.localeCompare(a.at))
+        .slice(0, 30),
+      lists: {
+        topics: REVIEW_TOPICS,
+        tests: REVIEW_TESTS,
+        monthly: MONTHLY_ITEMS,
         social: SOCIAL_ITEMS,
-        mail: MAIL_ITEMS, dnsPre: DNS_PRE, dnsPost: DNS_POST },
+        mail: MAIL_ITEMS,
+        dnsPre: DNS_PRE,
+        dnsPost: DNS_POST,
+      },
     };
   }
 
-  private companyRow(c: Company, d: Awaited<ReturnType<WebsiteService['load']>>, today: IsoDate, quarterKey: string, name: (id: Id | null | undefined) => string | null) {
+  private companyRow(
+    c: Company,
+    d: Awaited<ReturnType<WebsiteService['load']>>,
+    today: IsoDate,
+    quarterKey: string,
+    name: (id: Id | null | undefined) => string | null,
+  ) {
     const profile = d.profiles.find((p) => p.companyId === c.id);
     const domains = d.domains.filter((x) => x.companyIds.includes(c.id));
     const sites = d.sites.filter((s) => s.companyId === c.id && s.status !== 'retired');
@@ -1096,7 +1273,9 @@ export class WebsiteService {
       liveCount: live.length,
       domainStatus,
       websiteStatus,
-      lastReview: last ? { quarter: last.quarter, at: last.completed?.at ?? null, outstanding: last.completed?.outstanding.length ?? 0 } : null,
+      lastReview: last
+        ? { quarter: last.quarter, at: last.completed?.at ?? null, outstanding: last.completed?.outstanding.length ?? 0 }
+        : null,
       quarterStatus,
       mainIssue: openIssues[0] ? `${openIssues[0].severity}: ${openIssues[0].description}` : null,
       missing,
@@ -1144,7 +1323,14 @@ export class WebsiteService {
     x: {
       siteRows: { site: WebSite; owners: { itAdminId: Id | null; backupId: Id | null }; missing: string[]; companyName: string }[];
       domainRows: { domain: WebDomain; days: number | null; reminder: number | null; escalate: boolean; canConfirmRenewal: boolean }[];
-      reviewRows: { review: WebReview; siteName: string; companyName: string; overdue: boolean; can: Record<string, boolean>; stageLabel: string }[];
+      reviewRows: {
+        review: WebReview;
+        siteName: string;
+        companyName: string;
+        overdue: boolean;
+        can: Record<string, boolean>;
+        stageLabel: string;
+      }[];
       checkRows: { check: WebCheck; siteName: string; status: CheckStatus; canRecord: boolean }[];
       issueRows: { issue: WebIssue; late: boolean; companyName: string }[];
       dnsRows: { change: WebDnsChange; domainName: string; canApprove: boolean; canWork: boolean }[];
@@ -1158,21 +1344,47 @@ export class WebsiteService {
     const id = v.user.id;
     for (const r of x.reviewRows) {
       const act = Object.entries(r.can).find(([, ok]) => ok)?.[0];
-      if (act) out.push({ tone: r.overdue ? 'crit' : 'warn', text: `${r.companyName}, ${r.siteName}: ${r.stageLabel} (${r.review.quarter})${r.overdue ? ', overdue' : ''}`, go: { tab: 'reviews', id: r.review.id } });
+      if (act)
+        out.push({
+          tone: r.overdue ? 'crit' : 'warn',
+          text: `${r.companyName}, ${r.siteName}: ${r.stageLabel} (${r.review.quarter})${r.overdue ? ', overdue' : ''}`,
+          go: { tab: 'reviews', id: r.review.id },
+        });
       else if (r.overdue && (v.itHead || v.cos || v.group) && r.review.stage === 'request')
-        out.push({ tone: 'crit', text: `${r.companyName}, ${r.siteName}: company has not answered the ${r.review.quarter} review`, go: { tab: 'reviews', id: r.review.id } });
+        out.push({
+          tone: 'crit',
+          text: `${r.companyName}, ${r.siteName}: company has not answered the ${r.review.quarter} review`,
+          go: { tab: 'reviews', id: r.review.id },
+        });
     }
-    for (const q of x.complianceQueue) out.push({ tone: 'warn', text: `${q.siteName}: ${q.changes.length} claim${q.changes.length === 1 ? '' : 's'} to verify`, go: { tab: 'reviews', id: q.reviewId } });
+    for (const q of x.complianceQueue)
+      out.push({
+        tone: 'warn',
+        text: `${q.siteName}: ${q.changes.length} claim${q.changes.length === 1 ? '' : 's'} to verify`,
+        go: { tab: 'reviews', id: q.reviewId },
+      });
     // The IT Head sees the monthly checks as one line; each checker sees their own.
-    const openChecks = x.checkRows.filter((c) => c.canRecord && (c.status === 'not_started' || c.status === 'in_progress' || c.status === 'overdue'));
+    const openChecks = x.checkRows.filter(
+      (c) => c.canRecord && (c.status === 'not_started' || c.status === 'in_progress' || c.status === 'overdue'),
+    );
     const own = v.itHead ? openChecks.filter((c) => c.check.assignedToId === id) : openChecks;
     for (const c of own)
-      out.push({ tone: c.status === 'overdue' ? 'crit' : 'info', text: `Monthly check ${c.check.month}: ${c.siteName}${c.status === 'overdue' ? ' (overdue)' : ''}`, go: { tab: 'checks', id: c.check.id } });
+      out.push({
+        tone: c.status === 'overdue' ? 'crit' : 'info',
+        text: `Monthly check ${c.check.month}: ${c.siteName}${c.status === 'overdue' ? ' (overdue)' : ''}`,
+        go: { tab: 'checks', id: c.check.id },
+      });
     if (v.itHead) {
       const late = openChecks.filter((c) => c.status === 'overdue' && c.check.assignedToId !== id).length;
       const due = openChecks.filter((c) => c.status !== 'overdue' && c.check.assignedToId !== id).length;
-      if (late) out.push({ tone: 'crit', text: `${late} monthly check${late === 1 ? '' : 's'} overdue across the team`, go: { tab: 'checks', id: '' } });
-      if (due) out.push({ tone: 'info', text: `${due} monthly check${due === 1 ? '' : 's'} due across the team`, go: { tab: 'checks', id: '' } });
+      if (late)
+        out.push({
+          tone: 'crit',
+          text: `${late} monthly check${late === 1 ? '' : 's'} overdue across the team`,
+          go: { tab: 'checks', id: '' },
+        });
+      if (due)
+        out.push({ tone: 'info', text: `${due} monthly check${due === 1 ? '' : 's'} due across the team`, go: { tab: 'checks', id: '' } });
     }
     for (const dRow of x.domainRows) {
       const mine = dRow.domain.renewalOwnerId === id || (v.itHead && dRow.canConfirmRenewal) || dRow.canConfirmRenewal;
@@ -1185,15 +1397,33 @@ export class WebsiteService {
         });
     }
     for (const i of x.issueRows)
-      if ((i.issue.ownerId === id || (v.itHead && !i.issue.ownerId) || i.issue.escalateToId === id) && (i.issue.status === 'open' || i.issue.status === 'in_progress'))
-        out.push({ tone: i.issue.severity === 'critical' || i.late ? 'crit' : 'warn', text: `${i.issue.ref} ${i.companyName}: ${i.issue.description}`, go: { tab: 'issues', id: i.issue.id } });
+      if (
+        (i.issue.ownerId === id || (v.itHead && !i.issue.ownerId) || i.issue.escalateToId === id) &&
+        (i.issue.status === 'open' || i.issue.status === 'in_progress')
+      )
+        out.push({
+          tone: i.issue.severity === 'critical' || i.late ? 'crit' : 'warn',
+          text: `${i.issue.ref} ${i.companyName}: ${i.issue.description}`,
+          go: { tab: 'issues', id: i.issue.id },
+        });
     for (const c of x.dnsRows) {
-      if (c.canApprove) out.push({ tone: 'warn', text: `DNS change ${c.change.ref} on ${c.domainName} to approve`, go: { tab: 'dns', id: c.change.id } });
-      else if (c.canWork && c.change.status === 'approved') out.push({ tone: 'info', text: `DNS change ${c.change.ref} on ${c.domainName}: run and test`, go: { tab: 'dns', id: c.change.id } });
+      if (c.canApprove)
+        out.push({ tone: 'warn', text: `DNS change ${c.change.ref} on ${c.domainName} to approve`, go: { tab: 'dns', id: c.change.id } });
+      else if (c.canWork && c.change.status === 'approved')
+        out.push({
+          tone: 'info',
+          text: `DNS change ${c.change.ref} on ${c.domainName}: run and test`,
+          go: { tab: 'dns', id: c.change.id },
+        });
     }
     if (v.itHead) {
       const missing = x.siteRows.filter((s) => s.missing.length && s.site.status === 'live');
-      if (missing.length) out.push({ tone: 'warn', text: `${missing.length} live website${missing.length === 1 ? '' : 's'} missing an owner or backup`, go: { tab: 'sites', id: '' } });
+      if (missing.length)
+        out.push({
+          tone: 'warn',
+          text: `${missing.length} live website${missing.length === 1 ? '' : 's'} missing an owner or backup`,
+          go: { tab: 'sites', id: '' },
+        });
     }
     const rank = { crit: 0, warn: 1, info: 2 };
     return out.sort((a, b) => rank[a.tone] - rank[b.tone]);
@@ -1205,11 +1435,13 @@ export class WebsiteService {
   async act(user: User, action: string, input: Record<string, unknown>): Promise<unknown> {
     if (user.integration) throw new BadRequest('A connected app cannot work here.');
     const access = this.viewer(user);
-    if (action === 'runSchedule' && !access.it && !access.group && !access.admin) throw new BadRequest('Only IT or group management runs the website schedule.');
-    if (action === 'runSchedule' && input.force === true && !access.itHead && !access.admin) throw new BadRequest('Only the IT Head or CEO runs the schedule by hand.');
-    if (!this.mutationLocked) return this.serialize(svc => svc.act(user, action, input));
-    const current=await this.store.get('users',user.id);
-    if(!webActive(current,this.today()))throw new BadRequest('Current personal sign-in required.');
+    if (action === 'runSchedule' && !access.it && !access.group && !access.admin)
+      throw new BadRequest('Only IT or group management runs the website schedule.');
+    if (action === 'runSchedule' && input.force === true && !access.itHead && !access.admin)
+      throw new BadRequest('Only the IT Head or CEO runs the schedule by hand.');
+    if (!this.mutationLocked) return this.serialize((svc) => svc.act(user, action, input));
+    const current = await this.store.get('users', user.id);
+    if (!webActive(current, this.today())) throw new BadRequest('Current personal sign-in required.');
     const v = this.viewer(current);
     const fn = (
       {
@@ -1254,7 +1486,13 @@ export class WebsiteService {
   }
 
   /** With a key, a person who already has that notice is skipped and the number sent is returned. */
-  private async notify(tx: Store, toIds: (Id | null | undefined)[], title: string, link: WebNotice['link'], key?: { base: string; sent: Set<string> }) {
+  private async notify(
+    tx: Store,
+    toIds: (Id | null | undefined)[],
+    title: string,
+    link: WebNotice['link'],
+    key?: { base: string; sent: Set<string> },
+  ) {
     const at = this.now();
     const seen = new Set<Id>();
     let n = 0;
@@ -1279,7 +1517,9 @@ export class WebsiteService {
   }
 
   private async itHeadIds(): Promise<Id[]> {
-    return (await this.store.list('users', {})).filter((u) => u.department === 'it' && (u.itRole === 'manager' || u.itRole === 'lead')).map((u) => u.id);
+    return (await this.store.list('users', {}))
+      .filter((u) => u.department === 'it' && (u.itRole === 'manager' || u.itRole === 'lead'))
+      .map((u) => u.id);
   }
 
   private text(v: unknown, what: string, min = 1, max = 2000): string {
@@ -1288,9 +1528,10 @@ export class WebsiteService {
     return s.slice(0, max);
   }
 
-  private policyText(v:unknown,what:string,min:number,max:number):string {
-    const value=typeof v==='string'?v.trim():'';
-    if(value.length<min||value.length>max)throw new BadRequest(`${what} must be ${min}–${max} characters; evidence is never truncated.`);
+  private policyText(v: unknown, what: string, min: number, max: number): string {
+    const value = typeof v === 'string' ? v.trim() : '';
+    if (value.length < min || value.length > max)
+      throw new BadRequest(`${what} must be ${min}–${max} characters; evidence is never truncated.`);
     return value;
   }
 
@@ -1324,7 +1565,9 @@ export class WebsiteService {
       return Number.isFinite(n) && n >= lo && n <= hi ? Math.round(n) : fallback;
     };
     const reminders = Array.isArray(i.domainReminderDays)
-      ? [...new Set((i.domainReminderDays as unknown[]).map((x) => Number(x)).filter((n) => Number.isFinite(n) && n >= 0 && n <= 365))].sort((a, b) => b - a)
+      ? [
+          ...new Set((i.domainReminderDays as unknown[]).map((x) => Number(x)).filter((n) => Number.isFinite(n) && n >= 0 && n <= 365)),
+        ].sort((a, b) => b - a)
       : cur.domainReminderDays;
     if (!reminders.length) throw new BadRequest('Keep at least one domain reminder.');
     const responseDays = nums(i.responseDays, cur.responseDays, 1, 85);
@@ -1352,7 +1595,15 @@ export class WebsiteService {
     return this.store.transaction(async (tx) => {
       if (await tx.get('webSettings', 'settings')) await tx.update('webSettings', 'settings', s);
       else await tx.insert('webSettings', s);
-      await this.audit(tx, v.user, null, 'settings', 'webSettings', 'settings', `Website settings changed: reminders ${reminders.join('/')} days, company answers by day ${responseDays}, approval by day ${approvalDays}`);
+      await this.audit(
+        tx,
+        v.user,
+        null,
+        'settings',
+        'webSettings',
+        'settings',
+        `Website settings changed: reminders ${reminders.join('/')} days, company answers by day ${responseDays}, approval by day ${approvalDays}`,
+      );
       return s;
     });
   }
@@ -1405,10 +1656,13 @@ export class WebsiteService {
     const existing = id ? await this.store.get('webDomains', id) : undefined;
     if (id && !existing) throw new NotFound('Domain');
     const assigned = existing && (existing.itAdminId === v.user.id || existing.backupId === v.user.id);
-    if (!v.itHead && !v.admin && !assigned) throw new BadRequest('Only the IT Head, the CEO or the domain’s IT administrators change domain details.');
+    if (!v.itHead && !v.admin && !assigned)
+      throw new BadRequest('Only the IT Head, the CEO or the domain’s IT administrators change domain details.');
     const name = this.text(i.name, 'the domain name', 3, 120).toLowerCase();
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name)) throw new BadRequest('The domain name looks wrong (like company.com.my, no https:// or www).');
-    for (const k of ['password', 'authCode', 'recoveryCode', 'privateKey']) if (i[k]) throw new BadRequest('Do not put passwords or codes here. Record only where they are kept in the password manager.');
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(name))
+      throw new BadRequest('The domain name looks wrong (like company.com.my, no https:// or www).');
+    for (const k of ['password', 'authCode', 'recoveryCode', 'privateKey'])
+      if (i[k]) throw new BadRequest('Do not put passwords or codes here. Record only where they are kept in the password manager.');
     const companyIds = Array.isArray(i.companyIds) ? [...new Set((i.companyIds as unknown[]).map(String))] : (existing?.companyIds ?? []);
     if (!companyIds.length) throw new BadRequest('Link the domain to at least one company.');
     for (const c of companyIds) if (!(await this.store.get('companies', c))) throw new BadRequest(`Company ${c} not found.`);
@@ -1435,12 +1689,19 @@ export class WebsiteService {
       renewalOwnerId: await this.userId(i.renewalOwnerId, 'Renewal owner'),
       accountOwner: this.opt(i.accountOwner, 120),
       dnsProvider: this.opt(i.dnsProvider, 80),
-      nameservers: Array.isArray(i.nameservers) ? (i.nameservers as unknown[]).map((x) => String(x).trim()).filter(Boolean).slice(0, 6) : (existing?.nameservers ?? []),
+      nameservers: Array.isArray(i.nameservers)
+        ? (i.nameservers as unknown[])
+            .map((x) => String(x).trim())
+            .filter(Boolean)
+            .slice(0, 6)
+        : (existing?.nameservers ?? []),
       m365Email: typeof i.m365Email === 'boolean' ? i.m365Email : null,
       itAdminId: await this.userId(i.itAdminId, 'IT administrator', isIt),
       backupId: await this.userId(i.backupId, 'Backup administrator', isIt),
       lastVerifiedOn: this.date(i.lastVerifiedOn, 'Last verified'),
-      vault: vault ? { manager: this.opt(vault.manager, 60), entry: this.opt(vault.entry, 120), access: this.opt(vault.access, 120) } : (existing?.vault ?? null),
+      vault: vault
+        ? { manager: this.opt(vault.manager, 60), entry: this.opt(vault.entry, 120), access: this.opt(vault.access, 120) }
+        : (existing?.vault ?? null),
       receiptRef: this.opt(i.receiptRef, 300),
       note: this.opt(i.note, 1000),
       renewals: existing?.renewals ?? [],
@@ -1450,7 +1711,15 @@ export class WebsiteService {
     return this.store.transaction(async (tx) => {
       if (existing) await tx.update('webDomains', existing.id, row);
       else await tx.insert('webDomains', row);
-      await this.audit(tx, v.user, companyIds[0], existing ? 'domain.update' : 'domain.add', 'webDomain', row.id, `${existing ? 'Updated' : 'Added'} domain ${name}`);
+      await this.audit(
+        tx,
+        v.user,
+        companyIds[0],
+        existing ? 'domain.update' : 'domain.add',
+        'webDomain',
+        row.id,
+        `${existing ? 'Updated' : 'Added'} domain ${name}`,
+      );
       return row;
     });
   }
@@ -1473,7 +1742,15 @@ export class WebsiteService {
         lastVerifiedOn: this.today(),
         renewals: [...x.renewals, { at: this.now(), by: v.user.name, from: x.expiresOn, to, evidence, amount }],
       });
-      await this.audit(tx, v.user, x.companyIds[0], 'domain.renewed', 'webDomain', x.id, `${x.name} renewed to ${to} (evidence ${evidence})`);
+      await this.audit(
+        tx,
+        v.user,
+        x.companyIds[0],
+        'domain.renewed',
+        'webDomain',
+        x.id,
+        `${x.name} renewed to ${to} (evidence ${evidence})`,
+      );
       return saved;
     });
   }
@@ -1487,7 +1764,15 @@ export class WebsiteService {
     const ref = status === 'paid' ? this.text(i.ref, 'the payment reference', 3, 120) : this.opt(i.ref, 120);
     return this.store.transaction(async (tx) => {
       const saved = await tx.update('webDomains', x.id, { payment: { status, ref, by: v.user.name, at: this.now() } });
-      await this.audit(tx, v.user, x.companyIds[0], 'domain.payment', 'webDomain', x.id, `${x.name} renewal payment ${status}${ref ? ` (${ref})` : ''}`);
+      await this.audit(
+        tx,
+        v.user,
+        x.companyIds[0],
+        'domain.payment',
+        'webDomain',
+        x.id,
+        `${x.name} renewal payment ${status}${ref ? ` (${ref})` : ''}`,
+      );
       return saved;
     });
   }
@@ -1497,7 +1782,8 @@ export class WebsiteService {
     const existing = id ? await this.store.get('webSites', id) : undefined;
     if (id && !existing) throw new NotFound('Website');
     const assigned = existing && (existing.itAdminId === v.user.id || existing.backupId === v.user.id);
-    if (!v.itHead && !v.admin && !assigned) throw new BadRequest('Only the IT Head, the CEO or the website’s IT administrators change hosting and repository details.');
+    if (!v.itHead && !v.admin && !assigned)
+      throw new BadRequest('Only the IT Head, the CEO or the website’s IT administrators change hosting and repository details.');
     const companyId = this.text(i.companyId ?? existing?.companyId, 'the company');
     if (!(await this.store.get('companies', companyId))) throw new NotFound('Company');
     const url = this.text(i.url, 'the website address', 4, 200);
@@ -1521,7 +1807,13 @@ export class WebsiteService {
       status,
       url,
       domainIds,
-      hosting: { provider: this.opt(h.provider, 60), project: this.opt(h.project, 80), plan: this.opt(h.plan, 40), free: tri(h.free), customDomain: tri(h.customDomain) },
+      hosting: {
+        provider: this.opt(h.provider, 60),
+        project: this.opt(h.project, 80),
+        plan: this.opt(h.plan, 40),
+        free: tri(h.free),
+        customDomain: tri(h.customDomain),
+      },
       deploy: (['github', 'direct_upload', 'other', 'unknown'] as const).find((x) => x === i.deploy) ?? 'unknown',
       repoRef: this.opt(i.repoRef, 200),
       sourceRef: this.opt(i.sourceRef, 200),
@@ -1533,21 +1825,37 @@ export class WebsiteService {
       form: { present: tri(f.present), provider: this.opt(f.provider, 60), recipient: this.opt(f.recipient, 120) },
       https: existing?.https ?? { ok: null, checkedOn: null },
       claims: this.opt(i.claims, 1000),
-      cost: { hosting: cost.hosting == null || cost.hosting === '' ? null : Number(cost.hosting), extras: this.opt(cost.extras, 200), ownerId: await this.userId(cost.ownerId, 'Cost owner') },
+      cost: {
+        hosting: cost.hosting == null || cost.hosting === '' ? null : Number(cost.hosting),
+        extras: this.opt(cost.extras, 200),
+        ownerId: await this.userId(cost.ownerId, 'Cost owner'),
+      },
       recovery: { lastGoodVersion: this.opt(r.lastGoodVersion, 120), instructionsRef: this.opt(r.instructionsRef, 200) },
-      vault: vault ? { manager: this.opt(vault.manager, 60), entry: this.opt(vault.entry, 120), access: this.opt(vault.access, 120) } : (existing?.vault ?? null),
+      vault: vault
+        ? { manager: this.opt(vault.manager, 60), entry: this.opt(vault.entry, 120), access: this.opt(vault.access, 120) }
+        : (existing?.vault ?? null),
       reviewException: existing?.reviewException ?? null,
       note: this.opt(i.note, 1000),
     };
     if (row.itAdminId && row.itAdminId === row.backupId) throw new BadRequest('The backup administrator must be a different person.');
     if (i.reviewException !== undefined) {
       if (!v.itHead) throw new BadRequest('Only the IT Head excuses a website from the quarterly review.');
-      row.reviewException = i.reviewException ? { reason: this.text(i.reviewException, 'the reason for the exception', 5), by: v.user.name, at: this.now() } : null;
+      row.reviewException = i.reviewException
+        ? { reason: this.text(i.reviewException, 'the reason for the exception', 5), by: v.user.name, at: this.now() }
+        : null;
     }
     return this.store.transaction(async (tx) => {
       if (existing) await tx.update('webSites', existing.id, row);
       else await tx.insert('webSites', row);
-      await this.audit(tx, v.user, companyId, existing ? 'site.update' : 'site.add', 'webSite', row.id, `${existing ? 'Updated' : 'Added'} website ${row.name} (${url}), ${status}`);
+      await this.audit(
+        tx,
+        v.user,
+        companyId,
+        existing ? 'site.update' : 'site.add',
+        'webSite',
+        row.id,
+        `${existing ? 'Updated' : 'Added'} website ${row.name} (${url}), ${status}`,
+      );
       return row;
     });
   }
@@ -1558,12 +1866,22 @@ export class WebsiteService {
     if (c.kind === 'social') {
       const a = profile?.social?.find((x) => x.id === c.siteId);
       const base = this.owners(null, profile);
-      return { site: null, name: a ? `${SOCIAL_PLATFORMS[a.platform]}: ${a.name}` : c.siteId, url: a?.url ?? '', owners: { ...base, itAdminId: a?.itAdminId ?? base.itAdminId } };
+      return {
+        site: null,
+        name: a ? `${SOCIAL_PLATFORMS[a.platform]}: ${a.name}` : c.siteId,
+        url: a?.url ?? '',
+        owners: { ...base, itAdminId: a?.itAdminId ?? base.itAdminId },
+      };
     }
     if (c.kind === 'mail') {
       const x = d.domains.find((y) => y.id === c.siteId);
       const base = this.owners(null, profile);
-      return { site: null, name: x ? `Email: ${x.name}` : c.siteId, url: '', owners: { ...base, itAdminId: x?.itAdminId ?? base.itAdminId, backupId: x?.backupId ?? base.backupId } };
+      return {
+        site: null,
+        name: x ? `Email: ${x.name}` : c.siteId,
+        url: '',
+        owners: { ...base, itAdminId: x?.itAdminId ?? base.itAdminId, backupId: x?.backupId ?? base.backupId },
+      };
     }
     const site = d.sites.find((x) => x.id === c.siteId) ?? null;
     return { site, name: site?.name ?? c.siteId, url: site?.url ?? '', owners: this.owners(site, profile) };
@@ -1575,7 +1893,17 @@ export class WebsiteService {
     const p = (await this.store.list('webCompanies', { companyId }))[0];
     if (p) return p;
     if (!(await this.store.get('companies', companyId))) throw new NotFound('Company');
-    return { id: `wc-${companyId}`, companyId, websiteRequired: 'under_review', notRequired: null, itAdminId: null, backupId: null, contentOwnerId: null, approverId: null, note: '' };
+    return {
+      id: `wc-${companyId}`,
+      companyId,
+      websiteRequired: 'under_review',
+      notRequired: null,
+      itAdminId: null,
+      backupId: null,
+      contentOwnerId: null,
+      approverId: null,
+      note: '',
+    };
   }
 
   private async putProfile(tx: Store, p: WebCompany, patch: Partial<WebCompany>) {
@@ -1592,9 +1920,16 @@ export class WebsiteService {
     const p = await this.profileFor(companyId);
     const list = p.social ?? [];
     const existing = i.id ? list.find((x) => x.id === i.id) : undefined;
-    if (!v.itHead && !v.admin && !this.visibleCompanyIds(v, await this.load()).has(companyId) && !(existing && existing.itAdminId === v.user.id)) throw new NotFound('Company');
+    if (
+      !v.itHead &&
+      !v.admin &&
+      !this.visibleCompanyIds(v, await this.load()).has(companyId) &&
+      !(existing && existing.itAdminId === v.user.id)
+    )
+      throw new NotFound('Company');
     if (i.id && !existing) throw new NotFound('Social media account');
-    if (existing && !v.itHead && !v.admin && existing.itAdminId !== v.user.id) throw new BadRequest('Only its IT administrator or the IT Head changes this account.');
+    if (existing && !v.itHead && !v.admin && existing.itAdminId !== v.user.id)
+      throw new BadRequest('Only its IT administrator or the IT Head changes this account.');
     const platform = (Object.keys(SOCIAL_PLATFORMS) as SocialPlatform[]).find((k) => k === i.platform);
     if (!platform) throw new BadRequest('Choose the platform.');
     const one = <T extends string>(x: unknown, opts: readonly T[], fallback: T) => opts.find((o) => o === x) ?? fallback;
@@ -1605,7 +1940,8 @@ export class WebsiteService {
           twoFactor: a.twoFactor === true ? true : a.twoFactor === false ? false : null,
         }))
       : (existing?.admins ?? []);
-    if (Object.values(i).some((x) => typeof x === 'string' && /password|passwd|kata\s*laluan/i.test(x) && /[:=]/.test(x))) throw new BadRequest('Never record a password here; say where it is kept.');
+    if (Object.values(i).some((x) => typeof x === 'string' && /password|passwd|kata\s*laluan/i.test(x) && /[:=]/.test(x)))
+      throw new BadRequest('Never record a password here; say where it is kept.');
     const row: WebSocial = {
       id: existing?.id ?? `ws-${companyId}-${toMs(this.now())}-${list.length}`,
       companyId,
@@ -1621,16 +1957,36 @@ export class WebsiteService {
       contentOwnerId: (await this.userId(i.contentOwnerId, 'Content owner')) ?? existing?.contentOwnerId ?? null,
       approverId: (await this.userId(i.approverId, 'Content approver')) ?? existing?.approverId ?? null,
       lastPostOn: i.lastPostOn ? this.date(i.lastPostOn, 'Last post') : (existing?.lastPostOn ?? null),
-      vault: i.vaultEntry ? { manager: this.opt(i.vaultManager, 80) || 'Password manager', entry: this.text(i.vaultEntry, 'the vault entry name', 2, 120), access: this.opt(i.vaultAccess, 160) } : (existing?.vault ?? null),
+      vault: i.vaultEntry
+        ? {
+            manager: this.opt(i.vaultManager, 80) || 'Password manager',
+            entry: this.text(i.vaultEntry, 'the vault entry name', 2, 120),
+            access: this.opt(i.vaultAccess, 160),
+          }
+        : (existing?.vault ?? null),
       accessReview: existing?.accessReview ?? null,
       note: this.opt(i.note, 1000),
     };
-    if(row.status==='dormant'||row.status==='closed') row.statusReason=this.policyText(i.statusReason===undefined?existing?.statusReason:i.statusReason,'reason for dormant or closed status',3,500);
-    else row.statusReason=existing?.statusReason;
+    if (row.status === 'dormant' || row.status === 'closed')
+      row.statusReason = this.policyText(
+        i.statusReason === undefined ? existing?.statusReason : i.statusReason,
+        'reason for dormant or closed status',
+        3,
+        500,
+      );
+    else row.statusReason = existing?.statusReason;
     const social = existing ? list.map((x) => (x.id === row.id ? row : x)) : [...list, row];
     return this.store.transaction(async (tx) => {
       await this.putProfile(tx, p, { social });
-      await this.audit(tx, v.user, companyId, existing ? 'social.update' : 'social.add', 'webSocial', row.id, `${existing ? 'Updated' : 'Added'} ${SOCIAL_PLATFORMS[platform]} account ${row.name}${row.statusReason!==existing?.statusReason||row.status!==existing?.status?'; status/reason: '+JSON.stringify({previousStatus:existing?.status??null,status:row.status,previousReason:existing?.statusReason??null,reason:row.statusReason??null}):''}`);
+      await this.audit(
+        tx,
+        v.user,
+        companyId,
+        existing ? 'social.update' : 'social.add',
+        'webSocial',
+        row.id,
+        `${existing ? 'Updated' : 'Added'} ${SOCIAL_PLATFORMS[platform]} account ${row.name}${row.statusReason !== existing?.statusReason || row.status !== existing?.status ? '; status/reason: ' + JSON.stringify({ previousStatus: existing?.status ?? null, status: row.status, previousReason: existing?.statusReason ?? null, reason: row.statusReason ?? null }) : ''}`,
+      );
       return row;
     });
   }
@@ -1641,13 +1997,22 @@ export class WebsiteService {
     const p = await this.profileFor(companyId);
     const a = p.social?.find((x) => x.id === i.id);
     if (!a) throw new NotFound('Social media account');
-    if (!v.itHead && !v.admin && a.itAdminId !== v.user.id) throw new BadRequest('The account’s IT administrator or the IT Head reviews its access.');
+    if (!v.itHead && !v.admin && a.itAdminId !== v.user.id)
+      throw new BadRequest('The account’s IT administrator or the IT Head reviews its access.');
     const note = this.text(i.note, 'a comment (who has access now and what you checked)', 3, 500);
     const accessReview = { at: this.now(), by: v.user.name, note, removed: this.opt(i.removed, 300) };
     const social = (p.social ?? []).map((x) => (x.id === a.id ? { ...x, accessReview } : x));
     return this.store.transaction(async (tx) => {
       await this.putProfile(tx, p, { social });
-      await this.audit(tx, v.user, companyId, 'social.access', 'webSocial', a.id, `${SOCIAL_PLATFORMS[a.platform]} ${a.name}: access reviewed: ${note}${accessReview.removed ? `; removed ${accessReview.removed}` : ''}`);
+      await this.audit(
+        tx,
+        v.user,
+        companyId,
+        'social.access',
+        'webSocial',
+        a.id,
+        `${SOCIAL_PLATFORMS[a.platform]} ${a.name}: access reviewed: ${note}${accessReview.removed ? `; removed ${accessReview.removed}` : ''}`,
+      );
       return accessReview;
     });
   }
@@ -1656,7 +2021,8 @@ export class WebsiteService {
   private async saveMailHealth(v: Viewer, i: Record<string, unknown>) {
     const x = await this.store.get('webDomains', this.text(i.domainId, 'the domain'));
     if (!x) throw new NotFound('Domain');
-    if (!v.itHead && !v.admin && !(v.it && (x.itAdminId === v.user.id || x.backupId === v.user.id))) throw new BadRequest('The domain’s IT administrator, backup or the IT Head records its email health.');
+    if (!v.itHead && !v.admin && !(v.it && (x.itAdminId === v.user.id || x.backupId === v.user.id)))
+      throw new BadRequest('The domain’s IT administrator, backup or the IT Head records its email health.');
     const one = <T extends string>(y: unknown, opts: readonly T[]) => opts.find((o) => o === y) ?? ('unknown' as T);
     const mail: WebMailHealth = {
       spf: one(i.spf, ['pass', 'missing', 'too_many_lookups', 'unknown'] as const),
@@ -1671,7 +2037,15 @@ export class WebsiteService {
     const note = this.text(i.note, 'a comment (where you checked it)', 3, 300);
     return this.store.transaction(async (tx) => {
       await tx.update('webDomains', x.id, { mail });
-      await this.audit(tx, v.user, x.companyIds[0], 'mail.health', 'webDomain', x.id, `${x.name} email health recorded by hand: SPF ${mail.spf}, DKIM ${mail.dkim}, DMARC ${mail.dmarc} (${note})`);
+      await this.audit(
+        tx,
+        v.user,
+        x.companyIds[0],
+        'mail.health',
+        'webDomain',
+        x.id,
+        `${x.name} email health recorded by hand: SPF ${mail.spf}, DKIM ${mail.dkim}, DMARC ${mail.dmarc} (${note})`,
+      );
       return mail;
     });
   }
@@ -1695,7 +2069,15 @@ export class WebsiteService {
     };
     return this.store.transaction(async (tx) => {
       await this.putProfile(tx, p, { mailboxes });
-      await this.audit(tx, v.user, companyId, 'mail.mailboxes', 'webCompany', p.id, `Mailbox review: ${mailboxFlags(mailboxes, this.today()).join('; ') || 'nothing outstanding'} (${mailboxes.note})`);
+      await this.audit(
+        tx,
+        v.user,
+        companyId,
+        'mail.mailboxes',
+        'webCompany',
+        p.id,
+        `Mailbox review: ${mailboxFlags(mailboxes, this.today()).join('; ') || 'nothing outstanding'} (${mailboxes.note})`,
+      );
       return mailboxes;
     });
   }
@@ -1715,7 +2097,15 @@ export class WebsiteService {
     return this.store.transaction(async (tx) => {
       if (await tx.get('webSettings', 'settings')) await tx.update('webSettings', 'settings', { connectorsOn });
       else await tx.insert('webSettings', { ...s, connectorsOn });
-      await this.audit(tx, v.user, null, 'connector.set', 'webSettings', key, `${CONNECTOR_INFO[key].name} switched ${on ? 'on' : 'off'}: ${note}`);
+      await this.audit(
+        tx,
+        v.user,
+        null,
+        'connector.set',
+        'webSettings',
+        key,
+        `${CONNECTOR_INFO[key].name} switched ${on ? 'on' : 'off'}: ${note}`,
+      );
       return { key, on };
     });
   }
@@ -1724,9 +2114,12 @@ export class WebsiteService {
    * Matches what the connectors read to the register. Called by the server after it fetched each service with its own
    * key; never from the screen with typed-in data. Only switched-on connectors are applied.
    */
-  async syncFromFeed(user: User, feed: WebFeed): Promise<{ran: ConnectorKey[]; issues: string[]; notices: number; state: Partial<Record<ConnectorKey, ConnectorState>>}> {
+  async syncFromFeed(
+    user: User,
+    feed: WebFeed,
+  ): Promise<{ ran: ConnectorKey[]; issues: string[]; notices: number; state: Partial<Record<ConnectorKey, ConnectorState>> }> {
     if (user.integration) throw new BadRequest('A connected app cannot work here.');
-    if (!this.mutationLocked) return this.serialize(svc => svc.syncFromFeed(user, feed));
+    if (!this.mutationLocked) return this.serialize((svc) => svc.syncFromFeed(user, feed));
     const v = this.viewer(user);
     if (!v.itHead && !v.admin) throw new BadRequest('Only the IT Head runs the website connectors.');
     const d = await this.load();
@@ -1743,10 +2136,11 @@ export class WebsiteService {
     const domainPatch = new Map<Id, DomainObserved>();
     const issues: Parameters<WebsiteService['newIssue']>[2][] = [];
     const notices: { base: string; to: (Id | null | undefined)[]; title: string; link: WebNotice['link'] }[] = [];
-    const itManagers = d.users.filter((u) => webActive(u,this.today()) && webManager(u)).map((u) => u.id);
+    const itManagers = d.users.filter((u) => webActive(u, this.today()) && webManager(u)).map((u) => u.id);
     const sent = new Set(d.notices.map((n) => n.key).filter((k): k is string => !!k));
     const hasIssue = (id: string) => d.issues.some((x) => x.origin.kind === 'connector' && x.origin.id === id);
-    const siteByHost = (host: string) => d.sites.find((x) => x.status !== 'retired' && host && hostOf(x.url) === host.replace(/^www\./, ''));
+    const siteByHost = (host: string) =>
+      d.sites.find((x) => x.status !== 'retired' && host && hostOf(x.url) === host.replace(/^www\./, ''));
     const obsSite = (x: (typeof d.sites)[number]) => sitePatch.get(x.id) ?? { ...(x.observed ?? {}) };
     const obsDomain = (x: (typeof d.domains)[number]) => domainPatch.get(x.id) ?? { ...(x.observed ?? {}) };
     const record = (key: ConnectorKey, r: { ok: true } | { ok: false; error: string }, matched: number, unmatched: string[]) =>
@@ -1759,7 +2153,8 @@ export class WebsiteService {
         let matched = 0;
         const unmatched: string[] = [];
         for (const p of r.data.projects) {
-          const site = d.sites.find((x) => x.hosting.project && x.hosting.project === p.name) ?? p.domains.map((h) => siteByHost(h)).find(Boolean);
+          const site =
+            d.sites.find((x) => x.hosting.project && x.hosting.project === p.name) ?? p.domains.map((h) => siteByHost(h)).find(Boolean);
           if (!site) {
             unmatched.push(`project ${p.name}`);
             continue;
@@ -1789,7 +2184,8 @@ export class WebsiteService {
                 severity: dom.m365Email ? 'critical' : 'high',
                 ownerId: dom.itAdminId,
                 origin: { kind: 'connector', id: `dns:${dom.id}:${fp}` },
-                immediateAction: 'Compare with the last export; if the change is right, the IT Lead accepts the new records in Prima with a comment.',
+                immediateAction:
+                  'Compare with the last export; if the change is right, the IT Lead accepts the new records in Prima with a comment.',
               });
           }
           domainPatch.set(dom.id, o);
@@ -1811,7 +2207,10 @@ export class WebsiteService {
             continue;
           }
           matched += 1;
-          sitePatch.set(site.id, { ...obsSite(site), github: { repo: g.name, url: g.url, pushedAt: g.pushedAt, lastCommit: g.lastCommit, at } });
+          sitePatch.set(site.id, {
+            ...obsSite(site),
+            github: { repo: g.name, url: g.url, pushedAt: g.pushedAt, lastCommit: g.lastCommit, at },
+          });
         }
         record('github', r, matched, unmatched);
       }
@@ -1831,7 +2230,10 @@ export class WebsiteService {
           }
           matched += 1;
           sitePatch.set(site.id, { ...obsSite(site), uptime: { status: m.status, since: m.since, sslExpiresOn: m.sslExpiresOn, at } });
-          const o = this.owners(site, d.profiles.find((p) => p.companyId === site.companyId));
+          const o = this.owners(
+            site,
+            d.profiles.find((p) => p.companyId === site.companyId),
+          );
           const downId = `down:${site.id}:${m.since ?? dateOf(at)}`;
           if (m.status === 'down' && site.status === 'live' && !hasIssue(downId))
             issues.push({
@@ -1903,7 +2305,12 @@ export class WebsiteService {
           const was = mailFlags(dom.mail);
           const fresh = mailFlags(mail).filter((f) => !was.includes(f) && !/not checked/.test(f));
           if (dom.mail && fresh.length)
-            notices.push({ base: `mail-${dom.id}-${fresh.join('|')}`, to: [dom.itAdminId, dom.backupId, ...itManagers], title: `Email health of ${dom.name} changed: ${fresh.join('; ')}`, link: { kind: 'domain', id: dom.id } });
+            notices.push({
+              base: `mail-${dom.id}-${fresh.join('|')}`,
+              to: [dom.itAdminId, dom.backupId, ...itManagers],
+              title: `Email health of ${dom.name} changed: ${fresh.join('; ')}`,
+              link: { kind: 'domain', id: dom.id },
+            });
         }
         record('maildns', r, matched, unmatched);
       }
@@ -1916,10 +2323,16 @@ export class WebsiteService {
       else {
         const known = new Set(spInbox.map((x) => x.id));
         const fresh = r.data.requests.filter((x) => !known.has(x.id));
-        spInbox = [...spInbox, ...fresh.map((x) => ({ ...x, state: 'new' as const, decidedBy: null, decidedAt: null, note: '', issueId: null }))].slice(-300);
+        spInbox = [
+          ...spInbox,
+          ...fresh.map((x) => ({ ...x, state: 'new' as const, decidedBy: null, decidedAt: null, note: '', issueId: null })),
+        ].slice(-300);
         if (fresh.length)
           notices.push({
-            base: `sp-${fresh.map((x) => x.id).join(',').slice(0, 120)}`,
+            base: `sp-${fresh
+              .map((x) => x.id)
+              .join(',')
+              .slice(0, 120)}`,
             to: itManagers,
             title: `${fresh.length} new website request${fresh.length === 1 ? '' : 's'} from SharePoint to accept or decline`,
             link: { kind: 'site', id: 'sharepoint' },
@@ -1940,7 +2353,15 @@ export class WebsiteService {
       if (await tx.get('webSettings', 'settings')) await tx.update('webSettings', 'settings', patch);
       else await tx.insert('webSettings', { ...s, ...patch });
       const ran = (Object.keys(state) as ConnectorKey[]).filter((k) => state[k]?.lastSync === at);
-      await this.audit(tx, user, null, 'connectors.sync', 'webSettings', 'connectors', `Connectors read: ${ran.join(', ') || 'none switched on'}; ${made.length} issues opened${made.length ? ` (${made.join(', ')})` : ''}, ${n} notices`);
+      await this.audit(
+        tx,
+        user,
+        null,
+        'connectors.sync',
+        'webSettings',
+        'connectors',
+        `Connectors read: ${ran.join(', ') || 'none switched on'}; ${made.length} issues opened${made.length ? ` (${made.join(', ')})` : ''}, ${n} notices`,
+      );
       return { ran, issues: made, notices: n, state };
     });
   }
@@ -1956,7 +2377,15 @@ export class WebsiteService {
     const observed: DomainObserved = { ...dom.observed, dnsBaseline: { fingerprint: now.fingerprint, at: this.now(), by: v.user.name } };
     return this.store.transaction(async (tx) => {
       await tx.update('webDomains', dom.id, { observed });
-      await this.audit(tx, v.user, dom.companyIds[0], 'dns.accept', 'webDomain', dom.id, `${dom.name}: current DNS records accepted as correct: ${note}`);
+      await this.audit(
+        tx,
+        v.user,
+        dom.companyIds[0],
+        'dns.accept',
+        'webDomain',
+        dom.id,
+        `${dom.name}: current DNS records accepted as correct: ${note}`,
+      );
       return { domainId: dom.id, fingerprint: now.fingerprint };
     });
   }
@@ -1982,7 +2411,11 @@ export class WebsiteService {
           siteId: site && site.companyId === companyId ? site.id : null,
           domainId: null,
           category: item.kind === 'change' ? 'WRONG_INFO' : 'OTHER',
-          description: `${item.kind === 'proposal' ? 'Proposal' : item.kind === 'instruction' ? 'Instruction' : 'Change request'} from SharePoint: ${item.title}${item.detail ? ` — ${item.detail}` : ''}`.slice(0, 1000),
+          description:
+            `${item.kind === 'proposal' ? 'Proposal' : item.kind === 'instruction' ? 'Instruction' : 'Change request'} from SharePoint: ${item.title}${item.detail ? ` — ${item.detail}` : ''}`.slice(
+              0,
+              1000,
+            ),
           severity: 'normal',
           ownerId: o.itAdminId,
           origin: { kind: 'sharepoint', id: item.id },
@@ -1990,16 +2423,39 @@ export class WebsiteService {
         });
         issueId = issue.id;
       }
-      const spInbox = s.spInbox.map((x) => (x.id === item.id ? { ...x, state: accept ? ('accepted' as const) : ('declined' as const), decidedBy: v.user.name, decidedAt: this.now(), note, issueId } : x));
+      const spInbox = s.spInbox.map((x) =>
+        x.id === item.id
+          ? {
+              ...x,
+              state: accept ? ('accepted' as const) : ('declined' as const),
+              decidedBy: v.user.name,
+              decidedAt: this.now(),
+              note,
+              issueId,
+            }
+          : x,
+      );
       await tx.update('webSettings', 'settings', { spInbox });
-      await this.audit(tx, v.user, null, 'sharepoint.decide', 'webSettings', item.id, `SharePoint request "${item.title}" ${accept ? 'accepted' : 'declined'}: ${note}`);
+      await this.audit(
+        tx,
+        v.user,
+        null,
+        'sharepoint.decide',
+        'webSettings',
+        item.id,
+        `SharePoint request "${item.title}" ${accept ? 'accepted' : 'declined'}: ${note}`,
+      );
       return { id: item.id, accepted: accept, issueId };
     });
   }
 
   /** Outbound delivery is unavailable, including previously queued legacy notices. */
-  async queuedDeliveries(_user: User, _limit = 50): Promise<never[]> { return []; }
-  async markDeliveries(_user: User, _results: unknown[]) { throw new BadRequest('Website delivery is unavailable in this pilot.'); }
+  async queuedDeliveries(_user: User, _limit = 50): Promise<never[]> {
+    return [];
+  }
+  async markDeliveries(_user: User, _results: unknown[]) {
+    throw new BadRequest('Website delivery is unavailable in this pilot.');
+  }
 
   /** Flat tables for the Power BI website dashboard. Group leaders and the IT Head only; no vault details. */
   async powerBiFeed(user: User) {
@@ -2022,10 +2478,31 @@ export class WebsiteService {
         lastCommitAt: x.observed?.github?.lastCommit?.at ?? null,
         openIssues: d.issues.filter((i) => i.siteId === x.id && (i.status === 'open' || i.status === 'in_progress')).length,
       })),
-      domains: d.domains.map((x) => ({ id: x.id, name: x.name, companies: x.companyIds.map(co).join('; '), expiresOn: x.expiresOn, ...this.domainState(x, today, d.settings) })),
-      reviews: d.reviews.map((r) => ({ id: r.id, company: co(r.companyId), quarter: r.quarter, stage: r.stage, ...this.reviewState(r, today) })),
+      domains: d.domains.map((x) => ({
+        id: x.id,
+        name: x.name,
+        companies: x.companyIds.map(co).join('; '),
+        expiresOn: x.expiresOn,
+        ...this.domainState(x, today, d.settings),
+      })),
+      reviews: d.reviews.map((r) => ({
+        id: r.id,
+        company: co(r.companyId),
+        quarter: r.quarter,
+        stage: r.stage,
+        ...this.reviewState(r, today),
+      })),
       checks: d.checks.map((c) => ({ id: c.id, company: co(c.companyId), month: c.month, status: this.checkState(c, today, d.settings) })),
-      issues: d.issues.map((i) => ({ id: i.id, ref: i.ref, company: co(i.companyId), category: i.category, severity: i.severity, status: i.status, at: i.at, source: i.origin.kind })),
+      issues: d.issues.map((i) => ({
+        id: i.id,
+        ref: i.ref,
+        company: co(i.companyId),
+        category: i.category,
+        severity: i.severity,
+        status: i.status,
+        at: i.at,
+        source: i.origin.kind,
+      })),
     };
   }
 
@@ -2051,13 +2528,17 @@ export class WebsiteService {
     const reviews = today >= addDays(q.start, s.requestDay) ? (await this.openReviewsFor(v.user, q, true)).opened : 0;
     const checks = await this.openMonthChecks(v.user, monthOf(today));
     const d = await this.load();
-    const itManagers = d.users.filter((u) => webActive(u,this.today()) && webManager(u)).map((u) => u.id);
+    const itManagers = d.users.filter((u) => webActive(u, this.today()) && webManager(u)).map((u) => u.id);
     const sent = new Set(d.notices.map((n) => n.key).filter((k): k is string => !!k));
     const jobs: { base: string; to: (Id | null | undefined)[]; title: string; link: WebNotice['link'] }[] = [];
-    const job = (base: string, to: (Id | null | undefined)[], title: string, link: WebNotice['link']) => jobs.push({ base, to, title, link });
+    const job = (base: string, to: (Id | null | undefined)[], title: string, link: WebNotice['link']) =>
+      jobs.push({ base, to, title, link });
     const siteName = (id: Id | null) => d.sites.find((x) => x.id === id)?.name ?? 'website';
     const ownersOf = (siteId: Id | null, companyId: Id) =>
-      this.owners(d.sites.find((x) => x.id === siteId) ?? null, d.profiles.find((p) => p.companyId === companyId));
+      this.owners(
+        d.sites.find((x) => x.id === siteId) ?? null,
+        d.profiles.find((p) => p.companyId === companyId),
+      );
 
     for (const r of d.reviews) {
       if (r.stage === 'done') continue;
@@ -2066,15 +2547,44 @@ export class WebsiteService {
       const link = { kind: 'review' as const, id: r.id };
       const name = siteName(r.siteId);
       if (r.stage === 'request') {
-        if (today > r.responseDue) job(`rv-late-${r.id}`, [o.contentOwnerId, ...heads, ...itManagers], `Late: the company answer for the ${r.quarter} review of ${name} was due ${r.responseDue}`, link);
-        else if (today >= addDays(r.responseDue, -s.responseReminderDays)) job(`rv-remind-${r.id}`, [o.contentOwnerId, ...heads], `Reminder: answer the ${r.quarter} website review of ${name} by ${r.responseDue}`, link);
+        if (today > r.responseDue)
+          job(
+            `rv-late-${r.id}`,
+            [o.contentOwnerId, ...heads, ...itManagers],
+            `Late: the company answer for the ${r.quarter} review of ${name} was due ${r.responseDue}`,
+            link,
+          );
+        else if (today >= addDays(r.responseDue, -s.responseReminderDays))
+          job(
+            `rv-remind-${r.id}`,
+            [o.contentOwnerId, ...heads],
+            `Reminder: answer the ${r.quarter} website review of ${name} by ${r.responseDue}`,
+            link,
+          );
       }
       if (r.stage === 'approval') {
-        if (today > r.approvalDue) job(`ap-late-${r.id}`, [o.approverId, ...heads, ...itManagers], `Late: approval of the ${r.quarter} review of ${name} was due ${r.approvalDue}`, link);
-        else if (today >= addDays(r.approvalDue, -s.responseReminderDays)) job(`ap-remind-${r.id}`, [o.approverId], `Reminder: approve the ${r.quarter} website review of ${name} by ${r.approvalDue}`, link);
+        if (today > r.approvalDue)
+          job(
+            `ap-late-${r.id}`,
+            [o.approverId, ...heads, ...itManagers],
+            `Late: approval of the ${r.quarter} review of ${name} was due ${r.approvalDue}`,
+            link,
+          );
+        else if (today >= addDays(r.approvalDue, -s.responseReminderDays))
+          job(
+            `ap-remind-${r.id}`,
+            [o.approverId],
+            `Reminder: approve the ${r.quarter} website review of ${name} by ${r.approvalDue}`,
+            link,
+          );
       }
       if (today > addDays(r.completeDue, s.overdueEscalateDays))
-        job(`rv-esc-${r.id}`, [...s.escalationIds, ...itManagers], `Escalated: the ${r.quarter} review of ${name} is still open (${STAGE_LABEL[r.stage]}), due ${r.completeDue}`, link);
+        job(
+          `rv-esc-${r.id}`,
+          [...s.escalationIds, ...itManagers],
+          `Escalated: the ${r.quarter} review of ${name} is still open (${STAGE_LABEL[r.stage]}), due ${r.completeDue}`,
+          link,
+        );
     }
 
     // One reminder per checker, and one line per month for the IT Manager and management, so an overdue month is not a flood.
@@ -2091,10 +2601,16 @@ export class WebsiteService {
         job(`ck-late-${c.id}`, to, `Overdue: monthly check of ${tgt.name} was due ${due}`, link);
         lateByMonth.set(c.month, (lateByMonth.get(c.month) ?? 0) + 1);
         if (today > addDays(due, s.overdueEscalateDays)) escByMonth.set(c.month, (escByMonth.get(c.month) ?? 0) + 1);
-      } else if (today >= addDays(due, -s.checkReminderDays)) job(`ck-remind-${c.id}`, to, `Reminder: monthly check of ${tgt.name} is due ${due}`, link);
+      } else if (today >= addDays(due, -s.checkReminderDays))
+        job(`ck-remind-${c.id}`, to, `Reminder: monthly check of ${tgt.name} is due ${due}`, link);
     }
-    for (const [m, n] of lateByMonth) job(`ck-late-${m}`, itManagers, `${n} monthly website check${n === 1 ? '' : 's'} for ${m} overdue`, { kind: 'check', id: m });
-    for (const [m, n] of escByMonth) job(`ck-esc-${m}`, s.escalationIds, `Escalated: ${n} monthly website check${n === 1 ? '' : 's'} for ${m} still not done`, { kind: 'check', id: m });
+    for (const [m, n] of lateByMonth)
+      job(`ck-late-${m}`, itManagers, `${n} monthly website check${n === 1 ? '' : 's'} for ${m} overdue`, { kind: 'check', id: m });
+    for (const [m, n] of escByMonth)
+      job(`ck-esc-${m}`, s.escalationIds, `Escalated: ${n} monthly website check${n === 1 ? '' : 's'} for ${m} still not done`, {
+        kind: 'check',
+        id: m,
+      });
 
     for (const x of d.domains) {
       const st = this.domainState(x, today, s);
@@ -2104,29 +2620,53 @@ export class WebsiteService {
         job(
           `dm-${x.id}-${x.expiresOn}-${st.days < 0 ? 'expired' : st.reminder}`,
           [x.renewalOwnerId, x.itAdminId, x.backupId],
-          st.days < 0 ? `Expired: domain ${x.name} expired on ${x.expiresOn}` : `Domain ${x.name} expires in ${st.days} day${st.days === 1 ? '' : 's'} (${x.expiresOn}): renew and confirm`,
+          st.days < 0
+            ? `Expired: domain ${x.name} expired on ${x.expiresOn}`
+            : `Domain ${x.name} expires in ${st.days} day${st.days === 1 ? '' : 's'} (${x.expiresOn}): renew and confirm`,
           link,
         );
-      if (st.escalate) job(`dm-esc-${x.id}-${x.expiresOn}`, [...s.escalationIds, ...itManagers], `Escalated: renewal of ${x.name} not confirmed, expiry ${x.expiresOn}`, link);
+      if (st.escalate)
+        job(
+          `dm-esc-${x.id}-${x.expiresOn}`,
+          [...s.escalationIds, ...itManagers],
+          `Escalated: renewal of ${x.name} not confirmed, expiry ${x.expiresOn}`,
+          link,
+        );
     }
 
     // Social accounts: the 90-day access review, once a quarter per account.
     for (const p of d.profiles)
       for (const a of p.social ?? [])
         if (a.status !== 'closed' && (!a.accessReview || daysBetween(dateOf(a.accessReview.at), today) > 90))
-          job(`so-access-${a.id}-${q.key}`, [a.itAdminId ?? p.itAdminId, ...itManagers], `Access review due: ${SOCIAL_PLATFORMS[a.platform]} ${a.name} (who is admin, leavers removed, two-step sign-in)`, { kind: 'site', id: a.id });
-    for(const p of d.profiles) for(const a of p.social??[]) {
-      const days=socialInactivityDays(a.lastPostOn,today);
-      if(a.status!=='active'||days===null||days<180)continue;
-      const managers=d.users.filter(u=>webActive(u,today)&&u.role==='company_manager'&&u.companyIds.includes(p.companyId)).map(u=>u.id);
-      job(`so-inactive-${a.id}-${a.lastPostOn}`,managers.length?managers:itManagers,`Social activity review: ${a.name} has no recorded post for ${days} days; confirm activity or record a reason for dormant/closed status`,{kind:'site',id:a.id});
-    }
+          job(
+            `so-access-${a.id}-${q.key}`,
+            [a.itAdminId ?? p.itAdminId, ...itManagers],
+            `Access review due: ${SOCIAL_PLATFORMS[a.platform]} ${a.name} (who is admin, leavers removed, two-step sign-in)`,
+            { kind: 'site', id: a.id },
+          );
+    for (const p of d.profiles)
+      for (const a of p.social ?? []) {
+        const days = socialInactivityDays(a.lastPostOn, today);
+        if (a.status !== 'active' || days === null || days < 180) continue;
+        const managers = d.users
+          .filter((u) => webActive(u, today) && u.role === 'company_manager' && u.companyIds.includes(p.companyId))
+          .map((u) => u.id);
+        job(
+          `so-inactive-${a.id}-${a.lastPostOn}`,
+          managers.length ? managers : itManagers,
+          `Social activity review: ${a.name} has no recorded post for ${days} days; confirm activity or record a reason for dormant/closed status`,
+          { kind: 'site', id: a.id },
+        );
+      }
     // Email: the 90-day mailbox review per company with Microsoft 365 email.
     for (const c of d.companies) {
       if (!d.domains.some((x) => x.m365Email && x.companyIds.includes(c.id))) continue;
       const m = d.profiles.find((p) => p.companyId === c.id)?.mailboxes;
       if (!m?.reviewedAt || daysBetween(dateOf(m.reviewedAt), today) > 90)
-        job(`mb-review-${c.id}-${q.key}`, itManagers, `Mailbox review due for ${c.name}: leavers, forwarding outside, full mailboxes`, { kind: 'site', id: c.id });
+        job(`mb-review-${c.id}-${q.key}`, itManagers, `Mailbox review due for ${c.name}: leavers, forwarding outside, full mailboxes`, {
+          kind: 'site',
+          id: c.id,
+        });
     }
 
     const nowMs = toMs(now);
@@ -2134,13 +2674,25 @@ export class WebsiteService {
     for (const x of d.issues) {
       const t = x.itTicketId ? tickets.find((y) => y.id === x.itTicketId) : null;
       if (t && t.status === 'resolved' && (x.status === 'open' || x.status === 'in_progress'))
-        job(`is-ticket-${x.id}`, [x.ownerId, ...itManagers], `${t.ref} is resolved in the IT queue but ${x.ref} is still open: record the fix and evidence in Websites`, { kind: 'issue', id: x.id });
+        job(
+          `is-ticket-${x.id}`,
+          [x.ownerId, ...itManagers],
+          `${t.ref} is resolved in the IT queue but ${x.ref} is still open: record the fix and evidence in Websites`,
+          { kind: 'issue', id: x.id },
+        );
       if (x.status === 'resolved' || x.status === 'closed') continue;
       const hours = s.issueTargetHours[x.severity];
       const late = nowMs - (toMs(x.at) + hours * 3_600_000);
       const link = { kind: 'issue' as const, id: x.id };
-      if (late > 0) job(`is-late-${x.id}`, [x.ownerId, ...itManagers], `Past target: ${x.ref} (${x.severity}) open more than ${hours} hours`, link);
-      if (late > hours * 3_600_000) job(`is-esc-${x.id}`, [x.escalateToId, ...s.escalationIds], `Escalated: ${x.ref} (${x.severity}) open more than ${hours * 2} hours`, link);
+      if (late > 0)
+        job(`is-late-${x.id}`, [x.ownerId, ...itManagers], `Past target: ${x.ref} (${x.severity}) open more than ${hours} hours`, link);
+      if (late > hours * 3_600_000)
+        job(
+          `is-esc-${x.id}`,
+          [x.escalateToId, ...s.escalationIds],
+          `Escalated: ${x.ref} (${x.severity}) open more than ${hours * 2} hours`,
+          link,
+        );
     }
 
     return this.store.transaction(async (tx) => {
@@ -2150,7 +2702,15 @@ export class WebsiteService {
       if (await tx.get('webSettings', 'settings')) await tx.update('webSettings', 'settings', { lastScheduleRun: now });
       else await tx.insert('webSettings', saved);
       if (n || reviews || checks || force)
-        await this.audit(tx, v.user, null, 'schedule.run', 'webSettings', 'settings', `Website schedule${force ? ' (run by hand)' : ''}: ${reviews} reviews and ${checks} checks opened, ${n} notices sent`);
+        await this.audit(
+          tx,
+          v.user,
+          null,
+          'schedule.run',
+          'webSettings',
+          'settings',
+          `Website schedule${force ? ' (run by hand)' : ''}: ${reviews} reviews and ${checks} checks opened, ${n} notices sent`,
+        );
       return { ran: true, lastRun: now, reviews, checks, sent: n };
     });
   }
@@ -2163,10 +2723,20 @@ export class WebsiteService {
 
   /** Monthly checks for every active social account and every domain that carries Microsoft 365 email. */
   private async openPresenceChecks(user: User, month: string, assignTo: Id | null) {
-    const [profiles, domains, checks] = await Promise.all([this.store.list('webCompanies', {}), this.store.list('webDomains', {}), this.store.list('webChecks', {})]);
+    const [profiles, domains, checks] = await Promise.all([
+      this.store.list('webCompanies', {}),
+      this.store.list('webDomains', {}),
+      this.store.list('webChecks', {}),
+    ]);
     const want: { kind: 'social' | 'mail'; id: Id; companyId: Id; owner: Id | null }[] = [
-      ...profiles.flatMap((p) => (p.social ?? []).filter((a) => a.status === 'active').map((a) => ({ kind: 'social' as const, id: a.id, companyId: p.companyId, owner: a.itAdminId ?? p.itAdminId }))),
-      ...domains.filter((x) => x.m365Email).map((x) => ({ kind: 'mail' as const, id: x.id, companyId: x.companyIds[0], owner: x.itAdminId })),
+      ...profiles.flatMap((p) =>
+        (p.social ?? [])
+          .filter((a) => a.status === 'active')
+          .map((a) => ({ kind: 'social' as const, id: a.id, companyId: p.companyId, owner: a.itAdminId ?? p.itAdminId })),
+      ),
+      ...domains
+        .filter((x) => x.m365Email)
+        .map((x) => ({ kind: 'mail' as const, id: x.id, companyId: x.companyIds[0], owner: x.itAdminId })),
     ].filter((w) => !checks.some((c) => c.kind === w.kind && c.siteId === w.id && c.month === month));
     if (!want.length) return 0;
     return this.store.transaction(async (tx) => {
@@ -2188,20 +2758,33 @@ export class WebsiteService {
         });
         if (to) per.set(to, (per.get(to) ?? 0) + 1);
       }
-      for (const [to, n] of per) await this.notify(tx, [to], `${n} monthly social media and email check${n === 1 ? '' : 's'} assigned for ${month}`, { kind: 'check', id: month });
+      for (const [to, n] of per)
+        await this.notify(tx, [to], `${n} monthly social media and email check${n === 1 ? '' : 's'} assigned for ${month}`, {
+          kind: 'check',
+          id: month,
+        });
       await this.audit(tx, user, null, 'checks.open', 'webCheck', month, `${month}: ${want.length} social media and email checks opened`);
       return want.length;
     });
   }
 
   private async openSiteChecks(user: User, month: string) {
-    const [sites, checks, profiles] = await Promise.all([this.store.list('webSites', {}), this.store.list('webChecks', {}), this.store.list('webCompanies', {})]);
-    const due = sites.filter((x) => x.status === 'live' && !checks.some((c) => (c.kind ?? 'site') === 'site' && c.siteId === x.id && c.month === month));
+    const [sites, checks, profiles] = await Promise.all([
+      this.store.list('webSites', {}),
+      this.store.list('webChecks', {}),
+      this.store.list('webCompanies', {}),
+    ]);
+    const due = sites.filter(
+      (x) => x.status === 'live' && !checks.some((c) => (c.kind ?? 'site') === 'site' && c.siteId === x.id && c.month === month),
+    );
     if (!due.length) return 0;
     return this.store.transaction(async (tx) => {
       const per = new Map<Id, number>();
       for (const x of due) {
-        const o = this.owners(x, profiles.find((p) => p.companyId === x.companyId));
+        const o = this.owners(
+          x,
+          profiles.find((p) => p.companyId === x.companyId),
+        );
         await tx.insert('webChecks', {
           id: `wk-${month}-${x.id}`,
           siteId: x.id,
@@ -2216,7 +2799,8 @@ export class WebsiteService {
         });
         if (o.itAdminId) per.set(o.itAdminId, (per.get(o.itAdminId) ?? 0) + 1);
       }
-      for (const [to, n] of per) await this.notify(tx, [to], `${n} monthly website check${n === 1 ? '' : 's'} assigned for ${month}`, { kind: 'check', id: month });
+      for (const [to, n] of per)
+        await this.notify(tx, [to], `${n} monthly website check${n === 1 ? '' : 's'} assigned for ${month}`, { kind: 'check', id: month });
       await this.audit(tx, user, null, 'checks.open', 'webCheck', month, `${month}: ${due.length} monthly checks opened by the schedule`);
       return due.length;
     });
@@ -2234,14 +2818,23 @@ export class WebsiteService {
   private async openReviewsFor(user: User, q: { key: string; start: IsoDate; end: IsoDate }, scheduled: boolean) {
     await this.store.lock?.('webSettings', 'settings');
     const s = await this.settings();
-    const [sites, reviews, profiles] = await Promise.all([this.store.list('webSites', {}), this.store.list('webReviews', {}), this.store.list('webCompanies', {})]);
-    const due = sites.filter((x) => x.status === 'live' && !x.reviewException && !reviews.some((r) => r.siteId === x.id && r.quarter === q.key));
+    const [sites, reviews, profiles] = await Promise.all([
+      this.store.list('webSites', {}),
+      this.store.list('webReviews', {}),
+      this.store.list('webCompanies', {}),
+    ]);
+    const due = sites.filter(
+      (x) => x.status === 'live' && !x.reviewException && !reviews.some((r) => r.siteId === x.id && r.quarter === q.key),
+    );
     const at = this.now();
     const clamp = (dd: IsoDate) => (dd > q.end ? q.end : dd);
     return this.store.transaction(async (tx) => {
       const made: Id[] = [];
       for (const site of due) {
-        const o = this.owners(site, profiles.find((p) => p.companyId === site.companyId));
+        const o = this.owners(
+          site,
+          profiles.find((p) => p.companyId === site.companyId),
+        );
         const r: WebReview = {
           id: `wr-${q.key}-${site.id}`,
           siteId: site.id,
@@ -2267,10 +2860,23 @@ export class WebsiteService {
         await tx.insert('webReviews', r);
         made.push(r.id);
         const heads = this.headsOf(await tx.list('users', {}), site.companyId).map((u) => u.id);
-        await this.notify(tx, [o.contentOwnerId, ...heads, o.itAdminId], `${q.key} website review opened: ${site.name}. Please check the content by ${r.responseDue}.`, { kind: 'review', id: r.id });
+        await this.notify(
+          tx,
+          [o.contentOwnerId, ...heads, o.itAdminId],
+          `${q.key} website review opened: ${site.name}. Please check the content by ${r.responseDue}.`,
+          { kind: 'review', id: r.id },
+        );
       }
       if (made.length || !scheduled)
-        await this.audit(tx, user, null, 'reviews.open', 'webReview', q.key, `${q.key}: ${made.length} website review${made.length === 1 ? '' : 's'} opened${scheduled ? ' by the schedule' : ''}`);
+        await this.audit(
+          tx,
+          user,
+          null,
+          'reviews.open',
+          'webReview',
+          q.key,
+          `${q.key}: ${made.length} website review${made.length === 1 ? '' : 's'} opened${scheduled ? ' by the schedule' : ''}`,
+        );
       return { quarter: q.key, opened: made.length, ids: made };
     });
   }
@@ -2305,7 +2911,8 @@ export class WebsiteService {
 
   private async respond(v: Viewer, i: Record<string, unknown>) {
     const { r, o, can } = await this.reviewFor(v, i.reviewId);
-    if (!can.respond) throw new BadRequest('Only the content owner or the Head of Company answers this review, while it waits for the company.');
+    if (!can.respond)
+      throw new BadRequest('Only the content owner or the Head of Company answers this review, while it waits for the company.');
     const isHead = v.user.role === 'company_manager' && v.user.companyIds.includes(r.companyId);
     const proxy = this.onBehalf(v, i, o.contentOwnerId === v.user.id || isHead);
     let outcome = (['changes', 'no_changes', 'assist'] as const).find((x) => x === i.outcome);
@@ -2314,7 +2921,8 @@ export class WebsiteService {
     let topics = Array.isArray(i.topics) ? (i.topics as unknown[]).map(String).filter((t) => REVIEW_TOPICS.some(([k]) => k === t)) : [];
     if (i.reuseFrom) {
       const src = await this.store.get('webReviews', String(i.reuseFrom));
-      if (!src || src.quarter !== r.quarter || src.companyId !== r.companyId || !src.response) throw new BadRequest('Reuse only an answer already given for another website of the same company this quarter.');
+      if (!src || src.quarter !== r.quarter || src.companyId !== r.companyId || !src.response)
+        throw new BadRequest('Reuse only an answer already given for another website of the same company this quarter.');
       outcome = src.response.outcome;
       topics = src.response.topics;
       changes = src.changes.map((c) => ({ ...c, complianceDecision: null }));
@@ -2335,14 +2943,20 @@ export class WebsiteService {
         complianceDecision: null,
       }));
     }
-    if (outcome === 'no_changes' && i.confirmed !== true && !reusedFrom) throw new BadRequest('Confirm that the website content was reviewed.');
+    if (outcome === 'no_changes' && i.confirmed !== true && !reusedFrom)
+      throw new BadRequest('Confirm that the website content was reviewed.');
     if (outcome === 'no_changes' && topics.length < REVIEW_TOPICS.length && !reusedFrom)
       throw new BadRequest('Tick every item checked. Mark sections the site does not have as checked too.');
     const note = outcome === 'assist' ? this.text(i.note, 'what help is needed', 3, 1000) : this.opt(i.note, 1000);
     return this.store.transaction(async (tx) => {
       if (outcome === 'assist') {
         const saved = await this.saveReview(tx, v, r, { needsHelp: true }, `Company asked IT for help: ${note}`, 'assist');
-        await this.notify(tx, [o.itAdminId, ...(await this.itHeadIds())], `Help needed with the ${r.quarter} website review (${r.siteId})`, { kind: 'review', id: r.id });
+        await this.notify(
+          tx,
+          [o.itAdminId, ...(await this.itHeadIds())],
+          `Help needed with the ${r.quarter} website review (${r.siteId})`,
+          { kind: 'review', id: r.id },
+        );
         return saved;
       }
       const saved = await this.saveReview(
@@ -2363,7 +2977,9 @@ export class WebsiteService {
           },
           changes,
         },
-        outcome === 'changes' ? `${changes.length} change${changes.length === 1 ? '' : 's'} asked${reusedFrom ? ` (answer reused from ${reusedFrom})` : ''}` : `Reviewed, no changes${reusedFrom ? ` (answer reused from ${reusedFrom})` : ''}`,
+        outcome === 'changes'
+          ? `${changes.length} change${changes.length === 1 ? '' : 's'} asked${reusedFrom ? ` (answer reused from ${reusedFrom})` : ''}`
+          : `Reviewed, no changes${reusedFrom ? ` (answer reused from ${reusedFrom})` : ''}`,
         'respond',
       );
       return saved;
@@ -2372,9 +2988,19 @@ export class WebsiteService {
 
   private async verify(v: Viewer, i: Record<string, unknown>) {
     const { r, o, can } = await this.reviewFor(v, i.reviewId);
-    if (!can.verify) throw new BadRequest('The business owner (Head of Company, content owner or approver) other than the person who answered verifies the content.');
-    const proxy = this.onBehalf(v, i, o.contentOwnerId === v.user.id || o.approverId === v.user.id || (v.user.role === 'company_manager' && v.user.companyIds.includes(r.companyId)));
-    if (proxy && r.response?.byId === `proxy:${proxy.name.toLowerCase()}`) throw new BadRequest('Someone other than the person who answered verifies the content.');
+    if (!can.verify)
+      throw new BadRequest(
+        'The business owner (Head of Company, content owner or approver) other than the person who answered verifies the content.',
+      );
+    const proxy = this.onBehalf(
+      v,
+      i,
+      o.contentOwnerId === v.user.id ||
+        o.approverId === v.user.id ||
+        (v.user.role === 'company_manager' && v.user.companyIds.includes(r.companyId)),
+    );
+    if (proxy && r.response?.byId === `proxy:${proxy.name.toLowerCase()}`)
+      throw new BadRequest('Someone other than the person who answered verifies the content.');
     const needsCompliance = r.changes.some((c) => c.compliance && !c.complianceDecision);
     const next: ReviewStage = needsCompliance ? 'compliance' : r.response?.outcome === 'changes' ? 'prepare' : 'approval';
     return this.store.transaction(async (tx) => {
@@ -2382,15 +3008,25 @@ export class WebsiteService {
         tx,
         v,
         r,
-        { stage: next, verified: { by: proxy ? proxy.name : v.user.name, byId: proxy ? `proxy:${proxy.name.toLowerCase()}` : v.user.id, at: this.now() } },
+        {
+          stage: next,
+          verified: { by: proxy ? proxy.name : v.user.name, byId: proxy ? `proxy:${proxy.name.toLowerCase()}` : v.user.id, at: this.now() },
+        },
         `Content verified as accurate${proxy ? ` by ${proxy.name} (${proxy.via}; recorded by ${v.user.name})` : ''}; next: ${STAGE_LABEL[next].toLowerCase()}`,
         'verify',
       );
       if (next === 'compliance') {
-        const act = (await tx.list('users', {})).filter((u) => u.department === 'audit' && (u.actRole === 'lead' || u.actRole === 'auditor')).map((u) => u.id);
-        await this.notify(tx, act, `Licence or certification claim to verify on a company website (${r.quarter})`, { kind: 'review', id: r.id });
-      } else if (next === 'approval') await this.notify(tx, [o.approverId], `Website review waiting for your approval (${r.quarter})`, { kind: 'review', id: r.id });
-      else await this.notify(tx, [o.itAdminId], `Website changes verified: prepare the preview (${r.quarter})`, { kind: 'review', id: r.id });
+        const act = (await tx.list('users', {}))
+          .filter((u) => u.department === 'audit' && (u.actRole === 'lead' || u.actRole === 'auditor'))
+          .map((u) => u.id);
+        await this.notify(tx, act, `Licence or certification claim to verify on a company website (${r.quarter})`, {
+          kind: 'review',
+          id: r.id,
+        });
+      } else if (next === 'approval')
+        await this.notify(tx, [o.approverId], `Website review waiting for your approval (${r.quarter})`, { kind: 'review', id: r.id });
+      else
+        await this.notify(tx, [o.itAdminId], `Website changes verified: prepare the preview (${r.quarter})`, { kind: 'review', id: r.id });
       return saved;
     });
   }
@@ -2405,9 +3041,21 @@ export class WebsiteService {
     const c = r.changes[idx];
     if (!c || !c.compliance) throw new BadRequest('Choose a change that needs a compliance check.');
     const ok = i.ok === true;
-    const note = ok ? this.text(i.note, 'a comment on what you checked (for example, the licence number seen)', 3, 500) : this.text(i.note, 'why the claim cannot be published', 3, 500);
+    const note = ok
+      ? this.text(i.note, 'a comment on what you checked (for example, the licence number seen)', 3, 500)
+      : this.text(i.note, 'why the claim cannot be published', 3, 500);
     const changes = r.changes.map((x, k) =>
-      k === idx ? { ...x, complianceDecision: { ok, by: proxy ? `${proxy.name} (ACT, via ${proxy.via}; recorded by ${v.user.name})` : v.user.name, at: this.now(), note } } : x,
+      k === idx
+        ? {
+            ...x,
+            complianceDecision: {
+              ok,
+              by: proxy ? `${proxy.name} (ACT, via ${proxy.via}; recorded by ${v.user.name})` : v.user.name,
+              at: this.now(),
+              note,
+            },
+          }
+        : x,
     );
     const pending = changes.some((x) => x.compliance && !x.complianceDecision);
     const rejected = changes.some((x) => x.complianceDecision && !x.complianceDecision.ok);
@@ -2415,9 +3063,24 @@ export class WebsiteService {
     const site = await this.store.get('webSites', r.siteId);
     const o = this.owners(site ?? null, (await this.store.list('webCompanies', { companyId: r.companyId }))[0]);
     return this.store.transaction(async (tx) => {
-      const saved = await this.saveReview(tx, v, r, { changes, stage: next, ...(next === 'request' ? { verified: null } : {}) }, `Claim on "${c.page}" ${ok ? 'confirmed' : `not confirmed: ${note}`}`, 'compliance');
-      if (next === 'request') await this.notify(tx, [o.contentOwnerId], `A website claim was not confirmed by compliance: please amend (${r.quarter})`, { kind: 'review', id: r.id });
-      if (next === 'prepare') await this.notify(tx, [o.itAdminId], `Website changes cleared by compliance: prepare the preview (${r.quarter})`, { kind: 'review', id: r.id });
+      const saved = await this.saveReview(
+        tx,
+        v,
+        r,
+        { changes, stage: next, ...(next === 'request' ? { verified: null } : {}) },
+        `Claim on "${c.page}" ${ok ? 'confirmed' : `not confirmed: ${note}`}`,
+        'compliance',
+      );
+      if (next === 'request')
+        await this.notify(tx, [o.contentOwnerId], `A website claim was not confirmed by compliance: please amend (${r.quarter})`, {
+          kind: 'review',
+          id: r.id,
+        });
+      if (next === 'prepare')
+        await this.notify(tx, [o.itAdminId], `Website changes cleared by compliance: prepare the preview (${r.quarter})`, {
+          kind: 'review',
+          id: r.id,
+        });
       return saved;
     });
   }
@@ -2434,11 +3097,17 @@ export class WebsiteService {
         tx,
         v,
         r,
-        { stage: 'approval', preparation: { previewUrl, previousVersion, desktopOk: true, mobileOk: true, summary, by: v.user.name, at: this.now() } },
+        {
+          stage: 'approval',
+          preparation: { previewUrl, previousVersion, desktopOk: true, mobileOk: true, summary, by: v.user.name, at: this.now() },
+        },
         `Preview ready (${previewUrl}); previous version ${previousVersion}`,
         'prepare',
       );
-      await this.notify(tx, [o.approverId], `Website change ready for your approval (${r.quarter}): ${summary}`, { kind: 'review', id: r.id });
+      await this.notify(tx, [o.approverId], `Website change ready for your approval (${r.quarter}): ${summary}`, {
+        kind: 'review',
+        id: r.id,
+      });
       return saved;
     });
   }
@@ -2449,12 +3118,17 @@ export class WebsiteService {
     const s = await this.settings();
     const proxy = this.onBehalf(v, i, o.approverId === v.user.id);
     const approverId = proxy ? `proxy:${proxy.name.toLowerCase()}` : v.user.id;
-    if (s.blockSelfApproval && r.response?.byId === approverId) throw new BadRequest('You answered this review, so someone else must approve it (company approval policy).');
+    if (s.blockSelfApproval && r.response?.byId === approverId)
+      throw new BadRequest('You answered this review, so someone else must approve it (company approval policy).');
     const decision = (['approve', 'amend', 'reject'] as const).find((x) => x === i.decision);
     if (!decision) throw new BadRequest('Choose approve, ask for amendments or reject.');
-    const note = decision === 'approve' ? this.text(i.note, 'a comment with your approval (what you checked)', 3, 1000) : this.text(i.note, 'what must change', 3, 1000);
+    const note =
+      decision === 'approve'
+        ? this.text(i.note, 'a comment with your approval (what you checked)', 3, 1000)
+        : this.text(i.note, 'what must change', 3, 1000);
     const changes = r.response?.outcome === 'changes';
-    const next: ReviewStage = decision === 'approve' ? (changes ? 'publish' : 'test') : decision === 'amend' && changes ? 'prepare' : 'request';
+    const next: ReviewStage =
+      decision === 'approve' ? (changes ? 'publish' : 'test') : decision === 'amend' && changes ? 'prepare' : 'request';
     return this.store.transaction(async (tx) => {
       const saved = await this.saveReview(
         tx,
@@ -2464,15 +3138,37 @@ export class WebsiteService {
           stage: next,
           approvals: [
             ...r.approvals,
-            { decision, note: proxy ? `${note}${note ? ' ' : ''}(given by ${proxy.name} via ${proxy.via}; recorded by ${v.user.name})` : note, by: proxy ? proxy.name : v.user.name, byId: approverId, at: this.now() },
+            {
+              decision,
+              note: proxy ? `${note}${note ? ' ' : ''}(given by ${proxy.name} via ${proxy.via}; recorded by ${v.user.name})` : note,
+              by: proxy ? proxy.name : v.user.name,
+              byId: approverId,
+              at: this.now(),
+            },
           ],
           ...(next === 'request' ? { verified: null, preparation: null } : {}),
         },
-        decision === 'approve' ? `Approved${note ? `: ${note}` : ''}` : decision === 'amend' ? `Amendments asked: ${note}` : `Rejected: ${note}`,
+        decision === 'approve'
+          ? `Approved${note ? `: ${note}` : ''}`
+          : decision === 'amend'
+            ? `Amendments asked: ${note}`
+            : `Rejected: ${note}`,
         decision,
       );
-      if (next === 'request') await this.notify(tx, [o.contentOwnerId], `Website review returned by the approver (${r.quarter}): ${note}`, { kind: 'review', id: r.id });
-      else await this.notify(tx, [o.itAdminId], decision === 'approve' ? `Approved: ${changes ? 'publish and test' : 'run the technical check'} (${r.quarter})` : `Amendments asked on the preview (${r.quarter})`, { kind: 'review', id: r.id });
+      if (next === 'request')
+        await this.notify(tx, [o.contentOwnerId], `Website review returned by the approver (${r.quarter}): ${note}`, {
+          kind: 'review',
+          id: r.id,
+        });
+      else
+        await this.notify(
+          tx,
+          [o.itAdminId],
+          decision === 'approve'
+            ? `Approved: ${changes ? 'publish and test' : 'run the technical check'} (${r.quarter})`
+            : `Amendments asked on the preview (${r.quarter})`,
+          { kind: 'review', id: r.id },
+        );
       return saved;
     });
   }
@@ -2501,7 +3197,8 @@ export class WebsiteService {
 
   private async test(v: Viewer, i: Record<string, unknown>) {
     const { r, o, can } = await this.reviewFor(v, i.reviewId);
-    if (!can.test) throw new BadRequest('Only the website’s IT administrator, backup or the IT Head records the tests, after publication or approval.');
+    if (!can.test)
+      throw new BadRequest('Only the website’s IT administrator, backup or the IT Head records the tests, after publication or approval.');
     const results = Array.isArray(i.results) ? (i.results as Record<string, unknown>[]) : [];
     if (!results.length) throw new BadRequest('Record at least one test result.');
     const at = this.now();
@@ -2563,7 +3260,10 @@ export class WebsiteService {
     for (const t of r.tests.filter((x) => x.result === 'fail')) {
       const issue = issues.find((x) => x.id === t.issueId);
       if (!issue || !issue.ownerId) throw new BadRequest(`"${testLabel(t.key)}" failed: give its issue an owner and due date first.`);
-      if (issue.status === 'open' || issue.status === 'in_progress') outstanding.push(`${testLabel(t.key)}: ${issue.ref}, owner ${(await this.store.get('users', issue.ownerId))?.name ?? issue.ownerId}, due ${issue.targetOn}`);
+      if (issue.status === 'open' || issue.status === 'in_progress')
+        outstanding.push(
+          `${testLabel(t.key)}: ${issue.ref}, owner ${(await this.store.get('users', issue.ownerId))?.name ?? issue.ownerId}, due ${issue.targetOn}`,
+        );
     }
     const heads = this.headsOf(await this.store.list('users', {}), r.companyId).map((u) => u.id);
     return this.store.transaction(async (tx) => {
@@ -2572,10 +3272,17 @@ export class WebsiteService {
         v,
         r,
         { stage: 'done', completed: { by: v.user.name, at: this.now(), outstanding } },
-        outstanding.length ? `Completed with ${outstanding.length} outstanding item${outstanding.length === 1 ? '' : 's'}` : 'Completed, nothing outstanding',
+        outstanding.length
+          ? `Completed with ${outstanding.length} outstanding item${outstanding.length === 1 ? '' : 's'}`
+          : 'Completed, nothing outstanding',
         'complete',
       );
-      await this.notify(tx, [...(await this.itHeadIds()), ...heads, o.contentOwnerId], `${r.quarter} website review completed${outstanding.length ? ` with ${outstanding.length} outstanding` : ''}`, { kind: 'review', id: r.id });
+      await this.notify(
+        tx,
+        [...(await this.itHeadIds()), ...heads, o.contentOwnerId],
+        `${r.quarter} website review completed${outstanding.length ? ` with ${outstanding.length} outstanding` : ''}`,
+        { kind: 'review', id: r.id },
+      );
       return saved;
     });
   }
@@ -2617,8 +3324,22 @@ export class WebsiteService {
         });
         made += 1;
       }
-      if (assignTo) await this.notify(tx, [assignTo], `${made + reassigned} monthly website check${made + reassigned === 1 ? '' : 's'} assigned for ${month}`, { kind: 'check', id: month });
-      await this.audit(tx, v.user, null, 'checks.open', 'webCheck', month, `${month}: ${made} monthly checks opened${reassigned ? `, ${reassigned} reassigned` : ''}`);
+      if (assignTo)
+        await this.notify(
+          tx,
+          [assignTo],
+          `${made + reassigned} monthly website check${made + reassigned === 1 ? '' : 's'} assigned for ${month}`,
+          { kind: 'check', id: month },
+        );
+      await this.audit(
+        tx,
+        v.user,
+        null,
+        'checks.open',
+        'webCheck',
+        month,
+        `${month}: ${made} monthly checks opened${reassigned ? `, ${reassigned} reassigned` : ''}`,
+      );
       return { month, opened: made, reassigned };
     });
   }
@@ -2636,7 +3357,15 @@ export class WebsiteService {
       const reason = this.text(i.na, 'why the check does not apply this month', 5, 300);
       return this.store.transaction(async (tx) => {
         const saved = await tx.update('webChecks', c.id, { na: { reason, by: v.user.name }, doneBy: v.user.name, doneAt: this.now() });
-        await this.audit(tx, v.user, c.companyId, 'check.na', 'webCheck', c.id, `${c.month} check of ${site?.name}: not applicable (${reason})`);
+        await this.audit(
+          tx,
+          v.user,
+          c.companyId,
+          'check.na',
+          'webCheck',
+          c.id,
+          `${c.month} check of ${site?.name}: not applicable (${reason})`,
+        );
         return saved;
       });
     }
@@ -2655,7 +3384,12 @@ export class WebsiteService {
       for (const it of items.filter((x) => x.result === 'fail' && !x.issueId)) {
         const kind = c.kind ?? 'site';
         const label = checkItems(kind).find(([k]) => k === it.key)?.[1] ?? it.key;
-        const serious = kind === 'social' ? ['access', 'twofa', 'impersonation', 'posts'] : kind === 'mail' ? ['spf', 'dkim', 'dmarc', 'forwarding', 'mfa', 'leavers'] : [];
+        const serious =
+          kind === 'social'
+            ? ['access', 'twofa', 'impersonation', 'posts']
+            : kind === 'mail'
+              ? ['spf', 'dkim', 'dmarc', 'forwarding', 'mfa', 'leavers']
+              : [];
         const issue = await this.newIssue(tx, v, {
           companyId: c.companyId,
           siteId: kind === 'site' ? c.siteId : null,
@@ -2692,7 +3426,15 @@ export class WebsiteService {
       }
       const saved = await tx.update('webChecks', c.id, { items, ...(finish ? { doneBy: v.user.name, doneAt: this.now() } : {}) });
       const fails = items.filter((x) => x.result === 'fail').length;
-      await this.audit(tx, v.user, c.companyId, finish ? 'check.done' : 'check.save', 'webCheck', c.id, `${c.month} check of ${site?.name}: ${finish ? 'completed' : 'saved'}${fails ? `, ${fails} failed (issue opened)` : ''} (manual)`);
+      await this.audit(
+        tx,
+        v.user,
+        c.companyId,
+        finish ? 'check.done' : 'check.save',
+        'webCheck',
+        c.id,
+        `${c.month} check of ${site?.name}: ${finish ? 'completed' : 'saved'}${fails ? `, ${fails} failed (issue opened)` : ''} (manual)`,
+      );
       return saved;
     });
   }
@@ -2702,7 +3444,20 @@ export class WebsiteService {
   private async newIssue(
     tx: Store,
     v: Viewer,
-    x: { companyId: Id; siteId: Id | null; domainId: Id | null; category: IssueCategory; description: string; severity: IssueSeverity; ownerId: Id | null; origin: WebIssue['origin']; impact?: string; immediateAction?: string; escalateToId?: Id | null; targetOn?: IsoDate | null },
+    x: {
+      companyId: Id;
+      siteId: Id | null;
+      domainId: Id | null;
+      category: IssueCategory;
+      description: string;
+      severity: IssueSeverity;
+      ownerId: Id | null;
+      origin: WebIssue['origin'];
+      impact?: string;
+      immediateAction?: string;
+      escalateToId?: Id | null;
+      targetOn?: IsoDate | null;
+    },
   ): Promise<WebIssue> {
     const s = await this.settings();
     const all = await tx.list('webIssues', {});
@@ -2732,8 +3487,14 @@ export class WebsiteService {
     };
     // Every website, social media and email issue is also an IT help request, so IT works one queue (Fauzan, 31 Oct 2026).
     const candidate = x.ownerId ? await tx.get('users', x.ownerId) : null;
-    const owner = webManager(v.user)&&webActive(candidate,this.today())&&webIt(candidate)&&['manager','lead','executive'].includes(candidate.itRole??'')?candidate:null;
-    issue.ownerId=owner?.id??null;
+    const owner =
+      webManager(v.user) &&
+      webActive(candidate, this.today()) &&
+      webIt(candidate) &&
+      ['manager', 'lead', 'executive'].includes(candidate.itRole ?? '')
+        ? candidate
+        : null;
+    issue.ownerId = owner?.id ?? null;
     const ticket = await tx.createItTicket({
       raisedBy: v.user.name,
       raisedById: v.user.id,
@@ -2752,12 +3513,25 @@ export class WebsiteService {
     });
     issue.itTicketId = ticket.id;
     await tx.insert('webIssues', issue);
-    await this.audit(tx, v.user, x.companyId, 'issue.raise', 'webIssue', issue.id, `${issue.ref} ${x.severity}: ${x.description} (IT request ${ticket.ref})`);
+    await this.audit(
+      tx,
+      v.user,
+      x.companyId,
+      'issue.raise',
+      'webIssue',
+      issue.id,
+      `${issue.ref} ${x.severity}: ${x.description} (IT request ${ticket.ref})`,
+    );
     const heads = x.severity === 'critical' ? await this.itHeadIds() : [];
-    await this.notify(tx, [x.ownerId, ...heads, x.severity === 'critical' ? issue.escalateToId : null], `${x.severity === 'critical' ? 'CRITICAL website issue' : 'Website issue'} ${issue.ref}: ${x.description}`, {
-      kind: 'issue',
-      id: issue.id,
-    });
+    await this.notify(
+      tx,
+      [x.ownerId, ...heads, x.severity === 'critical' ? issue.escalateToId : null],
+      `${x.severity === 'critical' ? 'CRITICAL website issue' : 'Website issue'} ${issue.ref}: ${x.description}`,
+      {
+        kind: 'issue',
+        id: issue.id,
+      },
+    );
     return issue;
   }
 
@@ -2766,17 +3540,28 @@ export class WebsiteService {
     const company = await this.store.get('companies', companyId);
     if (!company) throw new NotFound('Company');
     const ownCompany = (v.user.role === 'company_manager' || v.user.role === 'admin_exec') && v.user.companyIds.includes(companyId);
-    if (!v.it && !v.group && !ownCompany && !v.compliance) throw new BadRequest('Only IT, group management or the company’s own staff report a website issue.');
+    if (!v.it && !v.group && !ownCompany && !v.compliance)
+      throw new BadRequest('Only IT, group management or the company’s own staff report a website issue.');
     const siteId = this.opt(i.siteId) || null;
     const site = siteId ? await this.store.get('webSites', siteId) : null;
     if (siteId && (!site || site.companyId !== companyId)) throw new BadRequest('Choose a website of this company.');
     const domainId = this.opt(i.domainId) || null;
     const severity = (['critical', 'high', 'normal', 'low'] as const).find((s) => s === i.severity);
     if (!severity) throw new BadRequest('Choose how serious it is.');
-    const category = (['DOWN', 'SECURITY', 'WRONG_INFO', 'CLAIM', 'FORM', 'UNAUTHORISED', 'DOMAIN', 'EMAIL', 'TEST_FAIL', 'OTHER'] as const).find((c) => c === i.category) ?? 'OTHER';
+    const category =
+      (['DOWN', 'SECURITY', 'WRONG_INFO', 'CLAIM', 'FORM', 'UNAUTHORISED', 'DOMAIN', 'EMAIL', 'TEST_FAIL', 'OTHER'] as const).find(
+        (c) => c === i.category,
+      ) ?? 'OTHER';
     const o = this.owners(site ?? null, (await this.store.list('webCompanies', { companyId }))[0]);
-    if(i.ownerId && !webManager(v.user))throw new BadRequest('Only the IT Manager delegates linked website work.');
-    const ownerId = webManager(v.user) && i.ownerId ? await this.userId(i.ownerId,'Responsible IT staff',u=>webActive(u,this.today())&&webIt(u)&&['manager','lead','executive'].includes(u.itRole??'')) : null;
+    if (i.ownerId && !webManager(v.user)) throw new BadRequest('Only the IT Manager delegates linked website work.');
+    const ownerId =
+      webManager(v.user) && i.ownerId
+        ? await this.userId(
+            i.ownerId,
+            'Responsible IT staff',
+            (u) => webActive(u, this.today()) && webIt(u) && ['manager', 'lead', 'executive'].includes(u.itRole ?? ''),
+          )
+        : null;
     return this.store.transaction(async (tx) =>
       this.newIssue(tx, v, {
         companyId,
@@ -2796,95 +3581,203 @@ export class WebsiteService {
   }
 
   async ticketPolicies(user: User) {
-    const d=await this.load(),current=d.users.find(u=>u.id===user.id),result:Record<string,ReturnType<typeof webTicketPolicy>>={};
-    if(!webActive(current,this.today()))return result;
-    const visible=this.visibleCompanyIds(this.viewer(current),d);
-    for(const t of await this.store.list('itTickets',{})) {
-      if(!t.sourceRef?.startsWith('web:'))continue;
-      const issue=d.issues.find(x=>x.id===t.sourceRef!.slice(4)&&x.itTicketId===t.id);
-      const scoped=!!issue&&(visible.has(issue.companyId)||(webIt(current)&&t.assignedToId===current.id));
-      result[t.id]=webTicketPolicy(t,current,d.users.find(u=>u.id===t.raisedById),this.today(),scoped);
+    const d = await this.load(),
+      current = d.users.find((u) => u.id === user.id),
+      result: Record<string, ReturnType<typeof webTicketPolicy>> = {};
+    if (!webActive(current, this.today())) return result;
+    const visible = this.visibleCompanyIds(this.viewer(current), d);
+    for (const t of await this.store.list('itTickets', {})) {
+      if (!t.sourceRef?.startsWith('web:')) continue;
+      const issue = d.issues.find((x) => x.id === t.sourceRef!.slice(4) && x.itTicketId === t.id);
+      const scoped = !!issue && (visible.has(issue.companyId) || (webIt(current) && t.assignedToId === current.id));
+      result[t.id] = webTicketPolicy(
+        t,
+        current,
+        d.users.find((u) => u.id === t.raisedById),
+        this.today(),
+        scoped,
+      );
     }
     return result;
   }
 
   /** The only mutation boundary for linked web tickets, sharing the website transaction lock. */
-  async linkedTicket(user: User, id: string, action: 'assign'|'take'|'resolve'|'confirm'|'reopen', i: Record<string,unknown> = {}):Promise<ItTicket> {
-    if(!this.mutationLocked)return this.serialize(s=>s.linkedTicket(user,id,action,i));
-    const current=await this.store.get('users',user.id);
-    if(!webActive(current,this.today()))throw new BadRequest('Current personal sign-in required.');
-    user=current;
-    const t=await this.store.get('itTickets',id);
-    if(!t?.sourceRef?.startsWith('web:'))throw new NotFound('Linked website request');
-    const issue=await this.store.get('webIssues',t.sourceRef.slice(4));
-    if(!issue||issue.itTicketId!==t.id)throw new NotFound('Linked website issue');
-    const visible=this.visibleCompanyIds(this.viewer(user),await this.load());
-    if(!visible.has(issue.companyId)&&!(webIt(user)&&t.assignedToId===user.id))throw new NotFound('Linked website issue scope');
-    const requester=await this.store.get('users',t.raisedById);
-    const policy=webTicketPolicy(t,user,requester??undefined,this.today());
-    const at=this.now(), version=t.webResolutionVersion??0;
-    let patch:Partial<ItTicket>={}, note='';
-    if(action==='assign'){
-      if(!policy.canAssign)throw new BadRequest('The IT Manager delegates an open linked request.');
-      const to=await this.store.get('users',String(i.toId??''));
-      if(!webActive(to,this.today())||!webIt(to)||!['manager','lead','executive'].includes(to.itRole??''))throw new BadRequest('Choose active personal IT staff.');
-      patch={assignedToId:to.id,assignedTo:to.name};note=`Assigned to ${to.name}`;
-    }else if(action==='take'||action==='resolve'){
-      if(!webIt(user)||t.assignedToId!==user.id||t.status==='resolved')throw new BadRequest('Only the current delegated IT fixer works an open linked request.');
-      if(action==='take'){patch={status:'in_progress'};note='Work started';}
-      else{
-        note=this.policyText(i.note,'combined fix and evidence',3,1000);
-        const role=user.itRole;
-        if(role!=='manager'&&role!=='lead'&&role!=='executive')throw new BadRequest('Current IT role required.');
-        patch={status:'resolved',resolution:note,resolvedAt:at,resolvedById:user.id,resolvedBy:user.name,confirmedAt:null,confirmedVia:null,webResolutionVersion:version+1,webResolution:{version:version+1,resolverId:user.id,resolverRole:role,at}};
+  async linkedTicket(
+    user: User,
+    id: string,
+    action: 'assign' | 'take' | 'resolve' | 'confirm' | 'reopen',
+    i: Record<string, unknown> = {},
+  ): Promise<ItTicket> {
+    if (!this.mutationLocked) return this.serialize((s) => s.linkedTicket(user, id, action, i));
+    const current = await this.store.get('users', user.id);
+    if (!webActive(current, this.today())) throw new BadRequest('Current personal sign-in required.');
+    user = current;
+    const t = await this.store.get('itTickets', id);
+    if (!t?.sourceRef?.startsWith('web:')) throw new NotFound('Linked website request');
+    const issue = await this.store.get('webIssues', t.sourceRef.slice(4));
+    if (!issue || issue.itTicketId !== t.id) throw new NotFound('Linked website issue');
+    const visible = this.visibleCompanyIds(this.viewer(user), await this.load());
+    if (!visible.has(issue.companyId) && !(webIt(user) && t.assignedToId === user.id)) throw new NotFound('Linked website issue scope');
+    const requester = await this.store.get('users', t.raisedById);
+    const policy = webTicketPolicy(t, user, requester ?? undefined, this.today());
+    const at = this.now(),
+      version = t.webResolutionVersion ?? 0;
+    let patch: Partial<ItTicket> = {},
+      note = '';
+    if (action === 'assign') {
+      if (!policy.canAssign) throw new BadRequest('The IT Manager delegates an open linked request.');
+      const to = await this.store.get('users', String(i.toId ?? ''));
+      if (!webActive(to, this.today()) || !webIt(to) || !['manager', 'lead', 'executive'].includes(to.itRole ?? ''))
+        throw new BadRequest('Choose active personal IT staff.');
+      patch = { assignedToId: to.id, assignedTo: to.name };
+      note = `Assigned to ${to.name}`;
+    } else if (action === 'take' || action === 'resolve') {
+      if (!webIt(user) || t.assignedToId !== user.id || t.status === 'resolved')
+        throw new BadRequest('Only the current delegated IT fixer works an open linked request.');
+      if (action === 'take') {
+        patch = { status: 'in_progress' };
+        note = 'Work started';
+      } else {
+        note = this.policyText(i.note, 'combined fix and evidence', 3, 1000);
+        const role = user.itRole;
+        if (role !== 'manager' && role !== 'lead' && role !== 'executive') throw new BadRequest('Current IT role required.');
+        patch = {
+          status: 'resolved',
+          resolution: note,
+          resolvedAt: at,
+          resolvedById: user.id,
+          resolvedBy: user.name,
+          confirmedAt: null,
+          confirmedVia: null,
+          webResolutionVersion: version + 1,
+          webResolution: { version: version + 1, resolverId: user.id, resolverRole: role, at },
+        };
       }
-    }else if(action==='confirm'){
-      if(typeof i.fixed!=='boolean')throw new BadRequest('Fixed must be true or false.');
-      if(!policy.canConfirm)throw new BadRequest(policy.legacyResolution?'Legacy resolution needs a reasoned IT Manager reopen, then fresh evidence.':'Only the independent current checker can confirm or return this fix.');
-      if(!Number.isSafeInteger(i.expectedResolutionVersion)||i.expectedResolutionVersion!==version)throw new BadRequest('Resolution changed; reload before checking.');
-      note=this.policyText(i.note,'checker comment',3,500);
-      patch=i.fixed?{confirmedAt:at,confirmedVia:`Prima: ${user.name}`}:{status:'in_progress',confirmedAt:null,confirmedVia:null,resolvedAt:null,resolution:'',resolvedById:null,resolvedBy:null,webResolution:null,reopened:(t.reopened??0)+1};
-    }else{
-      if(!policy.canReopen)throw new BadRequest('Only the current IT Manager reopens resolved linked work with a reason.');
-      if(!Number.isSafeInteger(i.expectedResolutionVersion)||i.expectedResolutionVersion!==version)throw new BadRequest('Resolution changed; reload before reopening.');
-      note=this.policyText(i.note,'reason for reopening',3,500);
-      patch={status:'open',resolvedAt:null,resolution:'',resolvedById:null,resolvedBy:null,confirmedAt:null,confirmedVia:null,webResolution:null,reopened:(t.reopened??0)+1};
+    } else if (action === 'confirm') {
+      if (typeof i.fixed !== 'boolean') throw new BadRequest('Fixed must be true or false.');
+      if (!policy.canConfirm)
+        throw new BadRequest(
+          policy.legacyResolution
+            ? 'Legacy resolution needs a reasoned IT Manager reopen, then fresh evidence.'
+            : 'Only the independent current checker can confirm or return this fix.',
+        );
+      if (!Number.isSafeInteger(i.expectedResolutionVersion) || i.expectedResolutionVersion !== version)
+        throw new BadRequest('Resolution changed; reload before checking.');
+      note = this.policyText(i.note, 'checker comment', 3, 500);
+      patch = i.fixed
+        ? { confirmedAt: at, confirmedVia: `Prima: ${user.name}` }
+        : {
+            status: 'in_progress',
+            confirmedAt: null,
+            confirmedVia: null,
+            resolvedAt: null,
+            resolution: '',
+            resolvedById: null,
+            resolvedBy: null,
+            webResolution: null,
+            reopened: (t.reopened ?? 0) + 1,
+          };
+    } else {
+      if (!policy.canReopen) throw new BadRequest('Only the current IT Manager reopens resolved linked work with a reason.');
+      if (!Number.isSafeInteger(i.expectedResolutionVersion) || i.expectedResolutionVersion !== version)
+        throw new BadRequest('Resolution changed; reload before reopening.');
+      note = this.policyText(i.note, 'reason for reopening', 3, 500);
+      patch = {
+        status: 'open',
+        resolvedAt: null,
+        resolution: '',
+        resolvedById: null,
+        resolvedBy: null,
+        confirmedAt: null,
+        confirmedVia: null,
+        webResolution: null,
+        reopened: (t.reopened ?? 0) + 1,
+      };
     }
-    const history={at,actorId:user.id,action:action==='confirm'?(i.fixed?'confirm':'return'):action,note,resolutionVersion:action==='resolve'?version+1:version,resolution:action==='resolve'?note:t.resolution,resolverId:action==='resolve'?user.id:t.webResolution?.resolverId??t.resolvedById??null,resolverRole:action==='resolve'?user.itRole??null:t.webResolution?.resolverRole??null};
-    const saved=await this.store.update('itTickets',id,{...patch,webHistory:[...(t.webHistory??[]),history]});
-    await this.syncLinkedTicket(user,saved);
-    await this.audit(this.store,user,issue.companyId,`issue.ticket.${history.action}`,'webIssue',issue.id,`${issue.ref}: ${note}`);
+    const history = {
+      at,
+      actorId: user.id,
+      action: action === 'confirm' ? (i.fixed ? 'confirm' : 'return') : action,
+      note,
+      resolutionVersion: action === 'resolve' ? version + 1 : version,
+      resolution: action === 'resolve' ? note : t.resolution,
+      resolverId: action === 'resolve' ? user.id : (t.webResolution?.resolverId ?? t.resolvedById ?? null),
+      resolverRole: action === 'resolve' ? (user.itRole ?? null) : (t.webResolution?.resolverRole ?? null),
+    };
+    const saved = await this.store.update('itTickets', id, { ...patch, webHistory: [...(t.webHistory ?? []), history] });
+    await this.syncLinkedTicket(user, saved);
+    await this.audit(this.store, user, issue.companyId, `issue.ticket.${history.action}`, 'webIssue', issue.id, `${issue.ref}: ${note}`);
     return saved;
   }
 
   async syncLinkedTicket(user: User, ticket: ItTicket) {
-    const issue = (await this.store.list('webIssues', {})).find(x => x.itTicketId === ticket.id && ticket.sourceRef === `web:${x.id}`);
+    const issue = (await this.store.list('webIssues', {})).find((x) => x.itTicketId === ticket.id && ticket.sourceRef === `web:${x.id}`);
     if (!issue) return;
     const at = this.now();
-    const status = ticket.status === 'resolved' ? (ticket.confirmedAt ? 'closed' : 'resolved') : ticket.status === 'in_progress' ? 'in_progress' : 'open';
-    const resolution = ticket.status === 'resolved' ? { note: ticket.resolution, evidence: `Linked IT request ${ticket.ref}; verify its recorded proof before acceptance.`, by: ticket.resolvedBy ?? user.name, at: ticket.resolvedAt ?? at } : null;
-    await this.store.update('webIssues', issue.id, { status, ownerId: ticket.assignedToId ?? null, resolution, history: [...issue.history, { at, by: user.name, text: `Linked IT request ${ticket.ref}: ${status}` }] });
-    await this.audit(this.store, user, issue.companyId, 'issue.it-sync', 'webIssue', issue.id, `${issue.ref}: ${status} from linked IT request`);
+    const status =
+      ticket.status === 'resolved'
+        ? ticket.confirmedAt
+          ? 'closed'
+          : 'resolved'
+        : ticket.status === 'in_progress'
+          ? 'in_progress'
+          : 'open';
+    const resolution =
+      ticket.status === 'resolved'
+        ? {
+            note: ticket.resolution,
+            evidence: `Linked IT request ${ticket.ref}; verify its recorded proof before acceptance.`,
+            by: ticket.resolvedBy ?? user.name,
+            at: ticket.resolvedAt ?? at,
+          }
+        : null;
+    await this.store.update('webIssues', issue.id, {
+      status,
+      ownerId: ticket.assignedToId ?? null,
+      resolution,
+      history: [...issue.history, { at, by: user.name, text: `Linked IT request ${ticket.ref}: ${status}` }],
+    });
+    await this.audit(
+      this.store,
+      user,
+      issue.companyId,
+      'issue.it-sync',
+      'webIssue',
+      issue.id,
+      `${issue.ref}: ${status} from linked IT request`,
+    );
   }
 
   private async issueStep(v: Viewer, i: Record<string, unknown>) {
     const x = await this.store.get('webIssues', this.text(i.issueId, 'the issue'));
     if (!x) throw new NotFound('Issue');
     const visible = this.visibleCompanyIds(v, await this.load());
-    if (!visible.has(x.companyId) && !(x.itTicketId&&x.reportedById===v.user.id) && !(v.it && x.ownerId === v.user.id)) throw new NotFound('Issue');
+    if (!visible.has(x.companyId) && !(x.itTicketId && x.reportedById === v.user.id) && !(v.it && x.ownerId === v.user.id))
+      throw new NotFound('Issue');
     const step = (['assign', 'start', 'note', 'resolve', 'close', 'reopen'] as const).find((s) => s === i.step);
     if (!step) throw new BadRequest('Unknown step.');
-    if(x.itTicketId && ['assign','start','resolve','close','reopen'].includes(step)) {
-      const action=step==='start'?'take':step==='close'?'confirm':step;
-      const note=step==='resolve'?`${this.policyText(i.note,'what fixed it',3,1000)} (evidence: ${this.policyText(i.evidence,'evidence',3,300)})`:i.note;
-      await this.linkedTicket(v.user,x.itTicketId,action as 'assign'|'take'|'resolve'|'confirm'|'reopen',{...i,toId:i.ownerId,note,fixed:step==='close'?i.fixed:undefined});
-      return (await this.store.get('webIssues',x.id))!;
+    if (x.itTicketId && ['assign', 'start', 'resolve', 'close', 'reopen'].includes(step)) {
+      const action = step === 'start' ? 'take' : step === 'close' ? 'confirm' : step;
+      const note =
+        step === 'resolve'
+          ? `${this.policyText(i.note, 'what fixed it', 3, 1000)} (evidence: ${this.policyText(i.evidence, 'evidence', 3, 300)})`
+          : i.note;
+      await this.linkedTicket(v.user, x.itTicketId, action as 'assign' | 'take' | 'resolve' | 'confirm' | 'reopen', {
+        ...i,
+        toId: i.ownerId,
+        note,
+        fixed: step === 'close' ? i.fixed : undefined,
+      });
+      return (await this.store.get('webIssues', x.id))!;
     }
     const owner = x.ownerId === v.user.id;
-    if (step === 'note' && !v.itHead && !(v.it && owner) && x.reportedById !== v.user.id) throw new BadRequest('Only responsible staff or the reporter may note this issue.');
+    if (step === 'note' && !v.itHead && !(v.it && owner) && x.reportedById !== v.user.id)
+      throw new BadRequest('Only responsible staff or the reporter may note this issue.');
     if (step === 'assign' && !v.itHead) throw new BadRequest('Only the IT Head assigns website issues.');
-    if ((step === 'start' || step === 'resolve') && !owner && !v.itHead) throw new BadRequest('Only the responsible IT staff or the IT Head works this issue.');
-    if ((step === 'close' || step === 'reopen') && !v.itHead && x.reportedById !== v.user.id) throw new BadRequest('The person who reported it or the IT Head closes or reopens it.');
+    if ((step === 'start' || step === 'resolve') && !owner && !v.itHead)
+      throw new BadRequest('Only the responsible IT staff or the IT Head works this issue.');
+    if ((step === 'close' || step === 'reopen') && !v.itHead && x.reportedById !== v.user.id)
+      throw new BadRequest('The person who reported it or the IT Head closes or reopens it.');
     const at = this.now();
     let patch: Partial<WebIssue> = {};
     let text = '';
@@ -2922,13 +3815,32 @@ export class WebsiteService {
       // Keep the linked IT help request in step: resolved here resolves it there; reopened here reopens it.
       const ticket = x.itTicketId ? await tx.get('itTickets', x.itTicketId) : null;
       if (ticket && step === 'resolve')
-        await tx.update('itTickets', ticket.id, { status: 'resolved', resolvedAt: at, resolution: `${patch.resolution?.note ?? ''} (evidence: ${patch.resolution?.evidence ?? ''})`.slice(0, 1000), resolvedById: v.user.id, resolvedBy: v.user.name, confirmedAt: null, confirmedVia: null });
-      if (ticket && (step === 'reopen' || step === 'start')) await tx.update('itTickets', ticket.id, { status: step === 'start' ? 'in_progress' : 'open', resolvedAt: null, resolution: '', resolvedById: null, resolvedBy: null, confirmedAt: null, confirmedVia: null, reopened: (ticket.reopened ?? 0) + (step === 'reopen' ? 1 : 0) });
+        await tx.update('itTickets', ticket.id, {
+          status: 'resolved',
+          resolvedAt: at,
+          resolution: `${patch.resolution?.note ?? ''} (evidence: ${patch.resolution?.evidence ?? ''})`.slice(0, 1000),
+          resolvedById: v.user.id,
+          resolvedBy: v.user.name,
+          confirmedAt: null,
+          confirmedVia: null,
+        });
+      if (ticket && (step === 'reopen' || step === 'start'))
+        await tx.update('itTickets', ticket.id, {
+          status: step === 'start' ? 'in_progress' : 'open',
+          resolvedAt: null,
+          resolution: '',
+          resolvedById: null,
+          resolvedBy: null,
+          confirmedAt: null,
+          confirmedVia: null,
+          reopened: (ticket.reopened ?? 0) + (step === 'reopen' ? 1 : 0),
+        });
       if (ticket && step === 'assign' && patch.ownerId) {
         const to = await tx.get('users', patch.ownerId);
         await tx.update('itTickets', ticket.id, { assignedTo: to?.name ?? null, assignedToId: patch.ownerId });
       }
-      if (step === 'assign') await this.notify(tx, [patch.ownerId], `Website issue ${x.ref} assigned to you: ${x.description}`, { kind: 'issue', id: x.id });
+      if (step === 'assign')
+        await this.notify(tx, [patch.ownerId], `Website issue ${x.ref} assigned to you: ${x.description}`, { kind: 'issue', id: x.id });
       return saved;
     });
   }
@@ -2939,25 +3851,39 @@ export class WebsiteService {
     if (!x) throw new NotFound('Issue');
     const site = x.siteId ? await this.store.get('webSites', x.siteId) : null;
     const o = this.owners(site ?? null, (await this.store.list('webCompanies', { companyId: x.companyId }))[0]);
-    const authorised = o.approverId === v.user.id || v.group || (v.user.role === 'company_manager' && v.user.companyIds.includes(x.companyId));
+    const authorised =
+      o.approverId === v.user.id || v.group || (v.user.role === 'company_manager' && v.user.companyIds.includes(x.companyId));
     if (!x.urgent) {
-      if (!authorised) throw new BadRequest('Only the content approver, the Head of Company or group management approves an urgent change.');
+      if (!authorised)
+        throw new BadRequest('Only the content approver, the Head of Company or group management approves an urgent change.');
       const reason = this.text(i.reason, 'why it cannot wait', 5, 500);
       const changed = this.text(i.changed, 'what will be changed or removed', 3, 1000);
       const urgent = { reason, approvedBy: v.user.name, approvedById: v.user.id, changed, publishedAt: null, checks: '', at: this.now() };
       return this.store.transaction(async (tx) => {
-        const saved = await tx.update('webIssues', x.id, { urgent, history: [...x.history, { at: this.now(), by: v.user.name, text: `Urgent change approved: ${changed}` }] });
+        const saved = await tx.update('webIssues', x.id, {
+          urgent,
+          history: [...x.history, { at: this.now(), by: v.user.name, text: `Urgent change approved: ${changed}` }],
+        });
         await this.audit(tx, v.user, x.companyId, 'issue.urgent.approve', 'webIssue', x.id, `${x.ref}: urgent change approved (${reason})`);
-        await this.notify(tx, [x.ownerId ?? o.itAdminId, ...(await this.itHeadIds())], `Urgent website change approved on ${x.ref}: publish now`, { kind: 'issue', id: x.id });
+        await this.notify(
+          tx,
+          [x.ownerId ?? o.itAdminId, ...(await this.itHeadIds())],
+          `Urgent website change approved on ${x.ref}: publish now`,
+          { kind: 'issue', id: x.id },
+        );
         return saved;
       });
     }
-    if (!v.itHead && !(v.it && (x.ownerId === v.user.id || o.itAdminId === v.user.id || o.backupId === v.user.id))) throw new BadRequest('IT publishes the approved urgent change.');
+    if (!v.itHead && !(v.it && (x.ownerId === v.user.id || o.itAdminId === v.user.id || o.backupId === v.user.id)))
+      throw new BadRequest('IT publishes the approved urgent change.');
     if (x.urgent.publishedAt) throw new BadRequest('The urgent change is already recorded as published.');
     const checks = this.text(i.checks, 'the checks done after publishing', 3, 1000);
     const urgent = { ...x.urgent, publishedAt: this.now(), checks };
     return this.store.transaction(async (tx) => {
-      const saved = await tx.update('webIssues', x.id, { urgent, history: [...x.history, { at: this.now(), by: v.user.name, text: `Urgent change published by hand; checks: ${checks}` }] });
+      const saved = await tx.update('webIssues', x.id, {
+        urgent,
+        history: [...x.history, { at: this.now(), by: v.user.name, text: `Urgent change published by hand; checks: ${checks}` }],
+      });
       await this.audit(tx, v.user, x.companyId, 'issue.urgent.publish', 'webIssue', x.id, `${x.ref}: urgent change published (manual)`);
       return saved;
     });
@@ -3017,15 +3943,27 @@ export class WebsiteService {
       const key = String(i.key);
       const item = c.pre.find((p) => p.key === key);
       if (!item) throw new BadRequest('Unknown checklist item.');
-      const note = key === 'export' || key === 'm365' || key === 'rollback' || key === 'current' ? this.text(i.note, 'where it is recorded', 3, 1000) : this.opt(i.note, 1000);
+      const note =
+        key === 'export' || key === 'm365' || key === 'rollback' || key === 'current'
+          ? this.text(i.note, 'where it is recorded', 3, 1000)
+          : this.opt(i.note, 1000);
       patch = { pre: c.pre.map((p) => (p.key === key ? { ...p, doneAt: at, by: v.user.name, note } : p)) };
       text = `Done: ${DNS_PRE.find(([k]) => k === key)?.[1]}`;
     } else if (step === 'approve') {
       if (!v.tech && !v.admin) throw new BadRequest('Only the IT Lead (technical) or the CEO (owner) approves a DNS change.');
       if (c.raisedById === v.user.id) throw new BadRequest('Someone other than the person who raised it approves the change.');
       if (c.status !== 'draft') throw new BadRequest('Not waiting for approval.');
-      if (c.pre.some((p) => !p.doneAt)) throw new BadRequest('Finish the pre-change checklist first: existing records, Microsoft 365 records and rollback plan.');
-      patch = { status: 'approved', approval: { by: v.user.name, byId: v.user.id, at, note: this.text(i.note, 'a comment with your approval (what you checked)', 3, 500) } };
+      if (c.pre.some((p) => !p.doneAt))
+        throw new BadRequest('Finish the pre-change checklist first: existing records, Microsoft 365 records and rollback plan.');
+      patch = {
+        status: 'approved',
+        approval: {
+          by: v.user.name,
+          byId: v.user.id,
+          at,
+          note: this.text(i.note, 'a comment with your approval (what you checked)', 3, 500),
+        },
+      };
       text = v.admin ? 'Approved by the CEO' : 'Approved by the IT Lead';
     } else if (step === 'post') {
       if (!worker) throw new BadRequest('Only the change owner or the IT Head records the post-change tests.');
@@ -3048,7 +3986,8 @@ export class WebsiteService {
       patch = { status: 'rolled_back', incident: this.text(i.incident, 'what went wrong and what was restored', 3, 1000) };
       text = 'Rolled back';
     } else {
-      if (!worker || c.status !== 'draft') throw new BadRequest('Only a change not yet approved is cancelled, by its owner or the IT Head.');
+      if (!worker || c.status !== 'draft')
+        throw new BadRequest('Only a change not yet approved is cancelled, by its owner or the IT Head.');
       patch = { status: 'cancelled' };
       text = 'Cancelled';
     }
@@ -3056,7 +3995,12 @@ export class WebsiteService {
       const saved = await tx.update('webDnsChanges', c.id, patch);
       await this.audit(tx, v.user, dom?.companyIds[0] ?? null, `dns.${step}`, 'webDnsChange', c.id, `${c.ref}: ${text}`);
       if (step === 'pre' && saved.pre.every((p) => p.doneAt))
-        await this.notify(tx, (await this.itHeadIds()).filter((x) => x !== c.raisedById), `DNS change ${c.ref} on ${dom?.name} ready for approval`, { kind: 'dns', id: c.id });
+        await this.notify(
+          tx,
+          (await this.itHeadIds()).filter((x) => x !== c.raisedById),
+          `DNS change ${c.ref} on ${dom?.name} ready for approval`,
+          { kind: 'dns', id: c.id },
+        );
       return saved;
     });
   }

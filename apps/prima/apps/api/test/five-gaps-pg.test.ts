@@ -15,7 +15,13 @@ const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:
 process.env.DATABASE_URL = URL;
 const TODAY = '2026-11-30';
 const NOW = myt(TODAY, '10:00');
-const pdf = (name: string) => [{ kind: 'document' as const, name: `${name}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}` }];
+const pdf = (name: string) => [
+  {
+    kind: 'document' as const,
+    name: `${name}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}`,
+  },
+];
 
 describe('The last five gaps (PostgreSQL)', () => {
   let db: Db;
@@ -38,7 +44,10 @@ describe('The last five gaps (PostgreSQL)', () => {
   });
 
   it('refuses to save before the module runs', async () => {
-    await assert.rejects(as('u-cm-arsh', (svc, u) => svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: TODAY, reason: 'Annual leave' })), /not set up|not installed|not switched on/);
+    await assert.rejects(
+      as('u-cm-arsh', (svc, u) => svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: TODAY, reason: 'Annual leave' })),
+      /not set up|not installed|not switched on/,
+    );
     assert.equal((await as('u-cm-arsh', (svc, u) => svc.actingBoard(u))).installed, false);
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/five-gaps-v1.sql'), 'utf8'));
     await db.onModuleDestroy();
@@ -46,7 +55,9 @@ describe('The last five gaps (PostgreSQL)', () => {
   });
 
   it('an acting Company Manager carries the role for the dates, under the walls', async () => {
-    await as('u-cm-arsh', (svc, u) => svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: addDays(TODAY, 2), reason: 'Annual leave 30 Nov to 2 Dec' }));
+    await as('u-cm-arsh', (svc, u) =>
+      svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: addDays(TODAY, 2), reason: 'Annual leave 30 Nov to 2 Dec' }),
+    );
     const acting = await as('u-ae-arsh', async (_svc, u) => u);
     assert.equal(acting.role, 'company_manager');
     assert.equal(acting.acting?.post, 'Company Manager');
@@ -64,7 +75,14 @@ describe('The last five gaps (PostgreSQL)', () => {
   it('keys and lost items stay behind the company wall', async () => {
     const site = (await sql(`SELECT id FROM prima.sites WHERE company_id = 'co-sasa' LIMIT 1`)).rows[0].id as string;
     await as('u-ae-sasa', (svc, u) => svc.addKey(u, 'co-sasa', { siteId: site, label: 'Main gate padlock', copies: 2 }));
-    await as('u-ae-sasa', (svc, u) => svc.logLostItem(u, 'co-sasa', { siteId: site, what: 'Black wallet', where: 'Guard house', foundOn: TODAY, foundBy: 'Synthetic guard', keptAt: 'Office safe' }, pdf('wallet')));
+    await as('u-ae-sasa', (svc, u) =>
+      svc.logLostItem(
+        u,
+        'co-sasa',
+        { siteId: site, what: 'Black wallet', where: 'Guard house', foundOn: TODAY, foundBy: 'Synthetic guard', keptAt: 'Office safe' },
+        pdf('wallet'),
+      ),
+    );
     assert.equal((await as('u-ae-sasa', (svc, u) => svc.keysBoard(u, 'co-sasa'))).rows.length, 1);
     assert.equal((await as('u-ae-sasa', (svc, u) => svc.lostBoard(u, 'co-sasa'))).rows.length, 1);
     await assert.rejects(as('u-ae-arsh', (svc, u) => svc.keysBoard(u, 'co-sasa')));
@@ -73,11 +91,30 @@ describe('The last five gaps (PostgreSQL)', () => {
   });
 
   it('mandatory leave is set by the Chief of Staff and read by the person it names', async () => {
-    const fin = (await sql(`SELECT id FROM prima.users WHERE data->>'department' = 'finance' AND data ? 'personId' AND NOT coalesce((data->>'integration')::boolean, false) ORDER BY id LIMIT 1`)).rows[0].id as string;
-    await assert.rejects(as('u-fauzan', (svc, u) => svc.setMandatoryLeave(u, { year: '2026', days: 5, staff: [{ userId: fin, post: 'Payments' }], reason: 'Money posts' })), /Chief of Staff/);
-    await as('u-cos', (svc, u) => svc.setMandatoryLeave(u, { year: '2026', days: 5, staff: [{ userId: fin, post: 'Payments' }], reason: 'Money posts take a block of leave' }));
+    const fin = (
+      await sql(
+        `SELECT id FROM prima.users WHERE data->>'department' = 'finance' AND data ? 'personId' AND NOT coalesce((data->>'integration')::boolean, false) ORDER BY id LIMIT 1`,
+      )
+    ).rows[0].id as string;
+    await assert.rejects(
+      as('u-fauzan', (svc, u) =>
+        svc.setMandatoryLeave(u, { year: '2026', days: 5, staff: [{ userId: fin, post: 'Payments' }], reason: 'Money posts' }),
+      ),
+      /Chief of Staff/,
+    );
+    await as('u-cos', (svc, u) =>
+      svc.setMandatoryLeave(u, {
+        year: '2026',
+        days: 5,
+        staff: [{ userId: fin, post: 'Payments' }],
+        reason: 'Money posts take a block of leave',
+      }),
+    );
     const own = await as(fin, (svc, u) => svc.mandatoryLeaveBoard(u, '2026'));
-    assert.deepEqual(own.rows.map((r) => r.userId), [fin]);
+    assert.deepEqual(
+      own.rows.map((r) => r.userId),
+      [fin],
+    );
     assert.equal((await as('u-pwvsb-hr', (svc, u) => svc.mandatoryLeaveBoard(u, '2026'))).rows.length, 1);
   });
 });

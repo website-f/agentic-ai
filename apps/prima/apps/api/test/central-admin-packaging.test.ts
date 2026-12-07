@@ -75,12 +75,18 @@ describe('Central Admin module packaging proposal (files)', () => {
     // A3 (Fauzan, 11 Nov 2026): all four are now on the release list, in the proposal's order.
     const order = manifest.modules.map((m) => m.id);
     assert.ok(ids.every((id, i) => order.includes(id) && (i === 0 || order.indexOf(ids[i - 1]) < order.indexOf(id))));
-    proposal.modules.forEach((m, i) => m.requires.forEach((r) => assert.ok(ids.indexOf(r) > -1 && ids.indexOf(r) < i, `${m.id} needs ${r} first`)));
+    proposal.modules.forEach((m, i) =>
+      m.requires.forEach((r) => assert.ok(ids.indexOf(r) > -1 && ids.indexOf(r) < i, `${m.id} needs ${r} first`)),
+    );
   });
   it('keeps both modules free of destructive or grant-widening statements', () => {
     for (const m of proposal.modules) {
       const sql = read(m.path).toString().replace(/--.*$/gm, '');
-      assert.doesNotMatch(sql, /\b(DROP\s+TABLE|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|SECURITY\s+DEFINER|ALTER\s+ROLE|CREATE\s+ROLE)\b/i, m.id);
+      assert.doesNotMatch(
+        sql,
+        /\b(DROP\s+TABLE|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|SECURITY\s+DEFINER|ALTER\s+ROLE|CREATE\s+ROLE)\b/i,
+        m.id,
+      );
     }
   });
 });
@@ -98,7 +104,12 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     assert.ok(p.walls.length === 6 && p.walls.every((x) => x.startsWith('WALLS_POLICY_MISSING')), JSON.stringify(p.walls));
     assert.deepEqual(p.panel, ['PANEL_TABLE_MISSING']);
     assert.deepEqual(p.delegations, ['DELEGATIONS_TABLE_MISSING', 'CRITICAL_ROLES_TABLE_MISSING']);
-    assert.deepEqual(p.holds, ['LEGAL_HOLDS_TABLE_MISSING', 'LEGAL_HOLD_VERSIONS_TABLE_MISSING', 'LEGAL_HOLD_TRIGGER_FUNCTION_MISSING', 'LEGAL_HOLD_TRIGGERS_MISSING']);
+    assert.deepEqual(p.holds, [
+      'LEGAL_HOLDS_TABLE_MISSING',
+      'LEGAL_HOLD_VERSIONS_TABLE_MISSING',
+      'LEGAL_HOLD_TRIGGER_FUNCTION_MISSING',
+      'LEGAL_HOLD_TRIGGERS_MISSING',
+    ]);
     await install('central_admin_walls');
     p = await problems();
     assert.deepEqual(p.walls, []);
@@ -118,7 +129,10 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
       await c.query('BEGIN');
       try {
         await c.query('SET LOCAL ROLE prima_app');
-        await c.query(`SELECT set_config('app.walls', $1, true), set_config('app.user_id', $2, true), set_config('app.company_ids', $3, true)`, [walls, userId, companies]);
+        await c.query(
+          `SELECT set_config('app.walls', $1, true), set_config('app.user_id', $2, true), set_config('app.company_ids', $3, true)`,
+          [walls, userId, companies],
+        );
         return await c.query(sql, params);
       } finally {
         await c.query('ROLLBACK');
@@ -130,7 +144,10 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
       await c.query('BEGIN');
       try {
         await c.query('SET LOCAL ROLE prima_app');
-        await c.query(`SELECT set_config('app.walls', $1, true), set_config('app.user_id', $2, true), set_config('app.company_ids', $3, true)`, [walls, userId, companies]);
+        await c.query(
+          `SELECT set_config('app.walls', $1, true), set_config('app.user_id', $2, true), set_config('app.company_ids', $3, true)`,
+          [walls, userId, companies],
+        );
         const r = await c.query(sql, params);
         await c.query('COMMIT');
         return r;
@@ -145,7 +162,9 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     await assert.rejects(asUser('corporate,legal', 'u-y', 'co-a', row), /row-level security/);
     await assert.rejects(asUser('mandates', 'u-y', 'co-b', row), /row-level security/);
     assert.equal((await asUser('mandates', 'u-y', 'co-a', row)).rowCount, 1);
-    await withClient((c) => c.query(`INSERT INTO prima.critical_roles (id, company_id, data) VALUES ('cr-1', 'co-a', '{"id":"cr-1","companyId":"co-a"}')`));
+    await withClient((c) =>
+      c.query(`INSERT INTO prima.critical_roles (id, company_id, data) VALUES ('cr-1', 'co-a', '{"id":"cr-1","companyId":"co-a"}')`),
+    );
     assert.equal((await asUser('', 'u-y', 'co-a', `SELECT id FROM prima.critical_roles`)).rowCount, 0);
     assert.equal((await asUser('mandates', 'u-y', 'co-a', `SELECT id FROM prima.critical_roles`)).rowCount, 1);
     await assert.rejects(asUser('mandates', 'u-y', 'co-a', `DELETE FROM prima.critical_roles`), /permission denied/);
@@ -157,7 +176,12 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     await assert.rejects(asUser('corporate,mandates', 'u-staff', 'co-a', hold('lh-x', 'cs-1')), /row-level security/);
     await assert.rejects(asUser('legal', 'u-legal', 'co-b', hold('lh-x', 'cs-1')), /row-level security/);
     await assert.rejects(
-      asUser('legal', 'u-legal', 'co-a', `INSERT INTO prima.legal_holds (id, company_id, data) VALUES ('lh-y', 'co-a', '{"id":"lh-y","companyId":"co-a","tbl":"users","refId":"u-1"}')`),
+      asUser(
+        'legal',
+        'u-legal',
+        'co-a',
+        `INSERT INTO prima.legal_holds (id, company_id, data) VALUES ('lh-y', 'co-a', '{"id":"lh-y","companyId":"co-a","tbl":"users","refId":"u-1"}')`,
+      ),
       /check constraint/,
     );
     await withClient((c) =>
@@ -170,23 +194,35 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     await asUserCommit('', 'u-staff', 'co-a', `UPDATE prima.cases SET data = data || '{"status":"closed"}' WHERE id = 'cs-1'`);
     await asUserCommit('', 'u-staff', 'co-a', `UPDATE prima.cases SET data = data || '{"title":"Renamed"}' WHERE id = 'cs-1'`);
     await asUserCommit('', 'u-staff', 'co-a', `UPDATE prima.cases SET data = data || '{"status":"closed"}' WHERE id = 'cs-2'`);
-    assert.equal((await asUser('', 'u-staff', 'co-a', `SELECT id FROM prima.legal_hold_versions`)).rowCount, 0, 'versions are for the legal wall only');
+    assert.equal(
+      (await asUser('', 'u-staff', 'co-a', `SELECT id FROM prima.legal_hold_versions`)).rowCount,
+      0,
+      'versions are for the legal wall only',
+    );
     const v = await asUser('legal', 'u-legal', 'co-a', `SELECT data FROM prima.legal_hold_versions ORDER BY data->>'at', id`);
     assert.equal(v.rowCount, 2, 'two changes to the held case, none for the case without a hold');
-    assert.deepEqual(
-      v.rows.map((r) => [r.data.refId, r.data.holdId, r.data.byId, r.data.before.status]).sort(),
-      [
-        ['cs-1', 'lh-1', 'u-staff', 'closed'],
-        ['cs-1', 'lh-1', 'u-staff', 'open'],
-      ],
-    );
+    assert.deepEqual(v.rows.map((r) => [r.data.refId, r.data.holdId, r.data.byId, r.data.before.status]).sort(), [
+      ['cs-1', 'lh-1', 'u-staff', 'closed'],
+      ['cs-1', 'lh-1', 'u-staff', 'open'],
+    ]);
     // No one changes or removes a kept version; a held record cannot be deleted even by the table owner.
     await assert.rejects(asUser('legal', 'u-legal', 'co-a', `UPDATE prima.legal_hold_versions SET data = data`), /permission denied/);
     await assert.rejects(asUser('legal', 'u-legal', 'co-a', `DELETE FROM prima.legal_hold_versions`), /permission denied/);
-    await assert.rejects(withClient((c) => c.query(`DELETE FROM prima.cases WHERE id = 'cs-1'`)), /on legal hold/);
+    await assert.rejects(
+      withClient((c) => c.query(`DELETE FROM prima.cases WHERE id = 'cs-1'`)),
+      /on legal hold/,
+    );
     // Staff cannot release; legal releases; then changes are no longer kept.
-    assert.equal((await asUser('', 'u-staff', 'co-a', `UPDATE prima.legal_holds SET data = data || '{"released":{"by":"x"}}'`)).rowCount, 0);
-    await asUserCommit('legal', 'u-legal', 'co-a', `UPDATE prima.legal_holds SET data = data || '{"released":{"by":"Legal (mock)"}}' WHERE id = 'lh-1'`);
+    assert.equal(
+      (await asUser('', 'u-staff', 'co-a', `UPDATE prima.legal_holds SET data = data || '{"released":{"by":"x"}}'`)).rowCount,
+      0,
+    );
+    await asUserCommit(
+      'legal',
+      'u-legal',
+      'co-a',
+      `UPDATE prima.legal_holds SET data = data || '{"released":{"by":"Legal (mock)"}}' WHERE id = 'lh-1'`,
+    );
     await asUserCommit('', 'u-staff', 'co-a', `UPDATE prima.cases SET data = data || '{"title":"After release"}' WHERE id = 'cs-1'`);
     assert.equal((await asUser('legal', 'u-legal', 'co-a', `SELECT id FROM prima.legal_hold_versions`)).rowCount, 2);
   });
@@ -197,11 +233,10 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
         await c.query('BEGIN');
         try {
           await c.query('SET LOCAL ROLE prima_app');
-          await c.query(`SELECT set_config('app.walls', $1, true), set_config('app.user_id', $2, true), set_config('app.company_ids', $3, true)`, [
-            walls,
-            userId,
-            companies,
-          ]);
+          await c.query(
+            `SELECT set_config('app.walls', $1, true), set_config('app.user_id', $2, true), set_config('app.company_ids', $3, true)`,
+            [walls, userId, companies],
+          );
           return await c.query(sql);
         } finally {
           await c.query('ROLLBACK');
@@ -211,12 +246,19 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     await assert.rejects(asApp('corporate', 'u-y', 'pwvsb', row), /row-level security/);
     await assert.rejects(asApp('mandates', 'u-y', 'co-other', row), /row-level security/);
     assert.equal((await asApp('mandates', 'u-y', 'pwvsb', row)).rowCount, 1);
-    await withClient((c) => c.query(`INSERT INTO prima.delegations (id, company_id, data) VALUES ('dl-1', 'pwvsb', '{"id":"dl-1","companyId":"pwvsb","delegateId":"u-x"}')`));
+    await withClient((c) =>
+      c.query(
+        `INSERT INTO prima.delegations (id, company_id, data) VALUES ('dl-1', 'pwvsb', '{"id":"dl-1","companyId":"pwvsb","delegateId":"u-x"}')`,
+      ),
+    );
     const read = `SELECT id FROM prima.delegations`;
     assert.equal((await asApp('', 'u-x', 'pwvsb', read)).rowCount, 1, 'the named delegate reads their line');
     assert.equal((await asApp('', 'u-y', 'pwvsb', read)).rowCount, 0, 'anyone else without the wall reads nothing');
     assert.equal((await asApp('mandates', 'u-y', 'co-other', read)).rowCount, 0, 'the company wall still applies');
-    await assert.rejects(asApp('', 'u-x', 'pwvsb', `UPDATE prima.delegations SET data = data || '{"scope":"x"}' WHERE id = 'dl-1'`), /row-level security/);
+    await assert.rejects(
+      asApp('', 'u-x', 'pwvsb', `UPDATE prima.delegations SET data = data || '{"scope":"x"}' WHERE id = 'dl-1'`),
+      /row-level security/,
+    );
     await assert.rejects(asApp('mandates', 'u-y', 'pwvsb', `DELETE FROM prima.delegations`), /permission denied/);
   });
 
@@ -263,16 +305,34 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     const invoiceIds: { firmId: string; invoiceId: string }[] = [];
     for (const n of [1, 2]) {
       const f = await once(async (svc) =>
-        svc.addPanelFirm(await svc.user('u-dcos'), { kind: 'AUDIT', name: `Race firm ${n} (mock)`, regNo: `RF ${n} (mock)`, appointedOn: '2026-01-10' }),
+        svc.addPanelFirm(await svc.user('u-dcos'), {
+          kind: 'AUDIT',
+          name: `Race firm ${n} (mock)`,
+          regNo: `RF ${n} (mock)`,
+          appointedOn: '2026-01-10',
+        }),
       );
       await once(async (svc) =>
-        svc.adviserMoneyStep(await svc.user('u-dcos'), f.id, 'invoice', { no: `R-${n}`, on: '2026-10-15', amount: 100, forWhat: 'Race filing (mock)', companyId: 'co-sasa' }),
+        svc.adviserMoneyStep(await svc.user('u-dcos'), f.id, 'invoice', {
+          no: `R-${n}`,
+          on: '2026-10-15',
+          amount: 100,
+          forWhat: 'Race filing (mock)',
+          companyId: 'co-sasa',
+        }),
       );
-      const invoiceId = (await once(async (svc) => svc.panelBoard(await svc.user('u-fd')))).firms.find((x) => x.firm.id === f.id)!.invoices[0].invoice.id;
+      const invoiceId = (await once(async (svc) => svc.panelBoard(await svc.user('u-fd')))).firms.find((x) => x.firm.id === f.id)!
+        .invoices[0].invoice.id;
       await once(async (svc) =>
-        svc.adviserMoneyStep(await svc.user('u-cm-sasa'), f.id, 'accept', { invoiceId, evidenceRef: 'Receipt (mock)', note: 'Filing done (mock)' }),
+        svc.adviserMoneyStep(await svc.user('u-cm-sasa'), f.id, 'accept', {
+          invoiceId,
+          evidenceRef: 'Receipt (mock)',
+          note: 'Filing done (mock)',
+        }),
       );
-      await once(async (svc) => svc.adviserMoneyStep(await svc.user('u-fd'), f.id, 'check', { invoiceId, result: 'passed', note: 'Fine (mock)' }));
+      await once(async (svc) =>
+        svc.adviserMoneyStep(await svc.user('u-fd'), f.id, 'check', { invoiceId, result: 'passed', note: 'Fine (mock)' }),
+      );
       invoiceIds.push({ firmId: f.id, invoiceId });
     }
     const a = new Client({ connectionString: URL });
@@ -281,11 +341,21 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     await b.connect();
     try {
       const ap = { entityId: 'co-sasa', postedOn: '2026-10-20' };
-      await tx(a, async (svc) => svc.adviserMoneyStep(await svc.user('u-fd'), invoiceIds[0].firmId, 'ap', { ...ap, invoiceId: invoiceIds[0].invoiceId, apRef: 'PI-77 (mock)' }));
+      await tx(a, async (svc) =>
+        svc.adviserMoneyStep(await svc.user('u-fd'), invoiceIds[0].firmId, 'ap', {
+          ...ap,
+          invoiceId: invoiceIds[0].invoiceId,
+          apRef: 'PI-77 (mock)',
+        }),
+      );
       // A has linked but not committed. B uses the same reference written differently and must wait for A.
       let settled = false;
       const second = tx(b, async (svc) =>
-        svc.adviserMoneyStep(await svc.user('u-fd'), invoiceIds[1].firmId, 'ap', { ...ap, invoiceId: invoiceIds[1].invoiceId, apRef: 'pi 77 (MOCK)' }),
+        svc.adviserMoneyStep(await svc.user('u-fd'), invoiceIds[1].firmId, 'ap', {
+          ...ap,
+          invoiceId: invoiceIds[1].invoiceId,
+          apRef: 'pi 77 (MOCK)',
+        }),
       ).finally(() => (settled = true));
       second.catch(() => undefined);
       await new Promise((r) => setTimeout(r, 400));
@@ -297,7 +367,13 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
       await a.end();
       await b.end();
     }
-    const linked = (await withClient((c) => c.query(`SELECT count(*)::int AS n FROM prima.panel_firms, jsonb_array_elements(data->'invoices') i WHERE i->'ap' IS NOT NULL AND i->'ap' <> 'null'::jsonb`))).rows[0].n;
+    const linked = (
+      await withClient((c) =>
+        c.query(
+          `SELECT count(*)::int AS n FROM prima.panel_firms, jsonb_array_elements(data->'invoices') i WHERE i->'ap' IS NOT NULL AND i->'ap' <> 'null'::jsonb`,
+        ),
+      )
+    ).rows[0].n;
     assert.equal(linked, 1);
   });
 
@@ -329,9 +405,17 @@ describe('Central Admin module packaging proposal (throwaway database)', () => {
     await install('central_admin_legal_holds');
     assert.deepEqual((await problems()).holds, []);
     // Same trigger name and function, but it no longer fires on DELETE (so a held record could be deleted).
-    await withClient((c) => c.query(`DROP TRIGGER lh_preserve ON prima.cases; CREATE TRIGGER lh_preserve BEFORE UPDATE ON prima.cases FOR EACH ROW EXECUTE FUNCTION prima.lh_preserve()`));
+    await withClient((c) =>
+      c.query(
+        `DROP TRIGGER lh_preserve ON prima.cases; CREATE TRIGGER lh_preserve BEFORE UPDATE ON prima.cases FOR EACH ROW EXECUTE FUNCTION prima.lh_preserve()`,
+      ),
+    );
     assert.deepEqual((await problems()).holds, ['LEGAL_HOLD_TRIGGER_EVENTS']);
-    await withClient((c) => c.query(`DROP TRIGGER lh_preserve ON prima.people; CREATE TRIGGER lh_preserve AFTER UPDATE OR DELETE ON prima.people FOR EACH ROW EXECUTE FUNCTION prima.lh_preserve()`));
+    await withClient((c) =>
+      c.query(
+        `DROP TRIGGER lh_preserve ON prima.people; CREATE TRIGGER lh_preserve AFTER UPDATE OR DELETE ON prima.people FOR EACH ROW EXECUTE FUNCTION prima.lh_preserve()`,
+      ),
+    );
     assert.deepEqual((await problems()).holds, ['LEGAL_HOLD_TRIGGER_EVENTS']);
     await install('central_admin_legal_holds');
     assert.deepEqual((await problems()).holds, []);

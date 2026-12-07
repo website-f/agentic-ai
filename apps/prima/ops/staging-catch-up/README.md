@@ -42,7 +42,7 @@ The report is one JSON line per step with fixed fields: never a URL, password, s
 `off-list.json` lists what is not run and why:
 
 - Nothing now. `sign-in-checks-v1` and `clocking-files-v1` waited for the owner's go, given 2 Dec 2026 (card "As
-  recommended, AI on"), and are installed last with `it-rent-price-v1`, then `company-job-pages-v1` and `credit-templates-v1` (2 Dec 2026, "Build all"), then `site-runbooks-v1` (2 Dec 2026, "Built"), then `duty-marks-v1` (3 Dec 2026, guard duties run in Prima), then `gate-open-consent-v1` (5 Dec 2026, Prima Home gate opening; creates the consent and log tables only, every company stays off). `guard-roster-v1`, `guard-pay-preparers-v1` and `sql-posting-v1` waited for the CEO's go-ahead, which
+  recommended, AI on"), and are installed last with `it-rent-price-v1`, then `company-job-pages-v1` and `credit-templates-v1` (2 Dec 2026, "Build all"), then `site-runbooks-v1` (2 Dec 2026, "Built"), then `duty-marks-v1` (3 Dec 2026, guard duties run in Prima), then `gate-open-consent-v1` (5 Dec 2026, Prima Home gate opening; creates the consent and log tables only, every company stays off), then `run-by-dcos-v1` (7 Dec 2026, "Let cos or dcos also set this": the Deputy Chief of Staff sets which office runs a company), then `custom-posts-v1` (7 Dec 2026, card "New post on an existing access": posts the CoS, DCoS or CEO adds; after staff-posts-v1). `guard-roster-v1`, `guard-pay-preparers-v1` and `sql-posting-v1` waited for the CEO's go-ahead, which
   Fauzan gave on 30 Nov 2026 ("proceed"). Installing them switches nothing on: guard pay stays trial-only and SQL posting
   stays off until `SQL_POSTING_ENABLED=true`.
 

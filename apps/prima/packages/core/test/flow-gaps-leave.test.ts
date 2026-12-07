@@ -3,15 +3,40 @@ import { generateDataset, MemoryStore, PrimaService, myt } from '../src';
 import type { LeaveRequest } from '../src/types';
 
 // Flow gap 1 (Fauzan, 28 Nov 2026 "All 9 gaps"): leave can be withdrawn, cancelled before it starts, or cut short.
-const today = '2026-11-07', now = myt(today, '10:00');
+const today = '2026-11-07',
+  now = myt(today, '10:00');
 
 function fixture() {
   const ds = generateDataset({ today, now, daysBack: 2 });
   const person = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active')!;
   person.hiredOn = '2026-01-01';
   ds.leaveRequests = ds.leaveRequests.filter((q) => q.personId !== person.id);
-  const add = (id: string, kind: LeaveRequest['kind'], days: number, from: string, to: string, status: LeaveRequest['status'] = 'approved') => {
-    const q = { id, personId: person.id, companyId: person.companyId, kind, days, from, to, status, proofIds: [], requestedAt: now, requestedBy: 'Synthetic', reason: 'Synthetic request', via: 'company', decidedBy: status === 'pending' ? null : 'Synthetic OM', decidedAt: status === 'pending' ? null : now, decisionNote: null } as LeaveRequest;
+  const add = (
+    id: string,
+    kind: LeaveRequest['kind'],
+    days: number,
+    from: string,
+    to: string,
+    status: LeaveRequest['status'] = 'approved',
+  ) => {
+    const q = {
+      id,
+      personId: person.id,
+      companyId: person.companyId,
+      kind,
+      days,
+      from,
+      to,
+      status,
+      proofIds: [],
+      requestedAt: now,
+      requestedBy: 'Synthetic',
+      reason: 'Synthetic request',
+      via: 'company',
+      decidedBy: status === 'pending' ? null : 'Synthetic OM',
+      decidedAt: status === 'pending' ? null : now,
+      decisionNote: null,
+    } as LeaveRequest;
     ds.leaveRequests.push(q);
     return q;
   };
@@ -45,7 +70,11 @@ describe('flow gap 1: change leave after it was sent', () => {
     await expect(f.svc.changeLeave(actor, 'b', 'cut_short', { note: 'Called back', lastDay: '2026-11-12' })).rejects.toThrow('between');
     const q = await f.svc.changeLeave(actor, 'b', 'cut_short', { note: 'Called back for an event', lastDay: '2026-11-07' });
     expect(q).toMatchObject({ status: 'approved', to: '2026-11-07', days: 3 });
-    expect(q.changes?.[0]).toMatchObject({ kind: 'cut_short', before: { to: '2026-11-12', days: 8 }, after: { to: '2026-11-07', days: 3 } });
+    expect(q.changes?.[0]).toMatchObject({
+      kind: 'cut_short',
+      before: { to: '2026-11-12', days: 8 },
+      after: { to: '2026-11-07', days: 3 },
+    });
   });
 
   it('withdraws only a waiting request, and only by someone who may ask for that leave', async () => {
@@ -65,10 +94,19 @@ describe('flow gap 1: change leave after it was sent', () => {
 
   it('office staff withdraw their own request; a colleague cannot', async () => {
     const ds = generateDataset({ today, now, daysBack: 2 });
-    const staff = ds.users.filter((u) => u.department === 'it' && u.personId && ds.people.some((p) => p.id === u.personId && p.role === 'office'));
+    const staff = ds.users.filter(
+      (u) => u.department === 'it' && u.personId && ds.people.some((p) => p.id === u.personId && p.role === 'office'),
+    );
     const [asker, colleague] = staff;
-    const store = new MemoryStore(ds), svc = new PrimaService(store, () => now);
-    const q = await svc.requestLeave(asker, { personId: asker.personId!, kind: 'ANNUAL', from: '2026-11-16', to: '2026-11-17', reason: 'Family matter' });
+    const store = new MemoryStore(ds),
+      svc = new PrimaService(store, () => now);
+    const q = await svc.requestLeave(asker, {
+      personId: asker.personId!,
+      kind: 'ANNUAL',
+      from: '2026-11-16',
+      to: '2026-11-17',
+      reason: 'Family matter',
+    });
     if (colleague) await expect(svc.changeLeave(colleague, q.id, 'withdrawn', { note: 'Not mine' })).rejects.toThrow();
     const w = await svc.changeLeave(asker, q.id, 'withdrawn', { note: 'Trip called off' });
     expect(w.status).toBe('cancelled');

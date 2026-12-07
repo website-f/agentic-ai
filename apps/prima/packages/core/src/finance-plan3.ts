@@ -1,21 +1,20 @@
-import { AccessDenied } from "./access";
-import type { FinActor } from "./finance";
-import { isLead } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { ReviewConflict } from "./service";
-import { FIN_PLAN_LINES } from "./types";
-import type { FinPlan } from "./types";
-import type { FinPlanFigures } from "./types";
-import type { FinPlanLine } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-
+import { AccessDenied } from './access';
+import type { FinActor } from './finance';
+import { isLead } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { ReviewConflict } from './service';
+import { FIN_PLAN_LINES } from './types';
+import type { FinPlan } from './types';
+import type { FinPlanFigures } from './types';
+import type { FinPlanLine } from './types';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const off = (n: number) => Math.abs(n) >= 0.005;
@@ -85,7 +84,8 @@ const amount = (v: unknown, what: string, negativeOk = false) => {
 };
 
 function revisedFigures(input: unknown, inForce: FinPlanFigures, fromIdx: number): FinPlanFigures {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw new BadRequest('Give the revised amounts by line, 12 months each.');
+  if (!input || typeof input !== 'object' || Array.isArray(input))
+    throw new BadRequest('Give the revised amounts by line, 12 months each.');
   const out: FinPlanFigures = {};
   for (const [k, arr] of Object.entries(input as Record<string, unknown>)) {
     const line = FIN_PLAN_LINES.find((x) => x === k);
@@ -134,7 +134,9 @@ export function finSeqNext(rec: { seq?: number } | null | undefined, input: Reco
   if (typeof shown !== 'number' || !Number.isInteger(shown) || shown < 0)
     throw new BadRequest(`Say which edit of the ${what} you are acting on (seq); load it again if you are not sure.`);
   if (shown !== now)
-    throw new ReviewConflict(`This ${what} changed after you opened it (edit ${now}, you saw edit ${shown}). Load it again and check it before you act.`);
+    throw new ReviewConflict(
+      `This ${what} changed after you opened it (edit ${now}, you saw edit ${shown}). Load it again and check it before you act.`,
+    );
   return now + 1;
 }
 
@@ -147,22 +149,28 @@ export function finBudgetRevisionAction(
   const { a, user } = ctx;
   const revisions = plan.revisions ?? [];
   const open = finOpenRevision(revisions);
-  const put = (r: FinBudgetRevision) => ({ ...plan, revisions: [...revisions.filter((x) => x.no !== r.no), r].sort((x, y) => x.no - y.no) });
+  const put = (r: FinBudgetRevision) => ({
+    ...plan,
+    revisions: [...revisions.filter((x) => x.no !== r.no), r].sort((x, y) => x.no - y.no),
+  });
   if (action === 'revise') {
     if (!['leader', 'deputy', 'director', 'ceo'].includes(a.kind))
       throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO drafts a budget revision)');
     if (plan.budget.status !== 'approved') throw new BadRequest(`The ${plan.year} budget is not approved yet; change the draft instead.`);
-    if (open?.status === 'submitted') throw new BadRequest(`Revision ${open.no} is waiting for approval; it is approved or returned first.`);
+    if (open?.status === 'submitted')
+      throw new BadRequest(`Revision ${open.no} is waiting for approval; it is approved or returned first.`);
     // A change names the open revision it was shown; a new revision is only started when none is open (stale screens).
     const shownNo = input.no == null || input.no === '' ? null : Number(input.no);
     if (open && shownNo !== open.no)
       throw new ReviewConflict(
         `Revision ${open.no} is already open${shownNo ? ` (you saw revision ${shownNo})` : ''}. Load it again and change revision ${open.no}.`,
       );
-    if (!open && shownNo !== null) throw new ReviewConflict(`Revision ${shownNo} is no longer open. Load it again; a new revision can be drafted.`);
+    if (!open && shownNo !== null)
+      throw new ReviewConflict(`Revision ${shownNo} is no longer open. Load it again; a new revision can be drafted.`);
     const seq = open ? finSeqNext(open, input, 'revision') : 1;
     const fromMonth = monthOf(input.fromMonth, plan.year);
-    if (fromMonth <= ctx.close) throw new BadRequest(`${fromMonth} has closed; a revision applies from an open month (after ${ctx.close}).`);
+    if (fromMonth <= ctx.close)
+      throw new BadRequest(`${fromMonth} has closed; a revision applies from an open month (after ${ctx.close}).`);
     const months = revisedFigures(input.months, finBudgetInForce(plan), Number(fromMonth.slice(5)) - 1);
     const reason = noSecrets(requireReason(input.reason, 'revise the budget (contracts won or lost, wage or rate changes)'), 'Reason');
     const leadAuthors = finLeadAuthors(a, open?.leadAuthors, 'revision');
@@ -203,7 +211,9 @@ export function finBudgetRevisionAction(
       throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO sends a budget revision for approval)');
     if (!open || (open.status !== 'draft' && open.status !== 'returned')) throw new BadRequest('There is no draft revision to send.');
     if (Number(input.no) !== open.no)
-      throw new ReviewConflict(`Revision ${input.no ?? '?'} is not the open revision (revision ${open.no} is). Load it again before sending.`);
+      throw new ReviewConflict(
+        `Revision ${input.no ?? '?'} is not the open revision (revision ${open.no} is). Load it again before sending.`,
+      );
     const seq = finSeqNext(open, input, 'revision');
     if (open.status === 'returned') throw new BadRequest('Change the returned revision first (save it again), then send it.');
     if (open.fromMonth <= ctx.close) throw new BadRequest(`${open.fromMonth} has closed; save the revision again from an open month.`);
@@ -219,14 +229,20 @@ export function finBudgetRevisionAction(
       authorIds: [...new Set([...open.authorIds, user.id])],
       leadAuthors: finLeadAuthors(a, open.leadAuthors, 'revision'),
     };
-    return { plan: put(r), summary: `Budget ${plan.year} revision ${r.no} sent to the Finance Director or the CEO for approval.`, result: r };
+    return {
+      plan: put(r),
+      summary: `Budget ${plan.year} revision ${r.no} sent to the Finance Director or the CEO for approval.`,
+      result: r,
+    };
   }
   if (action === 'approveRevision' || action === 'returnRevision') {
-    if (a.kind !== 'director' && a.kind !== 'ceo') throw new AccessDenied('view', '(the Finance Director or the CEO approves a budget revision)');
+    if (a.kind !== 'director' && a.kind !== 'ceo')
+      throw new AccessDenied('view', '(the Finance Director or the CEO approves a budget revision)');
     const r = revisions.find((x) => x.no === Number(input.no));
     if (!r) throw new NotFound('Budget revision');
     if (r.status !== 'submitted') throw new BadRequest('That revision is not waiting for approval.');
-    if (r.authorIds.includes(user.id) || r.submitted?.byId === user.id) throw new AccessDenied('view', '(nobody approves a revision they drafted or sent)');
+    if (r.authorIds.includes(user.id) || r.submitted?.byId === user.id)
+      throw new AccessDenied('view', '(nobody approves a revision they drafted or sent)');
     const seq = finSeqNext(r, input, 'revision');
     if (action === 'returnRevision') {
       const why = requireReason(input.comment, 'return the revision');
@@ -234,7 +250,8 @@ export function finBudgetRevisionAction(
       return { plan: put(n), summary: `Budget ${plan.year} revision ${r.no} returned: ${why}`, result: n };
     }
     const slot = a.kind === 'director' ? 'fdApproved' : 'ceoApproved';
-    if (r.fromMonth <= ctx.close) throw new BadRequest(`${r.fromMonth} closed while the revision waited; return it so it is redone from an open month.`);
+    if (r.fromMonth <= ctx.close)
+      throw new BadRequest(`${r.fromMonth} closed while the revision waited; return it so it is redone from an open month.`);
     const c = requireComment(input.comment, 'approve the revision');
     const n: FinBudgetRevision = { ...r, [slot]: ctx.sign(c), status: 'approved', seq };
     return {
@@ -404,7 +421,8 @@ export function fin3Compute(fc: Pick<FinThreeStatement, 'asOf' | 'opening' | 'pe
     const fixedAssets = round2(prev.fixedAssets + p.capex - p.depreciation - p.disposals);
     const borrowings = round2(prev.borrowings + p.borrowingsIn - p.borrowingsRepaid);
     const equity = round2(prev.equity + profit - p.dividends + p.equityIn);
-    if (fixedAssets < -0.005) problems.push(`${quarters[i]}: depreciation and disposals are more than the fixed assets (RM${fixedAssets.toFixed(2)}).`);
+    if (fixedAssets < -0.005)
+      problems.push(`${quarters[i]}: depreciation and disposals are more than the fixed assets (RM${fixedAssets.toFixed(2)}).`);
     if (borrowings < -0.005) problems.push(`${quarters[i]}: more borrowings repaid than owed (RM${borrowings.toFixed(2)}).`);
     const operating = round2(
       profit +
@@ -432,10 +450,18 @@ export function fin3Compute(fc: Pick<FinThreeStatement, 'asOf' | 'opening' | 'pe
     const assets = round2(cash + p.receivables + p.inventory + fixedAssets + p.otherAssets);
     const liabilities = round2(p.payables + borrowings + p.otherLiabilities);
     const difference = round2(assets - liabilities - equity);
-    if (off(difference) && !off(openingDifference)) problems.push(`${quarters[i]}: the forecast balance sheet does not balance (RM${difference.toFixed(2)}).`);
+    if (off(difference) && !off(openingDifference))
+      problems.push(`${quarters[i]}: the forecast balance sheet does not balance (RM${difference.toFixed(2)}).`);
     rows.push({
       quarterEnd: quarters[i],
-      pl: { revenue: p.revenue, operatingCosts: p.operatingCosts, depreciation: p.depreciation, financeCost: p.financeCost, tax: p.tax, profit },
+      pl: {
+        revenue: p.revenue,
+        operatingCosts: p.operatingCosts,
+        depreciation: p.depreciation,
+        financeCost: p.financeCost,
+        tax: p.tax,
+        profit,
+      },
       cf: { operating, investing, financing, opening: prev.cash, closing: cash },
       bs: { ...next, assets, liabilities, difference },
     });
@@ -453,7 +479,14 @@ export function fin3Compute(fc: Pick<FinThreeStatement, 'asOf' | 'opening' | 'pe
       liabilities: round2(liab0 - lf.bs.liabilities),
       equity: round2(o.equity - lf.bs.equity),
     };
-    ledger = { period: lf.period, cash: lf.cf.bsCash, assets: lf.bs.assets, liabilities: lf.bs.liabilities, equity: lf.bs.equity, differences: d };
+    ledger = {
+      period: lf.period,
+      cash: lf.cf.bsCash,
+      assets: lf.bs.assets,
+      liabilities: lf.bs.liabilities,
+      equity: lf.bs.equity,
+      differences: d,
+    };
     if (off(d.assets) || off(d.liabilities) || off(d.equity))
       problems.push(
         `The opening does not agree to the reviewed SQL Account balance sheet for ${lf.period} (assets RM${d.assets.toFixed(2)}, liabilities RM${d.liabilities.toFixed(2)}, equity RM${d.equity.toFixed(2)} apart).`,
@@ -476,7 +509,9 @@ function readPeriods(v: unknown): Fin3Period[] {
   return v.map((p, i) => {
     if (!p || typeof p !== 'object') throw new BadRequest(`Quarter ${i + 1}: give its figures.`);
     const x = p as Record<string, unknown>;
-    return Object.fromEntries(PERIOD_KEYS.map((k) => [k, amount(x[k] ?? 0, `Quarter ${i + 1} ${k}`, NEGATIVE_OK.has(k))])) as unknown as Fin3Period;
+    return Object.fromEntries(
+      PERIOD_KEYS.map((k) => [k, amount(x[k] ?? 0, `Quarter ${i + 1} ${k}`, NEGATIVE_OK.has(k))]),
+    ) as unknown as Fin3Period;
   });
 }
 
@@ -494,7 +529,8 @@ export function finThreeStatementAction(
     threeStatements: [...list.filter((y) => y.id !== x.id && !extra.some((e) => e.id === y.id)), ...extra, x],
   });
   if (action === 'fc3Save') {
-    if (!ctx.reviewer) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO prepares a three-statement forecast)');
+    if (!ctx.reviewer)
+      throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO prepares a three-statement forecast)');
     const kind = input.kind === 'yearly' ? 'yearly' : input.kind == null || input.kind === 'quarterly' ? 'quarterly' : null;
     if (!kind) throw new BadRequest('A forecast is quarterly or yearly.');
     const asOf = typeof input.asOf === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(input.asOf) ? input.asOf : null;
@@ -508,17 +544,22 @@ export function finThreeStatementAction(
       text(input.assumptions, 'Assumptions (guards and sites, rates, collection days, capital spending, loans)', 10, 3000),
       'Assumptions',
     );
-    const openingSource = noSecrets(text(input.openingSource, 'The SQL Account balance sheet the opening comes from', 3, 300), 'Opening source');
+    const openingSource = noSecrets(
+      text(input.openingSource, 'The SQL Account balance sheet the opening comes from', 3, 300),
+      'Opening source',
+    );
     const opening = readOpening(input.opening);
     const periods = readPeriods(input.periods);
     const same = list.filter((x) => x.kind === kind && x.asOf === asOf && x.scenario === scenario);
     const open = same.find((x) => x.status === 'draft' || x.status === 'returned' || x.status === 'submitted');
-    if (open?.status === 'submitted') throw new BadRequest(`Version ${open.version} is waiting for approval; it is approved or returned first.`);
+    if (open?.status === 'submitted')
+      throw new BadRequest(`Version ${open.version} is waiting for approval; it is approved or returned first.`);
     // A change names the open version it was shown; a new version is only started when none is open (stale screens).
     const shownId = typeof input.id === 'string' && input.id ? input.id : null;
     if (open && shownId !== open.id)
       throw new ReviewConflict(`Version ${open.version} of this forecast is already open. Load it again and change that version.`);
-    if (!open && shownId !== null) throw new ReviewConflict('That forecast version is no longer open. Load it again; a new version can be prepared.');
+    if (!open && shownId !== null)
+      throw new ReviewConflict('That forecast version is no longer open. Load it again; a new version can be prepared.');
     const seq = open ? finSeqNext(open, input, 'forecast') : 1;
     const version = open ? open.version : Math.max(0, ...same.map((x) => x.version)) + 1;
     const x: FinThreeStatement = {
@@ -550,7 +591,8 @@ export function finThreeStatementAction(
   const x = list.find((y) => y.id === input.id);
   if (!x) throw new NotFound('Three-statement forecast');
   if (action === 'fc3Submit') {
-    if (!ctx.reviewer) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO sends a forecast for approval)');
+    if (!ctx.reviewer)
+      throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO sends a forecast for approval)');
     if (x.status !== 'draft') throw new BadRequest('Only a saved draft is sent; save a returned forecast again first.');
     const seq = finSeqNext(x, input, 'forecast');
     const r = fin3Compute(x, f);
@@ -572,7 +614,8 @@ export function finThreeStatementAction(
   if (action === 'fc3Approve' || action === 'fc3Return') {
     if (!isLead(a)) throw new AccessDenied('view', '(the Finance Director or the CEO approves a three-statement forecast)');
     if (x.status !== 'submitted') throw new BadRequest('That forecast is not waiting for approval.');
-    if (x.authorIds.includes(user.id) || x.submitted?.byId === user.id) throw new AccessDenied('view', '(nobody approves a forecast they prepared or sent)');
+    if (x.authorIds.includes(user.id) || x.submitted?.byId === user.id)
+      throw new AccessDenied('view', '(nobody approves a forecast they prepared or sent)');
     const seq = finSeqNext(x, input, 'forecast');
     if (action === 'fc3Return') {
       const why = requireReason(input.comment, 'return the forecast');

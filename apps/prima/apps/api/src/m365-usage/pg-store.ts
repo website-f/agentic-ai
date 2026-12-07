@@ -61,7 +61,9 @@ export class PgUsageStore implements UsageStore {
   }
 
   async latest(): Promise<UsageSnapshot | null> {
-    const rows = await this.asApp<{ data: UsageSnapshot }>(async (q) => q('SELECT data FROM prima.m365_usage_days ORDER BY as_of DESC LIMIT 1', []));
+    const rows = await this.asApp<{ data: UsageSnapshot }>(async (q) =>
+      q('SELECT data FROM prima.m365_usage_days ORDER BY as_of DESC LIMIT 1', []),
+    );
     return rows[0]?.data ?? null;
   }
 }

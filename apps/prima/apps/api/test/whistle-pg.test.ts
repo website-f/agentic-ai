@@ -36,11 +36,21 @@ describe('Speak-up and RBA committee controls on PostgreSQL', () => {
   });
 
   const messagesOf = async (id: string) =>
-    ((await owner.query('SELECT data FROM prima.whistle_reports WHERE id = $1', [id])).rows[0].data as { messages?: { from: string; text: string }[]; notes: { text: string }[]; status: string }) ;
+    (await owner.query('SELECT data FROM prima.whistle_reports WHERE id = $1', [id])).rows[0].data as {
+      messages?: { from: string; text: string }[];
+      notes: { text: string }[];
+      status: string;
+    };
 
   it('replies sent at the same moment are all kept (reporter and handler)', async () => {
     const { code } = await db.asUser('u-it-ex3', (svc, u) =>
-      svc.submitWhistle(u, { anonymous: true, companyId: null, category: 'MISCONDUCT', summary: 'A synthetic report: cash asked for better shifts at a site.', implicatedUserIds: [] }),
+      svc.submitWhistle(u, {
+        anonymous: true,
+        companyId: null,
+        category: 'MISCONDUCT',
+        summary: 'A synthetic report: cash asked for better shifts at a site.',
+        implicatedUserIds: [],
+      }),
     );
     const id = (await owner.query("SELECT id FROM prima.whistle_reports WHERE data->>'code' = $1", [code])).rows[0].id as string;
     await db.asUser('u-audit', (svc, u) => svc.whistleMessage(u, id, 'Which site, and roughly when? (synthetic)'));
@@ -68,9 +78,17 @@ describe('Speak-up and RBA committee controls on PostgreSQL', () => {
   });
 
   it('a read-only account cannot read the committee row; offices see names and seats only', async () => {
-    const c = await db.asUser('u-cos', (svc, u) => svc.nameRbaCommittee(u, { memberUserIds: ['u-opsdir', 'u-cm-sasa'], others: [{ name: 'Synthetic Outside Member' }], note: 'Synthetic private note from the CoS' }));
+    const c = await db.asUser('u-cos', (svc, u) =>
+      svc.nameRbaCommittee(u, {
+        memberUserIds: ['u-opsdir', 'u-cm-sasa'],
+        others: [{ name: 'Synthetic Outside Member' }],
+        note: 'Synthetic private note from the CoS',
+      }),
+    );
     // A plain read-only database account (SELECT granted on both tables, no session set up) reads nothing at all.
-    await owner.query(`DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'prima_test_reader') THEN CREATE ROLE prima_test_reader NOLOGIN; END IF; END $$`);
+    await owner.query(
+      `DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'prima_test_reader') THEN CREATE ROLE prima_test_reader NOLOGIN; END IF; END $$`,
+    );
     await owner.query('GRANT USAGE ON SCHEMA prima TO prima_test_reader');
     await owner.query('GRANT SELECT ON prima.rba_committees, prima.rba_committee_rosters TO prima_test_reader');
     assert.equal((await owner.query('SELECT 1 FROM prima.rba_committee_rosters')).rowCount, 1, 'the roster row exists');
@@ -78,7 +96,9 @@ describe('Speak-up and RBA committee controls on PostgreSQL', () => {
     try {
       await owner.query('SET LOCAL ROLE prima_test_reader');
       // Even with a forged office session the reader role has no policy on either table.
-      await owner.query(`SELECT set_config('app.user_id', 'u-cos', true), set_config('app.user_role', 'pwvsb_officer', true), set_config('app.company_ids', 'pwvsb', true)`);
+      await owner.query(
+        `SELECT set_config('app.user_id', 'u-cos', true), set_config('app.user_role', 'pwvsb_officer', true), set_config('app.company_ids', 'pwvsb', true)`,
+      );
       assert.equal((await owner.query('SELECT * FROM prima.rba_committees')).rowCount, 0);
       assert.equal((await owner.query('SELECT * FROM prima.rba_committee_rosters')).rowCount, 0);
     } finally {
@@ -90,7 +110,10 @@ describe('Speak-up and RBA committee controls on PostgreSQL', () => {
       await owner.query('BEGIN');
       try {
         await owner.query('SET LOCAL ROLE prima_app');
-        await owner.query(`SELECT set_config('app.company_ids', '', true), set_config('app.user_id', $1, true), set_config('app.user_role', $2, true)`, [role ? 'u-synthetic' : '', role]);
+        await owner.query(
+          `SELECT set_config('app.company_ids', '', true), set_config('app.user_id', $1, true), set_config('app.user_role', $2, true)`,
+          [role ? 'u-synthetic' : '', role],
+        );
         assert.equal((await owner.query('SELECT * FROM prima.rba_committees')).rowCount, 0);
         assert.equal((await owner.query('SELECT * FROM prima.rba_committee_rosters')).rowCount, 0, `roster hidden from role '${role}'`);
       } finally {
@@ -115,7 +138,11 @@ describe('Speak-up and RBA committee controls on PostgreSQL', () => {
     assert.equal(cur.id, c.id);
     assert.deepEqual(
       (cur.members as unknown[]).map((m) => Object.keys(m as object).sort()),
-      [['name', 'seat'], ['name', 'seat'], ['name', 'seat']],
+      [
+        ['name', 'seat'],
+        ['name', 'seat'],
+        ['name', 'seat'],
+      ],
     );
     for (const k of ['note', 'namedById', 'replacedById', 'companyId']) assert.ok(!(k in cur), `${k} must not reach a company head`);
     const roster = await db.asUser('u-cm-sasa', async (_svc, _u, store) => store.list('rbaCommitteeRosters'));

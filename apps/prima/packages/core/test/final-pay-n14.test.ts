@@ -10,7 +10,15 @@ describe('N14 final pay', () => {
     const ds = generateDataset({ today: TODAY, now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const hr = await svc.user('u-pwvsb-hr');
-    const p = ds.people.find((x) => x.companyId === GROUP_EMPLOYER_ID && x.role === 'office' && x.status === 'active' && x.id !== hr.personId && (x.basicPay ?? 0) > 0 && x.hiredOn < '2025-01-01')!;
+    const p = ds.people.find(
+      (x) =>
+        x.companyId === GROUP_EMPLOYER_ID &&
+        x.role === 'office' &&
+        x.status === 'active' &&
+        x.id !== hr.personId &&
+        (x.basicPay ?? 0) > 0 &&
+        x.hiredOn < '2025-01-01',
+    )!;
     // Resigned on 1 Nov, last day 30 Nov: 29 days given of 3 months (1 year or more of service).
     p.leaving = { kind: 'resigned', noticeOn: '2026-11-01', lastDayOn: '2026-11-30', reason: 'Resigned (mock)', by: 'HR', at: NOW };
     const g = await svc.leavingGuide(hr, p.id);

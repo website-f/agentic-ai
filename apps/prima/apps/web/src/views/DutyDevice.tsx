@@ -19,11 +19,34 @@ import { api, type GateInInput, type PhotoInput } from '../api';
 import { Chip, ErrorNotice, Loading, hhmm, useAction, useLoad, type Tone } from '../ui';
 import { EvidenceCamera, PhotoCard } from './Camera';
 import { DataTable } from '../DataTable';
-import { OUTBOX_CHANGED, deviceNow, flush, newClientRef, isTestOffline, loadDuty, outbox, removeRefused, setTestOffline, startOutbox, submit, type OutboxItem } from '../duty/offline';
+import {
+  OUTBOX_CHANGED,
+  deviceNow,
+  flush,
+  newClientRef,
+  isTestOffline,
+  loadDuty,
+  outbox,
+  removeRefused,
+  setTestOffline,
+  startOutbox,
+  submit,
+  type OutboxItem,
+} from '../duty/offline';
 import { canReadText, readIdNumber, sampleCardImage, shrinkImage } from '../duty/idphoto';
 import type { GateRefusalReason, GateVisitKind } from '@prima/core';
 import type { HomeGateHeld } from '../duty/offline';
-import { HomeGatePanel, HomeGateParts, HomeOutParts, emptyHomeParts, homeInput, homeOutBody, homeReady, type HomeDraft, type HomeParts } from './PrimaHomeGate';
+import {
+  HomeGatePanel,
+  HomeGateParts,
+  HomeOutParts,
+  emptyHomeParts,
+  homeInput,
+  homeOutBody,
+  homeReady,
+  type HomeDraft,
+  type HomeParts,
+} from './PrimaHomeGate';
 import type { ParcelMode } from './PrimaHomeParcels';
 import type { EstateMode } from './PrimaHomeEstate';
 import { HomeWatchNotice, useHomeWatch } from './PrimaHomePanic';
@@ -61,7 +84,19 @@ function useOutbox(siteId: string) {
   }, []);
   useEffect(() => {
     let live = true;
-    void outbox(siteId).then((x) => { if (live) { setItems(x); setError(null); } }).catch(() => { if (live) { setItems([]); setError('Cannot read pending entries. Records have not been deleted; ask a supervisor before clearing browser data.'); } });
+    void outbox(siteId)
+      .then((x) => {
+        if (live) {
+          setItems(x);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (live) {
+          setItems([]);
+          setError('Cannot read pending entries. Records have not been deleted; ask a supervisor before clearing browser data.');
+        }
+      });
     return () => {
       live = false;
     };
@@ -69,13 +104,29 @@ function useOutbox(siteId: string) {
   return { items, version: v, error };
 }
 
-export function PinPad({ staffNo, setStaffNo, pin, setPin }: { staffNo: string; setStaffNo: (v: string) => void; pin: string; setPin: (f: (p: string) => string) => void }) {
+export function PinPad({
+  staffNo,
+  setStaffNo,
+  pin,
+  setPin,
+}: {
+  staffNo: string;
+  setStaffNo: (v: string) => void;
+  pin: string;
+  setPin: (f: (p: string) => string) => void;
+}) {
   const press = (k: string) => setPin((p) => (k === '⌫' ? p.slice(0, -1) : p.length < 4 ? p + k : p));
   return (
     <>
       <label className="field">
         <span className="label">Your staff number</span>
-        <input className="input mono" value={staffNo} onChange={(e) => setStaffNo(e.target.value.toUpperCase())} placeholder="e.g. SASA0002" autoComplete="off" />
+        <input
+          className="input mono"
+          value={staffNo}
+          onChange={(e) => setStaffNo(e.target.value.toUpperCase())}
+          placeholder="e.g. SASA0002"
+          autoComplete="off"
+        />
       </label>
       <div className="field">
         <span className="label">Your PIN</span>
@@ -156,25 +207,57 @@ export function DutyHome({
         )}
       </div>
       {onHome && data?.gateOn !== false && (
-        <HomeGatePanel onStart={onHome.start} onEmergency={onHome.emergency} onOut={(g) => onHome.out(g, heldRef.current!)} onCheck={onHome.check} onParcel={onHome.parcel} onEstate={onHome.estate} onPanic={onHome.panic} onDuress={onHome.duress} onHeld={(h) => (heldRef.current = h)} />
+        <HomeGatePanel
+          onStart={onHome.start}
+          onEmergency={onHome.emergency}
+          onOut={(g) => onHome.out(g, heldRef.current!)}
+          onCheck={onHome.check}
+          onParcel={onHome.parcel}
+          onEstate={onHome.estate}
+          onPanic={onHome.panic}
+          onDuress={onHome.duress}
+          onHeld={(h) => (heldRef.current = h)}
+        />
       )}
-      {data?.gateOn === false && <span className="muted small">Visitors and vehicles are recorded on the site's own system, as set by the OM.</span>}
+      {data?.gateOn === false && (
+        <span className="muted small">Visitors and vehicles are recorded on the site's own system, as set by the OM.</span>
+      )}
       {demo && (
         <label className="row small" style={{ gap: 6 }}>
           <input type="checkbox" checked={isTestOffline()} onChange={(e) => setTestOffline(e.target.checked)} />
           Test only: this site has no internet
         </label>
       )}
-      {data && !data.offlineContext && <div className="notice" data-tone="warn">This phone cannot save without internet. Do not clear or reset it. Tell your supervisor.</div>}
-      {data?.offline && <div className="notice" data-tone="warn">No internet. Entries are kept encrypted on this device and sent when the signal returns. Lists below are from the last time it was online.</div>}
+      {data && !data.offlineContext && (
+        <div className="notice" data-tone="warn">
+          This phone cannot save without internet. Do not clear or reset it. Tell your supervisor.
+        </div>
+      )}
+      {data?.offline && (
+        <div className="notice" data-tone="warn">
+          No internet. Entries are kept encrypted on this device and sent when the signal returns. Lists below are from the last time it was
+          online.
+        </div>
+      )}
       {!data?.offline && data && !data.inhouseKey && (
-        <div className="notice" data-tone="warn">Only the last 4 IC digits are kept for now.</div>
+        <div className="notice" data-tone="warn">
+          Only the last 4 IC digits are kept for now.
+        </div>
       )}
       {(waiting.length > 0 || refused.length > 0) && (
         <section className="panel">
           <div className="panel-head">
             <h3>Waiting to send</h3>
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => flush(), (r) => (r.sent ? `${r.sent} sent` : 'Still no internet'))}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() =>
+                act.run(
+                  () => flush(),
+                  (r) => (r.sent ? `${r.sent} sent` : 'Still no internet'),
+                )
+              }
+            >
               Send now
             </button>
           </div>
@@ -191,10 +274,12 @@ export function DutyHome({
                   </div>
                 </div>
                 {i.status === 'refused' ? (
-                  <button data-no-confirm=""
+                  <button
+                    data-no-confirm=""
                     className="btn btn-sm btn-ghost"
                     onClick={() => {
-                      if (window.confirm('Remove this entry from the device? Write it in the paper book first and tell your supervisor.')) void removeRefused(i.clientRef);
+                      if (window.confirm('Remove this entry from the device? Write it in the paper book first and tell your supervisor.'))
+                        void removeRefused(i.clientRef);
                     }}
                   >
                     Remove
@@ -279,8 +364,24 @@ export function DutyHome({
 const savedOnDevice = 'No internet: saved on this device, encrypted. It is sent when the signal returns.';
 
 type DeviceTask = Awaited<ReturnType<typeof loadDuty>>['tasks'][number];
-const TASK_TONE: Record<DeviceTask['state'], Tone> = { late: 'crit', open: 'warn', not_done: 'warn', done: 'ok', done_late: 'warn', missed: 'crit', not_due: 'neutral' };
-const TASK_STATE: Record<DeviceTask['state'], string> = { late: 'Late', open: 'To do', not_done: 'Not done', done: 'Done', done_late: 'Done, sent later', missed: 'Missed', not_due: '' };
+const TASK_TONE: Record<DeviceTask['state'], Tone> = {
+  late: 'crit',
+  open: 'warn',
+  not_done: 'warn',
+  done: 'ok',
+  done_late: 'warn',
+  missed: 'crit',
+  not_due: 'neutral',
+};
+const TASK_STATE: Record<DeviceTask['state'], string> = {
+  late: 'Late',
+  open: 'To do',
+  not_done: 'Not done',
+  done: 'Done',
+  done_late: 'Done, sent later',
+  missed: 'Missed',
+  not_due: '',
+};
 
 /** Today's tasks from the OM, on top of the device home screen (Fauzan, 6 Nov 2026). */
 function TodayTasks({ tasks, waiting, onTask }: { tasks: DeviceTask[]; waiting: Set<string>; onTask: (t: DeviceTask) => void }) {
@@ -368,7 +469,13 @@ export function TaskDoForm({ site, task, onDone }: { site: Site; task: DeviceTas
                 </button>
               </div>
             ) : camera ? (
-              <EvidenceCamera site={site} refText={`${site.code} task`} collect onSend={async (p) => setPhoto(p)} onDone={() => setCamera(false)} />
+              <EvidenceCamera
+                site={site}
+                refText={`${site.code} task`}
+                collect
+                onSend={async (p) => setPhoto(p)}
+                onDone={() => setCamera(false)}
+              />
             ) : (
               <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setCamera(true)}>
                 Take photo
@@ -383,7 +490,13 @@ export function TaskDoForm({ site, task, onDone }: { site: Site; task: DeviceTas
           disabled={act.busy || !staffNo || pin.length !== 4 || (needPhoto && !photo) || (result === 'not_done' && note.trim().length < 3)}
           onClick={async () => {
             const r = await act.run(
-              () => submit({ kind: 'task', id: task.id, title: task.title, body: { staffNo, pin, result, note, photo: result === 'done' ? photo : null } }),
+              () =>
+                submit({
+                  kind: 'task',
+                  id: task.id,
+                  title: task.title,
+                  body: { staffNo, pin, result, note, photo: result === 'done' ? photo : null },
+                }),
               (x) => (x.sent ? (result === 'done' ? 'Task recorded as done' : 'Recorded as not done') : savedOnDevice),
             );
             if (r) onDone();
@@ -426,7 +539,13 @@ export function PostLogForm({ site, onDone }: { site: Site; onDone: () => void }
         </div>
         <label className="field">
           <span className="label">What happened</span>
-          <textarea className="textarea" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder="e.g. 22:00 locked side gate, all clear" />
+          <textarea
+            className="textarea"
+            value={text}
+            maxLength={1000}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="e.g. 22:00 locked side gate, all clear"
+          />
         </label>
         {photo ? (
           <div className="row">
@@ -436,7 +555,13 @@ export function PostLogForm({ site, onDone }: { site: Site; onDone: () => void }
             </button>
           </div>
         ) : camera ? (
-          <EvidenceCamera site={site} refText={`${site.code} post log`} collect onSend={async (p) => setPhoto(p)} onDone={() => setCamera(false)} />
+          <EvidenceCamera
+            site={site}
+            refText={`${site.code} post log`}
+            collect
+            onSend={async (p) => setPhoto(p)}
+            onDone={() => setCamera(false)}
+          />
         ) : (
           <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setCamera(true)}>
             Add photo (optional)
@@ -448,7 +573,10 @@ export function PostLogForm({ site, onDone }: { site: Site; onDone: () => void }
           className="btn btn-primary"
           disabled={act.busy || text.trim().length < 3 || !staffNo || pin.length !== 4}
           onClick={async () => {
-            const r = await act.run(() => submit({ kind: 'post', body: { staffNo, pin, kind, text, photo } }), (x) => (x.sent ? 'Written in the post log' : savedOnDevice));
+            const r = await act.run(
+              () => submit({ kind: 'post', body: { staffNo, pin, kind, text, photo } }),
+              (x) => (x.sent ? 'Written in the post log' : savedOnDevice),
+            );
             if (r) onDone();
           }}
         >
@@ -483,7 +611,11 @@ export function GateInForm({
   onDone: () => void;
   /** A Prima Home visit (docs/prima-home/04): the unit, pass and kind chosen on the first step. */
   home?: HomeDraft;
-  onRefuse?: (reason: GateRefusalReason, visitor: { name: string; idKind: VisitorIdKind; idLast4: string } | null, requestId: string | null) => void;
+  onRefuse?: (
+    reason: GateRefusalReason,
+    visitor: { name: string; idKind: VisitorIdKind; idLast4: string } | null,
+    requestId: string | null,
+  ) => void;
 }) {
   const duty = useLoad(() => loadDuty(), [site.id]);
   const [kind, setKind] = useState<'visitor' | 'vehicle'>('visitor');
@@ -505,7 +637,9 @@ export function GateInForm({
   const [camera, setCamera] = useState(false);
   const [staffNo, setStaffNo] = useState('');
   const [pin, setPin] = useState('');
-  const [result, setResult] = useState<{ ref: string | null; flags: GateFlag[]; alarm: boolean; queued: boolean; watch: boolean } | null>(null);
+  const [result, setResult] = useState<{ ref: string | null; flags: GateFlag[]; alarm: boolean; queued: boolean; watch: boolean } | null>(
+    null,
+  );
   const act = useAction();
   const demo = api.mode === 'demo';
   const watch = useHomeWatch(home?.held, idKind, kind === 'visitor' ? idNumber : '', plate, kind === 'visitor' ? name : '');
@@ -542,7 +676,9 @@ export function GateInForm({
         <div className="notice" data-tone={result.watch || result.alarm ? 'crit' : result.flags.length || result.queued ? 'warn' : 'ok'}>
           {result.queued ? savedOnDevice : `${result.ref} recorded.`}
           {result.alarm ? ' This plate is on watch: CMS has been told. Do not let it in until your supervisor or CMS says so.' : ''}
-          {result.queued && result.watch ? ' This plate is on watch and CMS has NOT been told because there is no internet. Phone CMS now and do not let it in.' : ''}
+          {result.queued && result.watch
+            ? ' This plate is on watch and CMS has NOT been told because there is no internet. Phone CMS now and do not let it in.'
+            : ''}
           {result.flags.length > 0 && <div style={{ marginTop: 6 }}>{result.flags.map((f) => GATE_FLAG_LABEL[f]).join(' · ')}</div>}
         </div>
         <button className="btn btn-primary" onClick={onDone}>
@@ -565,7 +701,11 @@ export function GateInForm({
         </button>
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {d.offline && <div className="notice" data-tone="warn">No internet. This entry is kept encrypted on the device and sent later.</div>}
+        {d.offline && (
+          <div className="notice" data-tone="warn">
+            No internet. This entry is kept encrypted on the device and sent later.
+          </div>
+        )}
         <div className="seg" style={{ alignSelf: 'flex-start' }} hidden={!!home}>
           <button aria-pressed={kind === 'visitor'} onClick={() => setKind('visitor')}>
             Visitor
@@ -580,7 +720,11 @@ export function GateInForm({
               <span className="label">Photo of the IC or licence</span>
               {idPhoto ? (
                 <div className="row" style={{ alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                  <img src={idPhoto} alt="The visitor's card as photographed" style={{ maxWidth: 260, width: '100%', borderRadius: 6, border: '1px solid var(--line)' }} />
+                  <img
+                    src={idPhoto}
+                    alt="The visitor's card as photographed"
+                    style={{ maxWidth: 260, width: '100%', borderRadius: 6, border: '1px solid var(--line)' }}
+                  />
                   <button className="btn btn-sm btn-ghost" onClick={() => (setIdPhoto(null), setIdRead('typed'))}>
                     Retake
                   </button>
@@ -588,7 +732,13 @@ export function GateInForm({
               ) : (
                 <label className="btn" style={{ alignSelf: 'flex-start' }}>
                   {reading ? 'Reading…' : 'Photograph the card'}
-                  <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => void takeIdPhoto(e.target.files?.[0] ?? null)} />
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    hidden
+                    onChange={(e) => void takeIdPhoto(e.target.files?.[0] ?? null)}
+                  />
                 </label>
               )}
               {demo && !idPhoto && (
@@ -612,8 +762,10 @@ export function GateInForm({
                 </div>
               )}
               <span className="muted small">
-                {canReadText() ? 'The number is read from the picture. Check it.' : 'Read the name and number from the picture and type them.'} The picture and full number are locked for the company's in-house
-                server; this app keeps only the last 4.
+                {canReadText()
+                  ? 'The number is read from the picture. Check it.'
+                  : 'Read the name and number from the picture and type them.'}{' '}
+                The picture and full number are locked for the company's in-house server; this app keeps only the last 4.
               </span>
             </div>
             <label className="field">
@@ -661,7 +813,9 @@ export function GateInForm({
                   </button>
                 </>
               ) : (
-                <div className="notice" data-tone="warn">The face engine is not connected yet, so the entry is marked as face not checked. Compare the face with the card yourself.</div>
+                <div className="notice" data-tone="warn">
+                  The face engine is not connected yet, so the entry is marked as face not checked. Compare the face with the card yourself.
+                </div>
               )}
             </div>
             <label className="field">
@@ -690,9 +844,16 @@ export function GateInForm({
               ))}
             </div>
           ) : (
-            <span className="muted small">The plate reader is not connected yet. Type the plate from the vehicle photo; it is checked against the site list.</span>
+            <span className="muted small">
+              The plate reader is not connected yet. Type the plate from the vehicle photo; it is checked against the site list.
+            </span>
           )}
-          <input className="input mono" value={plate} onChange={(e) => (setPlate(e.target.value.toUpperCase()), setPlateRead(photo ? 'photo' : 'typed'))} aria-label="Plate" />
+          <input
+            className="input mono"
+            value={plate}
+            onChange={(e) => (setPlate(e.target.value.toUpperCase()), setPlateRead(photo ? 'photo' : 'typed'))}
+            aria-label="Plate"
+          />
           {plate && (
             <Chip tone={!listed ? 'warn' : listed.status === 'watch' ? 'crit' : 'ok'}>
               {!listed ? 'Not on the site list' : listed.status === 'watch' ? `On watch: ${listed.label}` : `Allowed: ${listed.label}`}
@@ -709,7 +870,13 @@ export function GateInForm({
               </button>
             </div>
           ) : camera ? (
-            <EvidenceCamera site={site} refText={`${site.code} gate`} collect onSend={async (p) => setPhoto(p)} onDone={() => setCamera(false)} />
+            <EvidenceCamera
+              site={site}
+              refText={`${site.code} gate`}
+              collect
+              onSend={async (p) => setPhoto(p)}
+              onDone={() => setCamera(false)}
+            />
           ) : (
             <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => setCamera(true)}>
               Take photo
@@ -725,8 +892,21 @@ export function GateInForm({
             offline={!!d.offline}
             onRefuse={(reason) => onRefuse?.(reason, visitorNow(), parts.requestId)}
             ask={async () => {
-              if (!photo || !staffNo || pin.length !== 4 || name.trim().length < 2) throw new Error('Record the name, ID and photo, and sign with your staff number and PIN, then ask.');
-              const r = await api.gateWalkinAsk({ staffNo, pin, clientRef: newClientRef(), unitLabel: home.unitLabel, visitorName: name.trim(), plate: plate || null, purpose: purpose || 'Visit', idKind: fullOk ? idKind : null, idLast4: fullOk ? clean(idNumber).slice(-4) : null, peopleCount: parts.peopleCount, photo });
+              if (!photo || !staffNo || pin.length !== 4 || name.trim().length < 2)
+                throw new Error('Record the name, ID and photo, and sign with your staff number and PIN, then ask.');
+              const r = await api.gateWalkinAsk({
+                staffNo,
+                pin,
+                clientRef: newClientRef(),
+                unitLabel: home.unitLabel,
+                visitorName: name.trim(),
+                plate: plate || null,
+                purpose: purpose || 'Visit',
+                idKind: fullOk ? idKind : null,
+                idLast4: fullOk ? clean(idNumber).slice(-4) : null,
+                peopleCount: parts.peopleCount,
+                photo,
+              });
               return { requestId: r.requestId, expiresAt: r.expiresAt };
             }}
           />
@@ -736,33 +916,58 @@ export function GateInForm({
         <ErrorNotice error={act.error} />
         <button
           className="btn btn-primary"
-          disabled={act.busy || !photo || !staffNo || pin.length !== 4 || (kind === 'vehicle' && !plate) || (kind === 'visitor' && !fullOk && !home) || !!homeWhy}
+          disabled={
+            act.busy ||
+            !photo ||
+            !staffNo ||
+            pin.length !== 4 ||
+            (kind === 'vehicle' && !plate) ||
+            (kind === 'visitor' && !fullOk && !home) ||
+            !!homeWhy
+          }
           onClick={async () => {
             const r = await act.run(async () => {
               // The full number and card picture are sealed on this phone; only the in-house server can open them.
               let sealed: SealedBundle | null = null;
-              if (kind === 'visitor' && d.inhouseKey) sealed = await sealForInhouse(d.inhouseKey, { id_number: idNumber.trim(), ...(idPhoto ? { id_photo: idPhoto } : {}) });
+              if (kind === 'visitor' && d.inhouseKey)
+                sealed = await sealForInhouse(d.inhouseKey, { id_number: idNumber.trim(), ...(idPhoto ? { id_photo: idPhoto } : {}) });
               const body: GateInInput = {
                 staffNo,
                 pin,
                 kind,
-                visitor: kind === 'visitor' ? { name, idKind, idLast4: clean(idNumber).slice(-4), idRead, company, host, purpose, face: face() } : null,
+                visitor:
+                  kind === 'visitor'
+                    ? { name, idKind, idLast4: clean(idNumber).slice(-4), idRead, company, host, purpose, face: face() }
+                    : null,
                 vehicle: plate ? { plate, plateRead } : null,
                 sealed,
                 photo: photo!,
                 ...(watch.idHit ? { watchEntryId: watch.idHit.entryId } : {}),
-                ...(home && parts ? { home: homeInput(home, parts, name), signaturePhoto: parts.residentAtGate ? parts.signature : null } : {}),
+                ...(home && parts
+                  ? { home: homeInput(home, parts, name), signaturePhoto: parts.residentAtGate ? parts.signature : null }
+                  : {}),
               };
               return submit<Awaited<ReturnType<typeof api.gateIn>>>({ kind: 'gateIn', body });
             });
             if (!r) return;
-            if (r.sent) setResult({ ref: r.result.entry.ref, flags: r.result.entry.flags, alarm: !!r.result.alarmId, queued: false, watch: false });
-            else setResult({ ref: null, flags: [], alarm: false, queued: true, watch: listed?.status === 'watch' || !!watch.idHit || !!watch.plateHit });
+            if (r.sent)
+              setResult({ ref: r.result.entry.ref, flags: r.result.entry.flags, alarm: !!r.result.alarmId, queued: false, watch: false });
+            else
+              setResult({
+                ref: null,
+                flags: [],
+                alarm: false,
+                queued: true,
+                watch: listed?.status === 'watch' || !!watch.idHit || !!watch.plateHit,
+              });
           }}
         >
           Sign in at the gate
         </button>
-        <span className="muted small">Visitors are told at the gate that their details and photo are recorded for site security and may be given to the police (PDPA notice wording pending).</span>
+        <span className="muted small">
+          Visitors are told at the gate that their details and photo are recorded for site security and may be given to the police (PDPA
+          notice wording pending).
+        </span>
       </div>
     </section>
   );
@@ -809,10 +1014,14 @@ export function PaperLogForm({ site, onDone }: { site: Site; onDone: () => void 
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {!key ? (
-          <div className="notice" data-tone="warn">The in-house records server is not set up yet, so book pages cannot be kept safely. Keep the paper book.</div>
+          <div className="notice" data-tone="warn">
+            The in-house records server is not set up yet, so book pages cannot be kept safely. Keep the paper book.
+          </div>
         ) : (
           <>
-            <span className="muted small">For sites that give only a written list of people in and out. The pages are locked for the company's in-house server.</span>
+            <span className="muted small">
+              For sites that give only a written list of people in and out. The pages are locked for the company's in-house server.
+            </span>
             <label className="field">
               <span className="label">Day the pages cover</span>
               <input className="input" type="date" value={coversDate} onChange={(e) => setCoversDate(e.target.value)} />
@@ -823,7 +1032,13 @@ export function PaperLogForm({ site, onDone }: { site: Site; onDone: () => void 
             </label>
             <label className="field">
               <span className="label">Note (optional)</span>
-              <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Client guardhouse book, pages 12 to 13" />
+              <input
+                className="input"
+                value={note}
+                maxLength={300}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="e.g. Client guardhouse book, pages 12 to 13"
+              />
             </label>
             <div className="field">
               <span className="label">
@@ -832,8 +1047,16 @@ export function PaperLogForm({ site, onDone }: { site: Site; onDone: () => void 
               <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
                 {pages.map((p, i) => (
                   <div key={i} style={{ position: 'relative' }}>
-                    <img src={p} alt={`Page ${i + 1}`} style={{ width: 90, height: 120, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--line)' }} />
-                    <button className="btn btn-sm btn-ghost" onClick={() => setPages((x) => x.filter((_, j) => j !== i))} aria-label={`Remove page ${i + 1}`}>
+                    <img
+                      src={p}
+                      alt={`Page ${i + 1}`}
+                      style={{ width: 90, height: 120, objectFit: 'cover', borderRadius: 4, border: '1px solid var(--line)' }}
+                    />
+                    <button
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => setPages((x) => x.filter((_, j) => j !== i))}
+                      aria-label={`Remove page ${i + 1}`}
+                    >
                       Remove
                     </button>
                   </div>
@@ -846,11 +1069,19 @@ export function PaperLogForm({ site, onDone }: { site: Site; onDone: () => void 
                 </label>
               )}
               {api.mode === 'demo' && pages.length === 0 && (
-                <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setPages([sampleCardImage('Sample book page', 'IN 08:10 / OUT 09:00', 'book page')])}>
+                <button
+                  className="btn btn-sm"
+                  style={{ alignSelf: 'flex-start' }}
+                  onClick={() => setPages([sampleCardImage('Sample book page', 'IN 08:10 / OUT 09:00', 'book page')])}
+                >
                   Test only: add a sample page
                 </button>
               )}
-              {tooBig && <span className="small" style={{ color: 'var(--crit)' }}>Too many pages for one upload. Send these, then the rest.</span>}
+              {tooBig && (
+                <span className="small" style={{ color: 'var(--crit)' }}>
+                  Too many pages for one upload. Send these, then the rest.
+                </span>
+              )}
             </div>
             <PinPad staffNo={staffNo} setStaffNo={setStaffNo} pin={pin} setPin={setPin} />
             <ErrorNotice error={act.error} />
@@ -861,7 +1092,10 @@ export function PaperLogForm({ site, onDone }: { site: Site; onDone: () => void 
                 const r = await act.run(
                   async () => {
                     const sealed = await sealForInhouse(key, { paper_pages: pages });
-                    return submit({ kind: 'gateIn', body: { staffNo, pin, kind: 'paper_log', paper: { coversDate, lines: Number(lines), note }, sealed, photo: null } });
+                    return submit({
+                      kind: 'gateIn',
+                      body: { staffNo, pin, kind: 'paper_log', paper: { coversDate, lines: Number(lines), note }, sealed, photo: null },
+                    });
                   },
                   (x) => (x.sent ? 'Book pages sent' : savedOnDevice),
                 );
@@ -877,12 +1111,25 @@ export function PaperLogForm({ site, onDone }: { site: Site; onDone: () => void 
   );
 }
 
-export function GateOutForm({ id, label, onDone, home }: { id: string; label: string; onDone: () => void; home?: { entry: HomeGateHeld['stillInside'][number]; held: HomeGateHeld } }) {
+export function GateOutForm({
+  id,
+  label,
+  onDone,
+  home,
+}: {
+  id: string;
+  label: string;
+  onDone: () => void;
+  home?: { entry: HomeGateHeld['stillInside'][number]; held: HomeGateHeld };
+}) {
   const [staffNo, setStaffNo] = useState('');
   const [pin, setPin] = useState('');
   const [out, setOut] = useState({ peopleCountOut: home?.entry.peopleCount ?? 1, goods: false, passId: '', calledWho: '', what: '' });
   const act = useAction();
-  const goodsWhy = home && out.goods && (!out.what.trim() || (!out.passId && out.calledWho.trim().length < 3)) ? 'Goods leaving need a goods-out pass or a call to the office or resident, and what is going out.' : null;
+  const goodsWhy =
+    home && out.goods && (!out.what.trim() || (!out.passId && out.calledWho.trim().length < 3))
+      ? 'Goods leaving need a goods-out pass or a call to the office or resident, and what is going out.'
+      : null;
   return (
     <section className="panel">
       <div className="panel-head">
@@ -915,20 +1162,31 @@ export function GateOutForm({ id, label, onDone, home }: { id: string; label: st
 }
 
 /** The site's duty log for the company and CMS: post log and gate log with photos. Read only. */
-export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 'cards' inside a narrow drawer. */ layout?: 'auto' | 'cards' }) {
+export function SiteDutyLogView({
+  siteId,
+  layout,
+}: {
+  siteId: string;
+  /** P107: 'cards' inside a narrow drawer. */ layout?: 'auto' | 'cards';
+}) {
   const { data, error } = useLoad(() => api.siteDutyLog(siteId, 2), [siteId]);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="duty log" />;
   type Gate = (typeof data.gates)[number];
   const gateWho = (g: Gate) =>
-    g.paper ? `Written book page for ${g.paper.coversDate}, ${g.paper.lines} lines` : g.visitor ? `${g.visitor.name} (${VISITOR_ID_LABEL[g.visitor.idKind]} …${g.visitor.idLast4})` : 'Vehicle';
+    g.paper
+      ? `Written book page for ${g.paper.coversDate}, ${g.paper.lines} lines`
+      : g.visitor
+        ? `${g.visitor.name} (${VISITOR_ID_LABEL[g.visitor.idKind]} …${g.visitor.idLast4})`
+        : 'Vehicle';
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <section className="panel">
         <div className="panel-head">
           <h3>Gate log, {data.site.code}</h3>
           <span className="muted small">
-            Kept {data.rule.value.keepYears} years for police. Full ID, IC picture and book pages are locked for the in-house server; only the last 4 show here.
+            Kept {data.rule.value.keepYears} years for police. Full ID, IC picture and book pages are locked for the in-house server; only
+            the last 4 show here.
           </span>
         </div>
         {/* P107: the gate log as a data table: find a name, plate or ref; who is inside now; flags and face check. */}
@@ -966,12 +1224,21 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
                   <span className="muted small">
                     {g.paper ? `Sent by ${g.inBy.name}${g.paper.note ? ` · ${g.paper.note}` : ''}` : `In ${hhmm(g.inAt)} by ${g.inBy.name}`}
                     {g.paper ? '' : g.outAt ? ` · out ${hhmm(g.outAt)}` : ' · inside now'}
-                    {g.visitor ? ` · ${g.visitor.company ? `${g.visitor.company}, ` : ''}visiting ${g.visitor.host}: ${g.visitor.purpose}` : ''}
+                    {g.visitor
+                      ? ` · ${g.visitor.company ? `${g.visitor.company}, ` : ''}visiting ${g.visitor.host}: ${g.visitor.purpose}`
+                      : ''}
                   </span>
                 ),
               },
               { id: 'in', label: 'In', value: (g) => g.inAt, sort: 'date', render: (g) => (g.paper ? '–' : hhmm(g.inAt)), width: '5rem' },
-              { id: 'out', label: 'Out', value: (g) => (g.paper ? null : g.outAt), sort: 'date', render: (g) => (g.paper ? '–' : g.outAt ? hhmm(g.outAt) : 'Inside now'), width: '6rem' },
+              {
+                id: 'out',
+                label: 'Out',
+                value: (g) => (g.paper ? null : g.outAt),
+                sort: 'date',
+                render: (g) => (g.paper ? '–' : g.outAt ? hhmm(g.outAt) : 'Inside now'),
+                width: '6rem',
+              },
               {
                 id: 'checks',
                 label: 'Checks',
@@ -985,7 +1252,11 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
                         {g.inhouse.status === 'delivered' ? 'Saved' : 'Waiting to save'}
                       </Chip>
                     )}
-                    {g.visitor && <Chip tone={g.visitor.faceCheck === 'match' ? 'ok' : g.visitor.faceCheck === 'no_match' ? 'crit' : 'warn'}>Face {g.visitor.faceCheck.replace('_', ' ')}</Chip>}
+                    {g.visitor && (
+                      <Chip tone={g.visitor.faceCheck === 'match' ? 'ok' : g.visitor.faceCheck === 'no_match' ? 'crit' : 'warn'}>
+                        Face {g.visitor.faceCheck.replace('_', ' ')}
+                      </Chip>
+                    )}
                     {g.flags.map((f) => (
                       <Chip key={f} tone={FLAG_TONE(f)}>
                         {GATE_FLAG_LABEL[f]}
@@ -1020,7 +1291,12 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
                 ],
               },
               { id: 'flag', label: 'Flag', value: (g) => g.flags, optionLabel: (v) => GATE_FLAG_LABEL[v as GateFlag] ?? v },
-              { id: 'face', label: 'Face check', value: (g) => (g.visitor ? g.visitor.faceCheck : null), optionLabel: (v) => `Face ${v.replace('_', ' ')}` },
+              {
+                id: 'face',
+                label: 'Face check',
+                value: (g) => (g.visitor ? g.visitor.faceCheck : null),
+                optionLabel: (v) => `Face ${v.replace('_', ' ')}`,
+              },
             ]}
           />
         </div>
@@ -1040,7 +1316,14 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
             searchPlaceholder="Find a line, guard or staff no."
             empty={<div className="empty">No entries.</div>}
             columns={[
-              { id: 'text', label: 'Entry', value: (l) => l.text, phone: 'title', sort: false, render: (l) => <span className="small">{l.text}</span> },
+              {
+                id: 'text',
+                label: 'Entry',
+                value: (l) => l.text,
+                phone: 'title',
+                sort: false,
+                render: (l) => <span className="small">{l.text}</span>,
+              },
               {
                 id: 'at',
                 label: 'Time',
@@ -1050,7 +1333,10 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
                   <span className="small">
                     {l.at.slice(0, 10)} {hhmm(l.at)}
                     {l.receivedAt && Date.parse(l.receivedAt) - Date.parse(l.at) > RULES.siteGate.value.sentLaterMin * 60_000 ? (
-                      <span className="muted"> · written offline, received {l.receivedAt.slice(0, 10)} {hhmm(l.receivedAt)}</span>
+                      <span className="muted">
+                        {' '}
+                        · written offline, received {l.receivedAt.slice(0, 10)} {hhmm(l.receivedAt)}
+                      </span>
                     ) : null}
                   </span>
                 ),
@@ -1058,7 +1344,14 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
               { id: 'kind', label: 'Kind', value: (l) => POST_LOG_LABEL[l.kind], translate: true },
               { id: 'by', label: 'By', value: (l) => `${l.name} (${l.staffNo})${l.correctsId ? ' · correction of an earlier line' : ''}` },
             ]}
-            filters={[{ id: 'kind', label: 'Kind', value: (l) => l.kind, optionLabel: (v) => POST_LOG_LABEL[v as keyof typeof POST_LOG_LABEL] ?? v }]}
+            filters={[
+              {
+                id: 'kind',
+                label: 'Kind',
+                value: (l) => l.kind,
+                optionLabel: (v) => POST_LOG_LABEL[v as keyof typeof POST_LOG_LABEL] ?? v,
+              },
+            ]}
           />
         </div>
       </section>
@@ -1078,8 +1371,23 @@ export function SiteDutyLogView({ siteId, layout }: { siteId: string; /** P107: 
             searchPlaceholder="Find a plate"
             rowTone={(v) => (v.status === 'watch' ? 'crit' : undefined)}
             columns={[
-              { id: 'plate', label: 'Plate', value: (v) => v.plate, phone: 'title', render: (v) => <span className="mono" style={{ fontWeight: 600 }}>{v.plate}</span> },
-              { id: 'label', label: 'Vehicle', value: (v) => `${v.label}${v.source === 'vehicle_system_mock' ? ' · from vehicle system (test)' : ''}`, phone: 'sub' },
+              {
+                id: 'plate',
+                label: 'Plate',
+                value: (v) => v.plate,
+                phone: 'title',
+                render: (v) => (
+                  <span className="mono" style={{ fontWeight: 600 }}>
+                    {v.plate}
+                  </span>
+                ),
+              },
+              {
+                id: 'label',
+                label: 'Vehicle',
+                value: (v) => `${v.label}${v.source === 'vehicle_system_mock' ? ' · from vehicle system (test)' : ''}`,
+                phone: 'sub',
+              },
               {
                 id: 'status',
                 label: 'Status',

@@ -13,7 +13,11 @@ type Person = Awaited<ReturnType<NonNullable<typeof api.viewAsPeople>>>[number];
  * sending are refused by the server until "Back to me".
  */
 export function StaffViewAsBar({ me }: { me: Me }) {
-  const [status, setStatus] = useState<{ allowed: boolean; viewerId: string | null; posts?: { id: string; name: string; title: string }[] } | null>(null);
+  const [status, setStatus] = useState<{
+    allowed: boolean;
+    viewerId: string | null;
+    posts?: { id: string; name: string; title: string }[];
+  } | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const target = viewAsTarget();
@@ -83,7 +87,9 @@ export function StaffViewAsBar({ me }: { me: Me }) {
         </select>
       </label>
       <span className="small hide-sm">
-        {viewing ? 'Read only: you see what this person sees, and nothing can be saved.' : 'Staging only. Pick a person to see Prima as they see it, read only.'}
+        {viewing
+          ? 'Read only: you see what this person sees, and nothing can be saved.'
+          : 'Staging only. Pick a person to see Prima as they see it, read only.'}
       </span>
       <span className="grow" />
       {viewing && (
@@ -91,7 +97,11 @@ export function StaffViewAsBar({ me }: { me: Me }) {
           Back to me
         </button>
       )}
-      {error && <span className="small" role="alert">{error}</span>}
+      {error && (
+        <span className="small" role="alert">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

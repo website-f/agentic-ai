@@ -19,7 +19,8 @@ const LOGIN = 'prima_signin_restricted_test';
 const PASSWORD = 'local-signin-test-only';
 const TODAY = '2026-11-30';
 const NOW = myt(TODAY, '10:00');
-const req = (id: string, idle = 0) => ({ headers: { 'x-prima-session': id, 'x-prima-idle': String(idle), 'x-prima-device': 'Windows · Edge' } }) as unknown as AuthedRequest;
+const req = (id: string, idle = 0) =>
+  ({ headers: { 'x-prima-session': id, 'x-prima-idle': String(idle), 'x-prima-device': 'Windows · Edge' } }) as unknown as AuthedRequest;
 
 describe('Sign-in under the restricted API login (PostgreSQL)', () => {
   let owner: Db;
@@ -69,13 +70,15 @@ describe('Sign-in under the restricted API login (PostgreSQL)', () => {
     const asOwner = <T>(id: string, fn: (svc: PrimaService, u: User) => Promise<T>) => owner.asUser(id, fn, () => NOW);
     const as = <T>(id: string, fn: (svc: PrimaService, u: User) => Promise<T>) => db.asUser(id, fn, () => NOW);
     assert.equal((await as('u-fauzan', async (_svc, u) => u)).id, 'u-fauzan');
-    await asOwner('u-cm-arsh', (svc, u) => svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: addDays(TODAY, 2), reason: 'Annual leave 30 Nov to 2 Dec' }));
+    await asOwner('u-cm-arsh', (svc, u) =>
+      svc.nameActing(u, { actingId: 'u-ae-arsh', from: TODAY, to: addDays(TODAY, 2), reason: 'Annual leave 30 Nov to 2 Dec' }),
+    );
     assert.equal((await as('u-ae-arsh', async (_svc, u) => u)).role, 'company_manager');
     await asOwner('u-it-mgr', (svc, u) => svc.nameActing(u, { actingId: 'u-it-lead', from: TODAY, to: TODAY, reason: 'Training course' }));
     assert.equal((await as('u-it-lead', async (_svc, u) => u)).itRole, 'manager');
   });
 
-  it('starts, keeps and locks a tab line, and never shares another person\'s line', async () => {
+  it("starts, keeps and locks a tab line, and never shares another person's line", async () => {
     const tab = 'wtab0000000000000000000091';
     const r = req(tab);
     await webSessionGate(db, r, 'u-fin-t1-lead');
@@ -89,9 +92,23 @@ describe('Sign-in under the restricted API login (PostgreSQL)', () => {
 
   it('reads a guard phone session as that guard only (guard phone sign-in, staging 1 Dec 2026)', async () => {
     await assert.rejects(db.pool.query('SELECT 1 FROM prima.guard_phone_sessions LIMIT 1'), /permission denied/);
-    const row = (id: string, userId: string) => ({ id, phoneId: 'gp-x', userId, personId: 'p-x', companyId: 'co-sasa', startedAt: NOW, expiresAt: myt(TODAY, '20:00'), endedAt: null });
+    const row = (id: string, userId: string) => ({
+      id,
+      phoneId: 'gp-x',
+      userId,
+      personId: 'p-x',
+      companyId: 'co-sasa',
+      startedAt: NOW,
+      expiresAt: myt(TODAY, '20:00'),
+      endedAt: null,
+    });
     await sql('INSERT INTO prima.guard_phone_sessions (id, company_id, data) VALUES ($1, $2, $3), ($4, $5, $6)', [
-      'gps-mine', 'co-sasa', row('gps-mine', 'u-guard-sasa-1'), 'gps-other', 'co-sasa', row('gps-other', 'u-guard-sasa-2'),
+      'gps-mine',
+      'co-sasa',
+      row('gps-mine', 'u-guard-sasa-1'),
+      'gps-other',
+      'co-sasa',
+      row('gps-other', 'u-guard-sasa-2'),
     ]);
     assert.equal((await db.guardPhoneSession('gps-mine', 'u-guard-sasa-1'))?.userId, 'u-guard-sasa-1');
     // Another guard's session is not visible under the wall, even with its id.

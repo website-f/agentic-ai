@@ -9,7 +9,10 @@ import type { ItAssetKind } from './types';
 export type ItRentBasis = 'buying_price' | 'no_price';
 
 /** The device's buying price: its kind's unit price on the received IT purchase it came from (lowest when several), else null. */
-export function itBuyingPrice(asset: { kind: string; purchaseId?: string | null }, purchases: { id: string; status: string; items: { kind: string; unitPrice: number }[] }[]): number | null {
+export function itBuyingPrice(
+  asset: { kind: string; purchaseId?: string | null },
+  purchases: { id: string; status: string; items: { kind: string; unitPrice: number }[] }[],
+): number | null {
   if (!asset.purchaseId) return null;
   const p = purchases.find((x) => x.id === asset.purchaseId);
   if (!p || (p.status !== 'received' && p.status !== 'partially_received')) return null;
@@ -18,8 +21,13 @@ export function itBuyingPrice(asset: { kind: string; purchaseId?: string | null 
 }
 
 /** How many earlier months already charged this device from its buying price. */
-export function itRentBilledMonths(bills: { source?: string; period: string; assetSnapshot?: { id: string }[] }[], assetId: string, period: string): number {
-  return bills.filter((b) => b.source === 'buying_price' && b.period < period && (b.assetSnapshot ?? []).some((x) => x.id === assetId)).length;
+export function itRentBilledMonths(
+  bills: { source?: string; period: string; assetSnapshot?: { id: string }[] }[],
+  assetId: string,
+  period: string,
+): number {
+  return bills.filter((b) => b.source === 'buying_price' && b.period < period && (b.assetSnapshot ?? []).some((x) => x.id === assetId))
+    .length;
 }
 
 /** This month's rent, or null when the device is already paid in full. */
@@ -45,7 +53,7 @@ export function itRentLines(rows: { kind: ItAssetKind; basis: ItRentBasis; month
   }
   const lines = [...groups.values()]
     .sort((a, b) => (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.basis < b.basis ? -1 : a.basis > b.basis ? 1 : a.rate - b.rate))
-    .map((g) => ({ kind: g.kind, basis: g.basis, count: g.count, rate: g.rate, amount: Math.round(g.rate * 100) * g.count / 100 }));
+    .map((g) => ({ kind: g.kind, basis: g.basis, count: g.count, rate: g.rate, amount: (Math.round(g.rate * 100) * g.count) / 100 }));
   const cents = lines.reduce((n, l) => n + Math.round(l.amount * 100), 0);
   return { lines, total: cents / 100 };
 }

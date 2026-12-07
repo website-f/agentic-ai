@@ -43,6 +43,8 @@ jobs:
           cache: npm
       - run: node --test scripts/staging-schema-gate.test.mjs scripts/release-workflow-contract.test.mjs scripts/arisha-readiness.test.mjs scripts/arisha-wording.test.mjs scripts/arisha-screens.test.mjs scripts/guard-phone-staging.test.mjs
       - run: npm ci
+      - name: Lint (correctness rules) and formatting of the formatted files
+        run: npm run lint && npm run format:check
       - name: Test item readiness gate and scanner cancellation (mock APIs, no camera hardware)
         run: |
           node apps/api/test/item-register-repair.cjs
@@ -50,6 +52,10 @@ jobs:
           node apps/web/test/item-labels-scan.cjs
           node apps/web/test/form-fill.cjs
           node apps/web/test/osm-tiles.cjs
+          node scripts/bm-coverage.cjs
+          node apps/web/test/screen-failure.cjs
+      - name: Final and money buttons are marked on purpose
+        run: node scripts/button-steps.cjs && node --test scripts/button-rules.test.mjs
       - run: node --test scripts/job-emails-vite-startup.test.mjs scripts/website-policy-vite-transform.test.mjs scripts/it-manual-vite-boundary.test.mjs
       - run: node --test scripts/mail-connection-state.test.mjs scripts/mail-connection-render.test.cjs scripts/connections-state.test.mjs scripts/connections-v2.test.mjs scripts/m365-connections-state.test.mjs scripts/m365-connections-render.test.cjs scripts/sharepoint-request-state.test.mjs scripts/sharepoint-request-http.test.mjs scripts/job-email-integration.test.mjs
       - run: node --test scripts/website-schedule-state.test.mjs scripts/website-policy-ui.test.cjs scripts/website-pilot-ui.test.cjs scripts/it-manual-state.test.mjs scripts/it-manual-render.test.cjs scripts/it-manual-provenance.test.cjs scripts/it-operations-display.test.mjs scripts/it-operations-contract.test.mjs scripts/it-operations-render.test.cjs scripts/it-guide-state.test.mjs scripts/it-guide-render.test.cjs scripts/hr-it-state.test.mjs scripts/hr-it-render.test.cjs scripts/it-onboarding-evidence.test.cjs scripts/it-corrections-state.test.mjs scripts/it-corrections-render.test.cjs scripts/rental-correction-state.test.mjs scripts/rental-correction-render.test.cjs scripts/procurement-state.test.mjs scripts/procurement-render.test.cjs scripts/metrics-state.test.mjs scripts/metrics-render.test.cjs scripts/cleanup-state.test.mjs scripts/cleanup-render.test.cjs
@@ -422,3 +428,27 @@ jobs:
           node scripts/exceptional-guard-cash-browser.mjs
           node scripts/arrival-cash-browser.mjs
           node scripts/wage-cash-review-browser.mjs
+
+  # One check that says every job above passed (fix plan item 1, Fauzan, 6 Dec 2026: merge only after CI passes).
+  # main's branch protection requires this one name, so a new job or matrix entry is covered once it is listed here.
+  ci_passed:
+    if: always()
+    needs:
+      - test
+      - synthetic-browser
+      - packaged_release
+      - base_transition_rehearsal
+      - existing_admin_compatibility
+      - combined_base_upgrade
+      - combined_upgrade_package
+      - combined_script_regressions
+      - integrated_department_browser
+      - exceptional_guard_cash_workbook
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every CI job passed
+        env:
+          RESULTS: ${{ toJSON(needs.*.result) }}
+        run: |
+          echo "$RESULTS"
+          node -e 'const r=JSON.parse(process.env.RESULTS);if(!r.length||r.some(x=>x!=="success")){console.error("Not every CI job passed: "+r.join(", "));process.exit(1)}'

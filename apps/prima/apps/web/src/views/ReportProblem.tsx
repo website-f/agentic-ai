@@ -14,12 +14,31 @@ export function ReportProblemButton({ screen }: { screen: string }) {
     <>
       {/* P105: one language at a time (BM: "Lapor masalah"), so the header fits a phone.
           Upstream phone review (28 Nov 2026): a small round "!" on phones so the top bar stays light; the words show on wider screens. */}
-      <button className="btn btn-sm report-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label="Report a problem" title="Report a problem">
-        <span className="show-sm" aria-hidden="true">!</span>
+      <button
+        className="btn btn-sm report-btn"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label="Report a problem"
+        title="Report a problem"
+      >
+        <span className="show-sm" aria-hidden="true">
+          !
+        </span>
         <span className="hide-sm">Report a problem</span>
       </button>
       {open && (
-        <div className="panel" style={{ position: 'fixed', right: 16, top: 64, zIndex: 50, width: 'min(420px, calc(100vw - 32px))', maxHeight: '75vh', overflow: 'auto' }}>
+        <div
+          className="panel"
+          style={{
+            position: 'fixed',
+            right: 16,
+            top: 64,
+            zIndex: 50,
+            width: 'min(420px, calc(100vw - 32px))',
+            maxHeight: '75vh',
+            overflow: 'auto',
+          }}
+        >
           <ReportProblem screen={screen} onClose={() => setOpen(false)} />
         </div>
       )}
@@ -59,7 +78,11 @@ function ReportProblem({ screen, onClose }: { screen: string; onClose: () => voi
       <button
         className="btn btn-primary btn-sm"
         disabled={act.busy || what.trim().length < 5}
-        onClick={() => act.run(() => api.reportProblem({ what, screen, photo }), 'Sent. IT support will reply here.').then((r) => r && (setWhat(''), setPhoto(null), mine.reload()))}
+        onClick={() =>
+          act
+            .run(() => api.reportProblem({ what, screen, photo }), 'Sent. IT support will reply here.')
+            .then((r) => r && (setWhat(''), setPhoto(null), mine.reload()))
+        }
       >
         Send
       </button>
@@ -111,12 +134,24 @@ export function ProblemReportsSection() {
         rows={open}
         rowKey={(x) => x.id}
         columns={[
-          { id: 'reporter', label: 'Reported by', value: (x: Report) => x.reporter, render: (x: Report) => <strong>{x.reporter}</strong>, phone: 'title' },
+          {
+            id: 'reporter',
+            label: 'Reported by',
+            value: (x: Report) => x.reporter,
+            render: (x: Report) => <strong>{x.reporter}</strong>,
+            phone: 'title',
+          },
           { id: 'screen', label: 'Screen', value: (x: Report) => x.screen, phone: 'sub' },
           { id: 'what', label: 'What went wrong', value: (x: Report) => x.what, phone: 'sub' },
           { id: 'at', label: 'Reported on', value: (x: Report) => x.at, sort: 'date', hideBelow: 1100 },
           { id: 'replies', label: 'Replies', value: (x: Report) => x.replies.length, sort: 'number', hideBelow: 1100 },
-          { id: 'status', label: 'Status', value: (x: Report) => (x.status === 'open' ? 'To answer' : 'Answered'), translate: true, render: (x: Report) => <Chip tone={x.status === 'open' ? 'warn' : 'ok'}>{x.status === 'open' ? 'To answer' : 'Answered'}</Chip> },
+          {
+            id: 'status',
+            label: 'Status',
+            value: (x: Report) => (x.status === 'open' ? 'To answer' : 'Answered'),
+            translate: true,
+            render: (x: Report) => <Chip tone={x.status === 'open' ? 'warn' : 'ok'}>{x.status === 'open' ? 'To answer' : 'Answered'}</Chip>,
+          },
         ]}
         filters={[
           {
@@ -149,8 +184,24 @@ export function ProblemReportsSection() {
               </div>
             ))}
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <Named label="Reply"><input className="input" aria-label="Reply" value={reply[r.id] ?? ''} onChange={(e) => setReply((m) => ({ ...m, [r.id]: e.target.value }))} placeholder="Reply to the person" /></Named>
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.replyProblem(r.id, reply[r.id] ?? ''), 'Reply sent.').then((x) => x && (setReply((m) => ({ ...m, [r.id]: '' })), v.reload()))}>
+              <Named label="Reply">
+                <input
+                  className="input"
+                  aria-label="Reply"
+                  value={reply[r.id] ?? ''}
+                  onChange={(e) => setReply((m) => ({ ...m, [r.id]: e.target.value }))}
+                  placeholder="Reply to the person"
+                />
+              </Named>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() =>
+                  act
+                    .run(() => api.replyProblem(r.id, reply[r.id] ?? ''), 'Reply sent.')
+                    .then((x) => x && (setReply((m) => ({ ...m, [r.id]: '' })), v.reload()))
+                }
+              >
                 Reply
               </button>
             </div>

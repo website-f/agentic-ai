@@ -12,7 +12,12 @@ const setup = () => {
 };
 const managerOf = async (svc: PrimaService, id: string) => {
   const users = await (svc as unknown as { store: MemoryStore }).store.list('users');
-  return lineManagerOf(users.find((u) => u.id === id)!, users).manager?.id ?? null;
+  return (
+    lineManagerOf(
+      users.find((u) => u.id === id)!,
+      users,
+    ).manager?.id ?? null
+  );
 };
 
 describe('org chart: who sees what', () => {
@@ -96,13 +101,17 @@ describe('org chart: a head puts staff under them', () => {
     const mgr = await svc.user('u-it-mgr');
     const lead = await svc.user('u-it-lead');
     await expect(svc.org.setLine(mgr, { userId: 'u-fin-t1-de1', managerId: 'u-it-mgr', reason: 'Wrong team' })).rejects.toThrow(/own line/);
-    await expect(svc.org.setLine(mgr, { userId: 'u-it-ex1', managerId: 'u-fd', reason: 'Outside my line' })).rejects.toThrow(/under yourself/);
+    await expect(svc.org.setLine(mgr, { userId: 'u-it-ex1', managerId: 'u-fd', reason: 'Outside my line' })).rejects.toThrow(
+      /under yourself/,
+    );
     await expect(svc.org.setLine(lead, { userId: 'u-it-mgr', managerId: 'u-it-lead', reason: 'Swap' })).rejects.toThrow(/own line/);
     await expect(svc.org.setLine(lead, { userId: 'u-it-lead', managerId: 'u-coo', reason: 'Myself' })).rejects.toThrow(/own line/);
     await expect(svc.org.setLine(mgr, { userId: 'u-it-lead', managerId: 'u-it-ex2', reason: 'Loop' })).rejects.toThrow(/loop/);
     await expect(svc.org.setLine(mgr, { userId: 'u-fauzan', managerId: 'u-it-mgr', reason: 'Top' })).rejects.toThrow(/report to nobody/);
     // An executive moves nobody.
-    await expect(svc.org.setLine(await svc.user('u-it-ex2'), { userId: 'u-it-ex3', managerId: 'u-it-ex2', reason: 'Help' })).rejects.toThrow(/own line/);
+    await expect(
+      svc.org.setLine(await svc.user('u-it-ex2'), { userId: 'u-it-ex3', managerId: 'u-it-ex2', reason: 'Help' }),
+    ).rejects.toThrow(/own line/);
   });
 
   it('a Company Manager arranges their own office; the HR Director can move anyone across heads', async () => {
@@ -110,7 +119,9 @@ describe('org chart: a head puts staff under them', () => {
     const cm = await svc.user('u-cm-sasa');
     await svc.org.setLine(cm, { userId: 'u-ae-sasa-2', managerId: 'u-bm-sasa-1', reason: 'Supports the Selangor branch' });
     expect(await managerOf(svc, 'u-ae-sasa-2')).toBe('u-bm-sasa-1');
-    await expect(svc.org.setLine(cm, { userId: 'u-ae-arsh', managerId: 'u-cm-sasa', reason: 'Another company' })).rejects.toThrow(/own line/);
+    await expect(svc.org.setLine(cm, { userId: 'u-ae-arsh', managerId: 'u-cm-sasa', reason: 'Another company' })).rejects.toThrow(
+      /own line/,
+    );
     const cos = await svc.user('u-cos');
     await svc.org.setLine(cos, { userId: 'u-ae-arsh', managerId: 'u-cm-sasa', reason: 'Covers Arrow Shield while the post is vacant' });
     expect(await managerOf(svc, 'u-ae-arsh')).toBe('u-cm-sasa');
@@ -121,10 +132,17 @@ describe('org chart: naming unit heads', () => {
   it('only the CEO or the HR Director names a head, never themselves; the named head becomes the line and sees the unit', async () => {
     const { svc } = setup();
     const cos = await svc.user('u-cos');
-    await expect(svc.org.setHead(await svc.user('u-it-mgr'), { unit: 'd_legal', headId: 'u-legal', reason: 'Head' })).rejects.toThrow(/CEO or the HR Director/);
+    await expect(svc.org.setHead(await svc.user('u-it-mgr'), { unit: 'd_legal', headId: 'u-legal', reason: 'Head' })).rejects.toThrow(
+      /CEO or the HR Director/,
+    );
     await expect(svc.org.setHead(cos, { unit: 'd_hr', headId: 'u-cos', reason: 'Myself as head' })).rejects.toThrow(/names themselves/);
     await expect(svc.org.setHead(cos, { unit: 'd_nowhere', headId: 'u-legal', reason: 'x y z' })).rejects.toThrow(/department/);
-    await svc.org.setHead(cos, { unit: 'd_arms_control', headId: 'u-pwvsb-arms', deputyId: 'u-pwvsb-arms-asst', reason: 'Arms Control Manager leads the department' });
+    await svc.org.setHead(cos, {
+      unit: 'd_arms_control',
+      headId: 'u-pwvsb-arms',
+      deputyId: 'u-pwvsb-arms-asst',
+      reason: 'Arms Control Manager leads the department',
+    });
     await svc.org.setHead(cos, { unit: 'd_transport', headId: 'u-transport', reason: 'Head of Transport' });
     await svc.org.setHead(await svc.user('u-fauzan'), { unit: 'c_pgl', headId: 'u-transport', reason: 'Transport runs PGL' });
     const arms = await svc.user('u-pwvsb-arms');
@@ -148,7 +166,14 @@ describe('org chart: naming unit heads', () => {
   it('a named department head approves time slips of their department and is its staff manager', async () => {
     const ds = generateDataset({ today: '2026-11-23', now: NOW });
     const legal = ds.users.find((u) => u.id === 'u-legal')!;
-    ds.users.push({ ...legal, id: 'u-legal-2', name: 'Legal Executive (mock)', title: 'Legal Executive, PWVSB', entraOid: undefined, personId: undefined });
+    ds.users.push({
+      ...legal,
+      id: 'u-legal-2',
+      name: 'Legal Executive (mock)',
+      title: 'Legal Executive, PWVSB',
+      entraOid: undefined,
+      personId: undefined,
+    });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const store = (svc as unknown as { store: MemoryStore }).store;
     const before = slipApprovers((await svc.user('u-legal-2'))!, null, true, await store.list('users'), 'head', '2026-11-23');
@@ -164,7 +189,14 @@ describe("org chart: Fauzan's answers (23 Nov 2026)", () => {
   it('the CoS and the DCoS (HR Director) set what is needed: any line, heads for a while, patrol officers; never their own', async () => {
     const ds = generateDataset({ today: '2026-11-23', now: NOW });
     const patrol = ds.users.find((u) => u.opsTier === 'patrol')!;
-    ds.users.push({ ...patrol, id: 'u-patrol-perak', name: 'Patrolling Officer Perak (mock)', title: 'Patrolling Officer, Sasa (Perak)', entraOid: undefined, personId: undefined });
+    ds.users.push({
+      ...patrol,
+      id: 'u-patrol-perak',
+      name: 'Patrolling Officer Perak (mock)',
+      title: 'Patrolling Officer, Sasa (Perak)',
+      entraOid: undefined,
+      personId: undefined,
+    });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     for (const hr of ['u-cos', 'u-dcos']) {
       const u = await svc.user(hr);
@@ -210,28 +242,64 @@ describe("org chart: Fauzan's answers (23 Nov 2026)", () => {
   it('a patrolling officer in a state with no OM is under the OGM until the OGM delegates any OM', async () => {
     const ds = generateDataset({ today: '2026-11-23', now: NOW });
     const patrol = ds.users.find((u) => u.opsTier === 'patrol')!;
-    ds.users.push({ ...patrol, id: 'u-patrol-perak', name: 'Patrolling Officer Perak (mock)', title: 'Patrolling Officer, Sasa (Perak)', entraOid: undefined, personId: undefined });
+    ds.users.push({
+      ...patrol,
+      id: 'u-patrol-perak',
+      name: 'Patrolling Officer Perak (mock)',
+      title: 'Patrolling Officer, Sasa (Perak)',
+      entraOid: undefined,
+      personId: undefined,
+    });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     expect(await managerOf(svc, 'u-patrol-perak')).toBe('u-ogm');
     const ogm = await svc.user('u-ogm');
     const c = await svc.org.chart(ogm);
     expect(c.managerChoices.map((m) => m.id)).toContain('u-om-klang');
     // Not under a storekeeper, and the OGM's OM pick covers patrolling officers only.
-    await expect(svc.org.setLine(ogm, { userId: 'u-patrol-perak', managerId: 'u-proc-store1', reason: 'Cover Perak' })).rejects.toThrow(/OM or a Regional OM/);
-    await expect(svc.org.setLine(ogm, { userId: 'u-proc-store1', managerId: 'u-om-klang', reason: 'Cover store' })).rejects.toThrow(/own line|only under/);
+    await expect(svc.org.setLine(ogm, { userId: 'u-patrol-perak', managerId: 'u-proc-store1', reason: 'Cover Perak' })).rejects.toThrow(
+      /OM or a Regional OM/,
+    );
+    await expect(svc.org.setLine(ogm, { userId: 'u-proc-store1', managerId: 'u-om-klang', reason: 'Cover store' })).rejects.toThrow(
+      /own line|only under/,
+    );
     await svc.org.setLine(ogm, { userId: 'u-patrol-perak', managerId: 'u-om-klang', reason: 'Klang OM covers Perak for now' });
     expect(await managerOf(svc, 'u-patrol-perak')).toBe('u-om-klang');
     // Someone else's head cannot.
-    await expect(svc.org.setLine(await svc.user('u-it-mgr'), { userId: 'u-patrol-perak', managerId: 'u-it-mgr', reason: 'No reach' })).rejects.toThrow();
+    await expect(
+      svc.org.setLine(await svc.user('u-it-mgr'), { userId: 'u-patrol-perak', managerId: 'u-it-mgr', reason: 'No reach' }),
+    ).rejects.toThrow();
   });
 
   it('a private patrolling officer with no OM is under the Operations Director, who delegates an OM of the private side', async () => {
     const ds = generateDataset({ today: '2026-11-23', now: NOW });
     const patrol = ds.users.find((u) => u.opsTier === 'patrol')!;
-    ds.users.push({ ...patrol, id: 'u-patrol-perak', name: 'Patrolling Officer Perak (mock)', title: 'Patrolling Officer, Sasa (Perak)', opsSector: 'private', entraOid: undefined, personId: undefined });
-    ds.users.push({ ...patrol, id: 'u-patrol-gov', name: 'Patrolling Officer Gov (mock)', title: 'Patrolling Officer, Goodwill (Perak)', opsSector: 'government', entraOid: undefined, personId: undefined });
+    ds.users.push({
+      ...patrol,
+      id: 'u-patrol-perak',
+      name: 'Patrolling Officer Perak (mock)',
+      title: 'Patrolling Officer, Sasa (Perak)',
+      opsSector: 'private',
+      entraOid: undefined,
+      personId: undefined,
+    });
+    ds.users.push({
+      ...patrol,
+      id: 'u-patrol-gov',
+      name: 'Patrolling Officer Gov (mock)',
+      title: 'Patrolling Officer, Goodwill (Perak)',
+      opsSector: 'government',
+      entraOid: undefined,
+      personId: undefined,
+    });
     const govOm = ds.users.find((u) => u.id === 'u-om-klang')!;
-    ds.users.push({ ...govOm, id: 'u-om-gov-only', name: 'Government OM (mock)', opsSector: 'government', entraOid: undefined, personId: undefined });
+    ds.users.push({
+      ...govOm,
+      id: 'u-om-gov-only',
+      name: 'Government OM (mock)',
+      opsSector: 'government',
+      entraOid: undefined,
+      personId: undefined,
+    });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     expect(await managerOf(svc, 'u-patrol-perak')).toBe('u-opsdir');
     const od = await svc.user('u-opsdir');
@@ -248,7 +316,9 @@ describe("org chart: Fauzan's answers (23 Nov 2026)", () => {
   it('a role or line held for a while lapses after its last day; one person can hold several roles', async () => {
     const { svc, ds } = setup();
     const cos = await svc.user('u-cos');
-    await expect(svc.org.setHead(cos, { unit: 'd_legal', headId: 'u-legal', reason: 'Acting', until: '2026-11-01' })).rejects.toThrow(/past/);
+    await expect(svc.org.setHead(cos, { unit: 'd_legal', headId: 'u-legal', reason: 'Acting', until: '2026-11-01' })).rejects.toThrow(
+      /past/,
+    );
     await expect(svc.org.setHead(cos, { unit: 'd_legal', headId: 'u-legal', reason: 'Acting', until: 'soon' })).rejects.toThrow(/date/);
     await svc.org.setHead(cos, { unit: 'd_legal', headId: 'u-legal', reason: 'Legal Counsel heads Legal' });
     await svc.org.setHead(cos, { unit: 'd_pdpa', headId: 'u-legal', reason: 'Covers PDPA while the post is open', until: '2026-12-31' });
@@ -261,7 +331,12 @@ describe("org chart: Fauzan's answers (23 Nov 2026)", () => {
     const later = new PrimaService(new MemoryStore(ds), () => myt('2027-01-01', '09:00'));
     expect((await later.user('u-legal')).headOf).toEqual(['d_legal']);
     const users = await (later as unknown as { store: MemoryStore }).store.list('users');
-    expect(lineManagerOf(users.find((u) => u.id === 'u-it-ex1')!, users).manager?.id).toBe('u-it-lead');
+    expect(
+      lineManagerOf(
+        users.find((u) => u.id === 'u-it-ex1')!,
+        users,
+      ).manager?.id,
+    ).toBe('u-it-lead');
   });
 });
 
@@ -304,7 +379,9 @@ describe('org chart: laying lines over users', () => {
     const c = await svc.org.chart(await svc.user('u-fauzan'));
     expect(c.installed).toBe(false);
     expect(c.people.every((p) => !p.canMove)).toBe(true);
-    await expect(svc.org.setLine(await svc.user('u-it-mgr'), { userId: 'u-it-ex1', managerId: 'u-it-mgr', reason: 'Test' })).rejects.toThrow(/org-lines-v1/);
+    await expect(
+      svc.org.setLine(await svc.user('u-it-mgr'), { userId: 'u-it-ex1', managerId: 'u-it-mgr', reason: 'Test' }),
+    ).rejects.toThrow(/org-lines-v1/);
   });
 });
 

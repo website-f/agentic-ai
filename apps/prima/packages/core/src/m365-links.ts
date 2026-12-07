@@ -46,7 +46,8 @@ export const M365_LINKS: readonly M365Link[] = [
     title: 'Alerts to Teams, e-mail and the Prima bell',
     bm: 'Amaran kerja sampai di Teams, e-mel dan loceng Prima, supaya tiada yang terlepas.',
     en: 'Work alerts arrive in Teams, e-mail and the Prima bell, so nothing is missed.',
-    needs: 'One shared sending mailbox with Mail.Send limited to it, a Teams workflow per department channel, and the alert record table installed.',
+    needs:
+      'One shared sending mailbox with Mail.Send limited to it, a Teams workflow per department channel, and the alert record table installed.',
     doc: 'docs/ALERTS_TEAMS_EMAIL.md',
   },
   {
@@ -86,7 +87,8 @@ export const M365_LINKS: readonly M365Link[] = [
     title: 'Planner tasks',
     bm: 'Tugas kerja jarak jauh dan cawangan selari dengan Microsoft Planner.',
     en: 'Remote and branch work tasks stay in step with Microsoft Planner.',
-    needs: 'Both ways are built. Planner to Prima: a signed sender with its own feed key and secret. Prima to Planner: an app with Tasks.ReadWrite.All (admin consent), the approved plan id and PLANNER_OUT_ENABLED=true with the owner\'s go (planned for January 2027).',
+    needs:
+      "Both ways are built. Planner to Prima: a signed sender with its own feed key and secret. Prima to Planner: an app with Tasks.ReadWrite.All (admin consent), the approved plan id and PLANNER_OUT_ENABLED=true with the owner's go (planned for January 2027).",
     doc: 'docs/M365_PLANNER_LINK.md',
   },
   {
@@ -110,7 +112,8 @@ export const M365_LINKS: readonly M365Link[] = [
     title: 'Microsoft use board',
     bm: 'Setiap staf nampak apa yang belum disediakan atau digunakan dalam Microsoft 365, dengan cara buat.',
     en: 'Each person sees what is not yet set up or used in Microsoft 365, with how to do it.',
-    needs: 'Read-only report permissions with admin consent, names shown in reports after the PDPA officer agrees, and the usage table installed.',
+    needs:
+      'Read-only report permissions with admin consent, names shown in reports after the PDPA officer agrees, and the usage table installed.',
     doc: 'docs/M365_USAGE_BOARD.md',
   },
 ];

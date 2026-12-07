@@ -30,21 +30,27 @@ describe('hand-over module packaging proposal (files)', () => {
     assert.equal(sha(read(proposal.base.path)), proposal.base.sha256);
     for (const m of proposal.modules) assert.equal(sha(read(m.path)), m.sha256, `${m.id} bytes differ from the proposal`);
   });
-  it('is on the release list (A3, Fauzan 11 Nov 2026) with the proposal\'s bytes, dependencies and order', () => {
+  it("is on the release list (A3, Fauzan 11 Nov 2026) with the proposal's bytes, dependencies and order", () => {
     const order = manifest.modules.map((m) => m.id);
     for (const m of proposal.modules) {
-      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find((x) => x.id === m.id);
+      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find(
+        (x) => x.id === m.id,
+      );
       assert.ok(entry, `${m.id} is on the release list`);
       assert.equal(entry.path, m.path);
       assert.equal(entry.sha256, m.sha256);
       assert.deepEqual(entry.requires, m.requires);
-      for (const a of (proposal as { after?: string[] }).after ?? []) assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
+      for (const a of (proposal as { after?: string[] }).after ?? [])
+        assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
     }
   });
   it('has no destructive or grant-widening statement; it drops only its own policies and triggers to replace them', () => {
     for (const m of proposal.modules) {
       const sql = read(m.path).toString().replace(/--.*$/gm, '');
-      assert.doesNotMatch(sql, /\b(DROP\s+TABLE|DROP\s+FUNCTION|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|ALTER\s+ROLE|CREATE\s+ROLE|DISABLE\s+ROW)\b/i);
+      assert.doesNotMatch(
+        sql,
+        /\b(DROP\s+TABLE|DROP\s+FUNCTION|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|ALTER\s+ROLE|CREATE\s+ROLE|DISABLE\s+ROW)\b/i,
+      );
       for (const d of sql.match(/DROP\s+(POLICY|TRIGGER)\s+IF\s+EXISTS\s+(\w+)/gi) ?? []) assert.match(d, /\borg_\w+$/i, d);
     }
   });
@@ -89,7 +95,8 @@ describe('hand-over module packaging proposal (throwaway database)', () => {
       await c.query(`DROP DATABASE IF EXISTS ${DB} WITH(FORCE)`);
       if (!(await c.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [OWNER])).rowCount)
         await c.query(`CREATE ROLE ${OWNER} LOGIN CREATEDB CREATEROLE PASSWORD 'local-test-only'`);
-      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount) await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
+      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount)
+        await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
       await c.query(`CREATE DATABASE ${DB} OWNER ${OWNER}`);
     } finally {
       await c.end();
@@ -112,18 +119,26 @@ describe('hand-over module packaging proposal (throwaway database)', () => {
 
   it('reports the module missing on the base, installs as a non-superuser owner, and is repeat-safe with rows kept', async () => {
     const before = await owner(orgLinksProblems);
-    assert.ok(before.some((x) => /prima\.org_tasks is missing/.test(x)), JSON.stringify(before));
+    assert.ok(
+      before.some((x) => /prima\.org_tasks is missing/.test(x)),
+      JSON.stringify(before),
+    );
     await install();
     const cat = await owner(orgLinksCatalog);
     if (process.env.ORG_LINKS_WRITE_CATALOG === '1')
       writeFileSync(
         resolve(ROOT, 'apps/api/src/org-links-catalog.ts'),
-        readFileSync(resolve(ROOT, 'apps/api/src/org-links-catalog.ts'), 'utf8').replace(/export const ORG_LINKS_CATALOG[\s\S]*$/, `export const ORG_LINKS_CATALOG: { policies: string[]; triggers: string[]; functions: string[] } = ${JSON.stringify(cat, null, 2)};\n`),
+        readFileSync(resolve(ROOT, 'apps/api/src/org-links-catalog.ts'), 'utf8').replace(
+          /export const ORG_LINKS_CATALOG[\s\S]*$/,
+          `export const ORG_LINKS_CATALOG: { policies: string[]; triggers: string[]; functions: string[] } = ${JSON.stringify(cat, null, 2)};\n`,
+        ),
       );
     // The reviewed catalogue in the API is exactly what a clean install produces.
     assert.deepEqual(cat, ORG_LINKS_CATALOG);
     assert.deepEqual(await owner(orgLinksProblems), []);
-    await su((c) => c.query(`INSERT INTO prima.org_imports(id,data) VALUES('oimp-syn', '{"id":"oimp-syn","fingerprint":"syn","byId":"x"}')`));
+    await su((c) =>
+      c.query(`INSERT INTO prima.org_imports(id,data) VALUES('oimp-syn', '{"id":"oimp-syn","fingerprint":"syn","byId":"x"}')`),
+    );
     await install();
     assert.deepEqual(await owner(orgLinksProblems), []);
     assert.equal((await su((c) => c.query(`SELECT 1 FROM prima.org_imports WHERE id='oimp-syn'`))).rowCount, 1);
@@ -136,16 +151,28 @@ describe('hand-over module packaging proposal (throwaway database)', () => {
       ['GRANT DELETE ON prima.org_events TO prima_app', /may delete rows from prima\.org_events/],
       ['ALTER TABLE prima.org_notices DISABLE TRIGGER org_notice_guard', /notice guard trigger is missing/],
       ['GRANT EXECUTE ON FUNCTION prima.org_desk_people(text, text, text) TO prima_app', /may run prima\.org_desk_people directly/],
-      ['GRANT EXECUTE ON FUNCTION prima.org_flow_target_ok(text, text, text, text) TO prima_app', /may run prima\.org_flow_target_ok directly/],
+      [
+        'GRANT EXECUTE ON FUNCTION prima.org_flow_target_ok(text, text, text, text) TO prima_app',
+        /may run prima\.org_flow_target_ok directly/,
+      ],
       ['ALTER TABLE prima.org_tasks ENABLE REPLICA TRIGGER org_task_guard', /hand-over guard trigger is missing/],
       ['ALTER TABLE prima.org_tasks ENABLE ALWAYS TRIGGER org_task_guard', /Trigger org_tasks\.org_task_guard differs/],
-      ['ALTER POLICY org_tasks_add ON prima.org_tasks WITH CHECK (prima.org_task_matches_event(data) OR true)', /Policy org_tasks\.org_tasks_add differs/],
+      [
+        'ALTER POLICY org_tasks_add ON prima.org_tasks WITH CHECK (prima.org_task_matches_event(data) OR true)',
+        /Policy org_tasks\.org_tasks_add differs/,
+      ],
       ['ALTER POLICY org_notices_read ON prima.org_notices TO PUBLIC USING (true)', /Policy org_notices\.org_notices_read differs/],
-      ["CREATE OR REPLACE FUNCTION prima.org_flow_target_ok(flow text, desk text, kind text, task text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$ SELECT true $$", /Function org_flow_target_ok\(flow text, desk text, kind text, task text\) differs/],
-      ["CREATE FUNCTION prima.org_extra() RETURNS boolean LANGUAGE sql AS $$ SELECT true $$", /Unexpected function org_extra\(\)/],
+      [
+        'CREATE OR REPLACE FUNCTION prima.org_flow_target_ok(flow text, desk text, kind text, task text) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$ SELECT true $$',
+        /Function org_flow_target_ok\(flow text, desk text, kind text, task text\) differs/,
+      ],
+      ['CREATE FUNCTION prima.org_extra() RETURNS boolean LANGUAGE sql AS $$ SELECT true $$', /Unexpected function org_extra\(\)/],
       ['ALTER FUNCTION prima.org_task_matches_event(jsonb) SECURITY INVOKER', /org_task_matches_event does not run as the owner/],
       // The reviewed bulk-load-ok add-on policy is accepted only with its exact wording.
-      ["CREATE POLICY org_imports_ceo_read ON prima.org_imports FOR SELECT USING (true)", /Policy org_imports\.org_imports_ceo_read differs from the reviewed add-on/],
+      [
+        'CREATE POLICY org_imports_ceo_read ON prima.org_imports FOR SELECT USING (true)',
+        /Policy org_imports\.org_imports_ceo_read differs from the reviewed add-on/,
+      ],
     ] as const;
     for (const [sql, want] of drift) {
       await owner(async (c) => {
@@ -153,7 +180,10 @@ describe('hand-over module packaging proposal (throwaway database)', () => {
         try {
           await c.query(sql);
           const p = await orgLinksProblems(c);
-          assert.ok(p.some((x) => want.test(x)), `${sql} -> ${JSON.stringify(p)}`);
+          assert.ok(
+            p.some((x) => want.test(x)),
+            `${sql} -> ${JSON.stringify(p)}`,
+          );
         } finally {
           await c.query('ROLLBACK');
         }
@@ -164,7 +194,12 @@ describe('hand-over module packaging proposal (throwaway database)', () => {
     const addon = /CREATE POLICY org_imports_ceo_read[^;]*;/.exec(read('db/modules/bulk-load-ok-v1.sql').toString())![0];
     await owner(async (c) => {
       await c.query('BEGIN');
-      try { await c.query(addon); assert.deepEqual(await orgLinksProblems(c), []); } finally { await c.query('ROLLBACK'); }
+      try {
+        await c.query(addon);
+        assert.deepEqual(await orgLinksProblems(c), []);
+      } finally {
+        await c.query('ROLLBACK');
+      }
     });
   });
 });

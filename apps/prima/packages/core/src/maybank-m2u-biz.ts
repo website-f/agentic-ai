@@ -93,7 +93,8 @@ export function maybankRow(x: MaybankInput): string[] {
   if (bank === 'MALAYAN BANKING BERHAD' && !/^\d{12}$/.test(account)) throw new Error('A Maybank account must be 12 digits.');
   if (!Number.isFinite(x.amount) || x.amount <= 0) throw new Error('The amount must be above zero.');
   const id = x.idNumber.replace(/[\s-]/g, '').toUpperCase();
-  if (x.idKind === 'ic' ? !/^\d{12}$/.test(id) : !/^[A-Z0-9]{5,20}$/.test(id)) throw new Error(x.idKind === 'ic' ? 'The IC must be 12 digits.' : 'The passport number is not valid.');
+  if (x.idKind === 'ic' ? !/^\d{12}$/.test(id) : !/^[A-Z0-9]{5,20}$/.test(id))
+    throw new Error(x.idKind === 'ic' ? 'The IC must be 12 digits.' : 'The passport number is not valid.');
   const name = clean(x.name, MAYBANK_LIMITS.nameMax);
   if (!name) throw new Error('No name.');
   const ref = clean(x.reference, MAYBANK_LIMITS.textMax);
@@ -132,9 +133,13 @@ export interface MaybankFileInput {
  */
 export function maybankCsv(f: MaybankFileInput): string {
   const total = f.rows.reduce((n, r) => n + Number(r[5]), 0);
-  if (total > MAYBANK_LIMITS.perSubmission) throw new Error(`M2U Biz takes at most RM${MAYBANK_LIMITS.perSubmission.toLocaleString('en')} a bulk submission; this file is RM${total.toFixed(2)}. Split the payroll into two submissions.`);
+  if (total > MAYBANK_LIMITS.perSubmission)
+    throw new Error(
+      `M2U Biz takes at most RM${MAYBANK_LIMITS.perSubmission.toLocaleString('en')} a bulk submission; this file is RM${total.toFixed(2)}. Split the payroll into two submissions.`,
+    );
   const days = (Date.parse(f.creditOn) - Date.parse(f.today)) / 86_400_000;
-  if (days < 0 || days > MAYBANK_LIMITS.daysAhead) throw new Error(`The crediting date must be from today to ${MAYBANK_LIMITS.daysAhead} days ahead.`);
+  if (days < 0 || days > MAYBANK_LIMITS.daysAhead)
+    throw new Error(`The crediting date must be from today to ${MAYBANK_LIMITS.daysAhead} days ahead.`);
   const q = (c: string) => (/[",\n]/.test(c) ? `"${c.replace(/"/g, '""')}"` : c);
   const lines: string[][] = [
     [],
@@ -159,7 +164,10 @@ export function maybankCsvParts(f: MaybankFileInput): string[] {
   let sum = 0;
   for (const r of f.rows) {
     const amt = Number(r[5]);
-    if (amt > MAYBANK_LIMITS.perSubmission) throw new Error(`One payment of RM${amt.toFixed(2)} is over the M2U Biz limit of RM${MAYBANK_LIMITS.perSubmission.toLocaleString('en')} a submission.`);
+    if (amt > MAYBANK_LIMITS.perSubmission)
+      throw new Error(
+        `One payment of RM${amt.toFixed(2)} is over the M2U Biz limit of RM${MAYBANK_LIMITS.perSubmission.toLocaleString('en')} a submission.`,
+      );
     if (sum + amt > MAYBANK_LIMITS.perSubmission && parts[parts.length - 1].length) {
       parts.push([]);
       sum = 0;

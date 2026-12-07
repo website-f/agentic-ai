@@ -41,7 +41,12 @@ const FIELDS = [
 ] as const;
 
 /** Printable ASCII only, so every character is one column. */
-const ascii = (s: string) => s.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim();
+const ascii = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[^\x20-\x7e]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 function left(value: string, width: number, field: string): string {
   if (value.length > width) throw new Error(`${field} is longer than ${width} characters.`);

@@ -10,7 +10,18 @@
 
 import { isOgm, isOpsDirector } from './ops-access';
 import { AccessDenied, assetRole, actsAsCoo } from './access';
-import { bookingBill, bookingHolds, bookingPaid, cancelSettlement, isDate, isHhmm, maskPhone, nights, nightsTaken, sellable } from './am-extras';
+import {
+  bookingBill,
+  bookingHolds,
+  bookingPaid,
+  cancelSettlement,
+  isDate,
+  isHhmm,
+  maskPhone,
+  nights,
+  nightsTaken,
+  sellable,
+} from './am-extras';
 import type { AmBooking, AmStaySetup, AmStayTerms } from './am-extras';
 import { sha256Hex } from './audit';
 import { addWorkingDaysExcept, photoList } from './fw-moves';
@@ -22,7 +33,8 @@ import { registerWall } from './walls';
 import type { AmProperty, AmWorkOrder, Id, IsoDate, IsoDateTime, User } from './types';
 
 type Body = Record<string, unknown>;
-const text = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v).slice(0, max) : '');
+const text = (v: unknown, max: number) =>
+  typeof v === 'string' ? v.trim().slice(0, max) : typeof v === 'number' ? String(v).slice(0, max) : '';
 const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
 const money = (v: unknown) => Math.round(num(v) * 100) / 100;
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -37,7 +49,12 @@ const why = (v: unknown, what = 'Say why') => {
 
 export const SS_CHANNELS = ['DIRECT', 'AIRBNB', 'OTHER', 'STAFF'] as const;
 export type SsChannel = (typeof SS_CHANNELS)[number];
-export const SS_CHANNEL_LABEL: Record<SsChannel, string> = { DIRECT: 'Direct homestay', AIRBNB: 'Airbnb', OTHER: 'Other platform', STAFF: 'Staff stay' };
+export const SS_CHANNEL_LABEL: Record<SsChannel, string> = {
+  DIRECT: 'Direct homestay',
+  AIRBNB: 'Airbnb',
+  OTHER: 'Other platform',
+  STAFF: 'Staff stay',
+};
 export const SS_RATE_BASES = ['PER_UNIT_NIGHT', 'PER_PERSON_NIGHT', 'PER_PERSON_STAY', 'PER_PERSON_MONTH'] as const;
 export type SsRateBasis = (typeof SS_RATE_BASES)[number];
 export const SS_KEY_METHODS = ['KEY', 'LOCKBOX', 'SMART_LOCK'] as const;
@@ -138,7 +155,15 @@ export interface SsSettings {
 export const SS_DEFAULTS: Omit<SsSettings, 'by' | 'at'> = {
   id: 'ss-settings',
   kind: 'settings',
-  staffRates: [{ from: '2026-10-01', amount: 300, basis: 'PER_PERSON_NIGHT', by: 'Policy PRWM-UPA/POL/2026/015 (answer 30)', reason: 'RM300 a person a night, company pays' }],
+  staffRates: [
+    {
+      from: '2026-10-01',
+      amount: 300,
+      basis: 'PER_PERSON_NIGHT',
+      by: 'Policy PRWM-UPA/POL/2026/015 (answer 30)',
+      reason: 'RM300 a person a night, company pays',
+    },
+  ],
   staffStepHours: { request: 0.17, check: 0.17, prepare: 16, keysIn: 1, clean: 16, record: 2 },
   holdWorkingDays: 3,
   freeCancelDays: 7,
@@ -181,7 +206,14 @@ export interface SsDamage {
   staffUserId: Id | null;
   ack: (SsSign & { consent: string }) | null;
   /** Airbnb: claimed through Airbnb only (answer 49). */
-  claim: { filedOn: IsoDate; caseNo: string; deadline: IsoDate; outcome: 'open' | 'paid' | 'part' | 'refused'; received: number; banked: { on: IsoDate; slipRef: string; by: string } | null } | null;
+  claim: {
+    filedOn: IsoDate;
+    caseNo: string;
+    deadline: IsoDate;
+    outcome: 'open' | 'paid' | 'part' | 'refused';
+    received: number;
+    banked: { on: IsoDate; slipRef: string; by: string } | null;
+  } | null;
 }
 
 /** The short-stay part of a booking (P20-P38). The booking itself is the occupant record (H3 step 8). */
@@ -253,7 +285,15 @@ export interface StayRequest {
   bookingId: Id | null;
   note: string;
   /** Damage lines the occupants must acknowledge (copied from the booking; no other booking detail). */
-  damages: { id: Id; what: string; amount: number; photoSha: string; reason: string; staffUserId: Id | null; ack: (SsSign & { consent: string }) | null }[];
+  damages: {
+    id: Id;
+    what: string;
+    amount: number;
+    photoSha: string;
+    reason: string;
+    staffUserId: Id | null;
+    ack: (SsSign & { consent: string }) | null;
+  }[];
   /** SOP B6: the requesting department raises a complaint on its own stay; the Asset team logs it with a number. */
   complaints?: { at: IsoDateTime; by: string; level: SsComplaintLevel; what: string; loggedRef: string | null }[];
   history: { at: IsoDateTime; by: string; what: string }[];
@@ -373,7 +413,9 @@ export const SS_DEDUCTION_CONSENT =
 // ---------- Pure helpers ----------
 
 /** Units a booking is charged for under its rate basis (P19). Resorts keep per unit per night. */
-export function rateUnits(b: Pick<AmBooking, 'checkIn' | 'checkOut' | 'qty'> & { rateBasis?: SsRateBasis | null; persons?: number | null }) {
+export function rateUnits(
+  b: Pick<AmBooking, 'checkIn' | 'checkOut' | 'qty'> & { rateBasis?: SsRateBasis | null; persons?: number | null },
+) {
   const n = nights(b);
   const p = Math.max(1, b.persons ?? 1);
   switch (b.rateBasis) {
@@ -390,7 +432,12 @@ export function rateUnits(b: Pick<AmBooking, 'checkIn' | 'checkOut' | 'qty'> & {
 
 /** The staff rate in force on a day (settings keep every dated rate). */
 export function staffRateOn(s: Pick<SsSettings, 'staffRates'>, on: IsoDate) {
-  return [...s.staffRates].sort((a, b) => a.from.localeCompare(b.from)).filter((r) => r.from <= on).at(-1) ?? s.staffRates[0];
+  return (
+    [...s.staffRates]
+      .sort((a, b) => a.from.localeCompare(b.from))
+      .filter((r) => r.from <= on)
+      .at(-1) ?? s.staffRates[0]
+  );
 }
 
 /** Complaint numbers run in order per year: SC-YYYY-NNNN. */
@@ -420,7 +467,16 @@ export function ssRequester(user: User) {
 // Applicants read the homestay houses (name, town, price) to choose one; nothing about guests.
 registerWall('ss_requester', ssRequester);
 // Staff payroll (HR prepares, Finance pays) reads consented recoveries.
-registerWall('ss_recovery', (u) => !u.integration && (u.department === 'hr' || u.department === 'finance' || u.leadership === 'finance_director' || u.leadership === 'cos' || u.leadership === 'deputy_cos'));
+registerWall(
+  'ss_recovery',
+  (u) =>
+    !u.integration &&
+    (u.department === 'hr' ||
+      u.department === 'finance' ||
+      u.leadership === 'finance_director' ||
+      u.leadership === 'cos' ||
+      u.leadership === 'deputy_cos'),
+);
 
 // ---------- Service ----------
 
@@ -451,7 +507,9 @@ export class ShortStayService {
     return this.team(user) && user.assetRole === 'director';
   }
   finance(user: User) {
-    return !user.integration && (user.leadership === 'finance_director' || (user.role === 'pwvsb_officer' && user.department === 'finance'));
+    return (
+      !user.integration && (user.leadership === 'finance_director' || (user.role === 'pwvsb_officer' && user.department === 'finance'))
+    );
   }
   coo(user: User) {
     return !user.integration && (actsAsCoo(user) || user.opsTier === 'ceo');
@@ -487,7 +545,22 @@ export class ShortStayService {
     const reason = why(b.reason, 'Say why the numbers change');
     const cur = await this.settings();
     const next: SsSettings = { ...cur, by: user.name, at: this.now() };
-    const ints: (keyof SsSettings)[] = ['holdWorkingDays', 'freeCancelDays', 'fullPayDaysBefore', 'followUpDaysBefore', 'prepareDaysBefore', 'lateKeysHours', 'airbnbAnswerHours', 'payoutWorkingDays', 'claimDeadlineDays', 'claimRemindDaysBefore', 'complaintCloseDays', 'deepCleanMonths', 'deepCleanStays', 'fullCountMonths'];
+    const ints: (keyof SsSettings)[] = [
+      'holdWorkingDays',
+      'freeCancelDays',
+      'fullPayDaysBefore',
+      'followUpDaysBefore',
+      'prepareDaysBefore',
+      'lateKeysHours',
+      'airbnbAnswerHours',
+      'payoutWorkingDays',
+      'claimDeadlineDays',
+      'claimRemindDaysBefore',
+      'complaintCloseDays',
+      'deepCleanMonths',
+      'deepCleanStays',
+      'fullCountMonths',
+    ];
     for (const k of ints)
       if (b[k] != null) {
         const v = num(b[k]);
@@ -527,7 +600,15 @@ export class ShortStayService {
       await tx.lock?.('ssRecs', 'ss-settings');
       if (await tx.get('ssRecs', 'ss-settings')) await tx.update('ssRecs', 'ss-settings', next as never);
       else await tx.insert('ssRecs', next as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.settings', entity: 'ss_settings', entityId: 'ss-settings', summary: `Short-stay settings changed: ${reason}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.settings',
+        entity: 'ss_settings',
+        entityId: 'ss-settings',
+        summary: `Short-stay settings changed: ${reason}`,
+      });
       return next;
     });
   }
@@ -553,7 +634,8 @@ export class ShortStayService {
     const rate = money(b.rate);
     const checkInTime = text(b.checkInTime, 5) || '15:00';
     const checkOutTime = text(b.checkOutTime, 5) || '12:00';
-    if (!(beds >= 1 && beds <= 50) || !(maxGuests >= 1 && maxGuests <= 60)) throw new BadRequest('Give the beds and the most guests (1 to 50).');
+    if (!(beds >= 1 && beds <= 50) || !(maxGuests >= 1 && maxGuests <= 60))
+      throw new BadRequest('Give the beds and the most guests (1 to 50).');
     if (!(keys >= 1 && keys <= 20)) throw new BadRequest('Give how many keys or key cards the house has.');
     if (!(rate > 0)) throw new BadRequest('Give the price per night for the whole house.');
     if (!isHhmm(checkInTime) || !isHhmm(checkOutTime)) throw new BadRequest('Give check-in and check-out times as HH:MM.');
@@ -561,14 +643,30 @@ export class ShortStayService {
     if (!(depositPct >= 0 && depositPct <= 100)) throw new BadRequest('Give the deposit %, 0 to 100.');
     const damageDeposit = b.damageDeposit == null || b.damageDeposit === '' ? null : money(b.damageDeposit);
     if (damageDeposit != null && !(damageDeposit >= 0)) throw new BadRequest('Give the damage deposit in RM, or leave it off.');
-    const platforms = Array.isArray(b.platforms) ? [...new Set((b.platforms as unknown[]).map((x) => text(x, 40)).filter(Boolean))].slice(0, 6) : [];
+    const platforms = Array.isArray(b.platforms)
+      ? [...new Set((b.platforms as unknown[]).map((x) => text(x, 40)).filter(Boolean))].slice(0, 6)
+      : [];
     const ab = b.airbnb && typeof b.airbnb === 'object' ? (b.airbnb as Body) : null;
-    const airbnb = ab?.listed ? { listed: true, listing: text(ab.listing, 80), cancelPolicy: pick(AIRBNB_CANCEL, ab.cancelPolicy) ?? 'MODERATE' } : null;
+    const airbnb = ab?.listed
+      ? { listed: true, listing: text(ab.listing, 80), cancelPolicy: pick(AIRBNB_CANCEL, ab.cancelPolicy) ?? 'MODERATE' }
+      : null;
     if (airbnb && airbnb.listing.length < 3) throw new BadRequest('Give the Airbnb listing name or number.');
     if (airbnb && !platforms.includes('Airbnb')) platforms.unshift('Airbnb');
     const lic = b.licence && typeof b.licence === 'object' ? (b.licence as Body) : null;
-    const licence = lic && text(lic.number, 60) ? { name: text(lic.name, 80) || 'Council licence', number: text(lic.number, 60), expiresOn: isDate(lic.expiresOn) ? (lic.expiresOn as IsoDate) : null } : null;
-    const rules = Array.isArray(b.rules) ? (b.rules as unknown[]).map((x) => text(x, 200)).filter(Boolean).slice(0, 20) : [];
+    const licence =
+      lic && text(lic.number, 60)
+        ? {
+            name: text(lic.name, 80) || 'Council licence',
+            number: text(lic.number, 60),
+            expiresOn: isDate(lic.expiresOn) ? (lic.expiresOn as IsoDate) : null,
+          }
+        : null;
+    const rules = Array.isArray(b.rules)
+      ? (b.rules as unknown[])
+          .map((x) => text(x, 200))
+          .filter(Boolean)
+          .slice(0, 20)
+      : [];
     return this.store.transaction(async (tx) => {
       await tx.lock?.('amProperties', p.id);
       const fresh = (await tx.get('amProperties', p.id))!;
@@ -588,7 +686,17 @@ export class ShortStayService {
         airbnb,
         depositPct,
         damageDeposit,
-        rules: rules.length ? rules : ['Approved purpose only', 'Keep the house clean', 'No illegal activity', 'No changes without written approval', 'Report damage at once', 'Return the keys at the end', 'Never more guests than allowed'],
+        rules: rules.length
+          ? rules
+          : [
+              'Approved purpose only',
+              'Keep the house clean',
+              'No illegal activity',
+              'No changes without written approval',
+              'Report damage at once',
+              'Return the keys at the end',
+              'Never more guests than allowed',
+            ],
         licence,
         inventory: old?.inventory ?? [],
         lastDeepCleanOn: old?.lastDeepCleanOn ?? null,
@@ -618,12 +726,26 @@ export class ShortStayService {
         house,
       };
       await tx.update('amProperties', p.id, { stay } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.house', entity: 'am_property', entityId: p.id, summary: `${p.name}: house set up, RM${rate} a night, ${beds} beds, ${keys} keys, platforms ${platforms.join(', ') || 'none'}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.house',
+        entity: 'am_property',
+        entityId: p.id,
+        summary: `${p.name}: house set up, RM${rate} a night, ${beds} beds, ${keys} keys, platforms ${platforms.join(', ') || 'none'}`,
+      });
       return (await tx.get('amProperties', p.id))!;
     });
   }
 
-  private async patchHouse(user: User, propertyId: Id, action: string, summary: string, fn: (h: SsHouse, p: AmProperty, all: AmBooking[]) => Partial<SsHouse>) {
+  private async patchHouse(
+    user: User,
+    propertyId: Id,
+    action: string,
+    summary: string,
+    fn: (h: SsHouse, p: AmProperty, all: AmBooking[]) => Partial<SsHouse>,
+  ) {
     return this.store.transaction(async (tx) => {
       await tx.lock?.('amProperties', propertyId);
       const p = await tx.get('amProperties', propertyId);
@@ -631,7 +753,15 @@ export class ShortStayService {
       const all = await tx.list('amBookings', { propertyId });
       const patch = fn(h, p!, all);
       await tx.update('amProperties', propertyId, { stay: { ...p!.stay!, house: { ...h, ...patch } } } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action, entity: 'am_property', entityId: propertyId, summary: `${p!.name}: ${summary}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action,
+        entity: 'am_property',
+        entityId: propertyId,
+        summary: `${p!.name}: ${summary}`,
+      });
       return { id: propertyId };
     });
   }
@@ -659,9 +789,17 @@ export class ShortStayService {
       const qty = Math.round(num(l.qty));
       const value = money(l.value ?? 0);
       if (item.length < 2 || !(qty >= 0)) throw new BadRequest('Each line needs an item and a quantity.');
-      return { item, qty, room: text(l.room, 40) || 'House', value: value >= 0 ? value : 0, condition: pick(['good', 'worn', 'damaged'] as const, l.condition) ?? 'good' };
+      return {
+        item,
+        qty,
+        room: text(l.room, 40) || 'House',
+        value: value >= 0 ? value : 0,
+        condition: pick(['good', 'worn', 'damaged'] as const, l.condition) ?? 'good',
+      };
     });
-    return this.patchHouse(user, propertyId, 'asset.ss.inventory', `inventory list set (${lines.length} lines)`, () => ({ inventory: lines }));
+    return this.patchHouse(user, propertyId, 'asset.ss.inventory', `inventory list set (${lines.length} lines)`, () => ({
+      inventory: lines,
+    }));
   }
 
   /** House status: dirty -> clean -> inspected; whoever cleaned does not inspect (SOP A3 step 7). */
@@ -671,7 +809,8 @@ export class ShortStayService {
     if (!hk) throw new BadRequest('Choose dirty, clean or inspected.');
     return this.patchHouse(user, propertyId, 'asset.ss.hk', `house ${hk}`, (h) => {
       if (hk === 'inspected' && h.hk === 'dirty') throw new BadRequest('Clean the house before it is inspected.');
-      if (hk === 'inspected' && h.hk === 'clean' && h.hkById === user.id) throw new BadRequest('You recorded the clean, so someone else inspects it.');
+      if (hk === 'inspected' && h.hk === 'clean' && h.hkById === user.id)
+        throw new BadRequest('You recorded the clean, so someone else inspects it.');
       if (hk === 'inspected') photoList(b.photos, 1, 'the inspected house');
       return { hk, hkBy: user.name, hkById: user.id, hkAt: this.now() };
     });
@@ -691,7 +830,19 @@ export class ShortStayService {
       if (step === 'raise') {
         const note = why(b.note, 'Say what the defect is');
         const safety = b.safety === true;
-        const wo: AmWorkOrder = { id: this.newId('am-wo'), unitId: null, propertyId, title: `${p!.name}: ${note}`.slice(0, 160), source: 'inspection', raisedOn: this.today(), dueOn: addDays(this.today(), safety ? 1 : 7), status: 'open', cost: null, contractor: null, doneOn: null };
+        const wo: AmWorkOrder = {
+          id: this.newId('am-wo'),
+          unitId: null,
+          propertyId,
+          title: `${p!.name}: ${note}`.slice(0, 160),
+          source: 'inspection',
+          raisedOn: this.today(),
+          dueOn: addDays(this.today(), safety ? 1 : 7),
+          status: 'open',
+          cost: null,
+          contractor: null,
+          doneOn: null,
+        };
         await tx.insert('amWorkOrders', wo);
         next = safety ? { ...h, safetyDefect: { note, workOrderId: wo.id, by: user.name, at: this.now() } } : h;
         what = `${safety ? 'Safety defect' : 'Defect'}: ${note} (work order ${wo.id})`;
@@ -703,7 +854,15 @@ export class ShortStayService {
         what = 'Safety defect fixed; re-inspect before hand-over';
       }
       await tx.update('amProperties', propertyId, { stay: { ...p!.stay!, house: next } } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: `asset.ss.defect.${step}`, entity: 'am_property', entityId: propertyId, summary: `${p!.name}: ${what}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: `asset.ss.defect.${step}`,
+        entity: 'am_property',
+        entityId: propertyId,
+        summary: `${p!.name}: ${what}`,
+      });
       return { id: propertyId };
     });
   }
@@ -718,18 +877,59 @@ export class ShortStayService {
       const fresh = (await tx.get('amProperties', p.id))!;
       if (this.houseOf(fresh).use !== 'SHORT_STAY') throw new BadRequest('This house is let as a rental home now; no short stays.');
       const all = await tx.list('amBookings', { propertyId: p.id });
-      const clash = nightsTaken(all, p.id, 'HOUSE', row.checkIn, row.checkOut, today).filter((n) => n.taken + 1 > sellable(fresh.stay, 'HOUSE', n.night));
-      if (clash.length) throw new BadRequest(`The house is already taken on ${clash.map((n) => n.night).join(', ')} (all channels share one calendar).`);
-      if (row.ss?.airbnb && all.some((x) => x.ss?.airbnb?.code === row.ss!.airbnb!.code)) throw new BadRequest('That Airbnb confirmation code is already on a booking.');
+      const clash = nightsTaken(all, p.id, 'HOUSE', row.checkIn, row.checkOut, today).filter(
+        (n) => n.taken + 1 > sellable(fresh.stay, 'HOUSE', n.night),
+      );
+      if (clash.length)
+        throw new BadRequest(`The house is already taken on ${clash.map((n) => n.night).join(', ')} (all channels share one calendar).`);
+      if (row.ss?.airbnb && all.some((x) => x.ss?.airbnb?.code === row.ss!.airbnb!.code))
+        throw new BadRequest('That Airbnb confirmation code is already on a booking.');
       await tx.insert('amBookings', row);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.book', entity: 'amBookings', entityId: row.id, summary });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.book',
+        entity: 'amBookings',
+        entityId: row.id,
+        summary,
+      });
       return row;
     });
   }
 
-  private baseBooking(user: User, p: AmProperty, h: SsHouse, f: { guest: string; phone: string; checkIn: IsoDate; checkOut: IsoDate; persons: number; rate: number; listRate: number; discountReason: string; internal: boolean; billTo: string; rateBasis: SsRateBasis; status: AmBooking['status']; holdUntil: IsoDate; ss: SsBookingInfo; what: string }): AmBooking {
+  private baseBooking(
+    user: User,
+    p: AmProperty,
+    h: SsHouse,
+    f: {
+      guest: string;
+      phone: string;
+      checkIn: IsoDate;
+      checkOut: IsoDate;
+      persons: number;
+      rate: number;
+      listRate: number;
+      discountReason: string;
+      internal: boolean;
+      billTo: string;
+      rateBasis: SsRateBasis;
+      status: AmBooking['status'];
+      holdUntil: IsoDate;
+      ss: SsBookingInfo;
+      what: string;
+    },
+  ): AmBooking {
     const pol = p.stay!.policy;
-    const terms: AmStayTerms | null = pol ? { checkInTime: pol.checkInTime, checkOutTime: pol.checkOutTime, freeCancelDays: pol.freeCancelDays, lateCancelKeepPct: pol.lateCancelKeepPct, noShowKeepPct: pol.noShowKeepPct } : null;
+    const terms: AmStayTerms | null = pol
+      ? {
+          checkInTime: pol.checkInTime,
+          checkOutTime: pol.checkOutTime,
+          freeCancelDays: pol.freeCancelDays,
+          lateCancelKeepPct: pol.lateCancelKeepPct,
+          noShowKeepPct: pol.noShowKeepPct,
+        }
+      : null;
     return {
       id: this.newId('am-b'),
       ref: `SS-${p.id.replace(/\D/g, '')}-${toMs(this.now()) % 100000}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`,
@@ -802,7 +1002,8 @@ export class ShortStayService {
     const checkOut = text(b.checkOut, 10);
     if (!isDate(checkIn) || checkIn < this.today()) throw new BadRequest('Give the check-in date, today or later.');
     if (!isDate(checkOut) || checkOut <= checkIn) throw new BadRequest('Give the check-out date, after check-in.');
-    if (daysBetween(checkIn, checkOut) > 30) throw new BadRequest('Longer than 30 nights: the Asset Director decides (it may be a tenancy).');
+    if (daysBetween(checkIn, checkOut) > 30)
+      throw new BadRequest('Longer than 30 nights: the Asset Director decides (it may be a tenancy).');
     return { checkIn: checkIn as IsoDate, checkOut: checkOut as IsoDate };
   }
 
@@ -824,17 +1025,21 @@ export class ShortStayService {
     if (!/^[0-9+\-\s]{8,20}$/.test(phone)) throw new BadRequest('Give the customer phone number.');
     if (!(persons >= 1)) throw new BadRequest('Give the number of guests.');
     if (persons > h.maxGuests) throw new BadRequest(`This house takes at most ${h.maxGuests} guests.`);
-    if (channel === 'OTHER' && (platform.length < 2 || platformRef.length < 3)) throw new BadRequest('Give the platform name and its booking reference.');
+    if (channel === 'OTHER' && (platform.length < 2 || platformRef.length < 3))
+      throw new BadRequest('Give the platform name and its booking reference.');
     if (b.consent !== true) throw new BadRequest('Tick that the customer’s written consent was taken (PDPA).');
     const listRate = p!.stay!.rates.HOUSE!;
     const rate = b.rate == null || b.rate === '' ? listRate : money(b.rate);
     const discountReason = text(b.discountReason, 300);
     if (!(rate > 0)) throw new BadRequest('Give the price per night.');
-    if (rate > listRate) throw new BadRequest(`The price list says RM${listRate}. Ask the Asset Director to change the list instead of charging more.`);
+    if (rate > listRate)
+      throw new BadRequest(`The price list says RM${listRate}. Ask the Asset Director to change the list instead of charging more.`);
     if (rate < listRate && discountReason.length < 5) throw new BadRequest(`RM${rate} is under the price list (RM${listRate}). Say why.`);
     // Recheck T17 (28 Nov 2026): more than the set share under the price list is the Asset Director's call.
     if (rate < listRate * (1 - RULES.integrityChecks.value.discountDirectorPct / 100) && !this.director(user))
-      throw new BadRequest(`RM${rate} is more than ${RULES.integrityChecks.value.discountDirectorPct}% under the price list (RM${listRate}). The Asset Director enters a discount this big.`);
+      throw new BadRequest(
+        `RM${rate} is more than ${RULES.integrityChecks.value.discountDirectorPct}% under the price list (RM${listRate}). The Asset Director enters a discount this big.`,
+      );
     const holdUntil = addWorkingDaysExcept(this.today(), st.holdWorkingDays, new Set());
     const row = this.baseBooking(user, p!, h, {
       guest,
@@ -850,10 +1055,22 @@ export class ShortStayService {
       rateBasis: 'PER_UNIT_NIGHT',
       status: 'held',
       holdUntil,
-      ss: this.blankInfo(channel, { platform, platformRef, purpose: text(b.purpose, 120), needs: text(b.needs, 300), consent: this.sign(user) }),
+      ss: this.blankInfo(channel, {
+        platform,
+        platformRef,
+        purpose: text(b.purpose, 120),
+        needs: text(b.needs, 300),
+        consent: this.sign(user),
+      }),
       what: `Booking form taken (${channel === 'OTHER' ? platform : 'direct'}); held on the calendar until ${holdUntil} for the deposit`,
     });
-    const saved = await this.insertBooking(user, p!, h, row, `${p!.name}: ${checkIn} to ${checkOut}, ${persons} guests, RM${rate}/night (${channel})`);
+    const saved = await this.insertBooking(
+      user,
+      p!,
+      h,
+      row,
+      `${p!.name}: ${checkIn} to ${checkOut}, ${persons} guests, RM${rate}/night (${channel})`,
+    );
     return { ...saved, message: this.message(saved, h, p!) };
   }
 
@@ -865,7 +1082,9 @@ export class ShortStayService {
     return [
       `Tempahan ${k.ref} / Booking ${k.ref}: ${p.name}, ${k.checkIn} - ${k.checkOut} (${nights(k)} malam/nights), ${k.persons ?? 1} tetamu/guests.`,
       `Jumlah / Total RM${bill.total}. Deposit RM${dep} (${h.depositPct}%) dalam ${k.holdUntil} / by ${k.holdUntil}. Baki penuh 3 hari sebelum daftar masuk / Full payment 3 days before check-in.`,
-      t ? `Daftar masuk ${t.checkInTime}, keluar ${t.checkOutTime}. Batal ${t.freeCancelDays} hari atau lebih awal: deposit dipulangkan penuh; lewat: ${t.lateCancelKeepPct}% disimpan; tidak hadir: ${t.noShowKeepPct}% disimpan. / Check-in ${t.checkInTime}, check-out ${t.checkOutTime}. Cancel ${t.freeCancelDays}+ days before: full deposit back; later: ${t.lateCancelKeepPct}% kept; no-show: ${t.noShowKeepPct}% kept.` : '',
+      t
+        ? `Daftar masuk ${t.checkInTime}, keluar ${t.checkOutTime}. Batal ${t.freeCancelDays} hari atau lebih awal: deposit dipulangkan penuh; lewat: ${t.lateCancelKeepPct}% disimpan; tidak hadir: ${t.noShowKeepPct}% disimpan. / Check-in ${t.checkInTime}, check-out ${t.checkOutTime}. Cancel ${t.freeCancelDays}+ days before: full deposit back; later: ${t.lateCancelKeepPct}% kept; no-show: ${t.noShowKeepPct}% kept.`
+        : '',
       `Peraturan / House rules: ${h.rules.join('; ')}.`,
     ]
       .filter(Boolean)
@@ -913,7 +1132,19 @@ export class ShortStayService {
       ss: this.blankInfo('AIRBNB', {
         platform: 'Airbnb',
         platformRef: code,
-        airbnb: { code, guestName, guestTotal, hostFee, taxKept, expectedPayout, copy, requestAt: this.now(), answered: accepted ? { ...this.sign(user), accepted: true } : null, cancelPolicy: h.airbnb.cancelPolicy, payoutId: null },
+        airbnb: {
+          code,
+          guestName,
+          guestTotal,
+          hostFee,
+          taxKept,
+          expectedPayout,
+          copy,
+          requestAt: this.now(),
+          answered: accepted ? { ...this.sign(user), accepted: true } : null,
+          cancelPolicy: h.airbnb.cancelPolicy,
+          payoutId: null,
+        },
         // The Airbnb reservation counts as the form and Airbnb checks the guest, so steps 3-5 are one step.
         checked: accepted ? { ...this.sign(user), ok: true, note: 'Accepted on Airbnb' } : null,
         customer: accepted ? { ...this.sign(user), confirmed: true, note: 'Airbnb reservation' } : null,
@@ -921,25 +1152,59 @@ export class ShortStayService {
       }),
       what: accepted ? `Airbnb ${code} accepted and on the calendar` : `Airbnb request ${code}: answer on Airbnb within the set hours`,
     });
-    return this.insertBooking(user, p!, h, row, `${p!.name}: Airbnb ${code} ${checkIn} to ${checkOut}, ${persons} guests, payout RM${expectedPayout}`);
+    return this.insertBooking(
+      user,
+      p!,
+      h,
+      row,
+      `${p!.name}: Airbnb ${code} ${checkIn} to ${checkOut}, ${persons} guests, payout RM${expectedPayout}`,
+    );
   }
 
   /** A change to one short-stay booking, under the house lock, with one audit line (no access code in it). */
-  private async onBooking(user: User, id: Id, version: number | undefined, action: string, fn: (k: AmBooking, h: SsHouse, p: AmProperty) => { patch: Partial<AmBooking>; house?: Partial<SsHouse>; what: string; extra?: (tx: Parameters<Parameters<Store['transaction']>[0]>[0]) => Promise<void> }) {
+  private async onBooking(
+    user: User,
+    id: Id,
+    version: number | undefined,
+    action: string,
+    fn: (
+      k: AmBooking,
+      h: SsHouse,
+      p: AmProperty,
+    ) => {
+      patch: Partial<AmBooking>;
+      house?: Partial<SsHouse>;
+      what: string;
+      extra?: (tx: Parameters<Parameters<Store['transaction']>[0]>[0]) => Promise<void>;
+    },
+  ) {
     return this.store.transaction(async (tx) => {
       const k0 = await tx.get('amBookings', id);
       if (!k0 || !k0.ss) throw new NotFound('Short-stay booking');
       await tx.lock?.('amProperties', k0.propertyId);
       await tx.lock?.('amBookings', id);
       const k = (await tx.get('amBookings', id))!;
-      if (version != null && Number.isFinite(version) && version !== k.version) throw new BadRequest('Someone changed this booking a moment ago. Reload and try again.');
+      if (version != null && Number.isFinite(version) && version !== k.version)
+        throw new BadRequest('Someone changed this booking a moment ago. Reload and try again.');
       const p = (await tx.get('amProperties', k.propertyId))!;
       const h = this.houseOf(p);
       const r = fn(k, h, p);
-      await tx.update('amBookings', id, { ...r.patch, history: [...k.history, { at: this.now(), by: user.name, what: r.what }], version: k.version + 1 } as never);
+      await tx.update('amBookings', id, {
+        ...r.patch,
+        history: [...k.history, { at: this.now(), by: user.name, what: r.what }],
+        version: k.version + 1,
+      } as never);
       if (r.house) await tx.update('amProperties', p.id, { stay: { ...p.stay!, house: { ...h, ...r.house } } } as never);
       if (r.extra) await r.extra(tx);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: `asset.ss.${action}`, entity: 'amBookings', entityId: id, summary: `${k.ref}: ${r.what}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: `asset.ss.${action}`,
+        entity: 'amBookings',
+        entityId: id,
+        summary: `${k.ref}: ${r.what}`,
+      });
       return (await tx.get('amBookings', id))!;
     });
   }
@@ -959,7 +1224,12 @@ export class ShortStayService {
         return this.onBooking(user, id, version, 'checked', (k) => {
           if (k.status !== 'held' || k.ss!.channel === 'AIRBNB') throw new BadRequest('Only a held direct booking is checked.');
           const ss = { ...k.ss!, checked: { ...this.sign(user), ok, note } };
-          return ok ? { patch: { ss }, what: 'Checked: dates, terms and details fine' } : { patch: { ss, status: 'cancelled', settlement: { keepPct: 0, keep: 0, refundDue: bookingPaid(k), refunded: 0 } }, what: `Not approved: ${note}` };
+          return ok
+            ? { patch: { ss }, what: 'Checked: dates, terms and details fine' }
+            : {
+                patch: { ss, status: 'cancelled', settlement: { keepPct: 0, keep: 0, refundDue: bookingPaid(k), refunded: 0 } },
+                what: `Not approved: ${note}`,
+              };
         });
       }
       case 'answer': {
@@ -969,8 +1239,16 @@ export class ShortStayService {
         return this.onBooking(user, id, version, 'airbnb.answer', (k) => {
           const a = k.ss!.airbnb;
           if (!a || a.answered) throw new BadRequest('Only an Airbnb request waiting for an answer.');
-          const ss = { ...k.ss!, airbnb: { ...a, answered: { ...this.sign(user), accepted } }, checked: { ...this.sign(user), ok: accepted, note }, customer: accepted ? { ...this.sign(user), confirmed: true, note: 'Airbnb reservation' } : null };
-          return { patch: { ss, status: accepted ? 'confirmed' : 'cancelled' }, what: accepted ? `Airbnb ${a.code} accepted` : `Airbnb ${a.code} declined: ${note}` };
+          const ss = {
+            ...k.ss!,
+            airbnb: { ...a, answered: { ...this.sign(user), accepted } },
+            checked: { ...this.sign(user), ok: accepted, note },
+            customer: accepted ? { ...this.sign(user), confirmed: true, note: 'Airbnb reservation' } : null,
+          };
+          return {
+            patch: { ss, status: accepted ? 'confirmed' : 'cancelled' },
+            what: accepted ? `Airbnb ${a.code} accepted` : `Airbnb ${a.code} declined: ${note}`,
+          };
         });
       }
       case 'block': {
@@ -978,7 +1256,10 @@ export class ShortStayService {
         const platform = text(b.platform, 40);
         return this.onBooking(user, id, version, 'block', (k, h) => {
           if (!h.platforms.includes(platform)) throw new BadRequest('That platform is not on this house’s list.');
-          return { patch: { ss: { ...k.ss!, blocked: { ...k.ss!.blocked, [platform]: this.sign(user) } } }, what: `Dates blocked on ${platform}` };
+          return {
+            patch: { ss: { ...k.ss!, blocked: { ...k.ss!.blocked, [platform]: this.sign(user) } } },
+            what: `Dates blocked on ${platform}`,
+          };
         });
       }
       case 'pay': {
@@ -994,8 +1275,21 @@ export class ShortStayService {
           if (!(amount > 0) || !method) throw new BadRequest('Give the amount and how it was paid.');
           if (method !== 'CASH' && ref.length < 3) throw new BadRequest('Give the bank or online reference.');
           // The team records the payment and proof; Finance confirms it and issues the official receipt (P29).
-          const pay = { id: `sp-${k.id}-${k.payments.length + 1}`, on: today, amount, method, receiptNo: '', ref: proof ? `${ref} · proof ${proof.sha256.slice(0, 12)}` : ref, by: user.name, at: this.now(), banked: null };
-          return { patch: { payments: [...k.payments, pay] }, what: `RM${amount} recorded (${method.toLowerCase()}), waiting for Finance to confirm and issue the receipt` };
+          const pay = {
+            id: `sp-${k.id}-${k.payments.length + 1}`,
+            on: today,
+            amount,
+            method,
+            receiptNo: '',
+            ref: proof ? `${ref} · proof ${proof.sha256.slice(0, 12)}` : ref,
+            by: user.name,
+            at: this.now(),
+            banked: null,
+          };
+          return {
+            patch: { payments: [...k.payments, pay] },
+            what: `RM${amount} recorded (${method.toLowerCase()}), waiting for Finance to confirm and issue the receipt`,
+          };
         });
       }
       case 'customer': {
@@ -1009,12 +1303,22 @@ export class ShortStayService {
           const dep = r2((bookingBill(k).total * h.depositPct) / 100);
           if (!confirmed) {
             // Answer 37: a customer who does not confirm gets the full deposit back.
-            return { patch: { status: 'cancelled', ss: { ...k.ss!, customer: { ...this.sign(user), confirmed: false, note } }, settlement: { keepPct: 0, keep: 0, refundDue: bookingPaid(k), refunded: 0 } }, what: `Customer did not confirm; RM${bookingPaid(k)} to refund in full` };
+            return {
+              patch: {
+                status: 'cancelled',
+                ss: { ...k.ss!, customer: { ...this.sign(user), confirmed: false, note } },
+                settlement: { keepPct: 0, keep: 0, refundDue: bookingPaid(k), refunded: 0 },
+              },
+              what: `Customer did not confirm; RM${bookingPaid(k)} to refund in full`,
+            };
           }
           if (banked + 0.001 < dep) throw new BadRequest(`Finance has not yet confirmed the deposit of RM${dep} (${h.depositPct}%).`);
           const missing = h.platforms.filter((x) => !k.ss!.blocked[x]);
           if (missing.length) throw new BadRequest(`Block the dates on ${missing.join(', ')} first.`);
-          return { patch: { status: 'confirmed', ss: { ...k.ss!, customer: { ...this.sign(user), confirmed: true, note } } }, what: 'Customer confirmed dates and terms; booking confirmed' };
+          return {
+            patch: { status: 'confirmed', ss: { ...k.ss!, customer: { ...this.sign(user), confirmed: true, note } } },
+            what: 'Customer confirmed dates and terms; booking confirmed',
+          };
         });
       }
       case 'followup': {
@@ -1023,7 +1327,10 @@ export class ShortStayService {
         const note = text(b.note, 300);
         return this.onBooking(user, id, version, 'followup', (k) => {
           if (k.status !== 'confirmed') throw new BadRequest('Follow up a confirmed booking.');
-          return { patch: { ss: { ...k.ss!, followUp: { ...this.sign(user), arrival, note } } }, what: `Follow-up done${arrival ? `, arriving ${arrival}` : ''}` };
+          return {
+            patch: { ss: { ...k.ss!, followUp: { ...this.sign(user), arrival, note } } },
+            what: `Follow-up done${arrival ? `, arriving ${arrival}` : ''}`,
+          };
         });
       }
       case 'prepare': {
@@ -1037,8 +1344,13 @@ export class ShortStayService {
           if (h.safetyDefect) throw new BadRequest('Fix the open safety defect first.');
           if (h.hk === 'dirty') throw new BadRequest('The house is still dirty. Clean it first.');
           // The person who recorded the clean does not inspect it (SOP A3 step 7).
-          if (h.hk === 'clean' && h.hkById === user.id) throw new BadRequest('You recorded the clean, so someone else does the final check.');
-          return { patch: { ss: { ...k.ss!, prepared: { ...this.sign(user), ticks, photos } } }, house: { hk: 'inspected', hkBy: user.name, hkById: user.id, hkAt: this.now() }, what: 'House prepared and inspected for check-in' };
+          if (h.hk === 'clean' && h.hkById === user.id)
+            throw new BadRequest('You recorded the clean, so someone else does the final check.');
+          return {
+            patch: { ss: { ...k.ss!, prepared: { ...this.sign(user), ticks, photos } } },
+            house: { hk: 'inspected', hkBy: user.name, hkById: user.id, hkAt: this.now() },
+            what: 'House prepared and inspected for check-in',
+          };
         });
       }
       case 'keyException': {
@@ -1048,7 +1360,10 @@ export class ShortStayService {
         return this.onBooking(user, id, version, 'key_exception', (k) => {
           if (k.ss!.channel === 'AIRBNB' || k.internal) throw new BadRequest('Only a direct paid booking needs this.');
           if (!k.payments.some((x) => !x.banked && x.amount > 0)) throw new BadRequest('Record the guest’s transfer proof first.');
-          return { patch: { ss: { ...k.ss!, keyException: { ...this.sign(user), reason } } }, what: `Keys may be released before Finance confirms: ${reason} (Finance checks next working day)` };
+          return {
+            patch: { ss: { ...k.ss!, keyException: { ...this.sign(user), reason } } },
+            what: `Keys may be released before Finance confirms: ${reason} (Finance checks next working day)`,
+          };
         });
       }
       case 'checkin':
@@ -1067,7 +1382,14 @@ export class ShortStayService {
           if (lost && note.length < 5) throw new BadRequest('Say how the key was lost (reported at once, H3 sec. 9).');
           const late = today > k.checkOut ? daysBetween(k.checkOut, today) : 0;
           return {
-            patch: { status: 'checked_out', ss: { ...k.ss!, keysBack: { ...this.sign(user), n, lost, note }, lateNights: late ? { nights: late, waived: null, by: user.name, at: this.now() } : null } },
+            patch: {
+              status: 'checked_out',
+              ss: {
+                ...k.ss!,
+                keysBack: { ...this.sign(user), n, lost, note },
+                lateNights: late ? { nights: late, waived: null, by: user.name, at: this.now() } : null,
+              },
+            },
             house: { hk: 'dirty', hkBy: user.name, hkById: user.id, hkAt: this.now(), staysSinceDeepClean: h.staysSinceDeepClean + 1 },
             what: `Checked out; ${n} key(s) back${lost ? `, ${lost} lost (${note})` : ''}${late ? `; ${late} extra night(s) to charge unless waived` : ''}`,
           };
@@ -1081,7 +1403,10 @@ export class ShortStayService {
         return this.onBooking(user, id, version, 'after', (k) => {
           if (k.status !== 'checked_out') throw new BadRequest('The after-stay inspection follows check-out.');
           if (k.ss!.after) throw new BadRequest('Already inspected.');
-          return { patch: { ss: { ...k.ss!, after: { ...this.sign(user), ticks, photos, missing } } }, what: `After-stay inspection done${missing.length ? `; missing or damaged: ${missing.join(', ')}` : '; nothing missing'}` };
+          return {
+            patch: { ss: { ...k.ss!, after: { ...this.sign(user), ticks, photos, missing } } },
+            what: `After-stay inspection done${missing.length ? `; missing or damaged: ${missing.join(', ')}` : '; nothing missing'}`,
+          };
         });
       }
       case 'late': {
@@ -1093,10 +1418,28 @@ export class ShortStayService {
         return this.onBooking(user, id, version, 'late', (k) => {
           const l = k.ss!.lateNights;
           if (!l || l.waived) throw new BadRequest('No late nights to settle.');
-          if (waive) return { patch: { ss: { ...k.ss!, lateNights: { ...l, waived: reason, by: user.name, at: this.now() } } }, what: `${l.nights} late night(s) waived: ${reason}` };
+          if (waive)
+            return {
+              patch: { ss: { ...k.ss!, lateNights: { ...l, waived: reason, by: user.name, at: this.now() } } },
+              what: `${l.nights} late night(s) waived: ${reason}`,
+            };
           const amount = r2(k.rate * l.nights * (k.rateBasis === 'PER_PERSON_NIGHT' ? Math.max(1, k.persons ?? 1) : 1));
-          const charges = [...(k.charges ?? []), { id: `ch-${k.id}-${(k.charges ?? []).length + 1}`, on: today, what: `Late check-out, ${l.nights} night(s)`, amount, reason: 'Extra night at the rate (answer 35)', by: user.name, at: this.now() }];
-          return { patch: { charges, ss: { ...k.ss!, lateNights: { ...l, waived: 'charged', by: user.name, at: this.now() } } }, what: `${l.nights} late night(s) charged, RM${amount}` };
+          const charges = [
+            ...(k.charges ?? []),
+            {
+              id: `ch-${k.id}-${(k.charges ?? []).length + 1}`,
+              on: today,
+              what: `Late check-out, ${l.nights} night(s)`,
+              amount,
+              reason: 'Extra night at the rate (answer 35)',
+              by: user.name,
+              at: this.now(),
+            },
+          ];
+          return {
+            patch: { charges, ss: { ...k.ss!, lateNights: { ...l, waived: 'charged', by: user.name, at: this.now() } } },
+            what: `${l.nights} late night(s) charged, RM${amount}`,
+          };
         });
       }
       case 'damage':
@@ -1112,7 +1455,9 @@ export class ShortStayService {
           if (!d || !d.claim) throw new NotFound('Damage line');
           if (caseNo.length < 3 || !isDate(filedOn)) throw new BadRequest('Give the Airbnb case number and the date filed.');
           if (filedOn > d.claim.deadline) throw new BadRequest(`Airbnb's deadline was ${d.claim.deadline}.`);
-          const damages = k.ss!.damages.map((x) => (x.id === d.id ? { ...x, claim: { ...x.claim!, filedOn: filedOn as IsoDate, caseNo } } : x));
+          const damages = k.ss!.damages.map((x) =>
+            x.id === d.id ? { ...x, claim: { ...x.claim!, filedOn: filedOn as IsoDate, caseNo } } : x,
+          );
           return { patch: { ss: { ...k.ss!, damages } }, what: `Damage claim filed on Airbnb, case ${caseNo}` };
         });
       }
@@ -1126,8 +1471,13 @@ export class ShortStayService {
           if (!d?.claim?.caseNo) throw new BadRequest('File the claim first.');
           if (!outcome) throw new BadRequest('Choose paid, part or refused.');
           if (outcome !== 'refused' && !(received > 0)) throw new BadRequest('Give what Airbnb paid.');
-          const damages = k.ss!.damages.map((x) => (x.id === d.id ? { ...x, claim: { ...x.claim!, outcome, received: outcome === 'refused' ? 0 : received } } : x));
-          return { patch: { ss: { ...k.ss!, damages } }, what: `Airbnb claim ${d.claim.caseNo}: ${outcome}${received ? ` RM${received}` : ''} (counts once Finance confirms)` };
+          const damages = k.ss!.damages.map((x) =>
+            x.id === d.id ? { ...x, claim: { ...x.claim!, outcome, received: outcome === 'refused' ? 0 : received } } : x,
+          );
+          return {
+            patch: { ss: { ...k.ss!, damages } },
+            what: `Airbnb claim ${d.claim.caseNo}: ${outcome}${received ? ` RM${received}` : ''} (counts once Finance confirms)`,
+          };
         });
       }
       case 'code': {
@@ -1145,7 +1495,10 @@ export class ShortStayService {
         return this.onBooking(user, id, version, 'code_changed', (k, h) => {
           if (h.keyMethod === 'KEY') throw new BadRequest('This house uses a physical key.');
           if (k.status !== 'checked_out') throw new BadRequest('Change the code after check-out.');
-          return { patch: { ss: { ...k.ss!, codeChanged: this.sign(user), accessCode: null } }, what: 'Access code changed after the stay' };
+          return {
+            patch: { ss: { ...k.ss!, codeChanged: this.sign(user), accessCode: null } },
+            what: 'Access code changed after the stay',
+          };
         });
       }
       case 'cancel': {
@@ -1157,11 +1510,17 @@ export class ShortStayService {
           if (!['held', 'confirmed'].includes(k.status)) throw new BadRequest('Only a held or confirmed booking is cancelled.');
           if (k.ss!.channel === 'AIRBNB') {
             const who = host ? 'host (company)' : 'guest';
-            return { patch: { status: 'cancelled', ss: { ...k.ss!, hostCancel: host ? { ...this.sign(user), reason } : null } }, what: `Airbnb booking cancelled by the ${who}: ${reason}. Airbnb refunds under the ${k.ss!.airbnb?.cancelPolicy ?? ''} setting; dates reopened.` };
+            return {
+              patch: { status: 'cancelled', ss: { ...k.ss!, hostCancel: host ? { ...this.sign(user), reason } : null } },
+              what: `Airbnb booking cancelled by the ${who}: ${reason}. Airbnb refunds under the ${k.ss!.airbnb?.cancelPolicy ?? ''} setting; dates reopened.`,
+            };
           }
           if (host) throw new BadRequest('A host cancellation is for Airbnb bookings.');
           const set = cancelSettlement(bookingPaid(k), k.terms, 'cancel', daysBetween(today, k.checkIn));
-          return { patch: { status: 'cancelled', settlement: set ? { ...set, refunded: 0 } : null }, what: `Cancelled: ${reason}${set ? `. RM${set.keep} kept (${set.keepPct}%), RM${set.refundDue} owed back` : ''}; dates reopened` };
+          return {
+            patch: { status: 'cancelled', settlement: set ? { ...set, refunded: 0 } : null },
+            what: `Cancelled: ${reason}${set ? `. RM${set.keep} kept (${set.keepPct}%), RM${set.refundDue} owed back` : ''}; dates reopened`,
+          };
         });
       }
       case 'goodwill': {
@@ -1171,15 +1530,23 @@ export class ShortStayService {
         if (!k0?.ss) throw new NotFound('Short-stay booking');
         const cap = Math.min(st.goodwillCapRm, k0.rate);
         const approver = amount > cap ? 'coo' : 'asset_director';
-        if (approver === 'coo' ? !this.coo(user) : !this.director(user)) throw new AccessDenied('view', approver === 'coo' ? `(above RM${cap} the COO approves a goodwill refund)` : '(the Asset Director approves a goodwill refund)');
+        if (approver === 'coo' ? !this.coo(user) : !this.director(user))
+          throw new AccessDenied(
+            'view',
+            approver === 'coo' ? `(above RM${cap} the COO approves a goodwill refund)` : '(the Asset Director approves a goodwill refund)',
+          );
         return this.onBooking(user, id, version, 'goodwill', (k) => {
           if (!(amount > 0)) throw new BadRequest('Give the amount.');
           if (k.ss!.goodwill) throw new BadRequest('A goodwill refund is already on this booking.');
           // Review B5: a goodwill refund is never more than the guest paid, less what is already owed back (any approver).
           const paid = k.ss!.channel === 'AIRBNB' ? (k.ss!.airbnb?.guestTotal ?? 0) : bookingPaid(k);
           const ceiling = Math.max(0, Math.round((paid - (k.settlement?.refundDue ?? 0)) * 100) / 100);
-          if (amount > ceiling + 0.001) throw new BadRequest(`A goodwill refund is never more than the guest paid: at most RM${ceiling.toFixed(2)} on this booking.`);
-          return { patch: { ss: { ...k.ss!, goodwill: { ...this.sign(user), amount, reason, approver } } }, what: `Goodwill refund RM${amount} approved (${approver === 'coo' ? 'COO' : 'Asset Director'}): ${reason}${k.ss!.channel === 'AIRBNB' ? '; paid through Airbnb' : '; Finance pays and confirms'}` };
+          if (amount > ceiling + 0.001)
+            throw new BadRequest(`A goodwill refund is never more than the guest paid: at most RM${ceiling.toFixed(2)} on this booking.`);
+          return {
+            patch: { ss: { ...k.ss!, goodwill: { ...this.sign(user), amount, reason, approver } } },
+            what: `Goodwill refund RM${amount} approved (${approver === 'coo' ? 'COO' : 'Asset Director'}): ${reason}${k.ss!.channel === 'AIRBNB' ? '; paid through Airbnb' : '; Finance pays and confirms'}`,
+          };
         });
       }
       case 'close': {
@@ -1191,7 +1558,10 @@ export class ShortStayService {
         return this.onBooking(user, id, version, 'close', (k, h) => {
           const why2 = this.closeBlocks(k, h, acked);
           if (why2.length) throw new BadRequest(`Not yet: ${why2.join('; ')}.`);
-          return { patch: { ss: { ...k.ss!, closed: this.sign(user) } }, what: 'Stay closed: keys back, inspected, damage recorded, record kept' };
+          return {
+            patch: { ss: { ...k.ss!, closed: this.sign(user) } },
+            what: 'Stay closed: keys back, inspected, damage recorded, record kept',
+          };
         });
       }
       default:
@@ -1251,12 +1621,21 @@ export class ShortStayService {
       }
       const keys = h.keyMethod === 'KEY' ? n : 0;
       return {
-        patch: { status: 'checked_in', register, foreign: register ? !/^(malaysia|malaysian|my)$/i.test(register.nationality) : k.foreign, ss: { ...ss, keysOut: { ...this.sign(user), n: keys, to } } },
+        patch: {
+          status: 'checked_in',
+          register,
+          foreign: register ? !/^(malaysia|malaysian|my)$/i.test(register.nationality) : k.foreign,
+          ss: { ...ss, keysOut: { ...this.sign(user), n: keys, to } },
+        },
         what: `Checked in; ${h.keyMethod === 'KEY' ? `${keys} key(s) to ${to}` : `access by ${h.keyMethod.toLowerCase().replace('_', ' ')}`}. House rules given.`,
         extra: async (tx) => {
           if (ss.requestId) {
             const r = await tx.get('stayRequests', ss.requestId);
-            if (r) await tx.update('stayRequests', r.id, { status: 'in_stay', history: [...r.history, { at: this.now(), by: user.name, what: `Keys to ${to}` }] } as never);
+            if (r)
+              await tx.update('stayRequests', r.id, {
+                status: 'in_stay',
+                history: [...r.history, { at: this.now(), by: user.name, what: `Keys to ${to}` }],
+              } as never);
           }
         },
       };
@@ -1267,7 +1646,8 @@ export class ShortStayService {
     const idType = pick(['MYKAD', 'PASSPORT', 'OTHER'] as const, b.idType);
     const idNo = text(b.idNo, 30);
     const nationality = text(b.nationality, 60);
-    if (!idType || idNo.length < 5 || nationality.length < 2) throw new BadRequest('Record the guest’s ID (type, number) and nationality (Innkeepers Act 1952).');
+    if (!idType || idNo.length < 5 || nationality.length < 2)
+      throw new BadRequest('Record the guest’s ID (type, number) and nationality (Innkeepers Act 1952).');
     return { idType, idNo, nationality, by: user.name, at: this.now() };
   }
 
@@ -1285,7 +1665,8 @@ export class ShortStayService {
     const k0 = await this.store.get('amBookings', id);
     if (!k0?.ss) throw new NotFound('Short-stay booking');
     if (k0.ss.channel === 'AIRBNB' && !inventoryItem) throw new BadRequest('Name the inventory line for an Airbnb claim.');
-    if (k0.ss.channel === 'STAFF' && (!staffUserId || !k0.ss.requestId)) throw new BadRequest('Name the staff member it is recovered from.');
+    if (k0.ss.channel === 'STAFF' && (!staffUserId || !k0.ss.requestId))
+      throw new BadRequest('Name the staff member it is recovered from.');
     if (staffUserId) {
       const r = await this.store.get('stayRequests', k0.ss.requestId!);
       if (!r || !r.occupantUserIds.includes(staffUserId)) throw new BadRequest('That staff member did not stay on this booking.');
@@ -1301,19 +1682,46 @@ export class ShortStayService {
       decided: this.sign(user),
       staffUserId: k0.ss.channel === 'STAFF' ? staffUserId : null,
       ack: null,
-      claim: k0.ss.channel === 'AIRBNB' ? { filedOn: '' as IsoDate, caseNo: '', deadline: addDays(k0.checkOut, st.claimDeadlineDays), outcome: 'open', received: 0, banked: null } : null,
+      claim:
+        k0.ss.channel === 'AIRBNB'
+          ? {
+              filedOn: '' as IsoDate,
+              caseNo: '',
+              deadline: addDays(k0.checkOut, st.claimDeadlineDays),
+              outcome: 'open',
+              received: 0,
+              banked: null,
+            }
+          : null,
     };
     return this.onBooking(user, id, version, 'damage', (k) => {
       if (!['checked_in', 'checked_out'].includes(k.status)) throw new BadRequest('Damage is recorded during or after a stay.');
       // Direct and staff stays: on the bill (the department pays a staff stay). Airbnb: never charged outside Airbnb.
-      const charges = k.ss!.channel === 'AIRBNB' ? k.charges ?? [] : [...(k.charges ?? []), { id: `ch-${k.id}-${(k.charges ?? []).length + 1}`, on: today, what: `Damage / loss: ${what}`, amount, reason, by: user.name, at: this.now() }];
+      const charges =
+        k.ss!.channel === 'AIRBNB'
+          ? (k.charges ?? [])
+          : [
+              ...(k.charges ?? []),
+              {
+                id: `ch-${k.id}-${(k.charges ?? []).length + 1}`,
+                on: today,
+                what: `Damage / loss: ${what}`,
+                amount,
+                reason,
+                by: user.name,
+                at: this.now(),
+              },
+            ];
       return {
         patch: { charges, ss: { ...k.ss!, damages: [...k.ss!.damages, d] } },
         what: `Damage RM${amount}: ${what} (${k.ss!.channel === 'AIRBNB' ? `claim through Airbnb by ${d.claim!.deadline}` : k.ss!.channel === 'STAFF' ? 'department pays; recovered from the staff member once acknowledged' : 'customer pays on the bill'})`,
         extra: async (tx) => {
           if (k.ss!.requestId) {
             const r = await tx.get('stayRequests', k.ss!.requestId);
-            if (r) await tx.update('stayRequests', r.id, { damages: [...r.damages, { id: d.id, what, amount, photoSha: photo.sha256, reason, staffUserId: d.staffUserId, ack: null }] } as never);
+            if (r)
+              await tx.update('stayRequests', r.id, {
+                damages: [...r.damages, { id: d.id, what, amount, photoSha: photo.sha256, reason, staffUserId: d.staffUserId, ack: null }],
+              } as never);
           }
         },
       };
@@ -1334,9 +1742,12 @@ export class ShortStayService {
         const p = k.payments.find((x) => x.id === paymentId);
         if (!p) throw new NotFound('Payment');
         if (p.banked) throw new BadRequest('Already confirmed.');
-        if (!isDate(on) || on < p.on || on > this.today() || slipRef.length < 3) throw new BadRequest('Give the bank date and the statement reference.');
+        if (!isDate(on) || on < p.on || on > this.today() || slipRef.length < 3)
+          throw new BadRequest('Give the bank date and the statement reference.');
         if (receiptNo.length < 3) throw new BadRequest('Give the official receipt number (or the SQL Account receipt).');
-        const payments = k.payments.map((x) => (x.id === p.id ? { ...x, receiptNo, banked: { on: on as IsoDate, slipRef, by: user.name } } : x));
+        const payments = k.payments.map((x) =>
+          x.id === p.id ? { ...x, receiptNo, banked: { on: on as IsoDate, slipRef, by: user.name } } : x,
+        );
         return { patch: { payments }, what: `Finance confirmed RM${p.amount} in the bank; receipt ${receiptNo} issued` };
       });
     }
@@ -1349,7 +1760,9 @@ export class ShortStayService {
         if (!d?.claim || !(d.claim.received > 0)) throw new BadRequest('No claim money to confirm.');
         if (d.claim.banked) throw new BadRequest('Already confirmed.');
         if (!isDate(on) || slipRef.length < 3) throw new BadRequest('Give the bank date and reference.');
-        const damages = k.ss!.damages.map((x) => (x.id === d.id ? { ...x, claim: { ...x.claim!, banked: { on: on as IsoDate, slipRef, by: user.name } } } : x));
+        const damages = k.ss!.damages.map((x) =>
+          x.id === d.id ? { ...x, claim: { ...x.claim!, banked: { on: on as IsoDate, slipRef, by: user.name } } } : x,
+        );
         return { patch: { ss: { ...k.ss!, damages } }, what: `Finance confirmed Airbnb claim money RM${d.claim.received}` };
       });
     }
@@ -1366,8 +1779,14 @@ export class ShortStayService {
     const bankRef = text(b.bankRef, 60);
     const account = text(b.account, 60);
     if (!isDate(on) || on > this.today()) throw new BadRequest('Give the date the payout came in.');
-    if (!(amount > 0) || bankRef.length < 3 || account.length < 3) throw new BadRequest('Give the amount, bank reference and the company bank account.');
-    const report = b.report && typeof b.report === 'object' ? { sha256: sha256Hex(String((b.report as Body).data ?? '')), name: text((b.report as Body).name, 120) } : typeof b.reportFile === 'string' && b.reportFile.length > 20 ? { sha256: sha256Hex(b.reportFile), name: 'Airbnb earnings report' } : null;
+    if (!(amount > 0) || bankRef.length < 3 || account.length < 3)
+      throw new BadRequest('Give the amount, bank reference and the company bank account.');
+    const report =
+      b.report && typeof b.report === 'object'
+        ? { sha256: sha256Hex(String((b.report as Body).data ?? '')), name: text((b.report as Body).name, 120) }
+        : typeof b.reportFile === 'string' && b.reportFile.length > 20
+          ? { sha256: sha256Hex(b.reportFile), name: 'Airbnb earnings report' }
+          : null;
     if (!report || report.name.length < 3) throw new BadRequest('Upload the Airbnb earnings report.');
     const raw = (Array.isArray(b.lines) ? (b.lines as unknown[]) : []).map((l) => (typeof l === 'string' ? { bookingId: l } : (l as Body)));
     if (!raw.length) throw new BadRequest('Give at least one booking line.');
@@ -1382,10 +1801,33 @@ export class ShortStayService {
       lines.push({ bookingId: k.id, code: k.ss.airbnb.code, guestTotal, hostFee, taxKept, net: r2(guestTotal - hostFee - taxKept) });
     }
     const diff = r2(amount - lines.reduce((n, l) => n + l.net, 0));
-    const row: SsPayout = { id: this.newId('ss-po'), kind: 'payout', on: on as IsoDate, amount, bankRef, account, report, lines, diff, explained: text(b.explained, 500), status: 'recorded', by: user.name, at: this.now(), confirmed: null };
+    const row: SsPayout = {
+      id: this.newId('ss-po'),
+      kind: 'payout',
+      on: on as IsoDate,
+      amount,
+      bankRef,
+      account,
+      report,
+      lines,
+      diff,
+      explained: text(b.explained, 500),
+      status: 'recorded',
+      by: user.name,
+      at: this.now(),
+      confirmed: null,
+    };
     return this.store.transaction(async (tx) => {
       await tx.insert('ssRecs', row as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.payout', entity: 'ss_recs', entityId: row.id, summary: `Airbnb payout RM${amount} (${lines.length} booking(s)), difference RM${diff}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.payout',
+        entity: 'ss_recs',
+        entityId: row.id,
+        summary: `Airbnb payout RM${amount} (${lines.length} booking(s)), difference RM${diff}`,
+      });
       return row;
     });
   }
@@ -1401,14 +1843,29 @@ export class ShortStayService {
       if (po.status === 'confirmed') throw new BadRequest('Already confirmed.');
       if (slipRef.length < 3) throw new BadRequest('Give the bank statement reference.');
       const why2 = explained || po.explained;
-      if (Math.abs(po.diff) > st.payoutDiffRm && why2.length < 5) throw new BadRequest(`The payout differs by RM${po.diff} from the bookings. Write what it is before confirming (the Asset Director is told).`);
+      if (Math.abs(po.diff) > st.payoutDiffRm && why2.length < 5)
+        throw new BadRequest(
+          `The payout differs by RM${po.diff} from the bookings. Write what it is before confirming (the Asset Director is told).`,
+        );
       for (const l of po.lines) {
         const k = await tx.get('amBookings', l.bookingId);
         if (!k?.ss?.airbnb) continue;
-        await tx.update('amBookings', k.id, { ss: { ...k.ss, airbnb: { ...k.ss.airbnb, payoutId: po.id } }, history: [...k.history, { at: this.now(), by: user.name, what: `Payout matched by Finance: RM${l.net}` }], version: k.version + 1 } as never);
+        await tx.update('amBookings', k.id, {
+          ss: { ...k.ss, airbnb: { ...k.ss.airbnb, payoutId: po.id } },
+          history: [...k.history, { at: this.now(), by: user.name, what: `Payout matched by Finance: RM${l.net}` }],
+          version: k.version + 1,
+        } as never);
       }
       await tx.update('ssRecs', id, { status: 'confirmed', explained: why2, confirmed: { ...this.sign(user), slipRef } } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.payout_confirm', entity: 'ss_recs', entityId: id, summary: `Airbnb payout RM${po.amount} confirmed in the bank (${slipRef})${po.diff ? `; difference RM${po.diff}: ${why2}` : ''}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.payout_confirm',
+        entity: 'ss_recs',
+        entityId: id,
+        summary: `Airbnb payout RM${po.amount} confirmed in the bank (${slipRef})${po.diff ? `; difference RM${po.diff}: ${why2}` : ''}`,
+      });
       return { id };
     });
   }
@@ -1451,7 +1908,10 @@ export class ShortStayService {
     if (!work && !proof) throw new BadRequest('A private stay is paid upfront: upload the transfer proof (answer 34).');
     const rate = staffRateOn(st, checkIn);
     const price = r2(rate.amount * rateUnits({ checkIn, checkOut, qty: 1, rateBasis: rate.basis, persons }));
-    if (b.priceSeen !== price) throw new BadRequest(`The price is RM${price} (RM${rate.amount} ${rate.basis.toLowerCase().replace(/_/g, ' ')}). Confirm it to send.`);
+    if (b.priceSeen !== price)
+      throw new BadRequest(
+        `The price is RM${price} (RM${rate.amount} ${rate.basis.toLowerCase().replace(/_/g, ' ')}). Confirm it to send.`,
+      );
     const rid = this.newId('ss-rq');
     const row: StayRequest = {
       id: rid,
@@ -1477,12 +1937,26 @@ export class ShortStayService {
       note: '',
       damages: [],
       complaints: [],
-      history: [{ at: this.now(), by: user.name, what: `Asked for ${persons} occupant(s), ${checkIn} to ${checkOut}, RM${price}${work ? ', billed to the department' : ', paid by transfer'}` }],
+      history: [
+        {
+          at: this.now(),
+          by: user.name,
+          what: `Asked for ${persons} occupant(s), ${checkIn} to ${checkOut}, RM${price}${work ? ', billed to the department' : ', paid by transfer'}`,
+        },
+      ],
       at: this.now(),
     };
     return this.store.transaction(async (tx) => {
       await tx.insert('stayRequests', row as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.request', entity: 'stay_requests', entityId: row.id, summary: `Staff stay request ${row.ref}: ${persons} occupant(s) ${checkIn} to ${checkOut}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.request',
+        entity: 'stay_requests',
+        entityId: row.id,
+        summary: `Staff stay request ${row.ref}: ${persons} occupant(s) ${checkIn} to ${checkOut}`,
+      });
       return row;
     });
   }
@@ -1499,8 +1973,23 @@ export class ShortStayService {
     if (outcome !== 'confirm') {
       const note = why(b.note, outcome === 'return' ? 'Say what to correct' : 'Say why (the applicant may pick other dates or a house)');
       return this.store.transaction(async (tx) => {
-        await tx.update('stayRequests', id, { status: outcome === 'return' ? 'returned' : 'not_available', note, history: [...r.history, { at: this.now(), by: user.name, what: `${outcome === 'return' ? 'Returned for correction' : 'Not available'}: ${note}` }] } as never);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: `asset.ss.request.${outcome}`, entity: 'stay_requests', entityId: id, summary: `${r.ref}: ${note}` });
+        await tx.update('stayRequests', id, {
+          status: outcome === 'return' ? 'returned' : 'not_available',
+          note,
+          history: [
+            ...r.history,
+            { at: this.now(), by: user.name, what: `${outcome === 'return' ? 'Returned for correction' : 'Not available'}: ${note}` },
+          ],
+        } as never);
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: null,
+          action: `asset.ss.request.${outcome}`,
+          entity: 'stay_requests',
+          entityId: id,
+          summary: `${r.ref}: ${note}`,
+        });
         return { id };
       });
     }
@@ -1525,15 +2014,63 @@ export class ShortStayService {
       // Work stays are billed to the department and confirmed at once; a private stay waits for Finance (answer 34).
       status: r.work ? 'confirmed' : 'held',
       holdUntil: addWorkingDaysExcept(this.today(), st.holdWorkingDays, new Set()),
-      ss: this.blankInfo('STAFF', { purpose: r.purpose, work: r.work, requestId: r.id, checked: { ...this.sign(user), ok: true, note: 'Form, dates, occupants and purpose checked' }, customer: { ...this.sign(user), confirmed: true, note: r.work ? 'Billed to the department' : 'Paid upfront' } }),
-      what: r.work ? `Staff stay ${r.ref} confirmed, billed to ${r.department || r.requester}` : `Staff stay ${r.ref} held for Finance to confirm the payment`,
+      ss: this.blankInfo('STAFF', {
+        purpose: r.purpose,
+        work: r.work,
+        requestId: r.id,
+        checked: { ...this.sign(user), ok: true, note: 'Form, dates, occupants and purpose checked' },
+        customer: { ...this.sign(user), confirmed: true, note: r.work ? 'Billed to the department' : 'Paid upfront' },
+      }),
+      what: r.work
+        ? `Staff stay ${r.ref} confirmed, billed to ${r.department || r.requester}`
+        : `Staff stay ${r.ref} held for Finance to confirm the payment`,
     });
-    const saved = await this.insertBooking(user, p!, h, row, `${p!.name}: staff stay ${r.ref}, ${r.persons} occupant(s) ${r.checkIn} to ${r.checkOut}`);
+    const saved = await this.insertBooking(
+      user,
+      p!,
+      h,
+      row,
+      `${p!.name}: staff stay ${r.ref}, ${r.persons} occupant(s) ${r.checkIn} to ${r.checkOut}`,
+    );
     if (!r.work && r.proof)
-      await this.store.update('amBookings', saved.id, { payments: [{ id: `sp-${saved.id}-1`, on: this.today(), amount: r.price, method: 'TRANSFER', receiptNo: '', ref: `proof ${r.proof.sha256.slice(0, 12)}`, by: user.name, at: this.now(), banked: null }] } as never);
+      await this.store.update('amBookings', saved.id, {
+        payments: [
+          {
+            id: `sp-${saved.id}-1`,
+            on: this.today(),
+            amount: r.price,
+            method: 'TRANSFER',
+            receiptNo: '',
+            ref: `proof ${r.proof.sha256.slice(0, 12)}`,
+            by: user.name,
+            at: this.now(),
+            banked: null,
+          },
+        ],
+      } as never);
     await this.store.transaction(async (tx) => {
-      await tx.update('stayRequests', id, { status: r.work ? 'confirmed' : 'held', bookingId: saved.id, propertyId: p!.id, history: [...r.history, { at: this.now(), by: user.name, what: r.work ? `Confirmed at ${p!.name}` : `Held at ${p!.name}; confirmed once Finance sees the money` }] } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.request.confirm', entity: 'stay_requests', entityId: id, summary: `${r.ref} → ${saved.ref}` });
+      await tx.update('stayRequests', id, {
+        status: r.work ? 'confirmed' : 'held',
+        bookingId: saved.id,
+        propertyId: p!.id,
+        history: [
+          ...r.history,
+          {
+            at: this.now(),
+            by: user.name,
+            what: r.work ? `Confirmed at ${p!.name}` : `Held at ${p!.name}; confirmed once Finance sees the money`,
+          },
+        ],
+      } as never);
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.request.confirm',
+        entity: 'stay_requests',
+        entityId: id,
+        summary: `${r.ref} → ${saved.ref}`,
+      });
     });
     return { id, bookingId: saved.id };
   }
@@ -1546,8 +2083,14 @@ export class ShortStayService {
     if (r.requesterId === user.id) throw new BadRequest('You asked for this stay, so someone else confirms it.');
     const k = await this.store.get('amBookings', r.bookingId);
     if (!k || !k.payments.some((p) => p.banked)) throw new BadRequest('Finance has not confirmed the money yet.');
-    await this.onBooking(user, k.id, undefined, 'staff_paid', (kk) => ({ patch: { status: 'confirmed' }, what: 'Payment confirmed by Finance; staff stay confirmed' }));
-    await this.store.update('stayRequests', id, { status: 'confirmed', history: [...r.history, { at: this.now(), by: user.name, what: 'Confirmed: Finance saw the money' }] } as never);
+    await this.onBooking(user, k.id, undefined, 'staff_paid', (kk) => ({
+      patch: { status: 'confirmed' },
+      what: 'Payment confirmed by Finance; staff stay confirmed',
+    }));
+    await this.store.update('stayRequests', id, {
+      status: 'confirmed',
+      history: [...r.history, { at: this.now(), by: user.name, what: 'Confirmed: Finance saw the money' }],
+    } as never);
     return { id };
   }
 
@@ -1559,22 +2102,47 @@ export class ShortStayService {
     const st = await this.settings();
     const rate = staffRateOn(st, checkIn);
     const price = r2(rate.amount * rateUnits({ checkIn, checkOut, qty: 1, rateBasis: rate.basis, persons: r.persons }));
-    await this.store.update('stayRequests', id, { checkIn, checkOut, price, propertyId: text(b.propertyId, 80) || r.propertyId, status: 'submitted', note: '', history: [...r.history, { at: this.now(), by: user.name, what: `Sent again: ${checkIn} to ${checkOut}, RM${price}` }] } as never);
+    await this.store.update('stayRequests', id, {
+      checkIn,
+      checkOut,
+      price,
+      propertyId: text(b.propertyId, 80) || r.propertyId,
+      status: 'submitted',
+      note: '',
+      history: [...r.history, { at: this.now(), by: user.name, what: `Sent again: ${checkIn} to ${checkOut}, RM${price}` }],
+    } as never);
     return { id };
   }
 
   async requestCancel(user: User, id: Id, b: Body) {
     const r = await this.store.get('stayRequests', id);
     if (!r || r.requesterId !== user.id) throw new NotFound('Request');
-    if (!['submitted', 'returned', 'not_available', 'held', 'confirmed'].includes(r.status)) throw new BadRequest('This request can no longer be cancelled.');
+    if (!['submitted', 'returned', 'not_available', 'held', 'confirmed'].includes(r.status))
+      throw new BadRequest('This request can no longer be cancelled.');
     const reason = why(b.reason);
     if (r.bookingId) {
       const k = await this.store.get('amBookings', r.bookingId);
-      if (k && ['held', 'confirmed'].includes(k.status)) await this.store.update('amBookings', k.id, { status: 'cancelled', history: [...k.history, { at: this.now(), by: user.name, what: `Cancelled by the applicant: ${reason}` }], version: k.version + 1 } as never);
+      if (k && ['held', 'confirmed'].includes(k.status))
+        await this.store.update('amBookings', k.id, {
+          status: 'cancelled',
+          history: [...k.history, { at: this.now(), by: user.name, what: `Cancelled by the applicant: ${reason}` }],
+          version: k.version + 1,
+        } as never);
     }
     await this.store.transaction(async (tx) => {
-      await tx.update('stayRequests', id, { status: 'cancelled', history: [...r.history, { at: this.now(), by: user.name, what: `Cancelled: ${reason}` }] } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.request.cancel', entity: 'stay_requests', entityId: id, summary: `${r.ref}: ${reason}` });
+      await tx.update('stayRequests', id, {
+        status: 'cancelled',
+        history: [...r.history, { at: this.now(), by: user.name, what: `Cancelled: ${reason}` }],
+      } as never);
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.request.cancel',
+        entity: 'stay_requests',
+        entityId: id,
+        summary: `${r.ref}: ${reason}`,
+      });
     });
     return { id };
   }
@@ -1589,11 +2157,35 @@ export class ShortStayService {
     if (d.ack) throw new BadRequest('Already acknowledged.');
     if (b.consent !== true) throw new BadRequest('Read the consent wording and tick it to acknowledge.');
     const ack = { ...this.sign(user), consent: SS_DEDUCTION_CONSENT };
-    const rec: SsRecovery = { id: `ss-rcv-${damageId}`, kind: 'recovery', userId: user.id, personId: user.personId ?? null, name: user.name, bookingId: r.bookingId!, damageId, amount: d.amount, consent: SS_DEDUCTION_CONSENT, ackAt: this.now(), status: 'due', recovered: null };
+    const rec: SsRecovery = {
+      id: `ss-rcv-${damageId}`,
+      kind: 'recovery',
+      userId: user.id,
+      personId: user.personId ?? null,
+      name: user.name,
+      bookingId: r.bookingId!,
+      damageId,
+      amount: d.amount,
+      consent: SS_DEDUCTION_CONSENT,
+      ackAt: this.now(),
+      status: 'due',
+      recovered: null,
+    };
     return this.store.transaction(async (tx) => {
-      await tx.update('stayRequests', id, { damages: r.damages.map((x) => (x.id === damageId ? { ...x, ack } : x)), history: [...r.history, { at: this.now(), by: user.name, what: `Damage RM${d.amount} acknowledged with written consent` }] } as never);
+      await tx.update('stayRequests', id, {
+        damages: r.damages.map((x) => (x.id === damageId ? { ...x, ack } : x)),
+        history: [...r.history, { at: this.now(), by: user.name, what: `Damage RM${d.amount} acknowledged with written consent` }],
+      } as never);
       await tx.insert('ssRecs', rec as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.damage_ack', entity: 'stay_requests', entityId: id, summary: `${r.ref}: damage RM${d.amount} acknowledged; recovery due from the next staff pay` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.damage_ack',
+        entity: 'stay_requests',
+        entityId: id,
+        summary: `${r.ref}: damage RM${d.amount} acknowledged; recovery due from the next staff pay`,
+      });
       return { id };
     });
   }
@@ -1601,12 +2193,15 @@ export class ShortStayService {
   /** Consented recoveries due for a person (staff payroll reads these as deductions). */
   async recoveriesDue(personId: Id): Promise<SsRecovery[]> {
     if (!(await this.installed())) return [];
-    return ((await this.store.list('ssRecs', {}).catch(() => [])) as SsRec[]).filter((x): x is SsRecovery => x.kind === 'recovery' && x.status === 'due' && x.personId === personId);
+    return ((await this.store.list('ssRecs', {}).catch(() => [])) as SsRec[]).filter(
+      (x): x is SsRecovery => x.kind === 'recovery' && x.status === 'due' && x.personId === personId,
+    );
   }
   async markRecovered(ids: Id[], period: string, by: string) {
     for (const id of ids) {
       const r = (await this.store.get('ssRecs', id)) as SsRecovery | undefined;
-      if (r && r.status === 'due') await this.store.update('ssRecs', id, { status: 'recovered', recovered: { period, by, at: this.now() } } as never);
+      if (r && r.status === 'due')
+        await this.store.update('ssRecs', id, { status: 'recovered', recovered: { period, by, at: this.now() } } as never);
     }
   }
 
@@ -1622,7 +2217,19 @@ export class ShortStayService {
     const answer = pick(['available', 'not_available', 'other_dates'] as const, b.answer);
     if (!isDate(from) || !isDate(to) || to <= from) throw new BadRequest('Give the dates asked.');
     if (!(guests >= 1) || channel.length < 2 || !answer) throw new BadRequest('Give the guests, the channel and the answer given.');
-    const row: SsEnquiry = { id: this.newId('ss-enq'), kind: 'enquiry', propertyId: text(b.propertyId, 80) || null, channel, from: from as IsoDate, to: to as IsoDate, guests, answer, wentOn: b.wentOn === true, by: user.name, at: this.now() };
+    const row: SsEnquiry = {
+      id: this.newId('ss-enq'),
+      kind: 'enquiry',
+      propertyId: text(b.propertyId, 80) || null,
+      channel,
+      from: from as IsoDate,
+      to: to as IsoDate,
+      guests,
+      answer,
+      wentOn: b.wentOn === true,
+      by: user.name,
+      at: this.now(),
+    };
     await this.store.insert('ssRecs', row as never);
     return row;
   }
@@ -1634,13 +2241,19 @@ export class ShortStayService {
     const what = why(b.what, 'Say what the complaint is');
     const stars = b.stars == null || b.stars === '' ? null : Math.round(num(b.stars));
     if (!level) throw new BadRequest('Choose the level: urgent, normal or review.');
-    if (level === 'REVIEW' && !(stars != null && stars >= 1 && stars <= 3)) throw new BadRequest('A review complaint is a review of 3 stars or less.');
+    if (level === 'REVIEW' && !(stars != null && stars >= 1 && stars <= 3))
+      throw new BadRequest('A review complaint is a review of 3 stars or less.');
     let propertyId: Id | null = text(b.propertyId, 80) || null;
     if (!this.team(user)) {
       // The requesting department raises a complaint on its own staff stay (SOP B6); the Asset team logs it.
-      const r = (await this.store.list('stayRequests', {})).find((x) => (x.id === text(b.requestId, 80) || (bookingId && x.bookingId === bookingId)) && x.requesterId === user.id);
+      const r = (await this.store.list('stayRequests', {})).find(
+        (x) => (x.id === text(b.requestId, 80) || (bookingId && x.bookingId === bookingId)) && x.requesterId === user.id,
+      );
       if (!r) throw new AccessDenied('view', '(the Asset Management team logs complaints; a department only on its own stay)');
-      await this.store.update('stayRequests', r.id, { complaints: [...(r.complaints ?? []), { at: this.now(), by: user.name, level, what, loggedRef: null }], history: [...r.history, { at: this.now(), by: user.name, what: `Complaint raised (${level})` }] } as never);
+      await this.store.update('stayRequests', r.id, {
+        complaints: [...(r.complaints ?? []), { at: this.now(), by: user.name, level, what, loggedRef: null }],
+        history: [...r.history, { at: this.now(), by: user.name, what: `Complaint raised (${level})` }],
+      } as never);
       return { id: r.id, ref: '', message: 'Aduan dihantar kepada Pengurusan Aset. / Complaint sent to Asset Management.' };
     }
     const fromRequestId = text(b.fromRequestId, 80) || null;
@@ -1654,9 +2267,31 @@ export class ShortStayService {
       // Numbers run in order: one counter row per year under a lock.
       const cid = `ss-cnum-${year}`;
       await tx.lock?.('ssRecs', cid);
-      const all = ((await tx.list('ssRecs', {})) as SsRec[]).filter((x): x is SsComplaint => x.kind === 'complaint' && x.ref.startsWith(`SC-${year}-`));
+      const all = ((await tx.list('ssRecs', {})) as SsRec[]).filter(
+        (x): x is SsComplaint => x.kind === 'complaint' && x.ref.startsWith(`SC-${year}-`),
+      );
       const n = all.reduce((m, x) => Math.max(m, Number(x.ref.slice(-4))), 0) + 1;
-      const row: SsComplaint = { id: this.newId('ss-cp'), kind: 'complaint', ref: complaintRef(year, n), level, bookingId, propertyId, channel: text(b.channel, 40) || 'In person', from: text(b.from, 120) || user.name, what, stars, aboutUserId: text(b.aboutUserId, 80) || null, raisedById: user.id, raisedBy: user.name, at: this.now(), answered: null, investigatedBy: '', action: '', status: 'open', closed: null };
+      const row: SsComplaint = {
+        id: this.newId('ss-cp'),
+        kind: 'complaint',
+        ref: complaintRef(year, n),
+        level,
+        bookingId,
+        propertyId,
+        channel: text(b.channel, 40) || 'In person',
+        from: text(b.from, 120) || user.name,
+        what,
+        stars,
+        aboutUserId: text(b.aboutUserId, 80) || null,
+        raisedById: user.id,
+        raisedBy: user.name,
+        at: this.now(),
+        answered: null,
+        investigatedBy: '',
+        action: '',
+        status: 'open',
+        closed: null,
+      };
       await tx.insert('ssRecs', row as never);
       if (fromRequestId) {
         const r = await tx.get('stayRequests', fromRequestId);
@@ -1666,7 +2301,15 @@ export class ShortStayService {
           await tx.update('stayRequests', r.id, { complaints } as never);
         }
       }
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.complaint', entity: 'ss_recs', entityId: row.id, summary: `Complaint ${row.ref} (${level})` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.complaint',
+        entity: 'ss_recs',
+        entityId: row.id,
+        summary: `Complaint ${row.ref} (${level})`,
+      });
       return { ...row, message: `Aduan anda direkod: ${row.ref}. / Your complaint is recorded: ${row.ref}.` };
     });
   }
@@ -1694,10 +2337,21 @@ export class ShortStayService {
         if (c.level === 'URGENT' && !this.director(user)) throw new BadRequest('An urgent complaint is closed by the Asset Director.');
         if (c.aboutUserId === user.id) throw new BadRequest('The complaint names you, so someone else closes it.');
         if (!c.action) throw new BadRequest('Record what was done first.');
-        patch = { status: 'closed', closed: { ...this.sign(user), note: why(b.note, 'Say how it was closed and that the complainant was told') } };
+        patch = {
+          status: 'closed',
+          closed: { ...this.sign(user), note: why(b.note, 'Say how it was closed and that the complainant was told') },
+        };
       }
       await tx.update('ssRecs', id, patch as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: `asset.ss.complaint.${step}`, entity: 'ss_recs', entityId: id, summary: `${c.ref}: ${step}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: `asset.ss.complaint.${step}`,
+        entity: 'ss_recs',
+        entityId: id,
+        summary: `${c.ref}: ${step}`,
+      });
       return { id };
     });
   }
@@ -1719,7 +2373,23 @@ export class ShortStayService {
     const miss = areas.filter((a) => !ticks.includes(a));
     if (miss.length) throw new BadRequest(`Tick every area: ${miss.join(', ')}.`);
     const bookingId = text(b.bookingId, 80) || null;
-    const row: SsClean = { id: this.newId('ss-cl'), kind: 'clean', propertyId, bookingId, type, cleaner, vendor, start: start as IsoDateTime, finish: finish as IsoDateTime, ticks, photos, by: user.name, byId: user.id, checked: null, at: this.now() };
+    const row: SsClean = {
+      id: this.newId('ss-cl'),
+      kind: 'clean',
+      propertyId,
+      bookingId,
+      type,
+      cleaner,
+      vendor,
+      start: start as IsoDateTime,
+      finish: finish as IsoDateTime,
+      ticks,
+      photos,
+      by: user.name,
+      byId: user.id,
+      checked: null,
+      at: this.now(),
+    };
     return this.store.transaction(async (tx) => {
       await tx.lock?.('amProperties', propertyId);
       const p = await tx.get('amProperties', propertyId);
@@ -1729,9 +2399,24 @@ export class ShortStayService {
         if (!k?.ss?.after) throw new BadRequest('Do the after-stay inspection before cleaning, so evidence is not lost (SOP A3 step 2).');
       }
       await tx.insert('ssRecs', row as never);
-      const house: SsHouse = { ...h, hk: 'clean', hkBy: user.name, hkById: user.id, hkAt: this.now(), ...(type === 'DEEP' ? { lastDeepCleanOn: this.today(), staysSinceDeepClean: 0 } : {}) };
+      const house: SsHouse = {
+        ...h,
+        hk: 'clean',
+        hkBy: user.name,
+        hkById: user.id,
+        hkAt: this.now(),
+        ...(type === 'DEEP' ? { lastDeepCleanOn: this.today(), staysSinceDeepClean: 0 } : {}),
+      };
       await tx.update('amProperties', propertyId, { stay: { ...p!.stay!, house } } as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.clean', entity: 'ss_recs', entityId: row.id, summary: `${p!.name}: ${type.toLowerCase()} clean by ${vendor || cleaner}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'asset.ss.clean',
+        entity: 'ss_recs',
+        entityId: row.id,
+        summary: `${p!.name}: ${type.toLowerCase()} clean by ${vendor || cleaner}`,
+      });
       return row;
     });
   }
@@ -1749,7 +2434,15 @@ export class ShortStayService {
         if (!c || c.kind !== 'cleaner') throw new NotFound('Cleaner comparison');
         if (!c.options.some((o) => o.name === name)) throw new BadRequest('Pick one of the options.');
         await tx.update('ssRecs', id, { picked: { ...this.sign(user), name, reason } } as never);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.cleaner_pick', entity: 'ss_recs', entityId: id, summary: `${c.area}: ${name} chosen: ${reason}` });
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: null,
+          action: 'asset.ss.cleaner_pick',
+          entity: 'ss_recs',
+          entityId: id,
+          summary: `${c.area}: ${name} chosen: ${reason}`,
+        });
         return { id };
       });
     }
@@ -1757,10 +2450,20 @@ export class ShortStayService {
     await this.need();
     const area = text(b.area, 80);
     const raw = Array.isArray(b.options) ? (b.options as Body[]) : [];
-    const options = raw.slice(0, 8).map((o) => ({ name: text(o.name, 120), own: o.own === true, turnover: money(o.turnover), deep: money(o.deep), linen: money(o.linen ?? 0), travel: money(o.travel ?? 0), responseHours: num(o.responseHours ?? 4) }));
+    const options = raw.slice(0, 8).map((o) => ({
+      name: text(o.name, 120),
+      own: o.own === true,
+      turnover: money(o.turnover),
+      deep: money(o.deep),
+      linen: money(o.linen ?? 0),
+      travel: money(o.travel ?? 0),
+      responseHours: num(o.responseHours ?? 4),
+    }));
     if (area.length < 2) throw new BadRequest('Give the area.');
-    if (options.filter((o) => !o.own).length < 3 || !options.some((o) => o.own)) throw new BadRequest('Give 3 vendor quotes and the own cleaning team’s costing (SOP A4a).');
-    if (options.some((o) => o.name.length < 2 || !(o.turnover > 0) || !(o.deep > 0))) throw new BadRequest('Each option needs a name and prices per turnover and deep clean.');
+    if (options.filter((o) => !o.own).length < 3 || !options.some((o) => o.own))
+      throw new BadRequest('Give 3 vendor quotes and the own cleaning team’s costing (SOP A4a).');
+    if (options.some((o) => o.name.length < 2 || !(o.turnover > 0) || !(o.deep > 0)))
+      throw new BadRequest('Each option needs a name and prices per turnover and deep clean.');
     const row: SsCleanerChoice = { id: this.newId('ss-cc'), kind: 'cleaner', area, options, picked: null, by: user.name, at: this.now() };
     await this.store.insert('ssRecs', row as never);
     return row;
@@ -1783,7 +2486,15 @@ export class ShortStayService {
         const p = await tx.get('amProperties', c.propertyId);
         const h = this.houseOf(p);
         await tx.update('amProperties', c.propertyId, { stay: { ...p!.stay!, house: { ...h, lastFullCountOn: this.today() } } } as never);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'asset.ss.count_verify', entity: 'ss_recs', entityId: id, summary: `${p!.name}: full count verified; difference RM${c.diffValue}${c.diffValue > st.countDiffRm ? ' (to Finance and ACT)' : ''}` });
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: null,
+          action: 'asset.ss.count_verify',
+          entity: 'ss_recs',
+          entityId: id,
+          summary: `${p!.name}: full count verified; difference RM${c.diffValue}${c.diffValue > st.countDiffRm ? ' (to Finance and ACT)' : ''}`,
+        });
         return { id };
       });
     }
@@ -1799,7 +2510,18 @@ export class ShortStayService {
     });
     const diffValue = r2(lines.reduce((n, l) => n + Math.max(0, l.listed - l.counted) * l.value, 0));
     const note = diffValue > 0 ? why(b.note, 'Explain every difference') : text(b.note, 500);
-    const row: SsCount = { id: this.newId('ss-ct'), kind: 'count', propertyId, lines, diffValue, photos: photoList(b.photos, 1, 'the count'), counted: this.sign(user), verified: null, note, at: this.now() };
+    const row: SsCount = {
+      id: this.newId('ss-ct'),
+      kind: 'count',
+      propertyId,
+      lines,
+      diffValue,
+      photos: photoList(b.photos, 1, 'the count'),
+      counted: this.sign(user),
+      verified: null,
+      note,
+      at: this.now(),
+    };
     await this.store.insert('ssRecs', row as never);
     return row;
   }
@@ -1867,9 +2589,34 @@ export class ShortStayService {
     const fin = this.finance(user);
     const oversee = !user.integration && assetRole(user) === 'oversee';
     const installed = await this.installed();
-    const mine = installed && this.requester(user) ? (await this.store.list('stayRequests', {})).filter((r) => r.requesterId === user.id || r.occupantUserIds.includes(user.id)) : [];
-    const myRequests = mine.map((r) => ({ ...r, proof: r.proof ? { sha256: r.proof.sha256 } : null, damages: r.damages.map((d) => ({ ...d, mine: d.staffUserId === user.id })) }));
-    if (!team && !fin && !oversee) return { role: 'requester' as const, installed, settings: null, houses: [], bookings: [], requests: [], myRequests, payouts: [], complaints: [], cleans: [], cleaners: [], counts: [], recoveries: [], enquiries: [], tiles: null, consent: SS_DEDUCTION_CONSENT };
+    const mine =
+      installed && this.requester(user)
+        ? (await this.store.list('stayRequests', {})).filter((r) => r.requesterId === user.id || r.occupantUserIds.includes(user.id))
+        : [];
+    const myRequests = mine.map((r) => ({
+      ...r,
+      proof: r.proof ? { sha256: r.proof.sha256 } : null,
+      damages: r.damages.map((d) => ({ ...d, mine: d.staffUserId === user.id })),
+    }));
+    if (!team && !fin && !oversee)
+      return {
+        role: 'requester' as const,
+        installed,
+        settings: null,
+        houses: [],
+        bookings: [],
+        requests: [],
+        myRequests,
+        payouts: [],
+        complaints: [],
+        cleans: [],
+        cleaners: [],
+        counts: [],
+        recoveries: [],
+        enquiries: [],
+        tiles: null,
+        consent: SS_DEDUCTION_CONSENT,
+      };
     const today = this.today();
     const nowMs = toMs(this.now());
     const st = await this.settings();
@@ -1882,21 +2629,48 @@ export class ShortStayService {
     const houses = props.map((p) => {
       const h = (p.stay as (AmStaySetup & { house?: SsHouse }) | null | undefined)?.house ?? null;
       const mineB = all.filter((k) => k.propertyId === p.id);
-      const unblocked = h ? mineB.filter((k) => bookingHolds(k, today) && k.checkOut > today && h.platforms.some((x) => !k.ss!.blocked[x])) : [];
-      const deepDue = h ? (h.lastDeepCleanOn ? addDays(h.lastDeepCleanOn, st.deepCleanMonths * 30) <= today : true) || h.staysSinceDeepClean >= st.deepCleanStays : false;
+      const unblocked = h
+        ? mineB.filter((k) => bookingHolds(k, today) && k.checkOut > today && h.platforms.some((x) => !k.ss!.blocked[x]))
+        : [];
+      const deepDue = h
+        ? (h.lastDeepCleanOn ? addDays(h.lastDeepCleanOn, st.deepCleanMonths * 30) <= today : true) ||
+          h.staysSinceDeepClean >= st.deepCleanStays
+        : false;
       const countDue = h ? !h.lastFullCountOn || addDays(h.lastFullCountOn, st.fullCountMonths * 30) <= today : false;
       const licenceWarn = h?.licence?.expiresOn ? daysBetween(today, h.licence.expiresOn) <= 60 : false;
       const month = today.slice(0, 7);
-      const nightsThisMonth = mineB.filter((k) => ['confirmed', 'checked_in', 'checked_out'].includes(k.status)).reduce((n, k) => {
-        let c = 0;
-        for (let d = k.checkIn; d < k.checkOut; d = addDays(d, 1)) if (d.slice(0, 7) === month) c++;
-        return n + c;
-      }, 0);
+      const nightsThisMonth = mineB
+        .filter((k) => ['confirmed', 'checked_in', 'checked_out'].includes(k.status))
+        .reduce((n, k) => {
+          let c = 0;
+          for (let d = k.checkIn; d < k.checkOut; d = addDays(d, 1)) if (d.slice(0, 7) === month) c++;
+          return n + c;
+        }, 0);
       const income = r2(
-        mineB.reduce((n, k) => n + k.payments.filter((x) => x.banked && x.banked.on.slice(0, 7) === month).reduce((m, x) => m + x.amount, 0), 0) +
-          (recs.filter((x): x is SsPayout => x.kind === 'payout' && x.status === 'confirmed' && x.on.slice(0, 7) === month).flatMap((x) => x.lines).filter((l) => mineB.some((k) => k.id === l.bookingId)).reduce((n, l) => n + l.net, 0)),
+        mineB.reduce(
+          (n, k) => n + k.payments.filter((x) => x.banked && x.banked.on.slice(0, 7) === month).reduce((m, x) => m + x.amount, 0),
+          0,
+        ) +
+          recs
+            .filter((x): x is SsPayout => x.kind === 'payout' && x.status === 'confirmed' && x.on.slice(0, 7) === month)
+            .flatMap((x) => x.lines)
+            .filter((l) => mineB.some((k) => k.id === l.bookingId))
+            .reduce((n, l) => n + l.net, 0),
       );
-      return { id: p.id, name: p.name, town: p.town, state: p.state, rate: p.stay?.rates?.HOUSE ?? null, house: h ? { ...h, inventory: h.inventory } : null, unblocked: unblocked.map((k) => k.ref), deepDue, countDue, licenceWarn, occupancyPct: Math.round((nightsThisMonth / 30) * 100), income };
+      return {
+        id: p.id,
+        name: p.name,
+        town: p.town,
+        state: p.state,
+        rate: p.stay?.rates?.HOUSE ?? null,
+        house: h ? { ...h, inventory: h.inventory } : null,
+        unblocked: unblocked.map((k) => k.ref),
+        deepDue,
+        countDue,
+        licenceWarn,
+        occupancyPct: Math.round((nightsThisMonth / 30) * 100),
+        income,
+      };
     });
     const bookings = all
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
@@ -1907,16 +2681,39 @@ export class ShortStayService {
         const bill = bookingBill(k);
         const banked = r2(k.payments.filter((x) => x.banked).reduce((n, x) => n + x.amount, 0));
         const flags: string[] = [];
-        if (ss.channel === 'AIRBNB' && !ss.airbnb?.answered && (nowMs - toMs(ss.airbnb!.requestAt)) / 3_600_000 >= st.airbnbAnswerHours) flags.push('Airbnb request not answered');
-        if (ss.channel !== 'AIRBNB' && !k.internal && k.status === 'confirmed' && daysBetween(today, k.checkIn) <= st.fullPayDaysBefore && banked + 0.001 < bill.total) flags.push('Full payment due');
+        if (ss.channel === 'AIRBNB' && !ss.airbnb?.answered && (nowMs - toMs(ss.airbnb!.requestAt)) / 3_600_000 >= st.airbnbAnswerHours)
+          flags.push('Airbnb request not answered');
+        if (
+          ss.channel !== 'AIRBNB' &&
+          !k.internal &&
+          k.status === 'confirmed' &&
+          daysBetween(today, k.checkIn) <= st.fullPayDaysBefore &&
+          banked + 0.001 < bill.total
+        )
+          flags.push('Full payment due');
         if (k.status === 'held' && ss.channel !== 'AIRBNB' && k.holdUntil < today) flags.push('No deposit: release the dates');
-        if (k.status === 'held' && ss.channel !== 'AIRBNB' && k.holdUntil >= today && daysBetween(k.at.slice(0, 10) as IsoDate, today) >= 3) flags.push('Not confirmed after 3 working days');
+        if (k.status === 'held' && ss.channel !== 'AIRBNB' && k.holdUntil >= today && daysBetween(k.at.slice(0, 10) as IsoDate, today) >= 3)
+          flags.push('Not confirmed after 3 working days');
         if (k.status === 'confirmed' && !ss.followUp && daysBetween(today, k.checkIn) <= st.followUpDaysBefore) flags.push('Follow-up due');
-        if (k.status === 'confirmed' && !ss.prepared && daysBetween(today, k.checkIn) <= st.prepareDaysBefore) flags.push('Prepare the house');
-        if (k.status === 'checked_in' && (today > k.checkOut || (today === k.checkOut && k.terms && nowMs > toMs(`${today}T${k.terms.checkOutTime}:00+08:00`) + st.lateKeysHours * 3_600_000))) flags.push('Keys not back');
+        if (k.status === 'confirmed' && !ss.prepared && daysBetween(today, k.checkIn) <= st.prepareDaysBefore)
+          flags.push('Prepare the house');
+        if (
+          k.status === 'checked_in' &&
+          (today > k.checkOut ||
+            (today === k.checkOut && k.terms && nowMs > toMs(`${today}T${k.terms.checkOutTime}:00+08:00`) + st.lateKeysHours * 3_600_000))
+        )
+          flags.push('Keys not back');
         if (k.status === 'checked_out' && !ss.after) flags.push('After-stay inspection due');
-        if (ss.channel === 'AIRBNB' && k.status !== 'cancelled' && !ss.airbnb?.payoutId && today >= addWorkingDaysExcept(k.checkIn, st.payoutWorkingDays, new Set())) flags.push('Payout not seen');
-        for (const d of ss.damages) if (d.claim && !d.claim.caseNo && daysBetween(today, d.claim.deadline) <= st.claimRemindDaysBefore) flags.push(`Airbnb claim deadline ${d.claim.deadline}`);
+        if (
+          ss.channel === 'AIRBNB' &&
+          k.status !== 'cancelled' &&
+          !ss.airbnb?.payoutId &&
+          today >= addWorkingDaysExcept(k.checkIn, st.payoutWorkingDays, new Set())
+        )
+          flags.push('Payout not seen');
+        for (const d of ss.damages)
+          if (d.claim && !d.claim.caseNo && daysBetween(today, d.claim.deadline) <= st.claimRemindDaysBefore)
+            flags.push(`Airbnb claim deadline ${d.claim.deadline}`);
         if (h && bookingHolds(k, today) && h.platforms.some((x) => !ss.blocked[x])) flags.push('Not blocked on every platform');
         return {
           id: k.id,
@@ -1930,32 +2727,65 @@ export class ShortStayService {
           persons: k.persons ?? 1,
           guest: seeCustomer ? k.guest : `${k.guest.slice(0, 1)}•••`,
           phone: seeCustomer ? k.phone : maskPhone(k.phone),
-          register: seeCustomer ? k.register ?? null : null,
+          register: seeCustomer ? (k.register ?? null) : null,
           internal: k.internal,
           billTo: k.billTo,
           rate: k.rate,
           rateBasis: k.rateBasis ?? 'PER_UNIT_NIGHT',
           bill,
           banked,
-          payments: k.payments.map((x) => ({ id: x.id, on: x.on, amount: x.amount, method: x.method, receiptNo: x.receiptNo, banked: x.banked })),
+          payments: k.payments.map((x) => ({
+            id: x.id,
+            on: x.on,
+            amount: x.amount,
+            method: x.method,
+            receiptNo: x.receiptNo,
+            banked: x.banked,
+          })),
           settlement: k.settlement ?? null,
-          ss: { ...ss, accessCode: team ? ss.accessCode : ss.accessCode ? '••••' : null, keysOut: ss.keysOut ? { ...ss.keysOut, to: seeCustomer ? ss.keysOut.to : '•••' } : null, customer: ss.customer ? { ...ss.customer, note: seeCustomer ? ss.customer.note : '' } : null, prepared: ss.prepared ? { ...ss.prepared, photos: ss.prepared.photos.map((x) => ({ sha256: x.sha256 })) } : null, after: ss.after ? { ...ss.after, photos: ss.after.photos.map((x) => ({ sha256: x.sha256 })) } : null, damages: ss.damages.map((d) => ({ ...d, photo: { sha256: d.photo.sha256 } })), airbnb: ss.airbnb ? { ...ss.airbnb, guestName: seeCustomer ? ss.airbnb.guestName : `${ss.airbnb.guestName.slice(0, 1)}•••`, copy: ss.airbnb.copy ? { sha256: ss.airbnb.copy.sha256 } : null } : null },
+          ss: {
+            ...ss,
+            accessCode: team ? ss.accessCode : ss.accessCode ? '••••' : null,
+            keysOut: ss.keysOut ? { ...ss.keysOut, to: seeCustomer ? ss.keysOut.to : '•••' } : null,
+            customer: ss.customer ? { ...ss.customer, note: seeCustomer ? ss.customer.note : '' } : null,
+            prepared: ss.prepared ? { ...ss.prepared, photos: ss.prepared.photos.map((x) => ({ sha256: x.sha256 })) } : null,
+            after: ss.after ? { ...ss.after, photos: ss.after.photos.map((x) => ({ sha256: x.sha256 })) } : null,
+            damages: ss.damages.map((d) => ({ ...d, photo: { sha256: d.photo.sha256 } })),
+            airbnb: ss.airbnb
+              ? {
+                  ...ss.airbnb,
+                  guestName: seeCustomer ? ss.airbnb.guestName : `${ss.airbnb.guestName.slice(0, 1)}•••`,
+                  copy: ss.airbnb.copy ? { sha256: ss.airbnb.copy.sha256 } : null,
+                }
+              : null,
+          },
           flags,
           closeBlocks: h ? this.closeBlocks(k, h, acked) : [],
           version: k.version,
         };
       });
-    const complaints = recs.filter((x): x is SsComplaint => x.kind === 'complaint').map((c) => {
-      const ageH = (nowMs - toMs(c.at)) / 3_600_000;
-      return { ...c, late: (!c.answered && ageH > st.complaintAnswerHours[c.level]) || (c.status === 'open' && ageH > st.complaintCloseDays * 24) };
-    });
+    const complaints = recs
+      .filter((x): x is SsComplaint => x.kind === 'complaint')
+      .map((c) => {
+        const ageH = (nowMs - toMs(c.at)) / 3_600_000;
+        return {
+          ...c,
+          late: (!c.answered && ageH > st.complaintAnswerHours[c.level]) || (c.status === 'open' && ageH > st.complaintCloseDays * 24),
+        };
+      });
     const payouts = recs.filter((x): x is SsPayout => x.kind === 'payout');
-    const cleans = recs.filter((x): x is SsClean => x.kind === 'clean').slice(-100).map((c) => ({ ...c, photos: c.photos.map((x) => ({ sha256: x.sha256 })) }));
-    const counts = recs.filter((x): x is SsCount => x.kind === 'count').map((c) => ({ ...c, photos: c.photos.map((x) => ({ sha256: x.sha256 })), toFinanceAct: c.diffValue > st.countDiffRm }));
+    const cleans = recs
+      .filter((x): x is SsClean => x.kind === 'clean')
+      .slice(-100)
+      .map((c) => ({ ...c, photos: c.photos.map((x) => ({ sha256: x.sha256 })) }));
+    const counts = recs
+      .filter((x): x is SsCount => x.kind === 'count')
+      .map((c) => ({ ...c, photos: c.photos.map((x) => ({ sha256: x.sha256 })), toFinanceAct: c.diffValue > st.countDiffRm }));
     const enquiries = recs.filter((x): x is SsEnquiry => x.kind === 'enquiry').slice(-200);
     const month = today.slice(0, 7);
     const enquiryByChannel: Record<string, number> = {};
-    for (const e of enquiries.filter((x) => x.at.slice(0, 7) === month)) enquiryByChannel[e.channel] = (enquiryByChannel[e.channel] ?? 0) + 1;
+    for (const e of enquiries.filter((x) => x.at.slice(0, 7) === month))
+      enquiryByChannel[e.channel] = (enquiryByChannel[e.channel] ?? 0) + 1;
     const open = bookings.filter((k) => !['cancelled', 'no_show'].includes(k.status) && !k.closed);
     const tiles = {
       staffRequestsWaiting: requests.filter((r) => r.status === 'submitted').length,
@@ -1968,9 +2798,16 @@ export class ShortStayService {
       checkOutsToday: open.filter((k) => k.checkOut === today && k.status === 'checked_in').length,
       keysNotBack: open.filter((k) => k.flags.includes('Keys not back')).length,
       inspectionsDue: open.filter((k) => k.flags.includes('After-stay inspection due')).length,
-      openDamage: open.filter((k) => k.ss.damages.some((d) => (d.staffUserId && !d.ack && !acked.has(d.id)) || (d.claim && d.claim.outcome === 'open'))).length,
+      openDamage: open.filter((k) =>
+        k.ss.damages.some((d) => (d.staffUserId && !d.ack && !acked.has(d.id)) || (d.claim && d.claim.outcome === 'open')),
+      ).length,
       payoutsNotMatched: open.filter((k) => k.channel === 'AIRBNB' && !k.ss.airbnb?.payoutId && k.status !== 'held').length,
-      airbnbFeesThisMonth: r2(payouts.filter((p) => p.on.slice(0, 7) === month).flatMap((p) => p.lines).reduce((n, l) => n + l.hostFee, 0)),
+      airbnbFeesThisMonth: r2(
+        payouts
+          .filter((p) => p.on.slice(0, 7) === month)
+          .flatMap((p) => p.lines)
+          .reduce((n, l) => n + l.hostFee, 0),
+      ),
       complaintsOpen: complaints.filter((c) => c.status === 'open').length,
       complaintsLate: complaints.filter((c) => c.status === 'open' && c.late).length,
       reviewScore: (() => {
@@ -1988,7 +2825,19 @@ export class ShortStayService {
       settings: st,
       houses,
       bookings,
-      requests: team || fin ? requests.map((r) => ({ ...r, proof: r.proof ? { sha256: r.proof.sha256 } : null })) : requests.map((r) => ({ id: r.id, ref: r.ref, status: r.status, department: r.department, checkIn: r.checkIn, checkOut: r.checkOut, persons: r.persons, price: r.price })),
+      requests:
+        team || fin
+          ? requests.map((r) => ({ ...r, proof: r.proof ? { sha256: r.proof.sha256 } : null }))
+          : requests.map((r) => ({
+              id: r.id,
+              ref: r.ref,
+              status: r.status,
+              department: r.department,
+              checkIn: r.checkIn,
+              checkOut: r.checkOut,
+              persons: r.persons,
+              price: r.price,
+            })),
       myRequests,
       payouts: fin || team ? payouts : [],
       complaints,
@@ -2002,27 +2851,46 @@ export class ShortStayService {
     };
   }
 
-  async homeItems(user: User): Promise<{ tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests'; anchor?: string } }[]> {
+  async homeItems(
+    user: User,
+  ): Promise<
+    { tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests'; anchor?: string } }[]
+  > {
     if (!(await this.installed())) return [];
     type Item = { tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'assets' | 'requests'; anchor?: string } };
     const out: Item[] = [];
-    const add = (tone: Item['tone'], title: string, detail: string, view: 'assets' | 'requests' = 'assets') => out.push({ tone, tag: view === 'requests' ? 'Staff stay' : 'Short stays', title, detail, go: view === 'assets' ? { view, anchor: 'short-stays' } : { view } });
+    const add = (tone: Item['tone'], title: string, detail: string, view: 'assets' | 'requests' = 'assets') =>
+      out.push({
+        tone,
+        tag: view === 'requests' ? 'Staff stay' : 'Short stays',
+        title,
+        detail,
+        go: view === 'assets' ? { view, anchor: 'short-stays' } : { view },
+      });
     if (this.requester(user)) {
       const reqs = await this.store.list('stayRequests', {});
-      for (const r of reqs.filter((x) => x.damages.some((d) => d.staffUserId === user.id && !d.ack))) add('warn', 'Acknowledge a damage line on your stay', r.ref, 'requests');
-      for (const r of reqs.filter((x) => x.requesterId === user.id && x.status === 'returned')) add('warn', `Correct and resend ${r.ref}`, r.note, 'requests');
+      for (const r of reqs.filter((x) => x.damages.some((d) => d.staffUserId === user.id && !d.ack)))
+        add('warn', 'Acknowledge a damage line on your stay', r.ref, 'requests');
+      for (const r of reqs.filter((x) => x.requesterId === user.id && x.status === 'returned'))
+        add('warn', `Correct and resend ${r.ref}`, r.note, 'requests');
     }
     if (!this.team(user) && !this.finance(user)) return out;
     const b = await this.board(user).catch(() => null);
     if (!b || !b.tiles) return out;
     if (this.team(user)) {
       const t = b.tiles;
-      const toLog = (await this.store.list('stayRequests', {})).flatMap((r) => (r.complaints ?? []).filter((c) => !c.loggedRef).map(() => r.ref));
+      const toLog = (await this.store.list('stayRequests', {})).flatMap((r) =>
+        (r.complaints ?? []).filter((c) => !c.loggedRef).map(() => r.ref),
+      );
       if (toLog.length) add('warn', `${toLog.length} department complaint(s) to log`, toLog.slice(0, 3).join(', '));
       if (t.staffRequestsWaiting) add('warn', `${t.staffRequestsWaiting} staff stay request(s) to check`, 'Target 10 minutes');
       if (t.airbnbToAnswer) add('crit', `${t.airbnbToAnswer} Airbnb request(s) to answer`, 'Within 20 hours');
       for (const k of b.bookings.filter((x) => x.flags.length && !x.closed && !['cancelled', 'no_show'].includes(x.status)).slice(0, 8))
-        add(k.flags.some((f) => /Keys not back|deadline|not answered/.test(f)) ? 'crit' : 'warn', `${k.ref}: ${k.flags.join(', ')}`, `${k.checkIn} to ${k.checkOut}`);
+        add(
+          k.flags.some((f) => /Keys not back|deadline|not answered/.test(f)) ? 'crit' : 'warn',
+          `${k.ref}: ${k.flags.join(', ')}`,
+          `${k.checkIn} to ${k.checkOut}`,
+        );
       if (t.complaintsLate) add('crit', `${t.complaintsLate} complaint(s) past the time target`, 'SOP B3');
       if (t.deepCleansDue) add('warn', `${t.deepCleansDue} deep clean(s) due`, 'Every 3 months or 20 stays');
       if (t.countsDue) add('warn', `${t.countsDue} full inventory count(s) due`, 'Two people, every 3 months');

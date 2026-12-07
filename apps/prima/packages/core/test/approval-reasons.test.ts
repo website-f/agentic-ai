@@ -28,12 +28,46 @@ describe('requireApprovalReason', () => {
 // Each approval point named here must call requireApprovalReason on its approve path. Adding an approval without a reason, or
 // dropping the check from one of these, fails this test. IT job accept and technical check are on draft PR #41.
 const APPROVALS = [
-  'decideLeave', 'reviewArmsRequest', 'reviewFalseAlarm', 'confirmTenderNa', 'decideTender', 'verifyTender', 'quotationAction',
-  'reviewFwmTask', 'remoteDecide', 'remoteReview', 'workTaskReview', 'checkHostelBill', 'approveHostelBill',
-  'decideTrip', 'cosDecideClaim', 'hrDecideClaim', 'cooDecideClaim', 'decideExpense', 'decideVehicleRequest',
-  'pdpaRequestStep', 'amDecideReversal', 'amDecideLetter', 'decidePayChange', 'decideItAccess', 'reviewItAccount',
-  'actImprovementStep', 'grcCheck', 'whistleReview', 'decideGift', 'govMandateStep', 'purSupplierStep', 'confirmStockLoss',
-  'creditDecide', 'decideCorpChange', 'approveBranchSettlement', 'reviewBranchAction', 'amDisposalStep', 'purStep', 'staffPayStep', 'itBuyStep',
+  'decideLeave',
+  'reviewArmsRequest',
+  'reviewFalseAlarm',
+  'confirmTenderNa',
+  'decideTender',
+  'verifyTender',
+  'quotationAction',
+  'reviewFwmTask',
+  'remoteDecide',
+  'remoteReview',
+  'workTaskReview',
+  'checkHostelBill',
+  'approveHostelBill',
+  'decideTrip',
+  'cosDecideClaim',
+  'hrDecideClaim',
+  'cooDecideClaim',
+  'decideExpense',
+  'decideVehicleRequest',
+  'pdpaRequestStep',
+  'amDecideReversal',
+  'amDecideLetter',
+  'decidePayChange',
+  'decideItAccess',
+  'reviewItAccount',
+  'actImprovementStep',
+  'grcCheck',
+  'whistleReview',
+  'decideGift',
+  'govMandateStep',
+  'purSupplierStep',
+  'confirmStockLoss',
+  'creditDecide',
+  'decideCorpChange',
+  'approveBranchSettlement',
+  'reviewBranchAction',
+  'amDisposalStep',
+  'purStep',
+  'staffPayStep',
+  'itBuyStep',
 ];
 
 describe('every approval point asks for a reason (source sweep)', () => {
@@ -63,8 +97,17 @@ describe('approvals refuse an empty comment and accept a short one', () => {
     const { svc, ds } = fresh();
     const dev = await svc.user('u-dev-sasa-001');
     const site = ds.sites.find((s) => s.id === dev.siteIds[0])!;
-    const g = ds.people.find((p) => p.companyId === 'co-sasa' && p.branchId === site.branchId && p.role === 'guard' && p.status === 'active')!;
-    const q = await svc.requestLeave(dev, { staffNo: g.staffNo, face: { score: 0.93, live: true }, from: addDays(TODAY, 3), to: addDays(TODAY, 4), reason: 'Family wedding', kind: 'ANNUAL' });
+    const g = ds.people.find(
+      (p) => p.companyId === 'co-sasa' && p.branchId === site.branchId && p.role === 'guard' && p.status === 'active',
+    )!;
+    const q = await svc.requestLeave(dev, {
+      staffNo: g.staffNo,
+      face: { score: 0.93, live: true },
+      from: addDays(TODAY, 3),
+      to: addDays(TODAY, 4),
+      reason: 'Family wedding',
+      kind: 'ANNUAL',
+    });
     const om = ds.users.find((u) => u.opsTier === 'om' && u.areaStates!.includes(ds.branches.find((b) => b.id === g.branchId)!.state))!;
     await expect(svc.decideLeave(om, q.id, true, '  ')).rejects.toThrow(NEEDS);
     expect((await svc.leaveRequests(om)).rows.find((r) => r.request.id === q.id)!.request.status).toBe('pending');
@@ -77,7 +120,15 @@ describe('approvals refuse an empty comment and accept a short one', () => {
     const { svc } = fresh();
     const ae = await svc.user('u-ae-arsh');
     const cm = await svc.user('u-cm-arsh');
-    const q = await svc.createQuotation(ae, 'co-arsh', { client: 'Test JMB', siteName: 'Tower A', tenderId: null, guards: 4, hoursPerDay: 12, ratePerGuard: 3200, validDays: 30 });
+    const q = await svc.createQuotation(ae, 'co-arsh', {
+      client: 'Test JMB',
+      siteName: 'Tower A',
+      tenderId: null,
+      guards: 4,
+      hoursPerDay: 12,
+      ratePerGuard: 3200,
+      validDays: 30,
+    });
     await svc.quotationAction(ae, q.id, 'submit');
     await expect(svc.quotationAction(cm, q.id, 'approve')).rejects.toThrow(NEEDS);
     await expect(svc.quotationAction(cm, q.id, 'approve', '')).rejects.toThrow(NEEDS);
@@ -122,7 +173,9 @@ describe('approvals refuse an empty comment and accept a short one', () => {
     const { svc, ds } = fresh();
     const ceo = await svc.user('u-fauzan');
     await expect(svc.itAct(ceo, 'reviewAccount', { id: 'itac-5' })).rejects.toThrow(NEEDS);
-    expect(await svc.itAct(ceo, 'reviewAccount', { id: 'itac-5', note: 'List matches the admin centre' })).toMatchObject({ reviewedOn: TODAY });
+    expect(await svc.itAct(ceo, 'reviewAccount', { id: 'itac-5', note: 'List matches the admin centre' })).toMatchObject({
+      reviewedOn: TODAY,
+    });
     expect(ds.audit.at(-1)!.summary).toMatch(/List matches the admin centre/);
   });
 

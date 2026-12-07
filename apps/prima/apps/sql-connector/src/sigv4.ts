@@ -37,13 +37,27 @@ export function signV4(i: SigV4Input): Record<string, string> {
     .sort((a, b) => (a[0] === b[0] ? (a[1] < b[1] ? -1 : 1) : a[0] < b[0] ? -1 : 1))
     .map(([k, v]) => `${k}=${v}`)
     .join('&');
-  const path = u.pathname.split('/').map((p) => enc(decodeURIComponent(p))).join('/') || '/';
-  const canonical = [i.method.toUpperCase(), path, query, names.map((n) => `${n}:${headers[n]}\n`).join(''), names.join(';'), hex(i.body ?? '')].join('\n');
+  const path =
+    u.pathname
+      .split('/')
+      .map((p) => enc(decodeURIComponent(p)))
+      .join('/') || '/';
+  const canonical = [
+    i.method.toUpperCase(),
+    path,
+    query,
+    names.map((n) => `${n}:${headers[n]}\n`).join(''),
+    names.join(';'),
+    hex(i.body ?? ''),
+  ].join('\n');
   const scope = `${day}/${i.region}/${i.service}/aws4_request`;
   const toSign = ['AWS4-HMAC-SHA256', when, scope, hex(canonical)].join('\n');
   const key = hmac(hmac(hmac(hmac(`AWS4${i.secretKey}`, day), i.region), i.service), 'aws4_request');
   const signature = createHmac('sha256', key).update(toSign).digest('hex');
-  const out: Record<string, string> = { 'x-amz-date': when, authorization: `AWS4-HMAC-SHA256 Credential=${i.accessKey}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` };
+  const out: Record<string, string> = {
+    'x-amz-date': when,
+    authorization: `AWS4-HMAC-SHA256 Credential=${i.accessKey}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}`,
+  };
   for (const [k, v] of Object.entries(i.headers ?? {})) out[k.toLowerCase()] = v;
   return out;
 }

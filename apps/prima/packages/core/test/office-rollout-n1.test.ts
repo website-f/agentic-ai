@@ -10,9 +10,24 @@ describe('N1 sign-in switches', () => {
   it('FINANCE_ROLLOUT=true admits the Finance teams, not only the Finance Director', () => {
     const on = rolloutsOn({ FINANCE_ROLLOUT: 'true' });
     expect(unregisteredRollouts(on)).toEqual([]);
-    expect(rolloutAdmits(by((u) => u.id === 'u-fin-t1-de1'), on)).toBe(true);
-    expect(rolloutAdmits(by((u) => u.id === 'u-fd'), on)).toBe(true);
-    expect(rolloutAdmits(by((u) => u.id === 'u-cm-sasa'), on)).toBe(false);
+    expect(
+      rolloutAdmits(
+        by((u) => u.id === 'u-fin-t1-de1'),
+        on,
+      ),
+    ).toBe(true);
+    expect(
+      rolloutAdmits(
+        by((u) => u.id === 'u-fd'),
+        on,
+      ),
+    ).toBe(true);
+    expect(
+      rolloutAdmits(
+        by((u) => u.id === 'u-cm-sasa'),
+        on,
+      ),
+    ).toBe(false);
   });
 
   it('all_office admits the Chairman, FWM, Asset Management, ACT, company staff and supervisors; never guards, patrolling officers or devices', () => {
@@ -28,7 +43,11 @@ describe('N1 sign-in switches', () => {
       by((u) => u.role === 'supervisor' && u.opsTier !== 'patrol'),
     ];
     for (const u of admitted) expect(rolloutAdmits(u, on), u.id).toBe(true);
-    const refused = [by((u) => u.role === 'guard'), by((u) => u.role === 'site_device'), by((u) => u.role === 'supervisor' && u.opsTier === 'patrol')];
+    const refused = [
+      by((u) => u.role === 'guard'),
+      by((u) => u.role === 'site_device'),
+      by((u) => u.role === 'supervisor' && u.opsTier === 'patrol'),
+    ];
     for (const u of refused) expect(rolloutAdmits(u, on), u.id).toBe(false);
     expect(rolloutAdmits({ ...admitted[0], integration: 'ja' } as User, on)).toBe(false);
   });

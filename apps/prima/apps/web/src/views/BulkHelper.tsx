@@ -1,7 +1,16 @@
 import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useMemo, useState } from 'react';
-import { BULK_FILING_LABEL, RECORD_KINDS, applyImportMapping, parseCsv, suggestFiling, suggestImportMapping, type FilingKind, type RecordKind } from '@prima/core';
+import {
+  BULK_FILING_LABEL,
+  RECORD_KINDS,
+  applyImportMapping,
+  parseCsv,
+  suggestFiling,
+  suggestImportMapping,
+  type FilingKind,
+  type RecordKind,
+} from '@prima/core';
 import { api } from '../api';
 import { Chip, ErrorNotice, useAction } from '../ui';
 import { readAsDataUrl } from './Proof';
@@ -11,7 +20,17 @@ import { readAsDataUrl } from './Proof';
  * that look wrong or repeated. Worked out on this screen by fixed rules; nothing is sent anywhere and nothing is saved
  * until the normal "Check the file" and "Import" steps.
  */
-export function ColumnHelper({ csv, kind, onKind, onCsv }: { csv: string; kind: RecordKind; onKind: (k: RecordKind) => void; onCsv: (csv: string) => void }) {
+export function ColumnHelper({
+  csv,
+  kind,
+  onKind,
+  onCsv,
+}: {
+  csv: string;
+  kind: RecordKind;
+  onKind: (k: RecordKind) => void;
+  onCsv: (csv: string) => void;
+}) {
   const [open, setOpen] = useState(false);
   const table = useMemo(() => (open && csv.trim() ? parseCsv(csv) : []), [open, csv]);
   const s = useMemo(() => (table.length ? suggestImportMapping(table, kind) : null), [table, kind]);
@@ -51,7 +70,11 @@ export function ColumnHelper({ csv, kind, onKind, onCsv }: { csv: string; kind: 
               <tr key={i}>
                 <td>{c.header || `(column ${i + 1})`}</td>
                 <td>
-                  <Select aria-label={`Field for ${c.header}`} value={current[i] ?? ''} onChange={(e) => setMap(current.map((v, k) => (k === i ? e.target.value || null : v)))}>
+                  <Select
+                    aria-label={`Field for ${c.header}`}
+                    value={current[i] ?? ''}
+                    onChange={(e) => setMap(current.map((v, k) => (k === i ? e.target.value || null : v)))}
+                  >
                     <option value="">Leave out</option>
                     {fields.map((f) => (
                       <option key={f.key} value={f.key}>
@@ -61,7 +84,13 @@ export function ColumnHelper({ csv, kind, onKind, onCsv }: { csv: string; kind: 
                     ))}
                   </Select>
                 </td>
-                <td>{map === null ? <Chip tone={c.confidence === 'sure' ? 'ok' : c.confidence === 'unsure' ? 'warn' : 'neutral'}>{c.confidence === 'sure' ? 'Sure' : c.confidence === 'unsure' ? 'Check' : 'Not placed'}</Chip> : null}</td>
+                <td>
+                  {map === null ? (
+                    <Chip tone={c.confidence === 'sure' ? 'ok' : c.confidence === 'unsure' ? 'warn' : 'neutral'}>
+                      {c.confidence === 'sure' ? 'Sure' : c.confidence === 'unsure' ? 'Check' : 'Not placed'}
+                    </Chip>
+                  ) : null}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -78,7 +107,11 @@ export function ColumnHelper({ csv, kind, onKind, onCsv }: { csv: string; kind: 
           ))}
         </div>
       )}
-      {err && <div className="notice" data-tone="crit">{err}</div>}
+      {err && (
+        <div className="notice" data-tone="crit">
+          {err}
+        </div>
+      )}
       <div className="row" style={{ gap: 6 }}>
         <button
           className="btn btn-sm"
@@ -119,7 +152,12 @@ export function FileHelper({ people }: { people: { id: string; name: string; sta
     if (!files) return;
     const list = [...files].slice(0, 50).filter((f) => f.size <= 700_000);
     const datas = await Promise.all(list.map((f) => readAsDataUrl(f)));
-    setRows(suggestFiling(list.map((f) => f.name), people).map((s, i) => ({ ...s, data: datas[i] })));
+    setRows(
+      suggestFiling(
+        list.map((f) => f.name),
+        people,
+      ).map((s, i) => ({ ...s, data: datas[i] })),
+    );
     setDone({});
   };
   const set = (i: number, patch: Partial<Row>) => setRows(rows.map((r, k) => (k === i ? { ...r, ...patch, confidence: 'sure' } : r)));
@@ -127,25 +165,49 @@ export function FileHelper({ people }: { people: { id: string; name: string; sta
     <div className="card small" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div style={{ fontWeight: 600 }}>File many papers</div>
       <input type="file" multiple accept=".pdf,image/*" aria-label="Papers" onChange={(e) => void pick(e.target.files)} />
-      <div className="muted">Up to 50 files of 700 KB each. Name files with the staff number and the paper (for example SS-0001 perjanjian.pdf).</div>
+      <div className="muted">
+        Up to 50 files of 700 KB each. Name files with the staff number and the paper (for example SS-0001 perjanjian.pdf).
+      </div>
       {rows.map((r, i) => (
         <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span>{r.file}</span>
-          <Named label="Person"><Select aria-label="Person" value={r.personId ?? ''} onChange={(e) => set(i, { personId: e.target.value || null, personName: people.find((p) => p.id === e.target.value)?.name ?? null })}>
-            <option value="">Choose the person</option>
-            {people.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.staffNo} {p.name}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="Paper"><Select aria-label="Paper" value={r.kind} onChange={(e) => { const k = e.target.value as FilingKind; set(i, { kind: k, direct: BULK_FILING_LABEL[k].direct, place: BULK_FILING_LABEL[k].place, kindLabel: BULK_FILING_LABEL[k].label }); }}>
-            {(Object.keys(BULK_FILING_LABEL) as FilingKind[]).map((k) => (
-              <option key={k} value={k}>
-                {BULK_FILING_LABEL[k].label}
-              </option>
-            ))}
-          </Select></Named>
+          <Named label="Person">
+            <Select
+              aria-label="Person"
+              value={r.personId ?? ''}
+              onChange={(e) =>
+                set(i, { personId: e.target.value || null, personName: people.find((p) => p.id === e.target.value)?.name ?? null })
+              }
+            >
+              <option value="">Choose the person</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.staffNo} {p.name}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="Paper">
+            <Select
+              aria-label="Paper"
+              value={r.kind}
+              onChange={(e) => {
+                const k = e.target.value as FilingKind;
+                set(i, {
+                  kind: k,
+                  direct: BULK_FILING_LABEL[k].direct,
+                  place: BULK_FILING_LABEL[k].place,
+                  kindLabel: BULK_FILING_LABEL[k].label,
+                });
+              }}
+            >
+              {(Object.keys(BULK_FILING_LABEL) as FilingKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {BULK_FILING_LABEL[k].label}
+                </option>
+              ))}
+            </Select>
+          </Named>
           {done[i] ? (
             <Chip tone="ok">{done[i]}</Chip>
           ) : r.direct ? (
@@ -155,7 +217,13 @@ export function FileHelper({ people }: { people: { id: string; name: string; sta
               title={r.confidence !== 'sure' ? 'Check the person and the paper first' : undefined}
               onClick={() =>
                 act
-                  .run(() => api.uploadHiringDoc(r.personId!, r.kind as 'AGREEMENT' | 'AGREEMENT_STAMPED' | 'VETTING_CERT', [{ kind: 'document', name: r.file, data: r.data }]), 'Filed.')
+                  .run(
+                    () =>
+                      api.uploadHiringDoc(r.personId!, r.kind as 'AGREEMENT' | 'AGREEMENT_STAMPED' | 'VETTING_CERT', [
+                        { kind: 'document', name: r.file, data: r.data },
+                      ]),
+                    'Filed.',
+                  )
                   .then((x) => x !== undefined && setDone({ ...done, [i]: 'Filed' }))
               }
             >

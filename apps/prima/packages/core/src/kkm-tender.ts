@@ -22,8 +22,8 @@ const R = () => RULES.kkmTender.value;
 export function isKkmBuyer(buyer: string | null | undefined): boolean {
   const b = (buyer ?? '').toLowerCase();
   if (!b.trim()) return false;
-  return (
-    /\bkkm\b|\bjkn\b|\bpkd\b|kementerian kesihatan|jabatan kesihatan|ministry of health|pejabat kesihatan|klinik kesihatan|hospital|institut kanser|institut kesihatan|pusat darah|institut perubatan|kolej kejururawatan|health department|health office|health clinic/.test(b)
+  return /\bkkm\b|\bjkn\b|\bpkd\b|kementerian kesihatan|jabatan kesihatan|ministry of health|pejabat kesihatan|klinik kesihatan|hospital|institut kanser|institut kesihatan|pusat darah|institut perubatan|kolej kejururawatan|health department|health office|health clinic/.test(
+    b,
   );
 }
 
@@ -32,29 +32,128 @@ const G = 'KKM guide 2025';
 /** The checklist added to a KKM tender. `kkm_` ids keep it apart from the drafted items. */
 export const KKM_CHECKLIST: TenderCheckItem[] = (
   [
-    ['tcc', 'Sijil Pematuhan Cukai (TCC) in force (fails at opening)', 'Missing, "Tidak Patuh", expired or false TCC fails the bid at opening; it is not evaluated further. Put it in the financial envelope (it carries the company name).', `${G} para 4.1-4.2`, true],
-    ['t1', 'Office confirmation and PBT licence (Am)', 'Pengesahan pejabat operasi and the local authority licence. Am: still passes the opening committee if missing, but marks are lost.', `${G} Jadual 2 item 1`, true],
-    ['t2', 'Office facilities: vehicles, computer or laptop, phone and fax (Am)', 'Scored: vehicles up to 5, computer 3, phone and fax 2.', `${G} Jadual 2 item 2`, true],
+    [
+      'tcc',
+      'Sijil Pematuhan Cukai (TCC) in force (fails at opening)',
+      'Missing, "Tidak Patuh", expired or false TCC fails the bid at opening; it is not evaluated further. Put it in the financial envelope (it carries the company name).',
+      `${G} para 4.1-4.2`,
+      true,
+    ],
+    [
+      't1',
+      'Office confirmation and PBT licence (Am)',
+      'Pengesahan pejabat operasi and the local authority licence. Am: still passes the opening committee if missing, but marks are lost.',
+      `${G} Jadual 2 item 1`,
+      true,
+    ],
+    [
+      't2',
+      'Office facilities: vehicles, computer or laptop, phone and fax (Am)',
+      'Scored: vehicles up to 5, computer 3, phone and fax 2.',
+      `${G} Jadual 2 item 2`,
+      true,
+    ],
     ['t3', 'Number of staff (Am)', 'Scored: 4 or more staff gets the full 5 marks.', `${G} Jadual 2 item 3`, true],
-    ['t4', 'Area of operation, head office or branch location (Wajib)', 'Wajib: missing or incomplete fails at opening. Head office in the same state scores 15, a neighbouring state 8, elsewhere 5.', `${G} Jadual 2 item 4`, true],
-    ['t5', 'Guard security vetting papers (Wajib)', 'Wajib. Vetting 6 months old or less scores 10, older 5.', `${G} Jadual 2 item 5`, true],
+    [
+      't4',
+      'Area of operation, head office or branch location (Wajib)',
+      'Wajib: missing or incomplete fails at opening. Head office in the same state scores 15, a neighbouring state 8, elsewhere 5.',
+      `${G} Jadual 2 item 4`,
+      true,
+    ],
+    [
+      't5',
+      'Guard security vetting papers (Wajib)',
+      'Wajib. Vetting 6 months old or less scores 10, older 5.',
+      `${G} Jadual 2 item 5`,
+      true,
+    ],
     ['t6', 'Insurance cover for workers (Wajib)', 'Wajib. Scores 5.', `${G} Jadual 2 item 6`, true],
-    ['t7', 'KWSP form (latest month), PERKESO registration letter, Borang 8A and latest receipt (Wajib)', 'Wajib. KWSP 5 and PERKESO 5.', `${G} Jadual 2 item 7`, true],
-    ['t8', 'Security equipment (Wajib)', 'Wajib. Uniform: 2 complete sets per guard 10, 1 set 5. Equipment 10: GTS 3, cone, walkie talkie, raincoat, table and chair, clamping, punch card or key clock, other 1 each.', `${G} Jadual 2 item 8`, true],
-    ['t9', 'Valid firearm certificate or book, if the work is armed (Wajib)', 'Wajib when relevant. Scores 10. It carries the company name: put it in the financial envelope.', `${G} Jadual 2 item 9`, true],
+    [
+      't7',
+      'KWSP form (latest month), PERKESO registration letter, Borang 8A and latest receipt (Wajib)',
+      'Wajib. KWSP 5 and PERKESO 5.',
+      `${G} Jadual 2 item 7`,
+      true,
+    ],
+    [
+      't8',
+      'Security equipment (Wajib)',
+      'Wajib. Uniform: 2 complete sets per guard 10, 1 set 5. Equipment 10: GTS 3, cone, walkie talkie, raincoat, table and chair, clamping, punch card or key clock, other 1 each.',
+      `${G} Jadual 2 item 8`,
+      true,
+    ],
+    [
+      't9',
+      'Valid firearm certificate or book, if the work is armed (Wajib)',
+      'Wajib when relevant. Scores 10. It carries the company name: put it in the financial envelope.',
+      `${G} Jadual 2 item 9`,
+      true,
+    ],
     ['t10', 'Cash in Transit permit, if relevant (Am)', 'Scores 5.', `${G} Jadual 2 item 10`, true],
-    ['f1', 'Average bank balance, last 3 months (Wajib)', 'Over 3% of the HIJ scores 30, 1% to 3% scores 20, under 1% scores 10.', `${G} Jadual 3 item 1`, true],
-    ['f2', 'Assets and liabilities from the balance sheet (Wajib)', 'Liquidity ratio and current ratio, each 1.00 or more scores 10, else 5.', `${G} Jadual 3 item 2`, true],
-    ['f3', 'Credit facility: overdraft or bank loan (Wajib)', 'Has one, or not needed (bank balance scored 30 or 20): 15. None: 0.', `${G} Jadual 3 item 3`, true],
-    ['f4', 'Government and private experience with Surat Setuju Terima (Wajib)', 'Contracts signed in the last 5 years: 5 or more 19, 2 to 4 10, 1 5.', `${G} Jadual 3 item 4`, true],
-    ['f5', 'KDN letter approving the states or areas, and the KDN licence in force (Wajib)', 'Scores 5. It carries the company name: financial envelope.', `${G} Jadual 3 item 5`, true],
+    [
+      'f1',
+      'Average bank balance, last 3 months (Wajib)',
+      'Over 3% of the HIJ scores 30, 1% to 3% scores 20, under 1% scores 10.',
+      `${G} Jadual 3 item 1`,
+      true,
+    ],
+    [
+      'f2',
+      'Assets and liabilities from the balance sheet (Wajib)',
+      'Liquidity ratio and current ratio, each 1.00 or more scores 10, else 5.',
+      `${G} Jadual 3 item 2`,
+      true,
+    ],
+    [
+      'f3',
+      'Credit facility: overdraft or bank loan (Wajib)',
+      'Has one, or not needed (bank balance scored 30 or 20): 15. None: 0.',
+      `${G} Jadual 3 item 3`,
+      true,
+    ],
+    [
+      'f4',
+      'Government and private experience with Surat Setuju Terima (Wajib)',
+      'Contracts signed in the last 5 years: 5 or more 19, 2 to 4 10, 1 5.',
+      `${G} Jadual 3 item 4`,
+      true,
+    ],
+    [
+      'f5',
+      'KDN letter approving the states or areas, and the KDN licence in force (Wajib)',
+      'Scores 5. It carries the company name: financial envelope.',
+      `${G} Jadual 3 item 5`,
+      true,
+    ],
     ['f6', 'CSG attendance certificate (Wajib)', 'Scores 5. Financial envelope.', `${G} Jadual 3 item 6`, true],
     ['f7', 'PIKM membership certificate (Wajib)', 'Scores 5. Financial envelope.', `${G} Jadual 3 item 7`, true],
-    ['name', 'Company name covered on every technical paper', 'Papers carrying the company name must be covered in the technical envelope (Jadual 4 note).', `${G} Jadual 4 note`, false],
+    [
+      'name',
+      'Company name covered on every technical paper',
+      'Papers carrying the company name must be covered in the technical envelope (Jadual 4 note).',
+      `${G} Jadual 4 note`,
+      false,
+    ],
   ] as [string, string, string, string, boolean][]
 ).map(([key, label, detail, ref, needsDocument]) => ({ id: `kkm_${key}`, label, detail, ref, source: 'doa' as const, needsDocument }));
 
-export const KKM_WAJIB_IDS = ['kkm_tcc', 'kkm_t4', 'kkm_t5', 'kkm_t6', 'kkm_t7', 'kkm_t8', 'kkm_t9', 'kkm_f1', 'kkm_f2', 'kkm_f3', 'kkm_f4', 'kkm_f5', 'kkm_f6', 'kkm_f7'];
+export const KKM_WAJIB_IDS = [
+  'kkm_tcc',
+  'kkm_t4',
+  'kkm_t5',
+  'kkm_t6',
+  'kkm_t7',
+  'kkm_t8',
+  'kkm_t9',
+  'kkm_f1',
+  'kkm_f2',
+  'kkm_f3',
+  'kkm_f4',
+  'kkm_f5',
+  'kkm_f6',
+  'kkm_f7',
+];
 
 /** Equipment items of Jadual 4 item 5 and their marks. */
 export const KKM_EQUIPMENT: { key: string; label: string; marks: number }[] = [
@@ -130,7 +229,13 @@ const part = (lines: KkmScoreLine[]): KkmScorePart => {
   const max = lines.reduce((s, l) => s + l.max, 0);
   return { score, max, pass: score >= (max * R().passPct) / 100, lines };
 };
-const line = (key: string, label: string, got: number, max: number, note: string): KkmScoreLine => ({ key, label, got, max, note: got < max ? note : '' });
+const line = (key: string, label: string, got: number, max: number, note: string): KkmScoreLine => ({
+  key,
+  label,
+  got,
+  max,
+  note: got < max ? note : '',
+});
 
 /**
  * Score estimate per Jadual 4 and Jadual 6. `hijTotal` is the HIJ for the whole contract (all guards, all months):
@@ -147,18 +252,44 @@ export function kkmScore(a: KkmAnswers, hijTotal: number | null = null): KkmScor
   const vm = a.vettingMonths;
   const technical = part([
     line('spec', 'Specification met', a.specOk ? 10 : 0, 10, 'Meet every item of the specification (yes or no).'),
-    line('hq', 'Head office or branch location', a.hq === 'same' ? 15 : a.hq === 'neighbour' ? 8 : a.hq === 'other' ? 5 : 0, 15, a.hq ? 'An office or branch in the same state as the buyer scores 15.' : 'Wajib: show the head office or branch location (same state scores 15).'),
-    line('insurance', 'Workers\' insurance', a.insurance ? 5 : 0, 5, 'Wajib: attach the insurance cover.'),
+    line(
+      'hq',
+      'Head office or branch location',
+      a.hq === 'same' ? 15 : a.hq === 'neighbour' ? 8 : a.hq === 'other' ? 5 : 0,
+      15,
+      a.hq
+        ? 'An office or branch in the same state as the buyer scores 15.'
+        : 'Wajib: show the head office or branch location (same state scores 15).',
+    ),
+    line('insurance', "Workers' insurance", a.insurance ? 5 : 0, 5, 'Wajib: attach the insurance cover.'),
     line('kwsp', 'KWSP form, latest month', a.kwsp ? 5 : 0, 5, 'Wajib: attach the latest KWSP form.'),
-    line('perkeso', 'PERKESO letter, Borang 8A and receipt', a.perkeso ? 5 : 0, 5, 'Wajib: attach the PERKESO letter, Borang 8A and latest receipt.'),
+    line(
+      'perkeso',
+      'PERKESO letter, Borang 8A and receipt',
+      a.perkeso ? 5 : 0,
+      5,
+      'Wajib: attach the PERKESO letter, Borang 8A and latest receipt.',
+    ),
     line('uniform', 'Uniform sets per guard', uni === 2 ? 10 : uni === 1 ? 5 : 0, 10, 'Two complete sets per guard scores 10.'),
     line('equipment', 'Security equipment', eqGot, 10, `Missing: ${missingEq.join(', ')}.`),
     line('vehicles', 'Vehicles', veh >= 2 ? 5 : veh === 1 ? 2 : 0, 5, 'Two or more vehicles score 5.'),
     line('computer', 'Computer or laptop', a.computer ? 3 : 0, 3, 'Show a computer or laptop.'),
     line('phone', 'Phone and fax', a.phoneFax ? 2 : 0, 2, 'Show a phone and fax.'),
     line('staff', 'Number of staff', staff >= 4 ? 5 : staff >= 1 ? 2 : 0, 5, 'Four or more staff score 5.'),
-    line('vetting', 'Guard vetting papers', vm == null ? 0 : vm <= 6 ? 10 : 5, 10, vm == null ? 'Wajib: attach the guards\' vetting papers.' : 'Vetting papers 6 months old or less score 10.'),
-    line('firearm', 'Firearm certificate or book', a.firearm ? 10 : 0, 10, 'A valid firearm certificate or book scores 10 (financial envelope; Wajib when the work is armed).'),
+    line(
+      'vetting',
+      'Guard vetting papers',
+      vm == null ? 0 : vm <= 6 ? 10 : 5,
+      10,
+      vm == null ? "Wajib: attach the guards' vetting papers." : 'Vetting papers 6 months old or less score 10.',
+    ),
+    line(
+      'firearm',
+      'Firearm certificate or book',
+      a.firearm ? 10 : 0,
+      10,
+      'A valid firearm certificate or book scores 10 (financial envelope; Wajib when the work is armed).',
+    ),
     line('cit', 'Cash in Transit permit', a.cit ? 5 : 0, 5, 'A CIT permit scores 5.'),
   ]);
   const bankPct = a.bankAvg != null && hijTotal && hijTotal > 0 ? Math.round((a.bankAvg / hijTotal) * 10000) / 100 : null;
@@ -166,12 +297,44 @@ export function kkmScore(a: KkmAnswers, hijTotal: number | null = null): KkmScor
   const ratio = (v: number | null | undefined) => (v == null ? 0 : v >= 1 ? 10 : 5);
   const exp = a.experience5y ?? 0;
   const financial = part([
-    line('price', 'Price within the variance', a.priceInRange ? 1 : 0, 1, 'Price within the buyer\'s variance scores 1.'),
-    line('bank', 'Average bank balance, 3 months', bank, 30, bankPct == null ? 'Wajib: attach 3 months of bank statements (over 3% of the HIJ scores 30).' : `Over 3% of the HIJ scores 30 (now ${bankPct}%).`),
-    line('liquidity', 'Liquidity ratio', ratio(a.liquidityRatio), 10, a.liquidityRatio == null ? 'Wajib: attach the balance sheet.' : '1.00 or more scores 10.'),
-    line('current', 'Current ratio', ratio(a.currentRatio), 10, a.currentRatio == null ? 'Wajib: attach the balance sheet.' : '1.00 or more scores 10.'),
-    line('credit', 'Credit facility', a.credit || bank >= 20 ? 15 : 0, 15, 'Wajib: an overdraft or bank loan letter, or a bank balance of 1% of the HIJ or more.'),
-    line('experience', 'Contracts in the last 5 years', exp >= 5 ? 19 : exp >= 2 ? 10 : exp === 1 ? 5 : 0, 19, 'Five or more contracts with Surat Setuju Terima score 19.'),
+    line('price', 'Price within the variance', a.priceInRange ? 1 : 0, 1, "Price within the buyer's variance scores 1."),
+    line(
+      'bank',
+      'Average bank balance, 3 months',
+      bank,
+      30,
+      bankPct == null
+        ? 'Wajib: attach 3 months of bank statements (over 3% of the HIJ scores 30).'
+        : `Over 3% of the HIJ scores 30 (now ${bankPct}%).`,
+    ),
+    line(
+      'liquidity',
+      'Liquidity ratio',
+      ratio(a.liquidityRatio),
+      10,
+      a.liquidityRatio == null ? 'Wajib: attach the balance sheet.' : '1.00 or more scores 10.',
+    ),
+    line(
+      'current',
+      'Current ratio',
+      ratio(a.currentRatio),
+      10,
+      a.currentRatio == null ? 'Wajib: attach the balance sheet.' : '1.00 or more scores 10.',
+    ),
+    line(
+      'credit',
+      'Credit facility',
+      a.credit || bank >= 20 ? 15 : 0,
+      15,
+      'Wajib: an overdraft or bank loan letter, or a bank balance of 1% of the HIJ or more.',
+    ),
+    line(
+      'experience',
+      'Contracts in the last 5 years',
+      exp >= 5 ? 19 : exp >= 2 ? 10 : exp === 1 ? 5 : 0,
+      19,
+      'Five or more contracts with Surat Setuju Terima score 19.',
+    ),
     line('kdn', 'KDN letter and licence', a.kdn ? 5 : 0, 5, 'Wajib: KDN letter for the states and the licence in force.'),
     line('csg', 'CSG certificate', a.csg ? 5 : 0, 5, 'Wajib: CSG attendance certificate.'),
     line('pikm', 'PIKM membership', a.pikm ? 5 : 0, 5, 'Wajib: PIKM membership certificate.'),
@@ -230,14 +393,32 @@ export function kkmHij(o: { guards?: number; months?: number; wage?: number } = 
   const guards = Math.max(0, Math.floor(o.guards ?? 0));
   const months = Math.max(0, Math.floor(o.months ?? v.contractMonths));
   const total = r2(monthly * guards * months);
-  return { wage, hourly: hr, lines, netWage, wageHour, overheads, monthly, marginHour, hourlyHij: r2(wageHour + marginHour), guards, months, total, totalWithTax: r2(total * (1 + v.serviceTaxPct / 100)) };
+  return {
+    wage,
+    hourly: hr,
+    lines,
+    netWage,
+    wageHour,
+    overheads,
+    monthly,
+    marginHour,
+    hourlyHij: r2(wageHour + marginHour),
+    guards,
+    months,
+    total,
+    totalWithTax: r2(total * (1 + v.serviceTaxPct / 100)),
+  };
 }
 
 /**
  * Where the company's own price sits against the HIJ: RM per guard per month. `variancePct` is the band the tender
  * document gives (the guide scores "within variance" without fixing it); when it is not given, Prima shows the gap only.
  */
-export function kkmPriceCheck(ourMonthly: number, hij: KkmHij, variancePct: number | null = null): { diffPct: number; inRange: boolean | null; text: string } {
+export function kkmPriceCheck(
+  ourMonthly: number,
+  hij: KkmHij,
+  variancePct: number | null = null,
+): { diffPct: number; inRange: boolean | null; text: string } {
   const diffPct = hij.monthly > 0 ? r2(((ourMonthly - hij.monthly) / hij.monthly) * 100) : 0;
   const inRange = variancePct == null ? null : Math.abs(diffPct) <= variancePct;
   const side = diffPct === 0 ? 'the same as' : `${Math.abs(diffPct)}% ${diffPct > 0 ? 'above' : 'below'}`;
@@ -245,7 +426,8 @@ export function kkmPriceCheck(ourMonthly: number, hij: KkmHij, variancePct: numb
   return { diffPct, inRange, text };
 }
 
-const NAMED_PAPER = /\b(kdn|lesen\s+(kdn|agensi|kementerian\s+dalam\s+negeri)|csg|certified\s+security|pikm|tcc|pematuhan\s+cukai|tax\s+compliance|senjata|firearm|arms?\s+licen[cs]e)\b/i;
+const NAMED_PAPER =
+  /\b(kdn|lesen\s+(kdn|agensi|kementerian\s+dalam\s+negeri)|csg|certified\s+security|pikm|tcc|pematuhan\s+cukai|tax\s+compliance|senjata|firearm|arms?\s+licen[cs]e)\b/i;
 
 /**
  * Technical-envelope files named like a paper that carries the company name (KDN, CSG, PIKM, TCC, firearm licence).
@@ -254,14 +436,20 @@ const NAMED_PAPER = /\b(kdn|lesen\s+(kdn|agensi|kementerian\s+dalam\s+negeri)|cs
 export function kkmEnvelopeWarnings(files: Pick<TenderBidFile, 'part' | 'required'>[]): string[] {
   return files
     .filter((f) => f.part === 'TEKNIKAL' && NAMED_PAPER.test(f.required.replace(/[_.-]+/g, ' ')))
-    .map((f) => `"${f.required}" is in the technical envelope, but the KKM guide judges KDN, CSG, PIKM, TCC and firearm papers in the financial evaluation (they carry the company name). Move it to the financial envelope unless the tender says otherwise.`);
+    .map(
+      (f) =>
+        `"${f.required}" is in the technical envelope, but the KKM guide judges KDN, CSG, PIKM, TCC and firearm papers in the financial evaluation (they carry the company name). Move it to the financial envelope unless the tender says otherwise.`,
+    );
 }
 
 /**
  * KKM contracts ending within the retender window (8 months): the buyer advertises the new tender about then and
  * needs its papers 3 months before the end, so the company watches for it.
  */
-export function kkmRetender(contracts: Pick<Contract, 'id' | 'ref' | 'clientName' | 'state' | 'endOn' | 'endedOn'>[], today: IsoDate): { id: string; ref: string; clientName: string; endOn: IsoDate; monthsLeft: number }[] {
+export function kkmRetender(
+  contracts: Pick<Contract, 'id' | 'ref' | 'clientName' | 'state' | 'endOn' | 'endedOn'>[],
+  today: IsoDate,
+): { id: string; ref: string; clientName: string; endOn: IsoDate; monthsLeft: number }[] {
   const v = R();
   const out: { id: string; ref: string; clientName: string; endOn: IsoDate; monthsLeft: number }[] = [];
   for (const c of contracts) {

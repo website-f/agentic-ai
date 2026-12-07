@@ -17,7 +17,11 @@ describe('clocking files online reader', () => {
   });
 
   it('never runs on a budget kept in memory outside tests', async () => {
-    const s = new ClockAiService({ model: { read: async () => ({ raw: {}, tokensIn: 1, tokensOut: 1 }) }, price }, { append: async () => undefined }, { timeoutMs: 1000, now: Date.now, capUsd: 25 });
+    const s = new ClockAiService(
+      { model: { read: async () => ({ raw: {}, tokensIn: 1, tokensOut: 1 }) }, price },
+      { append: async () => undefined },
+      { timeoutMs: 1000, now: Date.now, capUsd: 25 },
+    );
     assert.deepEqual(await s.read(user, input), { outcome: 'off', raw: null });
   });
 
@@ -43,7 +47,14 @@ describe('clocking files online reader', () => {
 
   it('a provider failure leaves the lines unread, never an error', async () => {
     const s = new ClockAiService(
-      { model: { read: async () => { throw new Error('down'); } }, price },
+      {
+        model: {
+          read: async () => {
+            throw new Error('down');
+          },
+        },
+        price,
+      },
       { append: async () => undefined },
       { timeoutMs: 1000, now: Date.now, capUsd: 25, memoryBudgetForTests: true },
     );

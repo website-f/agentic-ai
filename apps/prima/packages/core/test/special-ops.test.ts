@@ -47,12 +47,18 @@ describe('arms and CMS walls', () => {
   it('gives the arms wall to arms people and the company roles that handle firearms, and to nobody else', () => {
     const { ds } = fresh();
     const u = (id: string) => ds.users.find((x) => x.id === id)!;
-    for (const id of ['u-pwvsb-arms', 'u-cms-head', 'u-coo', 'u-fauzan', 'u-audit', 'u-cm-sasa', 'u-sv-sasa']) expect(holdsArmsWall(u(id))).toBe(true);
+    for (const id of ['u-pwvsb-arms', 'u-cms-head', 'u-coo', 'u-fauzan', 'u-audit', 'u-cm-sasa', 'u-sv-sasa'])
+      expect(holdsArmsWall(u(id))).toBe(true);
     // Finance Director, Chief of Staff, HR, IT, PDPA, Transport and admin executives never read arms rows.
-    for (const id of ['u-fd', 'u-cos', 'u-pwvsb-hr', 'u-it-ex1', 'u-pdpa', 'u-transport', 'u-ae-arsh']) expect(holdsArmsWall(u(id))).toBe(false);
+    for (const id of ['u-fd', 'u-cos', 'u-pwvsb-hr', 'u-it-ex1', 'u-pdpa', 'u-transport', 'u-ae-arsh'])
+      expect(holdsArmsWall(u(id))).toBe(false);
     // Asset feeds hold only asset walls; JA holds only its narrow guard-feed wall. No integration holds arms or staff identity walls.
-    for (const f of ds.users.filter((x) => x.integration && x.integration !== 'am' && x.integration !== 'whatsapp' && x.integration !== 'ja')) expect(dataWalls(f)).toEqual([]);
-    for (const k of ['am', 'whatsapp']) expect(dataWalls(ds.users.find((x) => x.integration === k)!)).toEqual(['asset_read', 'asset_write']);
+    for (const f of ds.users.filter(
+      (x) => x.integration && x.integration !== 'am' && x.integration !== 'whatsapp' && x.integration !== 'ja',
+    ))
+      expect(dataWalls(f)).toEqual([]);
+    for (const k of ['am', 'whatsapp'])
+      expect(dataWalls(ds.users.find((x) => x.integration === k)!)).toEqual(['asset_read', 'asset_write']);
     expect(dataWalls(ds.users.find((x) => x.integration === 'ja')!)).toEqual(['guard_feed']);
     for (const f of ds.users.filter((x) => x.integration)) {
       expect(holdsArmsWall(f)).toBe(false);
@@ -87,7 +93,9 @@ describe('foreign guards never carry arms (ARMS-LOCAL-ONLY)', () => {
     ds.people.find((p) => p.id === holder)!.nationality = 'NP';
     const shift = ds.shifts.find((s) => s.siteId === armedSite.id && s.date === addDays(TODAY, 1))!;
     shift.personId = holder;
-    const err = await svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: witnessIn(ds, 'co-sasa', [holder]) }).catch((e) => e);
+    const err = await svc
+      .issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: witnessIn(ds, 'co-sasa', [holder]) })
+      .catch((e) => e);
     expect(err).toBeInstanceOf(RuleBlocked);
     expect(String(err.message)).toMatch(/not Malaysian/);
     expect(ds.firearms.find((f) => f.id === free.id)!.status).toBe('IN_VAULT');
@@ -132,7 +140,8 @@ describe('armed cover moves to the Arms Control board', () => {
   it('shows a company holding firearms with no valid armed-service policy as red on the Arms Control board', async () => {
     const { svc, ds } = fresh();
     const armed = [...new Set(ds.firearms.map((f) => f.companyId))][0];
-    for (const p of ds.insurancePolicies.filter((x) => x.companyId === armed && x.kind === 'ARMED_SERVICE')) p.expiresOn = addDays(TODAY, -1);
+    for (const p of ds.insurancePolicies.filter((x) => x.companyId === armed && x.kind === 'ARMED_SERVICE'))
+      p.expiresOn = addDays(TODAY, -1);
     const board = await svc.armsControl(await svc.user('u-pwvsb-arms'));
     expect(board.alerts.some((a) => a.kind === 'No cover' && a.companyId === armed)).toBe(true);
   });

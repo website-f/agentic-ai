@@ -12,9 +12,14 @@ import { resetDb } from '../src/reset-db';
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
 process.env.DEV_TOKEN_SECRET = process.env.DEV_TOKEN_SECRET ?? 'test-secret';
-const sql = (f: string) => readFileSync(resolve(process.cwd(), process.cwd().endsWith('/apps/api') ? `../../db/modules/${f}` : `db/modules/${f}`), 'utf8');
+const sql = (f: string) =>
+  readFileSync(resolve(process.cwd(), process.cwd().endsWith('/apps/api') ? `../../db/modules/${f}` : `db/modules/${f}`), 'utf8');
 let n = 0;
-const pdf = (name: string) => ({ kind: 'document' as const, name, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name} ${Date.now()} ${(n += 1)}`).toString('base64')}` });
+const pdf = (name: string) => ({
+  kind: 'document' as const,
+  name,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name} ${Date.now()} ${(n += 1)}`).toString('base64')}`,
+});
 const addDays = (d: string, k: number) => new Date(Date.parse(`${d}T00:00:00Z`) + k * 86_400_000).toISOString().slice(0, 10);
 
 describe('foreign worker recruitment steps on PostgreSQL', () => {
@@ -27,7 +32,11 @@ describe('foreign worker recruitment steps on PostgreSQL', () => {
     // The zero-fee step reads the arrival fee check, so the welfare module goes in first.
     await db.pool.query(sql('fw-welfare-v1.sql'));
     await db.pool.query(sql('fw-recruit-v1.sql'));
-    worker = (await db.pool.query("SELECT id, data->>'staffNo' AS \"staffNo\" FROM prima.people WHERE company_id='co-sasa' AND data->>'nationality'='NP' AND data->>'status'<>'left' ORDER BY id LIMIT 1")).rows[0];
+    worker = (
+      await db.pool.query(
+        "SELECT id, data->>'staffNo' AS \"staffNo\" FROM prima.people WHERE company_id='co-sasa' AND data->>'nationality'='NP' AND data->>'status'<>'left' ORDER BY id LIMIT 1",
+      )
+    ).rows[0];
     today = await db.asUser('u-fwm-ex1', async (svc) => svc.today());
   });
   after(async () => {
@@ -35,7 +44,16 @@ describe('foreign worker recruitment steps on PostgreSQL', () => {
   });
 
   const open = (uid: string, name: string, last4: string) =>
-    db.asUser(uid, (svc, u) => svc.openFwRecruitFile(u, { companyId: 'co-sasa', candidateName: name, passportLast4: last4, country: 'NP', agency: 'UAT Agency', plannedTravelOn: addDays(today, 20) }));
+    db.asUser(uid, (svc, u) =>
+      svc.openFwRecruitFile(u, {
+        companyId: 'co-sasa',
+        candidateName: name,
+        passportLast4: last4,
+        country: 'NP',
+        agency: 'UAT Agency',
+        plannedTravelOn: addDays(today, 20),
+      }),
+    );
 
   async function steps(id: string) {
     type Step = 'AGENCY_LICENCE' | 'EMBASSY' | 'INTERVIEW' | 'AGE' | 'CONTRACT';
@@ -71,7 +89,9 @@ describe('foreign worker recruitment steps on PostgreSQL', () => {
     await steps(f.id);
     await db.asUser('u-fwm-mgr', (svc, u) => svc.clearFwRecruitFile(u, f.id));
     await db.asUser('u-fwm-ex1', (svc, u) => svc.recordFwRecruitArrival(u, f.id, { arrivedOn: today, staffNo: worker.staffNo }));
-    await db.asUser('u-fwm-ex1', (svc, u) => svc.recordFwCheck(u, worker.id, { kind: 'ARRIVAL_FEE', checkedOn: today, agency: 'UAT Agency', paidAnything: false }, []));
+    await db.asUser('u-fwm-ex1', (svc, u) =>
+      svc.recordFwCheck(u, worker.id, { kind: 'ARRIVAL_FEE', checkedOn: today, agency: 'UAT Agency', paidAnything: false }, []),
+    );
     const lead = await db.asUser('u-fwm-mgr', (svc, u) => svc.fwmRecruitment(u));
     assert.equal(lead.files.find((r) => r.file.id === f.id)?.zeroFee, 'confirmed');
     const board = await db.asUser('u-cm-sasa', (svc, u) => svc.fwmRecruitment(u));

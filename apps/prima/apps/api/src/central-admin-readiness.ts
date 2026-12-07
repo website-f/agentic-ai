@@ -29,10 +29,10 @@ async function rls(client: Q, table: string) {
 }
 
 async function policy(client: Q, table: string, name: string) {
-  const r = await client.query(`SELECT permissive, cmd, qual, with_check FROM pg_policies WHERE schemaname = 'prima' AND tablename = $1 AND policyname = $2`, [
-    table,
-    name,
-  ]);
+  const r = await client.query(
+    `SELECT permissive, cmd, qual, with_check FROM pg_policies WHERE schemaname = 'prima' AND tablename = $1 AND policyname = $2`,
+    [table, name],
+  );
   return r.rows as { permissive: string; cmd: string; qual: string | null; with_check: string | null }[];
 }
 
@@ -97,7 +97,12 @@ export async function centralAdminPanelProblems(client: Q): Promise<string[]> {
     const p = await policy(client, 'panel_firms', 'panel_firms_wall');
     const want = `(prima.has_wall('corporate'::text) OR prima.has_wall('legal'::text))`;
     if (p.length !== 1) out.push('PANEL_POLICY_MISSING');
-    else if (p[0].permissive !== 'PERMISSIVE' || p[0].cmd !== 'ALL' || squash(p[0].qual) !== squash(want) || squash(p[0].with_check) !== squash(want))
+    else if (
+      p[0].permissive !== 'PERMISSIVE' ||
+      p[0].cmd !== 'ALL' ||
+      squash(p[0].qual) !== squash(want) ||
+      squash(p[0].with_check) !== squash(want)
+    )
       out.push('PANEL_POLICY_DRIFT');
     const others = await client.query(
       `SELECT count(*)::int AS n FROM pg_policies WHERE schemaname = 'prima' AND tablename = 'panel_firms' AND policyname <> 'panel_firms_wall'`,
@@ -117,8 +122,20 @@ export async function centralAdminPanelProblems(client: Q): Promise<string[]> {
 export async function centralAdminDelegationsProblems(client: Q): Promise<string[]> {
   try {
     return [
-      ...(await registerTableProblems(client, 'delegations', 'DELEGATIONS', 'delegations_wall', `(prima.has_wall('mandates'::text) OR ((data ->> 'delegateId'::text) = current_setting('app.user_id'::text, true)))`)),
-      ...(await registerTableProblems(client, 'critical_roles', 'CRITICAL_ROLES', 'critical_roles_wall', `prima.has_wall('mandates'::text)`)),
+      ...(await registerTableProblems(
+        client,
+        'delegations',
+        'DELEGATIONS',
+        'delegations_wall',
+        `(prima.has_wall('mandates'::text) OR ((data ->> 'delegateId'::text) = current_setting('app.user_id'::text, true)))`,
+      )),
+      ...(await registerTableProblems(
+        client,
+        'critical_roles',
+        'CRITICAL_ROLES',
+        'critical_roles_wall',
+        `prima.has_wall('mandates'::text)`,
+      )),
     ];
   } catch {
     return ['DELEGATIONS_CATALOG_UNREADABLE'];
@@ -169,7 +186,12 @@ async function registerTableProblems(client: Q, table: string, code: string, wal
   const wall = await policy(client, table, wallName);
   const wantCheck = `prima.has_wall('mandates'::text)`;
   if (wall.length !== 1) out.push(`${code}_WALL_MISSING`);
-  else if (wall[0].permissive !== 'RESTRICTIVE' || wall[0].cmd !== 'ALL' || squash(wall[0].qual) !== squash(wantUsing) || squash(wall[0].with_check) !== squash(wantCheck))
+  else if (
+    wall[0].permissive !== 'RESTRICTIVE' ||
+    wall[0].cmd !== 'ALL' ||
+    squash(wall[0].qual) !== squash(wantUsing) ||
+    squash(wall[0].with_check) !== squash(wantCheck)
+  )
     out.push(`${code}_WALL_DRIFT`);
   const others = await client.query(
     `SELECT count(*)::int AS n FROM pg_policies WHERE schemaname = 'prima' AND tablename = $1 AND policyname NOT IN ('company_wall', $2)`,
@@ -188,8 +210,17 @@ export async function centralAdminLegalHoldsProblems(client: Q): Promise<string[
   const out: string[] = [];
   try {
     const want = {
-      legal_holds: { privs: ['SELECT', 'INSERT', 'UPDATE'], policies: { legal_holds_add: ['INSERT', null, `prima.has_wall('legal'::text)`], legal_holds_change: ['UPDATE', `prima.has_wall('legal'::text)`, `prima.has_wall('legal'::text)`] } },
-      legal_hold_versions: { privs: ['SELECT', 'INSERT'], policies: { legal_hold_versions_read: ['SELECT', `prima.has_wall('legal'::text)`, null] } },
+      legal_holds: {
+        privs: ['SELECT', 'INSERT', 'UPDATE'],
+        policies: {
+          legal_holds_add: ['INSERT', null, `prima.has_wall('legal'::text)`],
+          legal_holds_change: ['UPDATE', `prima.has_wall('legal'::text)`, `prima.has_wall('legal'::text)`],
+        },
+      },
+      legal_hold_versions: {
+        privs: ['SELECT', 'INSERT'],
+        policies: { legal_hold_versions_read: ['SELECT', `prima.has_wall('legal'::text)`, null] },
+      },
     } as const;
     for (const [table, w] of Object.entries(want)) {
       const code = table.toUpperCase();
@@ -204,7 +235,8 @@ export async function centralAdminLegalHoldsProblems(client: Q): Promise<string[
         [`prima.${table}`],
       );
       const has = Object.fromEntries(priv.rows.map((r: { p: string; ok: boolean }) => [r.p, r.ok]));
-      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) if (!!has[p] !== (w.privs as readonly string[]).includes(p)) out.push(`${code}_APP_GRANT_DRIFT`);
+      for (const p of ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE'])
+        if (!!has[p] !== (w.privs as readonly string[]).includes(p)) out.push(`${code}_APP_GRANT_DRIFT`);
       const pub = await client.query(
         `SELECT count(*)::int AS n FROM pg_class c CROSS JOIN LATERAL aclexplode(COALESCE(c.relacl, acldefault('r', c.relowner))) a WHERE c.oid = $1::regclass AND a.grantee = 0`,
         [`prima.${table}`],
@@ -212,11 +244,24 @@ export async function centralAdminLegalHoldsProblems(client: Q): Promise<string[
       if (pub.rows[0].n) out.push(`${code}_PUBLIC_GRANT`);
       const company = await policy(client, table, 'company_wall');
       const wantCompany = `(company_id = ANY (prima.visible_companies()))`;
-      if (company.length !== 1 || company[0].permissive !== 'PERMISSIVE' || company[0].cmd !== 'ALL' || squash(company[0].qual) !== squash(wantCompany) || squash(company[0].with_check) !== squash(wantCompany))
+      if (
+        company.length !== 1 ||
+        company[0].permissive !== 'PERMISSIVE' ||
+        company[0].cmd !== 'ALL' ||
+        squash(company[0].qual) !== squash(wantCompany) ||
+        squash(company[0].with_check) !== squash(wantCompany)
+      )
         out.push(`${code}_COMPANY_WALL_DRIFT`);
       for (const [name, [cmd, qual, check]] of Object.entries(w.policies)) {
         const p = await policy(client, table, name);
-        if (p.length !== 1 || p[0].permissive !== 'RESTRICTIVE' || p[0].cmd !== cmd || squash(p[0].qual) !== squash(qual) || squash(p[0].with_check) !== squash(check)) out.push(`${code}_WALL_DRIFT`);
+        if (
+          p.length !== 1 ||
+          p[0].permissive !== 'RESTRICTIVE' ||
+          p[0].cmd !== cmd ||
+          squash(p[0].qual) !== squash(qual) ||
+          squash(p[0].with_check) !== squash(check)
+        )
+          out.push(`${code}_WALL_DRIFT`);
       }
       const others = await client.query(
         `SELECT count(*)::int AS n FROM pg_policies WHERE schemaname = 'prima' AND tablename = $1 AND policyname <> 'company_wall' AND NOT (policyname = ANY ($2::text[]))`,
@@ -254,7 +299,12 @@ export async function centralAdminLegalHoldsProblems(client: Q): Promise<string[
     type Trg = { tbl: string; type: number; unconditional: boolean; enabled: string; fn: string; fn_schema: string };
     const rows = trg.rows as Trg[];
     if (JSON.stringify(rows.map((r) => r.tbl)) !== JSON.stringify(tables)) out.push('LEGAL_HOLD_TRIGGERS_MISSING');
-    if (rows.some((r) => r.type !== LEGAL_HOLD_TRIGGER_TYPE || !r.unconditional || r.enabled !== 'O' || r.fn !== 'lh_preserve' || r.fn_schema !== 'prima'))
+    if (
+      rows.some(
+        (r) =>
+          r.type !== LEGAL_HOLD_TRIGGER_TYPE || !r.unconditional || r.enabled !== 'O' || r.fn !== 'lh_preserve' || r.fn_schema !== 'prima',
+      )
+    )
       out.push('LEGAL_HOLD_TRIGGER_EVENTS');
   } catch {
     return ['LEGAL_HOLDS_CATALOG_UNREADABLE'];

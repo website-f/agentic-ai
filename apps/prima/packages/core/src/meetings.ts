@@ -1,5 +1,4 @@
-import type { IsoDate } from "./types";
-
+import type { IsoDate } from './types';
 
 export interface MinutesSummary {
   text: string;
@@ -18,8 +17,7 @@ export interface MinutesReader {
  * action item, with "(Owner, by YYYY-MM-DD)" at the end.
  */
 export const simpleMinutesReader: MinutesReader = {
-  name: 'Simple reader (test version)'
-,
+  name: 'Simple reader (test version)',
   usesAi: false,
   summarise(minutes) {
     const lines = minutes
@@ -31,9 +29,13 @@ export const simpleMinutesReader: MinutesReader = {
       .map((l) => {
         const body = l.replace(/^action\s*:\s*/i, '');
         const m = /\(([^,()]+?)(?:,\s*by\s+(\d{4}-\d{2}-\d{2}))?\)\s*$/.exec(body);
-        return { text: (m ? body.slice(0, m.index) : body).trim(), owner: m?.[1].trim() ?? 'Not named', due: (m?.[2] as IsoDate | undefined) ?? null };
+        return {
+          text: (m ? body.slice(0, m.index) : body).trim(),
+          owner: m?.[1].trim() ?? 'Not named',
+          due: (m?.[2] as IsoDate | undefined) ?? null,
+        };
       });
     const points = lines.filter((l) => !/^action\s*:/i.test(l)).slice(0, 3);
     return { text: points.join(' '), actions };
-  }
+  },
 };

@@ -1,15 +1,13 @@
-import { GOV_OPS_COMPANY_ID, actsAsCoo } from "./access";
-import { PRIVATE_OPS_COMPANY_ID } from "./access";
-import { accessClosed } from "./access";
-import { isGroupLeader } from "./access";
-import { isOwnerAdmin } from "./access";
-import type { OpsCompanyId } from "./access";
-import { registerRollout } from "./rollouts";
-import type { IsoDate } from "./types";
-import type { Site } from "./types";
-import type { User } from "./types";
-
-
+import { GOV_OPS_COMPANY_ID, actsAsCoo } from './access';
+import { PRIVATE_OPS_COMPANY_ID } from './access';
+import { accessClosed } from './access';
+import { isGroupLeader } from './access';
+import { isOwnerAdmin } from './access';
+import type { OpsCompanyId } from './access';
+import { registerRollout } from './rollouts';
+import type { IsoDate } from './types';
+import type { Site } from './types';
+import type { User } from './types';
 
 /** An OM or Regional OM tied to one side works only that side's sites; with no side set, both. */
 export function onOpsSide(user: Pick<User, 'opsSector'>, sector: Site['sector'] | null | undefined): boolean {
@@ -130,7 +128,12 @@ export function clientRoleOf(user: User): 'act' | 'monitor' | null {
   // P78: the owner opens clients for any company and works their care steps, as Operations does.
   if (isOwnerAdmin(user)) return 'act';
   if (user.role === 'supervisor' || user.opsTier === 'patrol') return 'act';
-  if (user.role === 'pwvsb_officer' && user.department === 'operations' && ['om', 'regional', 'ogm', 'ops_director'].includes(user.opsTier ?? '')) return 'act';
+  if (
+    user.role === 'pwvsb_officer' &&
+    user.department === 'operations' &&
+    ['om', 'regional', 'ogm', 'ops_director'].includes(user.opsTier ?? '')
+  )
+    return 'act';
   if (isGroupLeader(user) || user.role === 'company_manager' || user.role === 'admin_exec') return 'monitor';
   return null;
 }

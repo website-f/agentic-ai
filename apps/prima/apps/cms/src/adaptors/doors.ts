@@ -31,11 +31,22 @@ export const DOOR_PROFILES: Record<string, DoorProfile> = {
     event: 'event',
     at: 'time',
     ref: 'eventId',
-    words: { forced: 'forced', forced_open: 'forced', held_open: 'held_open', door_held: 'held_open', closed: 'closed', restored: 'closed', granted: 'granted', denied: 'denied', tamper: 'tamper' },
+    words: {
+      forced: 'forced',
+      forced_open: 'forced',
+      held_open: 'held_open',
+      door_held: 'held_open',
+      closed: 'closed',
+      restored: 'closed',
+      granted: 'granted',
+      denied: 'denied',
+      tamper: 'tamper',
+    },
   },
 };
 
-const pick = (o: unknown, path: string): unknown => path.split('.').reduce<unknown>((v, k) => (v && typeof v === 'object' ? (v as Record<string, unknown>)[k] : undefined), o);
+const pick = (o: unknown, path: string): unknown =>
+  path.split('.').reduce<unknown>((v, k) => (v && typeof v === 'object' ? (v as Record<string, unknown>)[k] : undefined), o);
 
 export function readDoor(body: unknown, p: DoorProfile): DoorRead | { refused: string } {
   const doorId = pick(body, p.doorId);
@@ -46,7 +57,12 @@ export function readDoor(body: unknown, p: DoorProfile): DoorRead | { refused: s
   const word = typeof ev === 'string' ? p.words[ev.trim().toLowerCase()] : undefined;
   if (!word) return { refused: `door event "${String(ev).slice(0, 40)}" not known for this profile` };
   if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) return { refused: 'time missing' };
-  return { doorId, word, at: new Date(at).toISOString(), ref: typeof ref === 'string' || typeof ref === 'number' ? String(ref).slice(0, 80) : undefined };
+  return {
+    doorId,
+    word,
+    at: new Date(at).toISOString(),
+    ref: typeof ref === 'string' || typeof ref === 'number' ? String(ref).slice(0, 80) : undefined,
+  };
 }
 
 /** The event for one door read, or null for a card read (not an alarm). */
@@ -56,10 +72,23 @@ export function doorEvent(r: DoorRead, dir: DirectoryIndex, receivedAt = new Dat
   if (r.word === 'granted' || r.word === 'denied') return null;
   const site = dir.sites.get(dev.siteId)!;
   const vault = dev.kind === 'vault_sensor';
-  const base = { companyId: site.companyId, siteId: site.id, deviceId: dev.id, source: 'door', occurredAt: r.at, receivedAt, id: stableId('door', dev.id, r.word, r.ref ?? r.at), detail: { word: r.word, vault } };
+  const base = {
+    companyId: site.companyId,
+    siteId: site.id,
+    deviceId: dev.id,
+    source: 'door',
+    occurredAt: r.at,
+    receivedAt,
+    id: stableId('door', dev.id, r.word, r.ref ?? r.at),
+    detail: { word: r.word, vault },
+  };
   switch (r.word) {
     case 'forced':
-      return makeEvent({ ...base, kind: vault ? 'VAULT_DOOR_UNMATCHED' : 'DOOR_FORCED', summary: `${vault ? 'Vault door' : 'Door'} ${dev.id} at ${site.name} opened without a card or key` });
+      return makeEvent({
+        ...base,
+        kind: vault ? 'VAULT_DOOR_UNMATCHED' : 'DOOR_FORCED',
+        summary: `${vault ? 'Vault door' : 'Door'} ${dev.id} at ${site.name} opened without a card or key`,
+      });
     case 'held_open':
       return makeEvent({ ...base, kind: 'DOOR_HELD_OPEN', summary: `Door ${dev.id} at ${site.name} held open` });
     case 'tamper':

@@ -33,7 +33,15 @@ import '../styles/hrx.css';
  * Form 34 in ASSIST and records the reference here; the app keeps the papers, the deadlines and the payroll effect.
  */
 
-const TYPES: SocsoCaseType[] = ['WORK_ACCIDENT', 'COMMUTING', 'EMERGENCY', 'OCCUPATIONAL_DISEASE', 'NON_WORK_ACCIDENT', 'INVALIDITY', 'DEATH'];
+const TYPES: SocsoCaseType[] = [
+  'WORK_ACCIDENT',
+  'COMMUTING',
+  'EMERGENCY',
+  'OCCUPATIONAL_DISEASE',
+  'NON_WORK_ACCIDENT',
+  'INVALIDITY',
+  'DEATH',
+];
 
 const STATUS_TONE: Record<SocsoStatus, Tone> = {
   DRAFT: 'warn',
@@ -77,11 +85,20 @@ const PROGRESS: Record<SocsoStatus, StepState[]> = {
 };
 function ClaimSteps({ status, form34, perkesoRef }: { status: SocsoStatus; form34: Form34; perkesoRef?: string | null }) {
   const s = PROGRESS[status];
-  const decision = status === 'APPROVED' ? 'Approved' : status === 'REJECTED' ? 'Rejected' : status === 'APPEAL' ? 'Appeal' : "PERKESO's decision";
+  const decision =
+    status === 'APPROVED' ? 'Approved' : status === 'REJECTED' ? 'Rejected' : status === 'APPEAL' ? 'Appeal' : "PERKESO's decision";
   return (
     <Steps
       steps={[
-        { label: 'Form 34 in ASSIST', state: s[0], note: perkesoRef ? `PERKESO ${perkesoRef}` : form34.state === 'not_needed' ? 'Worker applies (LINDUNG)' : `Due ${dateTimeLabel(form34.due)}` },
+        {
+          label: 'Form 34 in ASSIST',
+          state: s[0],
+          note: perkesoRef
+            ? `PERKESO ${perkesoRef}`
+            : form34.state === 'not_needed'
+              ? 'Worker applies (LINDUNG)'
+              : `Due ${dateTimeLabel(form34.due)}`,
+        },
         { label: 'Papers to PERKESO', state: s[1] },
         { label: 'PERKESO review', state: s[2] },
         { label: decision, state: s[3] },
@@ -129,7 +146,12 @@ export function SocsoView() {
         }
       />
       <Stats>
-        <Stat label="Open claims" value={data.rows.filter((r) => r.claim.status !== 'CLOSED').length} icon={<FirstAidKitIcon size={16} />} tone="info" />
+        <Stat
+          label="Open claims"
+          value={data.rows.filter((r) => r.claim.status !== 'CLOSED').length}
+          icon={<FirstAidKitIcon size={16} />}
+          tone="info"
+        />
         <Stat
           label="Form 34 due or late"
           value={due}
@@ -182,7 +204,12 @@ export function SocsoView() {
                     { value: 'closed', label: 'Closed' },
                   ],
                 },
-                { id: 'status', label: 'Status', value: (r) => r.claim.status, optionLabel: (v) => SOCSO_STATUS_LABEL[v as SocsoStatus] ?? v },
+                {
+                  id: 'status',
+                  label: 'Status',
+                  value: (r) => r.claim.status,
+                  optionLabel: (v) => SOCSO_STATUS_LABEL[v as SocsoStatus] ?? v,
+                },
                 { id: 'company', label: 'Company', value: (r) => r.companyName },
                 { id: 'type', label: 'Kind', value: (r) => r.typeLabel },
               ]}
@@ -192,7 +219,12 @@ export function SocsoView() {
                   label: 'Name',
                   value: (r) => r.person?.name ?? 'Unknown person',
                   phone: 'title',
-                  render: (r) => <Person name={r.person?.name ?? 'Unknown person'} sub={[r.person?.staffNo, r.companyName].filter(Boolean).join(' · ')} />,
+                  render: (r) => (
+                    <Person
+                      name={r.person?.name ?? 'Unknown person'}
+                      sub={[r.person?.staffNo, r.companyName].filter(Boolean).join(' · ')}
+                    />
+                  ),
                 },
                 {
                   id: 'case',
@@ -205,7 +237,13 @@ export function SocsoView() {
                     </span>
                   ),
                 },
-                { id: 'when', label: 'Incident', value: (r) => r.claim.incidentAt, sort: 'date', render: (r) => dateTimeLabel(r.claim.incidentAt) },
+                {
+                  id: 'when',
+                  label: 'Incident',
+                  value: (r) => r.claim.incidentAt,
+                  sort: 'date',
+                  render: (r) => dateTimeLabel(r.claim.incidentAt),
+                },
                 {
                   id: 'status',
                   label: 'Status',
@@ -263,7 +301,12 @@ function StartClaimDrawer({ onClose, onStarted }: { onClose: () => void; onStart
               Choose someone else
             </button>
           </div>
-          <StartSocsoForm personId={pick.id} nationality={pick.nationality} optedOut={pick.optedOut} onDone={(id) => (id ? onStarted(id) : setPick(null))} />
+          <StartSocsoForm
+            personId={pick.id}
+            nationality={pick.nationality}
+            optedOut={pick.optedOut}
+            onDone={(id) => (id ? onStarted(id) : setPick(null))}
+          />
         </>
       ) : (
         <div className="hx-stack-tight">
@@ -288,7 +331,12 @@ function StartClaimDrawer({ onClose, onStarted }: { onClose: () => void; onStart
                   <button
                     className="sx-claim"
                     onClick={() =>
-                      setPick({ id: r.person.id, name: r.person.name, nationality: r.person.nationality, optedOut: r.person.lindungOptOut === true })
+                      setPick({
+                        id: r.person.id,
+                        name: r.person.name,
+                        nationality: r.person.nationality,
+                        optedOut: r.person.lindungOptOut === true,
+                      })
                     }
                   >
                     <span className="sx-claim-who">
@@ -309,12 +357,21 @@ function StartClaimDrawer({ onClose, onStarted }: { onClose: () => void; onStart
 /** The row's edge: a late Form 34 in red, a draft or missing papers in amber (as the old claim button). */
 function claimTone(r: ClaimRow): 'crit' | 'warn' | undefined {
   const open = r.claim.status !== 'CLOSED';
-  return r.claim.status === 'DRAFT' && r.form34.state === 'overdue' ? 'crit' : open && (r.claim.status === 'DRAFT' || r.missing > 0) ? 'warn' : undefined;
+  return r.claim.status === 'DRAFT' && r.form34.state === 'overdue'
+    ? 'crit'
+    : open && (r.claim.status === 'DRAFT' || r.missing > 0)
+      ? 'warn'
+      : undefined;
 }
 
 function ClaimButton({ r, onOpen }: { r: ClaimRow; onOpen: () => void }) {
   const open = r.claim.status !== 'CLOSED';
-  const tone = r.claim.status === 'DRAFT' && r.form34.state === 'overdue' ? 'crit' : open && (r.claim.status === 'DRAFT' || r.missing > 0) ? 'warn' : undefined;
+  const tone =
+    r.claim.status === 'DRAFT' && r.form34.state === 'overdue'
+      ? 'crit'
+      : open && (r.claim.status === 'DRAFT' || r.missing > 0)
+        ? 'warn'
+        : undefined;
   return (
     <button className="sx-claim" data-tone={tone} onClick={onOpen}>
       <span className="sx-claim-who">
@@ -352,8 +409,8 @@ export function SocsoSop() {
               </li>
             ))}
             <li className="sx-types-not">
-              Not SOCSO: ordinary illness (sick leave), clinic visits (panel or the foreign worker medical ledger), hospital bills of foreign workers (SPIKPA),
-              and job loss (EIS, claimed by the worker).
+              Not SOCSO: ordinary illness (sick leave), clinic visits (panel or the foreign worker medical ledger), hospital bills of
+              foreign workers (SPIKPA), and job loss (EIS, claimed by the worker).
             </li>
           </ul>
         </details>
@@ -362,7 +419,9 @@ export function SocsoSop() {
           <ol className="sx-sop-steps">
             <li>The guard or officer tells the OM straight away. Get treatment first: any panel clinic or government hospital.</li>
             <li>The OM or HR starts the claim on the person's profile, with when it happened and when the company was told.</li>
-            <li>HR submits Form 34 in PERKESO ASSIST within 48 hours of being told, and records the reference. A reminder shows at 24 hours.</li>
+            <li>
+              HR submits Form 34 in PERKESO ASSIST within 48 hours of being told, and records the reference. A reminder shows at 24 hours.
+            </li>
             <li>HR adds the papers on the checklist. Medical papers are seen by HR only.</li>
             <li>Mark documents complete, then under PERKESO review. Record PERKESO's decision.</li>
             <li>Rejected: appeal to the Appellate Board within 90 days, or close. Approved: record the amount paid and close.</li>
@@ -373,7 +432,8 @@ export function SocsoSop() {
           <summary>How the MC days are paid</summary>
           <p className="sx-sop-text">
             Basic pay only. Three MC days or fewer: company sick leave. Four days or more on an accepted claim: PERKESO pays temporary
-            disablement and the company does not pay those days (Employment Act s.60F(4)). While PERKESO decides, the days are held, then settled.
+            disablement and the company does not pay those days (Employment Act s.60F(4)). While PERKESO decides, the days are held, then
+            settled.
           </p>
         </details>
       </div>
@@ -416,16 +476,33 @@ function LindungChoice({ personId, s }: { personId: string; s: GuardProfile['soc
         <div className="stack" style={{ gap: 6 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <Named label="LINDUNG 24 Jam choice">
-              <select className="input" aria-label="LINDUNG 24 Jam choice" value={optOut ? 'out' : 'in'} onChange={(e) => setOptOut(e.target.value === 'out')}>
+              <select
+                className="input"
+                aria-label="LINDUNG 24 Jam choice"
+                value={optOut ? 'out' : 'in'}
+                onChange={(e) => setOptOut(e.target.value === 'out')}
+              >
                 <option value="out">Opted out (TIDAK MENYERTAI form)</option>
                 <option value="in">Joins (LINDUNG deducted)</option>
               </select>
             </Named>
             <Named label="Day the form was signed">
-              <input className="input" type="date" aria-label="Day the form was signed" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Day the form was signed"
+                value={signedOn}
+                onChange={(e) => setSignedOn(e.target.value)}
+              />
             </Named>
             <Named label="Note on the LINDUNG choice">
-              <input className="input" placeholder="Note (optional)" aria-label="Note on the LINDUNG choice" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input
+                className="input"
+                placeholder="Note (optional)"
+                aria-label="Note on the LINDUNG choice"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </Named>
           </div>
           <ProofPicker site={null} refText="LINDUNG form" items={proof} onChange={setProof} documentsOnly required={optOut} />
@@ -434,12 +511,14 @@ function LindungChoice({ personId, s }: { personId: string; s: GuardProfile['soc
               className="btn btn-primary btn-sm"
               disabled={act.busy || !signedOn || (optOut && !proof.length)}
               onClick={() =>
-                void act.run(() => api.setLindungChoice(personId, { optOut, signedOn, note, proof }), 'LINDUNG choice recorded.').then((r) => {
-                  if (r === undefined) return;
-                  setSaved({ optOut, signedOn });
-                  setEditing(false);
-                  setProof([]);
-                })
+                void act
+                  .run(() => api.setLindungChoice(personId, { optOut, signedOn, note, proof }), 'LINDUNG choice recorded.')
+                  .then((r) => {
+                    if (r === undefined) return;
+                    setSaved({ optOut, signedOn });
+                    setEditing(false);
+                    setProof([]);
+                  })
               }
             >
               Save
@@ -527,7 +606,9 @@ export function SocsoTab({ d, personId }: { d: GuardProfile; personId: string })
           )}
         </div>
       </section>
-      {!s.canStart && <p className="muted small">To claim, tell your OM or the HR office. They start the claim and submit it to PERKESO.</p>}
+      {!s.canStart && (
+        <p className="muted small">To claim, tell your OM or the HR office. They start the claim and submit it to PERKESO.</p>
+      )}
     </div>
   );
 }
@@ -627,24 +708,54 @@ export function StartSocsoForm({
       <div className="hx-form-grid">
         <label className="field">
           <span className="label">When it happened</span>
-          <input className="input" type="datetime-local" aria-label="When it happened" value={incidentAt} onChange={(e) => setIncidentAt(e.target.value)} />
+          <input
+            className="input"
+            type="datetime-local"
+            aria-label="When it happened"
+            value={incidentAt}
+            onChange={(e) => setIncidentAt(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">When the company was told</span>
-          <input className="input" type="datetime-local" aria-label="When the company was told" value={toldAt} onChange={(e) => setToldAt(e.target.value)} />
+          <input
+            className="input"
+            type="datetime-local"
+            aria-label="When the company was told"
+            value={toldAt}
+            onChange={(e) => setToldAt(e.target.value)}
+          />
         </label>
       </div>
       <label className="field">
         <span className="label">Where</span>
-        <input className="input" aria-label="Where" value={place} onChange={(e) => setPlace(e.target.value)} placeholder="Site and spot, or the road" />
+        <input
+          className="input"
+          aria-label="Where"
+          value={place}
+          onChange={(e) => setPlace(e.target.value)}
+          placeholder="Site and spot, or the road"
+        />
       </label>
       <label className="field">
         <span className="label">What happened and the injury</span>
-        <textarea className="textarea" rows={3} aria-label="What happened" value={description} onChange={(e) => setDescription(e.target.value)} />
+        <textarea
+          className="textarea"
+          rows={3}
+          aria-label="What happened"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Witnesses</span>
-        <input className="input" aria-label="Witnesses" value={witnesses} onChange={(e) => setWitnesses(e.target.value)} placeholder="Names, if any" />
+        <input
+          className="input"
+          aria-label="Witnesses"
+          value={witnesses}
+          onChange={(e) => setWitnesses(e.target.value)}
+          placeholder="Names, if any"
+        />
       </label>
       <span className="muted small">Form 34 is due in PERKESO ASSIST 48 hours after the company was told.</span>
       <ErrorNotice error={act.error} />
@@ -692,11 +803,14 @@ export function SocsoClaimBody({ id }: { id: string }) {
   const dates: [string, string][] = [
     ['Happened', dateTimeLabel(c.incidentAt)],
     ['Company told', dateTimeLabel(c.toldAt)],
-    c.type === 'NON_WORK_ACCIDENT' ? ['Form 34', 'Not needed: the worker applies to PERKESO (LINDUNG tab)'] : ['Form 34 due', dateTimeLabel(data.form34.due)],
+    c.type === 'NON_WORK_ACCIDENT'
+      ? ['Form 34', 'Not needed: the worker applies to PERKESO (LINDUNG tab)']
+      : ['Form 34 due', dateTimeLabel(data.form34.due)],
   ];
   if (data.later.permanentBy) dates.push(['Permanent disablement claim by', dateLabel(data.later.permanentBy)]);
   if (data.later.appealBy) dates.push(['Appeal by', dateLabel(data.later.appealBy)]);
-  if (data.checkIn) dates.push(['Next check-in', data.checkIn.overdue ? `Overdue since ${dateLabel(data.checkIn.due)}` : dateLabel(data.checkIn.due)]);
+  if (data.checkIn)
+    dates.push(['Next check-in', data.checkIn.overdue ? `Overdue since ${dateLabel(data.checkIn.due)}` : dateLabel(data.checkIn.due)]);
   return (
     <div className="sx-claim-body">
       <header className="sx-claim-head">
@@ -711,7 +825,9 @@ export function SocsoClaimBody({ id }: { id: string }) {
           <Form34Chip f={data.form34} />
           {c.perkesoRef && <Chip tone="neutral">PERKESO {c.perkesoRef}</Chip>}
           {data.checkIn && (
-            <Chip tone={data.checkIn.overdue ? 'warn' : 'info'}>Check-in {data.checkIn.overdue ? 'overdue' : `due ${dateLabel(data.checkIn.due)}`}</Chip>
+            <Chip tone={data.checkIn.overdue ? 'warn' : 'info'}>
+              Check-in {data.checkIn.overdue ? 'overdue' : `due ${dateLabel(data.checkIn.due)}`}
+            </Chip>
           )}
         </div>
       </header>
@@ -796,7 +912,14 @@ export function SocsoClaimBody({ id }: { id: string }) {
               <ul className="hx-rows">
                 {data.items.map((i) => (
                   <li key={i.id}>
-                    <PaperRow claimId={c.id} item={i} sickLeave={data.prefill.sickLeave} canManage={data.can.manage} canIncident={data.can.addIncident} closed={c.status === 'CLOSED'} />
+                    <PaperRow
+                      claimId={c.id}
+                      item={i}
+                      sickLeave={data.prefill.sickLeave}
+                      canManage={data.can.manage}
+                      canIncident={data.can.addIncident}
+                      closed={c.status === 'CLOSED'}
+                    />
                   </li>
                 ))}
               </ul>
@@ -1029,13 +1152,19 @@ function NextStep({ d }: { d: SocsoClaimDetail }) {
   if (!moves.length) return null;
   const needsNote = to === 'APPROVED' || to === 'REJECTED' || to === 'APPEAL';
   const needsAmount = to === 'CLOSED' && c.status === 'APPROVED';
-  const ready = to && (to !== 'REPORTED' || ref.trim().length >= 4) && (!needsNote || note.trim().length >= 3) && (!needsAmount || amount !== '');
+  const ready =
+    to && (to !== 'REPORTED' || ref.trim().length >= 4) && (!needsNote || note.trim().length >= 3) && (!needsAmount || amount !== '');
   return (
     <section className="hx-form sx-next">
       <h3 className="hx-form-title">Next step</h3>
       <div className="hx-form-actions" role="group" aria-label="Next step">
         {moves.map((m) => (
-          <button key={m.to} className={`btn btn-sm${to === m.to ? ' btn-primary' : ''}`} aria-pressed={to === m.to} onClick={() => setTo(m.to)}>
+          <button
+            key={m.to}
+            className={`btn btn-sm${to === m.to ? ' btn-primary' : ''}`}
+            aria-pressed={to === m.to}
+            onClick={() => setTo(m.to)}
+          >
             {m.label}
           </button>
         ))}
@@ -1044,7 +1173,9 @@ function NextStep({ d }: { d: SocsoClaimDetail }) {
         <div className="hx-form-grid">
           {to === 'REPORTED' && (
             <label className="field">
-              <span className="label">{c.type === 'NON_WORK_ACCIDENT' ? "PERKESO application number (from the worker's slip)" : 'PERKESO reference from ASSIST'}</span>
+              <span className="label">
+                {c.type === 'NON_WORK_ACCIDENT' ? "PERKESO application number (from the worker's slip)" : 'PERKESO reference from ASSIST'}
+              </span>
               <input className="input" aria-label="PERKESO reference" value={ref} onChange={(e) => setRef(e.target.value)} />
             </label>
           )}
@@ -1063,7 +1194,15 @@ function NextStep({ d }: { d: SocsoClaimDetail }) {
           {to === 'CLOSED' && c.status === 'APPROVED' && (
             <label className="field">
               <span className="label">Amount PERKESO paid (RM)</span>
-              <input className="input" type="number" min={0} step="0.01" aria-label="Amount paid" value={amount} onChange={(e) => setAmount(e.target.value)} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                step="0.01"
+                aria-label="Amount paid"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
             </label>
           )}
           {to === 'CLOSED' && (
@@ -1145,8 +1284,14 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
   );
   const rtw: [string, string][] = [];
   if (d.rtwOffered) {
-    rtw.push(['Referral', `${r.rtwRequestedOn ? `asked ${dateLabel(r.rtwRequestedOn)}` : 'not asked yet'}${r.referralOn ? `, referred ${dateLabel(r.referralOn)}` : ''}`]);
-    rtw.push(['PERKESO case manager', r.caseManager ? `${r.caseManager.name}${r.caseManager.phone ? `, ${r.caseManager.phone}` : ''}` : 'not known yet']);
+    rtw.push([
+      'Referral',
+      `${r.rtwRequestedOn ? `asked ${dateLabel(r.rtwRequestedOn)}` : 'not asked yet'}${r.referralOn ? `, referred ${dateLabel(r.referralOn)}` : ''}`,
+    ]);
+    rtw.push([
+      'PERKESO case manager',
+      r.caseManager ? `${r.caseManager.name}${r.caseManager.phone ? `, ${r.caseManager.phone}` : ''}` : 'not known yet',
+    ]);
   }
   rtw.push(['Target return', r.targetReturn ? dateLabel(r.targetReturn) : 'not set']);
   if (r.plan) rtw.push(['Plan', r.plan]);
@@ -1154,8 +1299,8 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
     <div className="sx-rehab">
       {!d.rtwOffered && (
         <p className="notice" data-tone="info">
-          PERKESO gives foreign workers appliances only (such as crutches or a prosthesis), not the Return to Work programme. Foreign Worker Management keeps
-          the work pass valid during a long MC.
+          PERKESO gives foreign workers appliances only (such as crutches or a prosthesis), not the Return to Work programme. Foreign Worker
+          Management keeps the work pass valid during a long MC.
         </p>
       )}
       <section className="sx-sec">
@@ -1185,7 +1330,13 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
             {field('targetReturn', 'Target return date', 'date')}
             <label className="field">
               <span className="label">Plan</span>
-              <textarea className="textarea" rows={2} aria-label="Plan" value={form.plan} onChange={(e) => setForm({ ...form, plan: e.target.value })} />
+              <textarea
+                className="textarea"
+                rows={2}
+                aria-label="Plan"
+                value={form.plan}
+                onChange={(e) => setForm({ ...form, plan: e.target.value })}
+              />
             </label>
             <ErrorNotice error={act.error} />
             <div className="hx-form-actions">
@@ -1315,7 +1466,13 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
               </label>
               <label className="field">
                 <span className="label">From</span>
-                <input className="input" type="date" aria-label="Restriction from" value={rs.from} onChange={(e) => setRs({ ...rs, from: e.target.value })} />
+                <input
+                  className="input"
+                  type="date"
+                  aria-label="Restriction from"
+                  value={rs.from}
+                  onChange={(e) => setRs({ ...rs, from: e.target.value })}
+                />
               </label>
               <label className="field">
                 <span className="label">Doctor's last day</span>
@@ -1343,7 +1500,10 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
                 className="btn btn-sm"
                 disabled={act.busy || !rs.from}
                 onClick={() =>
-                  act.run(() => api.addSocsoRestriction(c.id, { kind: rs.kind, note: rs.note, from: rs.from, until: rs.until || null }), 'Restriction added.')
+                  act.run(
+                    () => api.addSocsoRestriction(c.id, { kind: rs.kind, note: rs.note, from: rs.from, until: rs.until || null }),
+                    'Restriction added.',
+                  )
                 }
               >
                 Add restriction
@@ -1368,25 +1528,32 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
         )}
         {manage && (
           <div className="sx-inline">
-            <Named label="Appointment time"><input
-              className="input"
-              type="datetime-local"
-              aria-label="Appointment time"
-              value={appt.at}
-              onChange={(e) => setAppt({ ...appt, at: e.target.value })}
-            /></Named>
-            <Named label="Appointment for"><input
-              className="input"
-              aria-label="Appointment for"
-              placeholder="Clinic review, physiotherapy…"
-              value={appt.what}
-              onChange={(e) => setAppt({ ...appt, what: e.target.value })}
-            /></Named>
+            <Named label="Appointment time">
+              <input
+                className="input"
+                type="datetime-local"
+                aria-label="Appointment time"
+                value={appt.at}
+                onChange={(e) => setAppt({ ...appt, at: e.target.value })}
+              />
+            </Named>
+            <Named label="Appointment for">
+              <input
+                className="input"
+                aria-label="Appointment for"
+                placeholder="Clinic review, physiotherapy…"
+                value={appt.what}
+                onChange={(e) => setAppt({ ...appt, what: e.target.value })}
+              />
+            </Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || !appt.at || appt.what.trim().length < 3}
               onClick={async () => {
-                const ok = await act.run(() => api.addSocsoAppointment(c.id, { at: `${appt.at}:00+08:00`, what: appt.what }), 'Appointment added.');
+                const ok = await act.run(
+                  () => api.addSocsoAppointment(c.id, { at: `${appt.at}:00+08:00`, what: appt.what }),
+                  'Appointment added.',
+                );
                 if (ok) setAppt({ at: '', what: '' });
               }}
             >
@@ -1418,13 +1585,15 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
         )}
         {d.can.addIncident && (
           <div className="sx-inline">
-            <Named label="Check-in note"><input
-              className="input"
-              aria-label="Check-in note"
-              placeholder="How the person is doing"
-              value={checkIn}
-              onChange={(e) => setCheckIn(e.target.value)}
-            /></Named>
+            <Named label="Check-in note">
+              <input
+                className="input"
+                aria-label="Check-in note"
+                placeholder="How the person is doing"
+                value={checkIn}
+                onChange={(e) => setCheckIn(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-sm"
               disabled={act.busy || checkIn.trim().length < 5}
@@ -1447,7 +1616,8 @@ function RehabPanel({ d }: { d: SocsoClaimDetail }) {
 function BoardSocso() {
   return (
     <div className="muted small" data-board-socso>
-      Group board pay: EPF is paid by the company, nothing is deducted. Directors need no SOCSO, so no SOCSO, EIS or LINDUNG is worked out. An accident is still reported here within 48 hours; HR checks the cover on the accident date.
+      Group board pay: EPF is paid by the company, nothing is deducted. Directors need no SOCSO, so no SOCSO, EIS or LINDUNG is worked out.
+      An accident is still reported here within 48 hours; HR checks the cover on the accident date.
     </div>
   );
 }

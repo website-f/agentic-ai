@@ -1,22 +1,20 @@
-import { AccessDenied } from "./access";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinActor } from "./finance";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { User } from "./types";
-
-
+import { AccessDenied } from './access';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinActor } from './finance';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { User } from './types';
 
 const R = () => RULES.financeDailyCash.value;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -59,9 +57,24 @@ export interface FinDailyCashList {
   returnedForChange: FinSign | null;
   /** Everyone who changed the people, days or amounts (Arisha main, 3 Nov 2026: an editor never approves the list). */
   edits?: FinSign[];
-  withdrawals: { id: Id; on: IsoDate; amount: number; ref: string; sign: FinSign; statement: { statementId: Id; lineId: Id; date: IsoDate } | null }[];
+  withdrawals: {
+    id: Id;
+    on: IsoDate;
+    amount: number;
+    ref: string;
+    sign: FinSign;
+    statement: { statementId: Id; lineId: Id; date: IsoDate } | null;
+  }[];
   /** Cash handed by Finance to the COO or CEO, and their own count. */
-  handovers: { id: Id; on: IsoDate; amount: number; toId: Id; toName: string; sign: FinSign; received: (FinSign & { counted: number }) | null }[];
+  handovers: {
+    id: Id;
+    on: IsoDate;
+    amount: number;
+    toId: Id;
+    toName: string;
+    sign: FinSign;
+    received: (FinSign & { counted: number }) | null;
+  }[];
   /** Each day paid: in cash by the COO or CEO (method missing or 'cash'), or by transfer recorded by Finance with its reference. */
   payouts: {
     id: Id;
@@ -109,7 +122,8 @@ type Out<T> = { patch: Partial<FinStatus>; action: string; summary: string; resu
 
 function money(v: unknown, field: string, allowZero = false): number {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : Number.NaN;
-  if (!Number.isFinite(n) || n < 0 || (!allowZero && n === 0)) throw new BadRequest(`${field} must be ${allowZero ? 'RM0.00 or more' : 'more than RM0.00'}.`);
+  if (!Number.isFinite(n) || n < 0 || (!allowZero && n === 0))
+    throw new BadRequest(`${field} must be ${allowZero ? 'RM0.00 or more' : 'more than RM0.00'}.`);
   if (Math.abs(Math.round(n * 100) - n * 100) > 1e-6) throw new BadRequest(`${field} has at most 2 decimal places (sen).`);
   return round2(n);
 }
@@ -138,10 +152,15 @@ export const finDailyCashWithdrawn = (l: FinDailyCashList) => round2(l.withdrawa
 export const finDailyCashHanded = (l: FinDailyCashList) => round2(l.handovers.reduce((n, h) => n + h.amount, 0));
 /** Cash paid out by the COO or CEO (transfers are separate: they never touch the cash withdrawn). */
 export const finDailyCashPaid = (l: FinDailyCashList) => round2(l.payouts.filter(isCashPayout).reduce((n, p) => n + p.amount, 0));
-const paidTo = (l: FinDailyCashList, personId: Id) => round2(l.payouts.filter((p) => p.personId === personId).reduce((n, p) => n + p.amount, 0));
+const paidTo = (l: FinDailyCashList, personId: Id) =>
+  round2(l.payouts.filter((p) => p.personId === personId).reduce((n, p) => n + p.amount, 0));
 /** Cash the collector is holding: received from Finance, less paid out and given back. */
 export const finDailyCashHeld = (l: FinDailyCashList) =>
-  round2(l.handovers.reduce((n, h) => n + (h.received?.counted ?? 0), 0) - finDailyCashPaid(l) - (l.giveBack?.amount ?? finDailyCashGivenBack(l)));
+  round2(
+    l.handovers.reduce((n, h) => n + (h.received?.counted ?? 0), 0) -
+      finDailyCashPaid(l) -
+      (l.giveBack?.amount ?? finDailyCashGivenBack(l)),
+  );
 /** What the holders have given back so far, each their own. */
 export const finDailyCashGivenBack = (l: FinDailyCashList) => round2((l.giveBacks ?? []).reduce((n, g) => n + g.amount, 0));
 /** Whether this person has already given back their own cash on the list. */
@@ -206,7 +225,8 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     const span = daysBetween(from, to) + 1;
     if (span < 1 || span > (period === 'week' ? 7 : 31))
       throw new BadRequest(period === 'week' ? 'A week list covers 1 to 7 days.' : 'A month list covers at most 31 days.');
-    if (from < addDays(ctx.today, -R().backdateDays)) throw new BadRequest('The list is made before the work, or at most a few days after it starts.');
+    if (from < addDays(ctx.today, -R().backdateDays))
+      throw new BadRequest('The list is made before the work, or at most a few days after it starts.');
     const bank = (f.banks ?? []).find((b) => b.id === input.bankId);
     if (!bank) throw new BadRequest('Choose the company bank account the cash will come from.');
     const purpose = noSecrets(text(input.purpose, 'Why these people are paid in cash', R().reasonMin, 300), 'Purpose');
@@ -271,24 +291,32 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
   const savePerson = (p: FinDailyCashPerson, act: string, summary: string, logText: string) =>
     out({ ...l, people: l.people.map((x) => (x.id === p.id ? p : x)), log: [...l.log, logOf(logText)] }, act, summary);
   const beforeApproval = () => {
-    if (l.status !== 'draft' && l.status !== 'to_approve') throw new BadRequest('This is decided before the Finance Director approves the list.');
+    if (l.status !== 'draft' && l.status !== 'to_approve')
+      throw new BadRequest('This is decided before the Finance Director approves the list.');
   };
   if (action === 'listCash' || action === 'unlistCash') {
     // The Director Office lists a person for cash with the reason ("The list will be collected and submited by director office staff").
     if (!ctx.directorOffice) throw new AccessDenied('view', '(only the Director Office lists people for cash)');
     beforeApproval();
     const p = personOf();
-    if (p.pay !== 'cash') throw new BadRequest(`${p.name} is paid by ${p.pay === 'ewallet' ? 'e-wallet' : 'bank'}; Finance asks for cash first.`);
+    if (p.pay !== 'cash')
+      throw new BadRequest(`${p.name} is paid by ${p.pay === 'ewallet' ? 'e-wallet' : 'bank'}; Finance asks for cash first.`);
     if (action === 'unlistCash') {
       if (!p.cash || p.cash.decision) throw new BadRequest('Only a listing not yet decided by the COO or the CEO is taken off.');
-      return savePerson({ ...p, cash: null }, 'unlistCash', `Daily cash ${l.id}: ${p.name} taken off the cash list.`, `${p.name} taken off the cash list by the Director Office`);
+      return savePerson(
+        { ...p, cash: null },
+        'unlistCash',
+        `Daily cash ${l.id}: ${p.name} taken off the cash list.`,
+        `${p.name} taken off the cash list by the Director Office`,
+      );
     }
     if (p.cash && (!p.cash.decision || p.cash.decision.give)) throw new BadRequest(`${p.name} is already listed for cash.`);
     const reason = noSecrets(text(input.reason, 'Why this person needs cash', 5, 300), 'Reason');
     // "Director list will send cash person list per site per name and the amount."
     const site = noSecrets(text(input.site, 'The site', 2, 120), 'Site');
     const amount = money(input.amount, 'Cash amount');
-    if (amount > p.amount + 0.005) throw new BadRequest(`${p.name}'s approved pay on this list is ${rm(p.amount)}; the cash cannot be more.`);
+    if (amount > p.amount + 0.005)
+      throw new BadRequest(`${p.name}'s approved pay on this list is ${rm(p.amount)}; the cash cannot be more.`);
     return savePerson(
       { ...p, cash: { reason, site, amount, listed: ctx.sign(reason), decision: null } },
       'listCash',
@@ -342,7 +370,11 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     const p = l.people.find((y) => y.id === x.personId)!;
     const receipt = { ...ctx.sign(), docId: doc.id, name: doc.name, sha256: doc.sha256 };
     return out(
-      { ...l, payouts: l.payouts.map((y) => (y.id === x.id ? { ...y, receipt } : y)), log: [...l.log, logOf(`Signed receipt for ${p.name}, ${x.day} uploaded: ${doc.name} (SHA-256 ${doc.sha256.slice(0, 12)})`)] },
+      {
+        ...l,
+        payouts: l.payouts.map((y) => (y.id === x.id ? { ...y, receipt } : y)),
+        log: [...l.log, logOf(`Signed receipt for ${p.name}, ${x.day} uploaded: ${doc.name} (SHA-256 ${doc.sha256.slice(0, 12)})`)],
+      },
       'receipt',
       `Daily cash ${l.id}: signed receipt for ${p.name} ${x.day} ${rm(x.amount)} uploaded by the Director Office.`,
     );
@@ -351,7 +383,8 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     // Bank or e-wallet: Finance records each day's transfer with its reference. The FD who approved does not pay.
     finance(ctx);
     notApprover(ctx, l);
-    if (!['approved', 'with_collector', 'returned'].includes(l.status)) throw new BadRequest('Transfers are made after the Finance Director approves the list.');
+    if (!['approved', 'with_collector', 'returned'].includes(l.status))
+      throw new BadRequest('Transfers are made after the Finance Director approves the list.');
     const p = personOf();
     if (p.pay !== 'bank' && p.pay !== 'ewallet') throw new BadRequest(`${p.name} is paid in cash by the COO or the CEO, not by transfer.`);
     const check = finDailyCashPersonCheck(p);
@@ -366,7 +399,11 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     const ref = noSecrets(text(input.ref, 'Transfer reference', 2, 60), 'Reference');
     const x = { id: `pay${l.payouts.length + 1}`, personId: p.id, day, amount, proof: [], sign: ctx.sign(), method: p.pay, ref };
     return out(
-      { ...l, payouts: [...l.payouts, x], log: [...l.log, logOf(`Paid ${p.name} ${rm(amount)} for ${day} by ${p.pay === 'ewallet' ? 'e-wallet' : 'bank'} (${ref})`)] },
+      {
+        ...l,
+        payouts: [...l.payouts, x],
+        log: [...l.log, logOf(`Paid ${p.name} ${rm(amount)} for ${day} by ${p.pay === 'ewallet' ? 'e-wallet' : 'bank'} (${ref})`)],
+      },
       'transfer',
       `Daily cash ${l.id}: ${p.name} paid ${rm(amount)} for ${day} to ${p.account!.bank} ${p.account!.accountMasked} (${ref}).`,
     );
@@ -375,7 +412,10 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
   if (action === 'edit') {
     finance(ctx);
     if (l.status !== 'draft') throw new BadRequest('Only a list not yet sent (or returned by the FD) can be changed.');
-    const people = carryOver(readPeople(input.people, l.from, l.to, ctx.today, () => ctx.sign()), l.people);
+    const people = carryOver(
+      readPeople(input.people, l.from, l.to, ctx.today, () => ctx.sign()),
+      l.people,
+    );
     const total = round2(people.reduce((n, p) => n + p.amount, 0));
     return out(
       {
@@ -402,10 +442,14 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     const a = finance(ctx);
     if (a.kind !== 'director') throw new AccessDenied('view', '(only the Finance Director approves the daily cash list)');
     if (l.status !== 'to_approve') throw new BadRequest('That list is not waiting for approval.');
-    if (l.prepared.byId === ctx.user.id || l.submitted?.byId === ctx.user.id) throw new AccessDenied('view', '(nobody approves a list they prepared)');
+    if (l.prepared.byId === ctx.user.id || l.submitted?.byId === ctx.user.id)
+      throw new AccessDenied('view', '(nobody approves a list they prepared)');
     // Independent review (Arisha main, 3 Nov 2026): whoever changed the people, days or amounts does not approve it.
     if (action === 'approve' && (l.edits ?? []).some((e) => e.byId === ctx.user.id))
-      throw new AccessDenied('view', '(nobody approves a list they changed: return it instead; any exception route needs separate authorisation)');
+      throw new AccessDenied(
+        'view',
+        '(nobody approves a list they changed: return it instead; any exception route needs separate authorisation)',
+      );
     if (action === 'return') {
       const why = requireReason(input.comment, 'return the list');
       return out(
@@ -435,13 +479,18 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     if (!['draft', 'to_approve', 'approved'].includes(l.status) || l.withdrawals.length || l.payouts.length)
       throw new BadRequest('A list is cancelled before any cash is withdrawn or anyone is paid; after that, settle or close it.');
     const why = requireReason(input.comment, 'cancel the list');
-    return out({ ...l, status: 'cancelled', log: [...l.log, logOf(`Cancelled: ${why}`)] }, 'cancel', `Daily cash list ${l.id} cancelled: ${why}`);
+    return out(
+      { ...l, status: 'cancelled', log: [...l.log, logOf(`Cancelled: ${why}`)] },
+      'cancel',
+      `Daily cash list ${l.id} cancelled: ${why}`,
+    );
   }
   if (action === 'withdraw') {
     // Prepare the cash, only after the FD's approval and never more than the approved total.
     finance(ctx);
     notApprover(ctx, l);
-    if (l.status !== 'approved' && l.status !== 'with_collector') throw new BadRequest('Cash is prepared only after the Finance Director approves the list.');
+    if (l.status !== 'approved' && l.status !== 'with_collector')
+      throw new BadRequest('Cash is prepared only after the Finance Director approves the list.');
     const on = isoDate(input.on, 'Date withdrawn');
     if (on > ctx.today || on < l.approved!.at.slice(0, 10)) throw new BadRequest('The withdrawal is dated between the approval and today.');
     const amount = money(input.amount, 'Cash withdrawn');
@@ -469,16 +518,22 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     const line = st?.lines.find((x) => x.id === input.lineId);
     if (!st || !line) throw new NotFound("Bank statement line from the list's account");
     if (line.match) throw new BadRequest('That bank line is already matched.');
-    if (line.amount >= 0 || Math.abs(-line.amount - w.amount) >= 0.005) throw new BadRequest(`The bank line must be money out of ${rm(w.amount)}.`);
+    if (line.amount >= 0 || Math.abs(-line.amount - w.amount) >= 0.005)
+      throw new BadRequest(`The bank line must be money out of ${rm(w.amount)}.`);
     const sign = ctx.sign();
     const lines = st.lines.map((x) =>
       x.id === line.id
-        ? { ...x, match: { kind: 'other' as const, note: `Daily cash ${l.id} withdrawal ${w.ref}`, by: sign.by, byId: sign.byId, at: sign.at } }
+        ? {
+            ...x,
+            match: { kind: 'other' as const, note: `Daily cash ${l.id} withdrawal ${w.ref}`, by: sign.by, byId: sign.byId, at: sign.at },
+          }
         : x,
     );
     const n = {
       ...l,
-      withdrawals: l.withdrawals.map((x) => (x.id === w.id ? { ...x, statement: { statementId: st.id, lineId: line.id, date: line.date } } : x)),
+      withdrawals: l.withdrawals.map((x) =>
+        x.id === w.id ? { ...x, statement: { statementId: st.id, lineId: line.id, date: line.date } } : x,
+      ),
       log: [...l.log, logOf(`Withdrawal ${w.ref} found on the bank statement ${line.date}`)],
     };
     return {
@@ -492,7 +547,8 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     // Finance gives the cash to the COO or the CEO.
     finance(ctx);
     notApprover(ctx, l);
-    if (l.status !== 'approved' && l.status !== 'with_collector') throw new BadRequest('Cash is handed over after approval and withdrawal.');
+    if (l.status !== 'approved' && l.status !== 'with_collector')
+      throw new BadRequest('Cash is handed over after approval and withdrawal.');
     const to = ctx.userById(String(input.toId ?? ''));
     if (!to || !ctx.isCollector(to)) throw new BadRequest('Daily cash is handed only to the COO or the CEO.');
     if (to.id === ctx.user.id) throw new AccessDenied('view', '(the cash is handed to someone else)');
@@ -528,21 +584,27 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
       handovers: l.handovers.map((x) => (x.id === h.id ? { ...x, received: { ...ctx.sign(c), counted } } : x)),
       log: [...l.log, logOf(`${ctx.user.name} counted ${rm(counted)}${short ? ` (handed ${rm(h.amount)}): ${c}` : ''}`)],
     };
-    return out(n, 'received', `Daily cash ${l.id}: ${ctx.user.name} counted ${rm(counted)}${short ? `, not the ${rm(h.amount)} handed over` : ''}.`);
+    return out(
+      n,
+      'received',
+      `Daily cash ${l.id}: ${ctx.user.name} counted ${rm(counted)}${short ? `, not the ${rm(h.amount)} handed over` : ''}.`,
+    );
   }
   if (action === 'pay') {
     collector(ctx);
     if (l.status !== 'with_collector') throw new BadRequest('That list has no cash with the COO or CEO.');
     const p = l.people.find((x) => x.id === input.personId);
     if (!p) throw new BadRequest('Only people on the approved list are paid.');
-    if (!finDailyCashGiven(p)) throw new BadRequest(`${p.name} is paid by bank or e-wallet; cash only for people the COO or the CEO gave cash to.`);
+    if (!finDailyCashGiven(p))
+      throw new BadRequest(`${p.name} is paid by bank or e-wallet; cash only for people the COO or the CEO gave cash to.`);
     const day = isoDate(input.day, 'Day worked');
     if (!p.days.includes(day)) throw new BadRequest(`${p.name} is not listed for ${day}.`);
     if (day > ctx.today) throw new BadRequest('Pay for a day once it has come.');
     if (l.payouts.some((x) => x.personId === p.id && x.day === day)) throw new BadRequest(`${p.name} is already paid for ${day}.`);
     const amount = money(input.amount ?? p.dailyRate, 'Cash paid');
     if (amount > p.dailyRate + 0.005) throw new BadRequest(`${p.name}'s approved daily rate is ${rm(p.dailyRate)}.`);
-    if (paidTo(l, p.id) + amount > finDailyCashAmountOf(p) + 0.005) throw new BadRequest(`${p.name}'s cash on this list is ${rm(finDailyCashAmountOf(p))}.`);
+    if (paidTo(l, p.id) + amount > finDailyCashAmountOf(p) + 0.005)
+      throw new BadRequest(`${p.name}'s cash on this list is ${rm(finDailyCashAmountOf(p))}.`);
     // The actual custodian (Arisha main, 3 Nov 2026): only cash handed to this person and counted by them is paid out by them.
     const mine = finDailyCashHeldBy(l, ctx.user.id);
     if (amount > mine + 0.005)
@@ -557,7 +619,16 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     // The signed receipt itself is uploaded by the Director Office afterwards (Fauzan, 6 Nov 2026); a sheet number is optional.
     const idCheck = typeof input.idLast4 === 'string' ? input.idLast4.trim().toUpperCase() : '';
     if (idCheck !== p.idLast4) throw new BadRequest(`Check ${p.name}'s IC or passport: the last 4 characters do not match the list.`);
-    const x = { id: `pay${l.payouts.length + 1}`, personId: p.id, day, amount, proof, sign: ctx.sign(), method: 'cash' as const, receipt: null };
+    const x = {
+      id: `pay${l.payouts.length + 1}`,
+      personId: p.id,
+      day,
+      amount,
+      proof,
+      sign: ctx.sign(),
+      method: 'cash' as const,
+      receipt: null,
+    };
     return out(
       { ...l, payouts: [...l.payouts, x], log: [...l.log, logOf(`Paid ${p.name} ${rm(amount)} for ${day}`)] },
       'pay',
@@ -568,7 +639,8 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     // The COO or CEO returns what was not paid, at the end of the week or month (or earlier).
     collector(ctx);
     if (l.status !== 'with_collector') throw new BadRequest('That list has no cash with the COO or CEO.');
-    if (!l.handovers.some((h) => h.toId === ctx.user.id)) throw new AccessDenied('view', '(only the person the cash was handed to gives it back)');
+    if (!l.handovers.some((h) => h.toId === ctx.user.id))
+      throw new AccessDenied('view', '(only the person the cash was handed to gives it back)');
     if (l.handovers.some((h) => h.toId === ctx.user.id && !h.received)) throw new BadRequest('Confirm every cash handover to you first.');
     if (finDailyCashGaveBack(l, ctx.user.id)) throw new BadRequest('You have already given back your cash on this list.');
     // Split custody (Arisha main, 3 Nov 2026): each holder gives back only their own cash, on their own; the list is returned to
@@ -610,7 +682,12 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
     if (l.status !== 'approved') throw new BadRequest('That list is not waiting to be closed.');
     if (ctx.today < l.to) throw new BadRequest(`Close the list once it ends on ${l.to}.`);
     const unpaid = round2(l.total - finDailyCashTransferred(l));
-    const c = unpaid >= 0.005 ? requireReason(input.comment, `close the list with ${rm(unpaid)} of the approved pay not transferred`) : String(input.comment ?? '').trim().slice(0, 300);
+    const c =
+      unpaid >= 0.005
+        ? requireReason(input.comment, `close the list with ${rm(unpaid)} of the approved pay not transferred`)
+        : String(input.comment ?? '')
+            .trim()
+            .slice(0, 300);
     return out(
       {
         ...l,
@@ -664,11 +741,17 @@ export function finDailyCashAction(ctx: FinDailyCashCtx, f: FinStatus, action: s
   if (action === 'acceptDifference') {
     const a = finance(ctx);
     if (a.kind !== 'director') throw new AccessDenied('view', '(only the Finance Director accepts a daily cash difference)');
-    if (!l.settled || Math.abs(l.settled.difference) < 0.005 || l.differenceAccepted) throw new BadRequest('That list has no difference to accept.');
+    if (!l.settled || Math.abs(l.settled.difference) < 0.005 || l.differenceAccepted)
+      throw new BadRequest('That list has no difference to accept.');
     if (l.settled.byId === ctx.user.id) throw new AccessDenied('view', '(nobody accepts their own count)');
     const c = requireComment(input.comment, 'accept the difference');
     return out(
-      { ...l, status: 'settled', differenceAccepted: ctx.sign(c), log: [...l.log, logOf(`FD accepted the ${rm(l.settled.difference)} difference: ${c}`)] },
+      {
+        ...l,
+        status: 'settled',
+        differenceAccepted: ctx.sign(c),
+        log: [...l.log, logOf(`FD accepted the ${rm(l.settled.difference)} difference: ${c}`)],
+      },
       'accept',
       `Daily cash ${l.id}: FD accepted the ${rm(l.settled.difference)} difference: ${c}`,
     );
@@ -684,11 +767,19 @@ export function finDailyCashState(l: FinDailyCashList, today: IsoDate) {
   const transferPeople = l.people.filter((p) => p.pay === 'bank' || p.pay === 'ewallet');
   return {
     settleBy,
-    lateSettle: (['with_collector', 'returned'].includes(l.status) || (l.status === 'approved' && !l.withdrawals.length && finDailyCashCashTotal(l) < 0.005)) && today > settleBy,
+    lateSettle:
+      (['with_collector', 'returned'].includes(l.status) ||
+        (l.status === 'approved' && !l.withdrawals.length && finDailyCashCashTotal(l) < 0.005)) &&
+      today > settleBy,
     /** People who cannot be approved yet (no usable account, cash not given, consent not approved). */
     blocked: ['draft', 'to_approve'].includes(l.status) ? l.people.filter((p) => finDailyCashPersonCheck(p).problem).length : 0,
     /** Days already come that a bank or e-wallet person is not yet paid for. */
-    transfersDue: live ? transferPeople.reduce((n, p) => n + p.days.filter((d) => d <= today && !l.payouts.some((x) => x.personId === p.id && x.day === d)).length, 0) : 0,
+    transfersDue: live
+      ? transferPeople.reduce(
+          (n, p) => n + p.days.filter((d) => d <= today && !l.payouts.some((x) => x.personId === p.id && x.day === d)).length,
+          0,
+        )
+      : 0,
     /** Cash payments with no signed receipt uploaded by the Director Office. */
     noReceipt: finDailyCashNoReceipt(l).length,
     /** A list paid only by transfer, ended and not closed. */
@@ -707,16 +798,31 @@ export function finDailyCashExceptions(f: FinStatus, period: string, today: IsoD
     const s = finDailyCashState(l, today);
     const ended = l.to.slice(0, 7) <= period;
     if (ended && ['approved', 'with_collector', 'returned'].includes(l.status) && l.withdrawals.length)
-      out.push({ key: `dcash:${l.id}:open`, text: `Daily cash ${l.id} (${l.from} to ${l.to}): cash not settled${s.lateSettle ? ` (due ${s.settleBy})` : ''}` });
+      out.push({
+        key: `dcash:${l.id}:open`,
+        text: `Daily cash ${l.id} (${l.from} to ${l.to}): cash not settled${s.lateSettle ? ` (due ${s.settleBy})` : ''}`,
+      });
     else if (ended && s.toClose)
-      out.push({ key: `dcash:${l.id}:open`, text: `Daily cash ${l.id} (${l.from} to ${l.to}): transfers not closed${s.lateSettle ? ` (due ${s.settleBy})` : ''}` });
+      out.push({
+        key: `dcash:${l.id}:open`,
+        text: `Daily cash ${l.id} (${l.from} to ${l.to}): transfers not closed${s.lateSettle ? ` (due ${s.settleBy})` : ''}`,
+      });
     for (const w of l.withdrawals)
       if (!w.statement && w.on.slice(0, 7) <= period)
-        out.push({ key: `dcash:${l.id}:${w.id}`, text: `Daily cash ${l.id}: withdrawal ${w.ref} ${rm(w.amount)} not found on the bank statement` });
+        out.push({
+          key: `dcash:${l.id}:${w.id}`,
+          text: `Daily cash ${l.id}: withdrawal ${w.ref} ${rm(w.amount)} not found on the bank statement`,
+        });
     if (s.noReceipt)
-      out.push({ key: `dcash:${l.id}:receipt`, text: `Daily cash ${l.id}: ${s.noReceipt} cash payment(s) without the signed receipt (Director Office to upload)` });
+      out.push({
+        key: `dcash:${l.id}:receipt`,
+        text: `Daily cash ${l.id}: ${s.noReceipt} cash payment(s) without the signed receipt (Director Office to upload)`,
+      });
     if (s.differenceOpen)
-      out.push({ key: `dcash:${l.id}:diff`, text: `Daily cash ${l.id}: ${rm(l.settled!.difference)} not accounted for, waiting for the FD` });
+      out.push({
+        key: `dcash:${l.id}:diff`,
+        text: `Daily cash ${l.id}: ${rm(l.settled!.difference)} not accounted for, waiting for the FD`,
+      });
   }
   return out;
 }
@@ -726,7 +832,9 @@ export function finDailyCashHome(f: FinStatus, user: User, a: FinActor, today: I
   const lists = (f.dailyCash ?? []).filter((l) => l.status !== 'cancelled');
   return {
     toApprove:
-      a.kind === 'director' ? lists.filter((l) => l.status === 'to_approve' && l.prepared.byId !== user.id && l.submitted?.byId !== user.id).length : 0,
+      a.kind === 'director'
+        ? lists.filter((l) => l.status === 'to_approve' && l.prepared.byId !== user.id && l.submitted?.byId !== user.id).length
+        : 0,
     toPrepare: lists.filter((l) => l.status === 'approved' && finDailyCashWithdrawn(l) < finDailyCashCashTotal(l) - 0.005).length,
     toTransfer: lists.filter((l) => finDailyCashState(l, today).transfersDue > 0).length,
     toClose: lists.filter((l) => finDailyCashState(l, today).toClose).length,
@@ -747,7 +855,11 @@ export function finDailyCashCollectorView(f: FinStatus, user: User, today: IsoDa
       toConfirm: l.handovers.filter((h) => h.toId === user.id && !h.received).map((h) => h.id),
       dueToday:
         l.status === 'with_collector'
-          ? l.people.filter((p) => finDailyCashGiven(p) && p.days.includes(today) && !l.payouts.some((x) => x.personId === p.id && x.day === today)).map((p) => p.id)
+          ? l.people
+              .filter(
+                (p) => finDailyCashGiven(p) && p.days.includes(today) && !l.payouts.some((x) => x.personId === p.id && x.day === today),
+              )
+              .map((p) => p.id)
           : [],
       giveBackDue: l.status === 'with_collector' && today >= l.to && !finDailyCashGaveBack(l, user.id),
       gaveBack: finDailyCashGaveBack(l, user.id),
@@ -759,7 +871,8 @@ export function finDailyCashView(f: FinStatus, today: IsoDate) {
   return [...(f.dailyCash ?? [])]
     .sort(
       (a, b) =>
-        Number(b.status !== 'settled' && b.status !== 'cancelled') - Number(a.status !== 'settled' && a.status !== 'cancelled') || b.from.localeCompare(a.from),
+        Number(b.status !== 'settled' && b.status !== 'cancelled') - Number(a.status !== 'settled' && a.status !== 'cancelled') ||
+        b.from.localeCompare(a.from),
     )
     .slice(0, 40)
     .map((l) => ({
@@ -771,7 +884,9 @@ export function finDailyCashView(f: FinStatus, today: IsoDate) {
       cashTotal: finDailyCashCashTotal(l),
       held: finDailyCashHeld(l),
       state: finDailyCashState(l, today),
-      checks: Object.fromEntries(l.people.map((p) => [p.id, finDailyCashPersonCheck(p, { to: l.to, sme: f.taxProfile?.sme ?? null })])) as Record<Id, { problem: string | null; flags: string[] }>,
+      checks: Object.fromEntries(
+        l.people.map((p) => [p.id, finDailyCashPersonCheck(p, { to: l.to, sme: f.taxProfile?.sme ?? null })]),
+      ) as Record<Id, { problem: string | null; flags: string[] }>,
       cashDeductibleWarning: finCashNotDeductible(l.to, f.taxProfile?.sme ?? null) && finDailyCashCashTotal(l) > 0,
     }));
 }
@@ -816,9 +931,11 @@ export interface FinDailyCashListing {
 }
 const isCashPayout = (x: FinDailyCashList['payouts'][number]) => (x.method ?? 'cash') === 'cash';
 /** Paid by bank transfer or e-wallet, recorded by Finance. */
-export const finDailyCashTransferred = (l: FinDailyCashList) => round2(l.payouts.filter((x) => !isCashPayout(x)).reduce((n, p) => n + p.amount, 0));
+export const finDailyCashTransferred = (l: FinDailyCashList) =>
+  round2(l.payouts.filter((x) => !isCashPayout(x)).reduce((n, p) => n + p.amount, 0));
 /** The approved pay of the people given cash: the most that may be withdrawn. */
-export const finDailyCashCashTotal = (l: FinDailyCashList) => round2(l.people.filter((p) => finDailyCashGiven(p)).reduce((n, p) => n + finDailyCashAmountOf(p), 0));
+export const finDailyCashCashTotal = (l: FinDailyCashList) =>
+  round2(l.people.filter((p) => finDailyCashGiven(p)).reduce((n, p) => n + finDailyCashAmountOf(p), 0));
 /** The cash a person given cash may be paid on this list: the Director Office's amount, else their approved pay. */
 export const finDailyCashAmountOf = (p: FinDailyCashPerson) => round2(Math.min(p.amount, p.cash?.amount ?? p.amount));
 /** Cash payments still waiting for the signed receipt from the Director Office. */
@@ -840,10 +957,14 @@ export function finCashNotDeductible(to: IsoDate, sme: boolean | null): boolean 
  * Why a person cannot be paid yet (Fauzan, 6 Nov 2026), or null when they can; and what the approver should know.
  * Mirrors the guard pay run's account check (PR #120) for people who are not on the staff records.
  */
-export function finDailyCashPersonCheck(p: FinDailyCashPerson, ctx?: { to: IsoDate; sme: boolean | null }): { problem: string | null; flags: string[] } {
+export function finDailyCashPersonCheck(
+  p: FinDailyCashPerson,
+  ctx?: { to: IsoDate; sme: boolean | null },
+): { problem: string | null; flags: string[] } {
   const flags: string[] = [];
   if (p.pay === 'cash' && ctx && finCashNotDeductible(ctx.to, ctx.sme)) flags.push(CASH_NOT_DEDUCTIBLE);
-  if (!p.pay) return { problem: 'No payment method: give a bank account or e-wallet (cash only when the Director Office lists them)', flags };
+  if (!p.pay)
+    return { problem: 'No payment method: give a bank account or e-wallet (cash only when the Director Office lists them)', flags };
   if (p.pay === 'cash') {
     if (!p.cash) return { problem: 'Cash asked for: waiting for the Director Office to list them with the reason', flags };
     if (!p.cash.decision) return { problem: 'Listed for cash by the Director Office: waiting for the COO or the CEO', flags };
@@ -871,17 +992,34 @@ export function finDailyCashPersonCheck(p: FinDailyCashPerson, ctx?: { to: IsoDa
 
 const personKey = (p: { name: string; idLast4: string }) => `${p.name.toUpperCase()}|${p.idLast4}`;
 const accountKey = (a: FinDailyPayAccount | null | undefined) =>
-  a ? [a.kind, a.bank.toUpperCase(), a.accountMasked, a.holder, (a.holderName ?? '').toUpperCase(), a.consent?.docRef ?? '', a.consent?.oaths.stampRef ?? ''].join('|') : '';
+  a
+    ? [
+        a.kind,
+        a.bank.toUpperCase(),
+        a.accountMasked,
+        a.holder,
+        (a.holderName ?? '').toUpperCase(),
+        a.consent?.docRef ?? '',
+        a.consent?.oaths.stampRef ?? '',
+      ].join('|')
+    : '';
 
 /** Read how one person is paid. Prima keeps only the last 4 digits of the account. */
-function readPay(p: Record<string, unknown>, name: string, today: IsoDate, sign: () => FinSign): { pay: FinDailyPayMethod; account: FinDailyPayAccount | null } {
+function readPay(
+  p: Record<string, unknown>,
+  name: string,
+  today: IsoDate,
+  sign: () => FinSign,
+): { pay: FinDailyPayMethod; account: FinDailyPayAccount | null } {
   const pay = p.pay === 'bank' || p.pay === 'ewallet' || p.pay === 'cash' ? p.pay : null;
-  if (!pay) throw new BadRequest(`${name}: choose how they are paid: bank account or e-wallet (cash only when the Director Office lists them).`);
+  if (!pay)
+    throw new BadRequest(`${name}: choose how they are paid: bank account or e-wallet (cash only when the Director Office lists them).`);
   if (pay === 'cash') return { pay, account: null };
   const acc = (p.account ?? {}) as Record<string, unknown>;
   const bank = noSecrets(text(acc.bank, `${name}: ${pay === 'ewallet' ? 'e-wallet' : 'bank'}`, 2, 60), 'Bank');
   const last4 = typeof acc.last4 === 'string' ? acc.last4.trim() : '';
-  if (!/^\d{4}$/.test(last4)) throw new BadRequest(`${name}: give only the last 4 digits of the ${pay === 'ewallet' ? 'e-wallet' : 'account'} number.`);
+  if (!/^\d{4}$/.test(last4))
+    throw new BadRequest(`${name}: give only the last 4 digits of the ${pay === 'ewallet' ? 'e-wallet' : 'account'} number.`);
   const holder = acc.holder === 'joint' || acc.holder === 'relative' || acc.holder === 'friend' ? acc.holder : 'own';
   let holderName: string | null = null;
   let relationship: string | null = null;
@@ -892,14 +1030,18 @@ function readPay(p: Record<string, unknown>, name: string, today: IsoDate, sign:
     const docRef = noSecrets(text(acc.consentRef, `${name}: the signed consent letter's reference`, 2, 60), 'Consent letter');
     const signedOn = isoDate(acc.signedOn, `${name}: date the consent letter was signed`);
     // Fauzan, 6 Nov 2026: "The letter must have notory stamp by pesuruhjaya sumpah".
-    const commissioner = noSecrets(text(acc.commissioner, `${name}: the Commissioner for Oaths (Pesuruhjaya Sumpah) who stamped the letter`, 2, 80), 'Commissioner');
+    const commissioner = noSecrets(
+      text(acc.commissioner, `${name}: the Commissioner for Oaths (Pesuruhjaya Sumpah) who stamped the letter`, 2, 80),
+      'Commissioner',
+    );
     const stampRef = noSecrets(text(acc.stampRef, `${name}: the Commissioner for Oaths stamp number`, 2, 40), 'Stamp number');
     const stampedOn = isoDate(acc.stampedOn, `${name}: date the letter was stamped`);
     if (signedOn > today || stampedOn > today || stampedOn < signedOn)
       throw new BadRequest(`${name}: the letter is signed, then stamped by the Commissioner for Oaths, both by today.`);
     consent = { docRef, signedOn, oaths: { commissioner, stampRef, stampedOn }, recorded: sign(), approved: null };
   } else if (holder === 'joint') {
-    holderName = typeof acc.holderName === 'string' && acc.holderName.trim() ? noSecrets(text(acc.holderName, 'Joint holder', 2, 80), 'Holder') : null;
+    holderName =
+      typeof acc.holderName === 'string' && acc.holderName.trim() ? noSecrets(text(acc.holderName, 'Joint holder', 2, 80), 'Holder') : null;
   }
   return { pay, account: { kind: pay, bank, accountMasked: `****${last4}`, holder, holderName, relationship, consent } };
 }
@@ -915,7 +1057,13 @@ function carryOver(next: FinDailyCashPerson[], prev: FinDailyCashPerson[]): FinD
     if (!old) return p;
     if (p.pay === 'cash' && old.pay === 'cash' && old.cash) return { ...p, cash: old.cash };
     if (p.account?.consent && old.account?.consent?.approved && accountKey(p.account) === accountKey(old.account))
-      return { ...p, account: { ...p.account, consent: { ...p.account.consent, recorded: old.account.consent.recorded, approved: old.account.consent.approved } } };
+      return {
+        ...p,
+        account: {
+          ...p.account,
+          consent: { ...p.account.consent, recorded: old.account.consent.recorded, approved: old.account.consent.approved },
+        },
+      };
     return p;
   });
 }
@@ -931,12 +1079,26 @@ export function finDailyCashReceiptsDue(f: FinStatus) {
     .flatMap((l) =>
       finDailyCashNoReceipt(l).map((x) => {
         const p = l.people.find((y) => y.id === x.personId);
-        return { companyId: f.companyId, listId: l.id, payoutId: x.id, name: p?.name ?? '', idLast4: p?.idLast4 ?? '', site: p?.cash?.site ?? p?.work ?? '', day: x.day, amount: x.amount, paidBy: x.sign.by };
+        return {
+          companyId: f.companyId,
+          listId: l.id,
+          payoutId: x.id,
+          name: p?.name ?? '',
+          idLast4: p?.idLast4 ?? '',
+          site: p?.cash?.site ?? p?.work ?? '',
+          day: x.day,
+          amount: x.amount,
+          paidBy: x.sign.by,
+        };
       }),
     );
 }
 
-export function finDailyCashDecisions(f: FinStatus, user: User, who: { directorOffice: boolean; collector: boolean; consentApprover: boolean }) {
+export function finDailyCashDecisions(
+  f: FinStatus,
+  user: User,
+  who: { directorOffice: boolean; collector: boolean; consentApprover: boolean },
+) {
   return (f.dailyCash ?? [])
     .filter((l) => l.status === 'draft' || l.status === 'to_approve')
     .map((l) => ({
@@ -956,7 +1118,20 @@ export function finDailyCashDecisions(f: FinStatus, user: User, who: { directorO
                 : who.consentApprover && p.account?.consent && !p.account.consent.approved && p.account.consent.recorded.byId !== user.id
                   ? 'consent'
                   : null;
-          return { id: p.id, name: p.name, idLast4: p.idLast4, work: p.work, dailyRate: p.dailyRate, days: p.days.length, amount: p.amount, pay: p.pay ?? null, account: p.account ?? null, cash: p.cash ?? null, need, listedByMe: !!p.cash && p.cash.listed.byId === user.id && !p.cash.decision };
+          return {
+            id: p.id,
+            name: p.name,
+            idLast4: p.idLast4,
+            work: p.work,
+            dailyRate: p.dailyRate,
+            days: p.days.length,
+            amount: p.amount,
+            pay: p.pay ?? null,
+            account: p.account ?? null,
+            cash: p.cash ?? null,
+            need,
+            listedByMe: !!p.cash && p.cash.listed.byId === user.id && !p.cash.decision,
+          };
         })
         .filter((p) => p.need || p.listedByMe),
     }))

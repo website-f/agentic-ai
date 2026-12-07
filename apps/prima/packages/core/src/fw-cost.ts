@@ -1,7 +1,6 @@
-import type { FwCostRateStep } from "./types";
-import type { FwPlacement } from "./types";
-import type { IsoDate } from "./types";
-
+import type { FwCostRateStep } from './types';
+import type { FwPlacement } from './types';
+import type { IsoDate } from './types';
 
 export const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
@@ -29,7 +28,11 @@ export function fwCostRateFor(steps: FwCostRateStep[] | undefined, month: string
 }
 
 /** Placements with at least one day in the month, one line per worker per group key (full month per worker). */
-export function fwCostGroups(placements: FwPlacement[], month: string, key: (p: FwPlacement) => string): Map<string, Map<string, FwPlacement[]>> {
+export function fwCostGroups(
+  placements: FwPlacement[],
+  month: string,
+  key: (p: FwPlacement) => string,
+): Map<string, Map<string, FwPlacement[]>> {
   const out = new Map<string, Map<string, FwPlacement[]>>();
   for (const p of placements) {
     if (!placementInMonth(p, month)) continue;
@@ -60,6 +63,5 @@ export function fwCostSplit(rate: number, hosts: string[]): Map<string, { share:
  */
 export const FW_COST_LEGAL_FLAG = {
   id: 'FWM-RECRUITMENT-COST-LEGAL',
-  text:
-    "A foreign worker's permit (PLKS) names the employer, and a security guard must be employed by the licensed company providing the service (Private Agencies Act 1971). A worker working under another company's job may need counsel's view. Fauzan checked on 3 Nov 2026: the worker keeps wearing the owning company's uniform, and KDN allows this.",
+  text: "A foreign worker's permit (PLKS) names the employer, and a security guard must be employed by the licensed company providing the service (Private Agencies Act 1971). A worker working under another company's job may need counsel's view. Fauzan checked on 3 Nov 2026: the worker keeps wearing the owning company's uniform, and KDN allows this.",
 } as const;

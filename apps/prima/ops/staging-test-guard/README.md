@@ -27,7 +27,8 @@ After the handover the Azure admin login owns nothing, so the step signs in as `
 prima_owner` (granted to it WITH INHERIT FALSE, SET TRUE). `prima_owner` still cannot sign in by itself.
 
 Then, in the app: People > Set PIN for TEST-GUARD-1, and Guard phones > the phone code. The API must run an image with
-the trial rollout and list `guard_phone_trial` in `PRIMA_ROLLOUTS` (only this test guard gets in; not `guard_phones`, which lets every guard in).
+a rollout that admits it: since 7 Dec 2026 staging lists `guard_phones` (every guard, Fauzan's "on now everywhere");
+`guard_phone_trial` (only this test guard) is for a test-only setup.
 
 Rehearsal on disposable local PostgreSQL only (after the staging catch-up rehearsal state is built):
 `node --test --test-concurrency=1 ops/staging-test-guard/test-guard.pg.test.cjs`

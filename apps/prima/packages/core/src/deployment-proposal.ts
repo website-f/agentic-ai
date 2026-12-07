@@ -115,7 +115,18 @@ function checkLimits(v: unknown): Partial<DeployLimits> | null {
   return Object.keys(out).length ? out : null;
 }
 
-export const PREMISE_TYPES = ['office', 'factory', 'warehouse', 'residential', 'hospital', 'school', 'government', 'retail', 'construction', 'other'] as const;
+export const PREMISE_TYPES = [
+  'office',
+  'factory',
+  'warehouse',
+  'residential',
+  'hospital',
+  'school',
+  'government',
+  'retail',
+  'construction',
+  'other',
+] as const;
 export type PremiseType = (typeof PREMISE_TYPES)[number];
 export const PREMISE_RISKS = ['low', 'medium', 'high'] as const;
 export type PremiseRisk = (typeof PREMISE_RISKS)[number];
@@ -210,7 +221,8 @@ export function checkDeploymentInput(v: unknown): DeploymentInput {
     };
     const patrolGiven = !!(post.patrolMetres || post.patrolPoints);
     if (patrolGiven && !post.patrolEveryMin) throw new BadRequest(`${n}: say how often a patrol round is due (minutes).`);
-    if (post.guardsPerShift == null && !hasParameters(post)) throw new BadRequest(`${n}: give the guards on each shift, or the post's parameters for Prima to work them out.`);
+    if (post.guardsPerShift == null && !hasParameters(post))
+      throw new BadRequest(`${n}: give the guards on each shift, or the post's parameters for Prima to work them out.`);
     return post;
   });
   if (!Array.isArray(t.shifts) || t.shifts.length < 1 || t.shifts.length > 4) throw new BadRequest('Give 1 to 4 shifts.');
@@ -222,7 +234,8 @@ export function checkDeploymentInput(v: unknown): DeploymentInput {
     return { name: str(y.name, 40) || `Shift ${i + 1}`, start, end };
   });
   if (new Set(shifts.map((x) => x.name.toLowerCase())).size !== shifts.length) throw new BadRequest('Give each shift its own name.');
-  for (const p of posts) for (const n of p.shifts ?? []) if (!shifts.some((x) => x.name === n)) throw new BadRequest(`${p.name}: no shift named ${n}.`);
+  for (const p of posts)
+    for (const n of p.shifts ?? []) if (!shifts.some((x) => x.name === n)) throw new BadRequest(`${p.name}: no shift named ${n}.`);
   const daysPerWeek = num(t.daysPerWeek ?? 7, 'Days a week', 1, 7)!;
   const dailyReportBy = t.dailyReportBy == null || t.dailyReportBy === '' ? null : String(t.dailyReportBy);
   if (dailyReportBy !== null && !HHMM.test(dailyReportBy)) throw new BadRequest('Daily report time as HH:MM.');
@@ -259,10 +272,17 @@ function checkSurvey(v: unknown): PremiseSurvey {
     cameras: n(t.cameras, 'Cameras watched live', 1000),
     patrolMetres: n(t.patrolMetres, 'Patrol route (metres)', 50000),
     tourPoints: n(t.tourPoints, 'Tour points on the route', 200),
-    roundEveryMin: t.roundEveryMin == null || t.roundEveryMin === '' || t.roundEveryMin === 0 ? null : num(t.roundEveryMin, 'A round every (minutes)', 10, 1440),
+    roundEveryMin:
+      t.roundEveryMin == null || t.roundEveryMin === '' || t.roundEveryMin === 0
+        ? null
+        : num(t.roundEveryMin, 'A round every (minutes)', 10, 1440),
   };
-  if ((s.patrolMetres || s.tourPoints) && !s.roundEveryMin) throw new BadRequest('Premise survey: say how often a patrol round is due (minutes).');
-  if (s.vehicleGates24h + s.vehicleGatesDay + s.pedestrianGates + s.lobbies + s.cameras + s.patrolMetres + s.tourPoints === 0 && !s.visitorsPerHour)
+  if ((s.patrolMetres || s.tourPoints) && !s.roundEveryMin)
+    throw new BadRequest('Premise survey: say how often a patrol round is due (minutes).');
+  if (
+    s.vehicleGates24h + s.vehicleGatesDay + s.pedestrianGates + s.lobbies + s.cameras + s.patrolMetres + s.tourPoints === 0 &&
+    !s.visitorsPerHour
+  )
     throw new BadRequest('Premise survey: give at least one gate, lobby, camera or patrol route.');
   return s;
 }
@@ -289,31 +309,66 @@ export function recommendPosts(sv: PremiseSurvey, shifts: DeploymentInput['shift
   const perGate = gates ? Math.ceil(sv.vehiclesPerHour / gates) : 0;
   for (let g = 0; g < sv.vehicleGates24h; g++) {
     const main = g === 0;
-    add(main ? 'Main vehicle gate' : `Vehicle gate ${g + 1}`, 'all', `Open 24 hours: every vehicle checked in and out${perGate ? ` (about ${perGate} in the busiest hour)` : ''}.${main && high ? ' High-risk premise: two guards together.' : ''}`, {
-      vehiclesPerHour: perGate || null,
-      twoPerson: main && high,
-      guardsPerShift: perGate ? null : 1,
-    });
+    add(
+      main ? 'Main vehicle gate' : `Vehicle gate ${g + 1}`,
+      'all',
+      `Open 24 hours: every vehicle checked in and out${perGate ? ` (about ${perGate} in the busiest hour)` : ''}.${main && high ? ' High-risk premise: two guards together.' : ''}`,
+      {
+        vehiclesPerHour: perGate || null,
+        twoPerson: main && high,
+        guardsPerShift: perGate ? null : 1,
+      },
+    );
   }
   for (let g = 0; g < sv.vehicleGatesDay; g++)
-    add(`Day vehicle gate ${g + 1}`, 'day', `Open on day shifts only${perGate ? ` (about ${perGate} vehicles in the busiest hour)` : ''}.`, { vehiclesPerHour: perGate || null, guardsPerShift: perGate ? null : 1 });
+    add(
+      `Day vehicle gate ${g + 1}`,
+      'day',
+      `Open on day shifts only${perGate ? ` (about ${perGate} vehicles in the busiest hour)` : ''}.`,
+      { vehiclesPerHour: perGate || null, guardsPerShift: perGate ? null : 1 },
+    );
   const perPed = sv.pedestrianGates ? Math.ceil(sv.visitorsPerHour / sv.pedestrianGates) : 0;
   for (let g = 0; g < sv.pedestrianGates; g++)
-    add(`Pedestrian gate ${g + 1}`, 'day', `Visitor checks and passes${perPed ? ` (about ${perPed} visitors in the busiest hour)` : ''}.`, { visitorsPerHour: perPed || null, guardsPerShift: perPed ? null : 1 });
-  if (!sv.pedestrianGates && sv.visitorsPerHour) add('Visitor counter', 'day', `${sv.visitorsPerHour} visitors in the busiest hour to check and register.`, { visitorsPerHour: sv.visitorsPerHour });
-  if (sv.lobbies) add(sv.lobbies === 1 ? 'Lobby' : 'Lobbies', 'day', `${sv.lobbies} lobb${sv.lobbies === 1 ? 'y' : 'ies'} or counter${sv.lobbies === 1 ? '' : 's'} the client wants manned.`, { guardsPerShift: sv.lobbies });
-  if (sv.cameras) add('Control room', 'all', `${sv.cameras} cameras watched live every shift; the watcher stays at the screens.`, { cameras: sv.cameras });
-  if ((sv.patrolMetres || sv.tourPoints) && sv.roundEveryMin)
-    add('Roving patrol', 'all', `Rounds of ${sv.patrolMetres ? `${sv.patrolMetres} m` : 'the premise'}${sv.tourPoints ? ` with ${sv.tourPoints} tour points` : ''}, one due every ${sv.roundEveryMin} minutes; post guards stay at their posts.${high ? ' High-risk premise: patrols go in pairs.' : ''}`, {
-      patrolMetres: sv.patrolMetres || null,
-      patrolPoints: sv.tourPoints || null,
-      patrolEveryMin: sv.roundEveryMin,
-      twoPerson: high,
+    add(`Pedestrian gate ${g + 1}`, 'day', `Visitor checks and passes${perPed ? ` (about ${perPed} visitors in the busiest hour)` : ''}.`, {
+      visitorsPerHour: perPed || null,
+      guardsPerShift: perPed ? null : 1,
     });
+  if (!sv.pedestrianGates && sv.visitorsPerHour)
+    add('Visitor counter', 'day', `${sv.visitorsPerHour} visitors in the busiest hour to check and register.`, {
+      visitorsPerHour: sv.visitorsPerHour,
+    });
+  if (sv.lobbies)
+    add(
+      sv.lobbies === 1 ? 'Lobby' : 'Lobbies',
+      'day',
+      `${sv.lobbies} lobb${sv.lobbies === 1 ? 'y' : 'ies'} or counter${sv.lobbies === 1 ? '' : 's'} the client wants manned.`,
+      { guardsPerShift: sv.lobbies },
+    );
+  if (sv.cameras)
+    add('Control room', 'all', `${sv.cameras} cameras watched live every shift; the watcher stays at the screens.`, {
+      cameras: sv.cameras,
+    });
+  if ((sv.patrolMetres || sv.tourPoints) && sv.roundEveryMin)
+    add(
+      'Roving patrol',
+      'all',
+      `Rounds of ${sv.patrolMetres ? `${sv.patrolMetres} m` : 'the premise'}${sv.tourPoints ? ` with ${sv.tourPoints} tour points` : ''}, one due every ${sv.roundEveryMin} minutes; post guards stay at their posts.${high ? ' High-risk premise: patrols go in pairs.' : ''}`,
+      {
+        patrolMetres: sv.patrolMetres || null,
+        patrolPoints: sv.tourPoints || null,
+        patrolEveryMin: sv.roundEveryMin,
+        twoPerson: high,
+      },
+    );
   const sized: RecommendedPost[] = out.map((x) => ({ ...x, needed: sizePost(x.post).needed ?? x.post.guardsPerShift ?? 1 }));
   const most = Math.max(0, ...shifts.map((x) => sized.filter((r) => runsOn(r.post, x.name)).reduce((n, r) => n + r.needed, 0)));
   if (most >= S.supervisorFromOnDuty)
-    sized.push({ post: { name: 'Shift supervisor', guardsPerShift: 1, shifts: [] }, when: 'all', why: `${most} guards on duty: a supervisor each shift from ${S.supervisorFromOnDuty} guards.`, needed: 1 });
+    sized.push({
+      post: { name: 'Shift supervisor', guardsPerShift: 1, shifts: [] },
+      when: 'all',
+      why: `${most} guards on duty: a supervisor each shift from ${S.supervisorFromOnDuty} guards.`,
+      needed: 1,
+    });
   return sized;
 }
 
@@ -342,12 +397,16 @@ export function sizePost(p: DeploymentPost): PostSizing {
   if (p.vehiclesPerHour) {
     const g = Math.ceil(p.vehiclesPerHour / S.vehiclesPerGuardHour);
     needed += g;
-    reasons.push(`Vehicle checks: ${p.vehiclesPerHour} vehicles in the busiest hour, one guard checks about ${S.vehiclesPerGuardHour} an hour: ${g} guard${g === 1 ? '' : 's'}.`);
+    reasons.push(
+      `Vehicle checks: ${p.vehiclesPerHour} vehicles in the busiest hour, one guard checks about ${S.vehiclesPerGuardHour} an hour: ${g} guard${g === 1 ? '' : 's'}.`,
+    );
   }
   if (p.visitorsPerHour) {
     const g = Math.ceil(p.visitorsPerHour / S.visitorsPerGuardHour);
     needed += g;
-    reasons.push(`Visitors: ${p.visitorsPerHour} in the busiest hour, one guard checks and registers about ${S.visitorsPerGuardHour} an hour: ${g} guard${g === 1 ? '' : 's'}.`);
+    reasons.push(
+      `Visitors: ${p.visitorsPerHour} in the busiest hour, one guard checks and registers about ${S.visitorsPerGuardHour} an hour: ${g} guard${g === 1 ? '' : 's'}.`,
+    );
   }
   if (p.cameras) {
     const g = Math.ceil(p.cameras / S.camerasPerGuard);
@@ -391,7 +450,18 @@ export function deploymentProposal(raw: unknown): DeploymentProposal {
   const R = deployLimits(input);
   const S = RULES.deploySizing.value;
   const sizing = input.posts.map(sizePost);
-  const rows = input.posts.flatMap((p, i) => input.shifts.filter((s) => runsOn(p, s.name)).map((s) => ({ post: p.name, shift: s.name, start: s.start, end: s.end, hours: guardShiftHours(s.start, s.end), guards: sizing[i].planned })));
+  const rows = input.posts.flatMap((p, i) =>
+    input.shifts
+      .filter((s) => runsOn(p, s.name))
+      .map((s) => ({
+        post: p.name,
+        shift: s.name,
+        start: s.start,
+        end: s.end,
+        hours: guardShiftHours(s.start, s.end),
+        guards: sizing[i].planned,
+      })),
+  );
   const onDutyPerDay = rows.reduce((n, r) => n + r.guards, 0);
   const guardHoursPerDay = rows.reduce((n, r) => n + r.guards * r.hours, 0);
   const daysPerMonth = (GUARD_MONTH_DAYS * input.daysPerWeek) / 7;
@@ -436,7 +506,9 @@ export function deploymentProposal(raw: unknown): DeploymentProposal {
   const daysWord = `${input.daysPerWeek} day${input.daysPerWeek === 1 ? '' : 's'} a week, with relief for rest days, leave and MC.`;
   for (const [i, z] of sizing.entries()) {
     const on = input.posts[i].shifts?.length ? input.posts[i].shifts! : null;
-    const every = on ? `Planned on ${on.join(' and ')}, ${daysWord}` : `Planned on all ${input.shifts.length} shift${input.shifts.length === 1 ? '' : 's'}, ${daysWord}`;
+    const every = on
+      ? `Planned on ${on.join(' and ')}, ${daysWord}`
+      : `Planned on all ${input.shifts.length} shift${input.shifts.length === 1 ? '' : 's'}, ${daysWord}`;
     const term = `${z.post}: ${z.planned} guard${z.planned === 1 ? '' : 's'} on ${on ? on.join(' and ') : 'every shift'}`;
     if (z.needed == null) ticks.push({ term, ok: true, detail: every, kind: 'client' });
     else if (z.planned >= z.needed) ticks.push({ term, ok: true, detail: `The post's duties need ${z.needed}. ${every}`, kind: 'client' });
@@ -453,23 +525,66 @@ export function deploymentProposal(raw: unknown): DeploymentProposal {
     .map((x) => ({ shift: x.name, on: rows.filter((r) => r.shift === x.name).reduce((n, r) => n + r.guards, 0) }))
     .filter((x) => x.on < S.minOnSiteAtNight);
   if (lone.length)
-    ticks.push({ term: `At least ${S.minOnSiteAtNight} guards on the premise at night`, ok: false, detail: `Only ${lone.map((x) => `${x.on} on the ${x.shift} shift`).join(' and ')}: a lone guard at night cannot patrol, take a break or call for help safely. Add a guard or agree an officer check.`, kind: 'client' });
+    ticks.push({
+      term: `At least ${S.minOnSiteAtNight} guards on the premise at night`,
+      ok: false,
+      detail: `Only ${lone.map((x) => `${x.on} on the ${x.shift} shift`).join(' and ')}: a lone guard at night cannot patrol, take a break or call for help safely. Add a guard or agree an officer check.`,
+      kind: 'client',
+    });
   if (input.coverHoursPerDay != null)
-    ticks.push({ term: `Cover ${input.coverHoursPerDay} hours a day`, ok: coveredHoursPerDay >= input.coverHoursPerDay, detail: `The shifts cover ${coveredHoursPerDay} hours a day${cov.overlap ? ' (some shifts overlap)' : ''}.`, kind: 'client' });
-  else if (cov.overlap) ticks.push({ term: 'Shifts do not overlap', ok: false, detail: 'Two shifts overlap: check the start and end times.', kind: 'client' });
+    ticks.push({
+      term: `Cover ${input.coverHoursPerDay} hours a day`,
+      ok: coveredHoursPerDay >= input.coverHoursPerDay,
+      detail: `The shifts cover ${coveredHoursPerDay} hours a day${cov.overlap ? ' (some shifts overlap)' : ''}.`,
+      kind: 'client',
+    });
+  else if (cov.overlap)
+    ticks.push({ term: 'Shifts do not overlap', ok: false, detail: 'Two shifts overlap: check the start and end times.', kind: 'client' });
   if (input.minCheckpoints != null && input.minCheckpoints > 0)
     ticks.push({
       term: `At least ${input.minCheckpoints} guard tour points`,
       ok: input.siteCheckpoints == null ? null : input.siteCheckpoints >= input.minCheckpoints,
-      detail: input.siteCheckpoints == null ? 'Points at the premise not entered yet: count them at the site survey.' : `${input.siteCheckpoints} points at the premise.`,
+      detail:
+        input.siteCheckpoints == null
+          ? 'Points at the premise not entered yet: count them at the site survey.'
+          : `${input.siteCheckpoints} points at the premise.`,
       kind: 'client',
     });
-  if (input.officerVisitDays != null) ticks.push({ term: `Officer visit every ${input.officerVisitDays} day${input.officerVisitDays === 1 ? '' : 's'}`, ok: true, detail: `${officerVisitsPerMonth} planned visits a month on the patrolling officer's route.`, kind: 'client' });
-  if (input.dailyReportBy) ticks.push({ term: `Daily report by ${input.dailyReportBy}`, ok: true, detail: "The day's first shift writes it up in the duty plan.", kind: 'client' });
-  if (sizing.some((z) => z.planned === 1 && z.needed == null)) ticks.push({ term: 'Patrol with one guard on a post', ok: null, detail: 'A lone guard locks the post or calls the officer while on a round: agree how often to patrol with the premise administrator.', kind: 'client' });
+  if (input.officerVisitDays != null)
+    ticks.push({
+      term: `Officer visit every ${input.officerVisitDays} day${input.officerVisitDays === 1 ? '' : 's'}`,
+      ok: true,
+      detail: `${officerVisitsPerMonth} planned visits a month on the patrolling officer's route.`,
+      kind: 'client',
+    });
+  if (input.dailyReportBy)
+    ticks.push({
+      term: `Daily report by ${input.dailyReportBy}`,
+      ok: true,
+      detail: "The day's first shift writes it up in the duty plan.",
+      kind: 'client',
+    });
+  if (sizing.some((z) => z.planned === 1 && z.needed == null))
+    ticks.push({
+      term: 'Patrol with one guard on a post',
+      ok: null,
+      detail:
+        'A lone guard locks the post or calls the officer while on a round: agree how often to patrol with the premise administrator.',
+      kind: 'client',
+    });
 
-  ticks.push({ term: `No shift longer than ${R.maxShiftHours} hours`, ok: longest <= R.maxShiftHours, detail: `Longest shift ${longest} hours.`, kind: 'law' });
-  ticks.push({ term: `${R.restDaysPerWeek} rest day a week for every guard`, ok: true, detail: `Each guard works ${workDaysPerGuardWeek} days a week; ${relief} relief guard${relief === 1 ? ' covers' : 's cover'} the rest days and about ${R.leaveReliefPct}% for leave and MC.`, kind: 'law' });
+  ticks.push({
+    term: `No shift longer than ${R.maxShiftHours} hours`,
+    ok: longest <= R.maxShiftHours,
+    detail: `Longest shift ${longest} hours.`,
+    kind: 'law',
+  });
+  ticks.push({
+    term: `${R.restDaysPerWeek} rest day a week for every guard`,
+    ok: true,
+    detail: `Each guard works ${workDaysPerGuardWeek} days a week; ${relief} relief guard${relief === 1 ? ' covers' : 's cover'} the rest days and about ${R.leaveReliefPct}% for leave and MC.`,
+    kind: 'law',
+  });
   ticks.push({
     term: `Overtime at most ${R.maxOtHoursMonth} hours a month`,
     ok: otHoursPerGuardMonth <= R.maxOtHoursMonth ? true : false,
@@ -479,7 +594,28 @@ export function deploymentProposal(raw: unknown): DeploymentProposal {
         : `About ${otHoursPerGuardMonth} hours of overtime a guard a month: above the limit unless the company holds the Labour Department's exemption. Otherwise use shorter shifts or more guards.`,
     kind: 'law',
   });
-  return { input, rows, onDutyPerDay, guardHoursPerDay, guardHoursPerMonth, workDaysPerGuardWeek, headcount, relief, otHoursPerGuardMonth, coveredHoursPerDay, officerVisitsPerMonth, monthlyPrice, monthlyCost, margin, ticks, survey, sizing, limits: R, siteLimits: !!input.limits, rule: RULES.deployProposal.id };
+  return {
+    input,
+    rows,
+    onDutyPerDay,
+    guardHoursPerDay,
+    guardHoursPerMonth,
+    workDaysPerGuardWeek,
+    headcount,
+    relief,
+    otHoursPerGuardMonth,
+    coveredHoursPerDay,
+    officerVisitsPerMonth,
+    monthlyPrice,
+    monthlyCost,
+    margin,
+    ticks,
+    survey,
+    sizing,
+    limits: R,
+    siteLimits: !!input.limits,
+    rule: RULES.deployProposal.id,
+  };
 }
 
 /**
@@ -502,7 +638,12 @@ export function carryDeployment(p: DeploymentProposal): CarriedDeployment {
   return {
     title: p.input.title,
     clientName: p.input.clientName,
-    posts: names.map((name) => ({ name, shifts: p.rows.filter((r) => r.post === name).map((r) => ({ name: r.shift, start: r.start, end: r.end, hours: r.hours, guards: r.guards })) })),
+    posts: names.map((name) => ({
+      name,
+      shifts: p.rows
+        .filter((r) => r.post === name)
+        .map((r) => ({ name: r.shift, start: r.start, end: r.end, hours: r.hours, guards: r.guards })),
+    })),
     onDutyPerDay: p.onDutyPerDay,
     headcount: p.headcount,
     ratePerGuardHour: p.input.ratePerGuardHour,
@@ -521,8 +662,13 @@ export function quotationFromDeployment(d: CarriedDeployment): { guards: number;
 }
 
 /** The contract's post lines: one per post and shift, at the proposal's rate per guard-hour. */
-export function contractPostsFromDeployment(d: CarriedDeployment, rate: number): { label: string; guards: number; hoursPerDay: number; rate: number }[] {
-  return d.posts.flatMap((p) => p.shifts.map((s) => ({ label: p.shifts.length > 1 ? `${p.name} (${s.name})` : p.name, guards: s.guards, hoursPerDay: s.hours, rate })));
+export function contractPostsFromDeployment(
+  d: CarriedDeployment,
+  rate: number,
+): { label: string; guards: number; hoursPerDay: number; rate: number }[] {
+  return d.posts.flatMap((p) =>
+    p.shifts.map((s) => ({ label: p.shifts.length > 1 ? `${p.name} (${s.name})` : p.name, guards: s.guards, hoursPerDay: s.hours, rate })),
+  );
 }
 
 /**
@@ -553,5 +699,12 @@ export function sitePostFromDeployment(p: CarriedDeployment['posts'][number]): {
   const total = p.shifts.reduce((s, x) => s + x.hours, 0);
   const shiftsPerDay = Math.min(6, n);
   const shiftHours = Math.min(24, Math.max(1, Math.round((total / shiftsPerDay) * 100) / 100));
-  return { name, shiftStructure: 'X', guardsPerShift, shiftHours: Math.min(shiftHours, Math.floor((24 / shiftsPerDay) * 100) / 100), shiftsPerDay, firstStart: p.shifts[0].start };
+  return {
+    name,
+    shiftStructure: 'X',
+    guardsPerShift,
+    shiftHours: Math.min(shiftHours, Math.floor((24 / shiftsPerDay) * 100) / 100),
+    shiftsPerDay,
+    firstStart: p.shifts[0].start,
+  };
 }

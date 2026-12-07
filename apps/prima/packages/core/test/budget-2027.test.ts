@@ -27,7 +27,13 @@ describe('cash salary from 2028 (Budget 2027 Appendix 14)', () => {
   const cashPerson = {
     id: 'p1',
     pay: 'cash',
-    cash: { listed: { by: 'Director Office' }, reason: 'no bank account', amount: 100, site: 'Site A', decision: { give: true, by: 'COO' } },
+    cash: {
+      listed: { by: 'Director Office' },
+      reason: 'no bank account',
+      amount: 100,
+      site: 'Site A',
+      decision: { give: true, by: 'COO' },
+    },
   } as unknown as Parameters<typeof finDailyCashPersonCheck>[0];
 
   it('warns only from 2028 and only for a company that is not an SME (or not yet set)', () => {

@@ -17,7 +17,8 @@ process.env.DATABASE_URL = URL;
 const TODAY = '2026-11-30';
 const NOW = myt(TODAY, '10:00');
 const TAB = 'wtab0000000000000000000001';
-const req = (id: string, idle = 0) => ({ headers: { 'x-prima-session': id, 'x-prima-idle': String(idle), 'x-prima-device': 'Windows · Edge' } }) as unknown as AuthedRequest;
+const req = (id: string, idle = 0) =>
+  ({ headers: { 'x-prima-session': id, 'x-prima-idle': String(idle), 'x-prima-device': 'Windows · Edge' } }) as unknown as AuthedRequest;
 
 describe('Signed-in computers (PostgreSQL)', () => {
   let db: Db;
@@ -43,7 +44,10 @@ describe('Signed-in computers (PostgreSQL)', () => {
   it('checks nothing and refuses to sign out before the module runs', async () => {
     await webSessionGate(db, req(TAB), 'u-fin-t1-lead');
     assert.equal((await as('u-fin-t1-lead', (svc, u) => svc.webSessionsBoard(u, TAB))).installed, false);
-    await assert.rejects(as('u-fin-t1-lead', (svc, u) => svc.endWebSession(u, TAB, '')), /not (set up|switched on)/);
+    await assert.rejects(
+      as('u-fin-t1-lead', (svc, u) => svc.endWebSession(u, TAB, '')),
+      /not (set up|switched on)/,
+    );
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/web-sessions-v1.sql'), 'utf8'));
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/web-sessions-v1.sql'), 'utf8'));
     resetWebSessionsCache();
@@ -75,13 +79,18 @@ describe('Signed-in computers (PostgreSQL)', () => {
     assert.equal(board.mine.length, 2);
     assert.equal(board.others.length, 0);
     await as('u-it-mgr', (svc, u) => svc.webSessionsBoard(u)).then((b) => assert.ok(b.others.some((x) => x.id === other)));
-    await assert.rejects(as('u-it-mgr', (svc, u) => svc.endWebSession(u, other, '')), /Say why/);
+    await assert.rejects(
+      as('u-it-mgr', (svc, u) => svc.endWebSession(u, other, '')),
+      /Say why/,
+    );
     await as('u-it-mgr', (svc, u) => svc.endWebSession(u, other, 'Left open on the front desk PC'));
     await assert.rejects(webSessionGate(db, req(other), 'u-fin-t1-lead'), /another device/);
     assert.equal((await as('u-fin-t1-lead', (svc, u) => svc.endMyOtherWebSessions(u, mine))).ended, 0);
     await as('u-fin-t1-lead', (svc, u) => svc.endWebSession(u, mine, ''));
     await assert.rejects(webSessionGate(db, req(mine), 'u-fin-t1-lead'), /signed out/);
-    const audit = await sql(`SELECT count(*)::int AS n FROM prima.audit_log WHERE data->>'action' = 'web_session.end'`).catch(() => ({ rows: [{ n: -1 }] }));
+    const audit = await sql(`SELECT count(*)::int AS n FROM prima.audit_log WHERE data->>'action' = 'web_session.end'`).catch(() => ({
+      rows: [{ n: -1 }],
+    }));
     assert.ok(audit.rows[0].n !== 0);
   });
 });

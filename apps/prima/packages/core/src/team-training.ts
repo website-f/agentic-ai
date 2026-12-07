@@ -144,9 +144,7 @@ export function skillsOfPost(post: string | null, notes: PostNote[]): { key: str
     ...(notes.find((x) => x.id === p.key)?.lines ?? []).map((t) => ({ text: t, from: 'hr' as const })),
   ];
   const seen = new Set<string>();
-  return out
-    .map((s) => ({ ...s, key: skillKey(p.key, s.text) }))
-    .filter((s) => (seen.has(s.key) ? false : (seen.add(s.key), true)));
+  return out.map((s) => ({ ...s, key: skillKey(p.key, s.text) })).filter((s) => (seen.has(s.key) ? false : (seen.add(s.key), true)));
 }
 
 export class TeamTrainingService {
@@ -183,7 +181,7 @@ export class TeamTrainingService {
   /** Who may coach this person: their line manager, or that manager's own manager standing in. Never themself. */
   private coaches(traineeId: Id, managerOf: Map<Id, Id | null>): Id[] {
     const m = managerOf.get(traineeId) ?? null;
-    const up = m ? managerOf.get(m) ?? null : null;
+    const up = m ? (managerOf.get(m) ?? null) : null;
     return [m, up].filter((x): x is Id => !!x && x !== traineeId);
   }
 
@@ -216,16 +214,34 @@ export class TeamTrainingService {
       const skills = skillsOfPost(post, notes).map((s) => {
         const done = COACH_STEPS.map((step) => {
           const sg = mine.find((x) => x.skill === s.key && x.step === step);
-          return { step, label: COACH_STEP_LABEL[step], signed: sg ? { by: sg.by, at: sg.at, note: sg.note, proof: sg.proof ?? null } : null };
+          return {
+            step,
+            label: COACH_STEP_LABEL[step],
+            signed: sg ? { by: sg.by, at: sg.at, note: sg.note, proof: sg.proof ?? null } : null,
+          };
         });
         const next = done.find((d) => !d.signed)?.step ?? null;
         return { key: s.key, text: s.text, from: s.from, steps: done, next, ready: !next };
       });
-      const last = mine.map((s) => s.at).sort().at(-1) ?? null;
+      const last =
+        mine
+          .map((s) => s.at)
+          .sort()
+          .at(-1) ?? null;
       const ready = skills.filter((s) => s.ready).length;
       const started = skills.filter((s) => s.steps.some((d) => d.signed)).length;
       const stuck = !!last && ready < skills.length && dateOf(last) <= addDays(today, -rule.stuckDays);
-      return { post, postLabel: label(post), skills, ready, started, total: skills.length, last, stuck, notStarted: !last && skills.length > 0 };
+      return {
+        post,
+        postLabel: label(post),
+        skills,
+        ready,
+        started,
+        total: skills.length,
+        last,
+        stuck,
+        notStarted: !last && skills.length > 0,
+      };
     };
 
     const member = (u: User) => {
@@ -257,7 +273,10 @@ export class TeamTrainingService {
           overdue: !!due && !sg && due < today,
           signed: sg ? { by: sg.by, at: sg.at, note: sg.note } : null,
           // A live hint for the item the numbers can show; the signer still decides.
-          hint: i.key === 'team-ready' ? `${teamReady} of ${teamTotal} skill lines done alone now (${teamTotal ? Math.round((100 * teamReady) / teamTotal) : 0}%; the track asks ${Math.round(rule.teamReadyShare * 100)}%).` : null,
+          hint:
+            i.key === 'team-ready'
+              ? `${teamReady} of ${teamTotal} skill lines done alone now (${teamTotal ? Math.round((100 * teamReady) / teamTotal) : 0}%; the track asks ${Math.round(rule.teamReadyShare * 100)}%).`
+              : null,
         };
       });
       return {
@@ -304,18 +323,48 @@ export class TeamTrainingService {
       receivedNote: h.receivedNote ?? null,
       canReceive: installed && !closed && h.toId === me.id && h.status === 'written',
     });
-    const handoverSeen = (h: PostHandover) => whole || h.toId === me.id || h.fromId === me.id || h.writtenById === me.id || h.seenBy.includes(me.id);
+    const handoverSeen = (h: PostHandover) =>
+      whole || h.toId === me.id || h.fromId === me.id || h.writtenById === me.id || h.seenBy.includes(me.id);
     // Whom I can hand over to: people in my own line (my manager's team, my team), and holders of my own post.
     const myManager = managerOf.get(me.id) ?? null;
     const myPost = postOf(me);
-    const handoverTo = users.filter((u) => u.id !== me.id && ((myManager && managerOf.get(u.id) === myManager) || managerOf.get(u.id) === me.id || (myPost && postOf(u) === myPost)));
+    const handoverTo = users.filter(
+      (u) =>
+        u.id !== me.id &&
+        ((myManager && managerOf.get(u.id) === myManager) || managerOf.get(u.id) === me.id || (myPost && postOf(u) === myPost)),
+    );
     // For whom I can write: myself, or someone who was under me and has left (their account closed) or moved.
-    const handoverFrom = [me, ...(await this.store.list('users', {})).filter((u) => u.id !== me.id && !u.integration && u.role !== 'guard' && u.role !== 'site_device' && (u.reportsToId === me.id || managerOf.get(u.id) === me.id))];
+    const handoverFrom = [
+      me,
+      ...(await this.store.list('users', {})).filter(
+        (u) =>
+          u.id !== me.id &&
+          !u.integration &&
+          u.role !== 'guard' &&
+          u.role !== 'site_device' &&
+          (u.reportsToId === me.id || managerOf.get(u.id) === me.id),
+      ),
+    ];
 
     return {
       installed,
-      rule: { steps: COACH_STEPS.map((s) => ({ key: s, label: COACH_STEP_LABEL[s] })), trackDays: rule.trackDays, stuckDays: rule.stuckDays, teamReadyShare: rule.teamReadyShare, label: RULES.teamTraining.label },
-      me: { id: me.id, name: me.name, title: me.title, ...skillView(me), coach: (() => { const c = byId.get(managerOf.get(me.id) ?? ''); return c ? { name: c.name, title: c.title } : null; })() },
+      rule: {
+        steps: COACH_STEPS.map((s) => ({ key: s, label: COACH_STEP_LABEL[s] })),
+        trackDays: rule.trackDays,
+        stuckDays: rule.stuckDays,
+        teamReadyShare: rule.teamReadyShare,
+        label: RULES.teamTraining.label,
+      },
+      me: {
+        id: me.id,
+        name: me.name,
+        title: me.title,
+        ...skillView(me),
+        coach: (() => {
+          const c = byId.get(managerOf.get(me.id) ?? '');
+          return c ? { name: c.name, title: c.title } : null;
+        })(),
+      },
       myTeam: myTeam.map(member),
       myTrack: myTeam.length ? trackView(me) : null,
       teamsUnderMe: below.map((m) => ({ ...leader(m), team: under(m.id).map(member) })),
@@ -325,7 +374,11 @@ export class TeamTrainingService {
             .map(leader)
             .sort((a, b) => b.track.overdue - a.track.overdue || b.track.teamStuck - a.track.teamStuck || a.name.localeCompare(b.name))
         : [],
-      handovers: handovers.filter(handoverSeen).sort((a, b) => b.writtenAt.localeCompare(a.writtenAt)).slice(0, 60).map(handoverView),
+      handovers: handovers
+        .filter(handoverSeen)
+        .sort((a, b) => b.writtenAt.localeCompare(a.writtenAt))
+        .slice(0, 60)
+        .map(handoverView),
       handoverTo: installed && !closed ? handoverTo.map((u) => ({ id: u.id, name: u.name, title: u.title, post: label(postOf(u)) })) : [],
       handoverFrom: installed && !closed ? handoverFrom.map((u) => ({ id: u.id, name: u.name, title: u.title, self: u.id === me.id })) : [],
     };
@@ -342,12 +395,33 @@ export class TeamTrainingService {
     const go = { view: 'training' as const };
     const out: { tone: 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'training' } }[] = [];
     for (const h of b.handovers.filter((x) => x.canReceive))
-      out.push({ tone: 'warn', tag: 'Handover', title: `Confirm the handover for ${h.post} from ${h.from}`, detail: 'Read it, then press I got it all or say what is missing.', go });
+      out.push({
+        tone: 'warn',
+        tag: 'Handover',
+        title: `Confirm the handover for ${h.post} from ${h.from}`,
+        detail: 'Read it, then press I got it all or say what is missing.',
+        go,
+      });
     for (const t of b.teamsUnderMe.filter((x) => x.canSignTrack && x.track.overdue > 0))
-      out.push({ tone: 'warn', tag: 'New manager track', title: `${t.name}: ${t.track.overdue} track item${t.track.overdue === 1 ? '' : 's'} overdue`, detail: 'Sign each item that is done, with a note.', go });
+      out.push({
+        tone: 'warn',
+        tag: 'New manager track',
+        title: `${t.name}: ${t.track.overdue} track item${t.track.overdue === 1 ? '' : 's'} overdue`,
+        detail: 'Sign each item that is done, with a note.',
+        go,
+      });
     const stuck = b.myTeam.filter((m) => m.canSign && m.stuck);
     if (stuck.length)
-      out.push({ tone: 'info', tag: 'Coaching', title: `${stuck.length} of your team ${stuck.length === 1 ? 'has' : 'have'} no coaching step signed lately`, detail: stuck.slice(0, 3).map((m) => m.name).join(', '), go });
+      out.push({
+        tone: 'info',
+        tag: 'Coaching',
+        title: `${stuck.length} of your team ${stuck.length === 1 ? 'has' : 'have'} no coaching step signed lately`,
+        detail: stuck
+          .slice(0, 3)
+          .map((m) => m.name)
+          .join(', '),
+        go,
+      });
     return out;
   }
 
@@ -361,7 +435,8 @@ export class TeamTrainingService {
     const trainee = users.find((u) => u.id === traineeId);
     if (!trainee) throw new BadRequest('Choose the person you coached.');
     if (trainee.id === me.id) throw new AccessDenied('view', '(nobody signs their own coaching)');
-    if (!this.coaches(trainee.id, managerOf).includes(me.id)) throw new AccessDenied('view', "(only the person's line manager, or that manager's own manager, signs their coaching)");
+    if (!this.coaches(trainee.id, managerOf).includes(me.id))
+      throw new AccessDenied('view', "(only the person's line manager, or that manager's own manager, signs their coaching)");
     const step = String(input.step ?? '') as CoachStep;
     if (!COACH_STEPS.includes(step)) throw new BadRequest('Choose the step: shown how, did it with you, or does it alone.');
     const post = postOf(trainee);
@@ -370,10 +445,13 @@ export class TeamTrainingService {
     if (!skill || !post) throw new BadRequest("Choose a line of this person's post.");
     const note = text(input.note, 'Write what you coached');
     const proof = step === 'alone' ? text(input.proof, 'Write what you saw them do alone (or the record it is in)') : undefined;
-    const signs = (await this.store.list('coachSigns', {})).filter((s) => s.kind === 'skill' && s.traineeId === trainee.id && s.post === post && s.skill === skill.key);
+    const signs = (await this.store.list('coachSigns', {})).filter(
+      (s) => s.kind === 'skill' && s.traineeId === trainee.id && s.post === post && s.skill === skill.key,
+    );
     const idx = COACH_STEPS.indexOf(step);
     if (signs.some((s) => s.step === step)) throw new BadRequest('This step is already signed.');
-    if (idx > 0 && !signs.some((s) => s.step === COACH_STEPS[idx - 1])) throw new BadRequest(`Sign "${COACH_STEP_LABEL[COACH_STEPS[idx - 1]]}" first.`);
+    if (idx > 0 && !signs.some((s) => s.step === COACH_STEPS[idx - 1]))
+      throw new BadRequest(`Sign "${COACH_STEP_LABEL[COACH_STEPS[idx - 1]]}" first.`);
     return this.store.transaction(async (tx) => {
       const at = this.clock();
       const row: CoachSign = {
@@ -392,7 +470,15 @@ export class TeamTrainingService {
         at,
       };
       await tx.insert('coachSigns', row);
-      await tx.audit({ at, actor: me.name, companyId: null, action: 'training.coach_step', entity: 'hr.monitor', entityId: row.id, summary: `${trainee.name}: ${COACH_STEP_LABEL[step]} on "${skill.text}". ${note}`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'training.coach_step',
+        entity: 'hr.monitor',
+        entityId: row.id,
+        summary: `${trainee.name}: ${COACH_STEP_LABEL[step]} on "${skill.text}". ${note}`.slice(0, 900),
+      });
       return row;
     });
   }
@@ -404,18 +490,39 @@ export class TeamTrainingService {
     const { users, managerOf, under, today } = await this.people();
     const m = users.find((u) => u.id === String(input.userId ?? ''));
     if (!m) throw new BadRequest('Choose the new manager.');
-    if (!this.trackSigner(me, m.id, managerOf)) throw new AccessDenied('view', "(their own line manager, the HR Director or the CEO starts the track; never the person themself)");
+    if (!this.trackSigner(me, m.id, managerOf))
+      throw new AccessDenied('view', '(their own line manager, the HR Director or the CEO starts the track; never the person themself)');
     if (!under(m.id).length) throw new BadRequest('This person has nobody under them yet.');
     const on = String(input.startedOn ?? today);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || on > today || on < addDays(today, -RULES.teamTraining.value.trackDays)) throw new BadRequest(`The start date is today or up to ${RULES.teamTraining.value.trackDays} days back.`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(on) || on > today || on < addDays(today, -RULES.teamTraining.value.trackDays))
+      throw new BadRequest(`The start date is today or up to ${RULES.teamTraining.value.trackDays} days back.`);
     const reason = text(input.reason, 'Give the reason, for example "promoted to IT Lead on 1 Dec"');
     const tracks = await this.store.list('leadTracks', {});
-    if (tracks.some((t) => t.userId === m.id && addDays(t.startedOn, RULES.teamTraining.value.trackDays) >= today)) throw new BadRequest('A track is already running for this person.');
+    if (tracks.some((t) => t.userId === m.id && addDays(t.startedOn, RULES.teamTraining.value.trackDays) >= today))
+      throw new BadRequest('A track is already running for this person.');
     return this.store.transaction(async (tx) => {
       const at = this.clock();
-      const row: LeadTrack = { id: `lt-${m.id}-${on}`, userId: m.id, name: m.name, post: postOf(m) ?? '', startedOn: on, reason, by: me.name, byId: me.id, at };
+      const row: LeadTrack = {
+        id: `lt-${m.id}-${on}`,
+        userId: m.id,
+        name: m.name,
+        post: postOf(m) ?? '',
+        startedOn: on,
+        reason,
+        by: me.name,
+        byId: me.id,
+        at,
+      };
       await tx.insert('leadTracks', row);
-      await tx.audit({ at, actor: me.name, companyId: null, action: 'training.track_start', entity: 'hr.monitor', entityId: row.id, summary: `New manager track for ${m.name} from ${on}. Reason: ${reason}`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'training.track_start',
+        entity: 'hr.monitor',
+        entityId: row.id,
+        summary: `New manager track for ${m.name} from ${on}. Reason: ${reason}`.slice(0, 900),
+      });
       return row;
     });
   }
@@ -427,19 +534,42 @@ export class TeamTrainingService {
     const { users, managerOf } = await this.people();
     const m = users.find((u) => u.id === String(input.userId ?? ''));
     if (!m) throw new BadRequest('Choose the new manager.');
-    if (!this.trackSigner(me, m.id, managerOf)) throw new AccessDenied('view', "(their own line manager, the HR Director or the CEO signs the track; never the person themself)");
+    if (!this.trackSigner(me, m.id, managerOf))
+      throw new AccessDenied('view', '(their own line manager, the HR Director or the CEO signs the track; never the person themself)');
     const item = LEAD_TRACK.find((i) => i.key === String(input.item ?? ''));
     if (!item) throw new BadRequest('Choose the track item.');
     const t = (await this.store.list('leadTracks', {})).filter((x) => x.userId === m.id).sort((a, b) => b.at.localeCompare(a.at))[0];
     if (!t) throw new BadRequest('Start the track first.');
     const note = text(input.note, 'Write what you saw');
     const signs = await this.store.list('coachSigns', {});
-    if (signs.some((s) => s.kind === 'lead' && s.traineeId === m.id && s.skill === item.key && s.at >= t.at)) throw new BadRequest('This item is already signed.');
+    if (signs.some((s) => s.kind === 'lead' && s.traineeId === m.id && s.skill === item.key && s.at >= t.at))
+      throw new BadRequest('This item is already signed.');
     return this.store.transaction(async (tx) => {
       const at = this.clock();
-      const row: CoachSign = { id: `cs-${sha256Hex(`${t.id}|${item.key}`).slice(0, 24)}`, kind: 'lead', traineeId: m.id, trainee: m.name, post: t.post, skill: item.key, skillText: item.text, step: 'done', note, by: me.name, byId: me.id, at };
+      const row: CoachSign = {
+        id: `cs-${sha256Hex(`${t.id}|${item.key}`).slice(0, 24)}`,
+        kind: 'lead',
+        traineeId: m.id,
+        trainee: m.name,
+        post: t.post,
+        skill: item.key,
+        skillText: item.text,
+        step: 'done',
+        note,
+        by: me.name,
+        byId: me.id,
+        at,
+      };
       await tx.insert('coachSigns', row);
-      await tx.audit({ at, actor: me.name, companyId: null, action: 'training.track_sign', entity: 'hr.monitor', entityId: row.id, summary: `${m.name}, new manager track: "${item.text}" signed. ${note}`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'training.track_sign',
+        entity: 'hr.monitor',
+        entityId: row.id,
+        summary: `${m.name}, new manager track: "${item.text}" signed. ${note}`.slice(0, 900),
+      });
       return row;
     });
   }
@@ -458,7 +588,11 @@ export class TeamTrainingService {
     if (to.id === me.id) throw new BadRequest('A handover goes to someone else.');
     const myManager = managerOf.get(me.id) ?? null;
     const fromPost = postOf(from);
-    const allowed = (myManager && managerOf.get(to.id) === myManager) || managerOf.get(to.id) === me.id || (!!fromPost && postOf(to) === fromPost) || (fromId !== me.id && managerOf.get(to.id) === me.id);
+    const allowed =
+      (myManager && managerOf.get(to.id) === myManager) ||
+      managerOf.get(to.id) === me.id ||
+      (!!fromPost && postOf(to) === fromPost) ||
+      (fromId !== me.id && managerOf.get(to.id) === me.id);
     if (!allowed) throw new BadRequest('Hand over to someone in your own line or who holds the same post.');
     const openWork = lines(input.openWork, 'Open work');
     const contacts = lines(input.contacts, 'Contacts');
@@ -484,7 +618,15 @@ export class TeamTrainingService {
         seenBy,
       };
       await tx.insert('postHandovers', row);
-      await tx.audit({ at, actor: me.name, companyId: null, action: 'training.handover', entity: 'hr.monitor', entityId: row.id, summary: `Handover from ${from.name} to ${to.name}: ${openWork.length} open work, ${contacts.length} contacts, ${howTo.length} how-to line(s).` });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'training.handover',
+        entity: 'hr.monitor',
+        entityId: row.id,
+        summary: `Handover from ${from.name} to ${to.name}: ${openWork.length} open work, ${contacts.length} contacts, ${howTo.length} how-to line(s).`,
+      });
       return row;
     });
   }
@@ -506,7 +648,15 @@ export class TeamTrainingService {
       const fresh = await tx.get('postHandovers', h.id);
       if (!fresh || fresh.status !== 'written') throw new BadRequest('This handover is already answered.');
       const row = await tx.update('postHandovers', h.id, { status, receivedAt: at, receivedNote: note });
-      await tx.audit({ at, actor: me.name, companyId: null, action: 'training.handover_received', entity: 'hr.monitor', entityId: h.id, summary: `Handover from ${h.from}: ${status === 'gaps' ? `missing: ${note}` : 'received'}.`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'training.handover_received',
+        entity: 'hr.monitor',
+        entityId: h.id,
+        summary: `Handover from ${h.from}: ${status === 'gaps' ? `missing: ${note}` : 'received'}.`.slice(0, 900),
+      });
       return row;
     });
   }

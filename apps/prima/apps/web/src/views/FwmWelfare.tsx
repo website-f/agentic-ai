@@ -51,51 +51,51 @@ export function FwmWelfarePanel() {
   return (
     <div className="hx-stack">
       <div className="fw-stats">
-      <Stats>
-        <Stat
-          label="Fee not asked yet"
-          value={data.counts.feeNotChecked}
-          tone={data.counts.feeNotChecked ? 'unknown' : 'ok'}
-          note="Unknown, not green"
-          icon={<QuestionIcon size={16} />}
-        />
-        {data.counts.feesFound !== null && (
+        <Stats>
           <Stat
-            label="Fees found"
-            value={data.counts.feesFound}
-            tone={data.counts.feesFound ? 'crit' : 'ok'}
-            note="Workers who paid to get the job"
-            icon={<HandCoinsIcon size={16} />}
+            label="Fee not asked yet"
+            value={data.counts.feeNotChecked}
+            tone={data.counts.feeNotChecked ? 'unknown' : 'ok'}
+            note="Unknown, not green"
+            icon={<QuestionIcon size={16} />}
           />
-        )}
-        <Stat
-          label="Passport with company"
-          value={data.counts.passportWithCompany}
-          tone={data.counts.passportNoConsent ? 'crit' : data.counts.passportWithCompany ? 'warn' : 'ok'}
-          note={`${data.counts.passportNoConsent} without signed consent`}
-          icon={<IdentificationCardIcon size={16} />}
-        />
-        <Stat
-          label="Passport check due"
-          value={data.counts.passportDue}
-          tone={data.counts.passportDue ? 'warn' : 'ok'}
-          note={`Every ${data.rules.passport.value} days`}
-          icon={<ClockCountdownIcon size={16} />}
-        />
-        <Stat
-          label="Welfare talk due"
-          value={data.counts.welfareDue}
-          tone={data.counts.welfareDue ? 'warn' : 'ok'}
-          note={`Every ${data.rules.welfare.value} days`}
-          icon={<ChatsCircleIcon size={16} />}
-        />
-        <Stat label="Open follow-ups" value={data.counts.open} tone={data.counts.open ? 'crit' : 'ok'} icon={<FlagIcon size={16} />} />
-      </Stats>
+          {data.counts.feesFound !== null && (
+            <Stat
+              label="Fees found"
+              value={data.counts.feesFound}
+              tone={data.counts.feesFound ? 'crit' : 'ok'}
+              note="Workers who paid to get the job"
+              icon={<HandCoinsIcon size={16} />}
+            />
+          )}
+          <Stat
+            label="Passport with company"
+            value={data.counts.passportWithCompany}
+            tone={data.counts.passportNoConsent ? 'crit' : data.counts.passportWithCompany ? 'warn' : 'ok'}
+            note={`${data.counts.passportNoConsent} without signed consent`}
+            icon={<IdentificationCardIcon size={16} />}
+          />
+          <Stat
+            label="Passport check due"
+            value={data.counts.passportDue}
+            tone={data.counts.passportDue ? 'warn' : 'ok'}
+            note={`Every ${data.rules.passport.value} days`}
+            icon={<ClockCountdownIcon size={16} />}
+          />
+          <Stat
+            label="Welfare talk due"
+            value={data.counts.welfareDue}
+            tone={data.counts.welfareDue ? 'warn' : 'ok'}
+            note={`Every ${data.rules.welfare.value} days`}
+            icon={<ChatsCircleIcon size={16} />}
+          />
+          <Stat label="Open follow-ups" value={data.counts.open} tone={data.counts.open ? 'crit' : 'ok'} icon={<FlagIcon size={16} />} />
+        </Stats>
       </div>
       {!data.confidential && (
         <p className="notice" data-tone="info">
-          You see when each check was done and any passport follow-up your company must act on. Fees and what workers raise stay with FWM and the group
-          leaders, so nobody can tell who spoke up.
+          You see when each check was done and any passport follow-up your company must act on. Fees and what workers raise stay with FWM
+          and the group leaders, so nobody can tell who spoke up.
         </p>
       )}
       <section className="k-card">
@@ -207,11 +207,14 @@ export function FwmWelfarePanel() {
                   <div className="hx-row-main">
                     <span className="hx-row-title">{a.agency}</span>
                     <span className="hx-row-meta">
-                      {a.checked} workers asked · {a.feesFound} paid a fee · RM{a.paid.toLocaleString()} paid, RM{a.repaid.toLocaleString()} paid back
+                      {a.checked} workers asked · {a.feesFound} paid a fee · RM{a.paid.toLocaleString()} paid, RM{a.repaid.toLocaleString()}{' '}
+                      paid back
                     </span>
                   </div>
                   <div className="hx-row-side">
-                    <Chip tone={a.open ? 'crit' : a.feesFound ? 'warn' : 'ok'}>{a.open ? `${a.open} open` : a.feesFound ? 'Fees found' : 'No fees'}</Chip>
+                    <Chip tone={a.open ? 'crit' : a.feesFound ? 'warn' : 'ok'}>
+                      {a.open ? `${a.open} open` : a.feesFound ? 'Fees found' : 'No fees'}
+                    </Chip>
                   </div>
                 </li>
               ))}
@@ -233,7 +236,10 @@ function WorkerRow({ w, canRecord, confidential }: { w: Worker; canRecord: boole
     ? `${w.passportHolder === 'company' ? (w.passportConsented ? 'with the company, consent signed' : 'with the company, no consent') : 'with the worker'}, checked ${since(w.passportDaysSince)}`
     : 'never checked';
   return (
-    <li className="hx-row fw-row" data-tone={w.open > 0 ? 'crit' : w.passportDue || w.welfareDue ? 'warn' : w.feeDue ? 'unknown' : undefined}>
+    <li
+      className="hx-row fw-row"
+      data-tone={w.open > 0 ? 'crit' : w.passportDue || w.welfareDue ? 'warn' : w.feeDue ? 'unknown' : undefined}
+    >
       <Avatar name={w.person.name} size={36} />
       <div className="hx-row-main">
         <span className="hx-row-title">{w.person.name}</span>
@@ -329,17 +335,34 @@ function CheckForm({ personId, kind, onDone }: { personId: string; kind: FwCheck
       <div className="hx-form-grid">
         <label className="field">
           <span className="label">Date of the check</span>
-          <input className="input" type="date" aria-label="Date of the check" value={checkedOn} onChange={(e) => setCheckedOn(e.target.value)} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Date of the check"
+            value={checkedOn}
+            onChange={(e) => setCheckedOn(e.target.value)}
+          />
         </label>
         {kind === 'ARRIVAL_FEE' && (
           <>
             <label className="field">
               <span className="label">Agency</span>
-              <input className="input" aria-label="Agency" placeholder="Recruiting agency" value={agency} onChange={(e) => setAgency(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Agency"
+                placeholder="Recruiting agency"
+                value={agency}
+                onChange={(e) => setAgency(e.target.value)}
+              />
             </label>
             <label className="field">
               <span className="label">Paid anything</span>
-              <select className="select" aria-label="Paid anything" value={paid} onChange={(e) => setPaid(e.target.value as 'no' | 'yes' | '')}>
+              <select
+                className="select"
+                aria-label="Paid anything"
+                value={paid}
+                onChange={(e) => setPaid(e.target.value as 'no' | 'yes' | '')}
+              >
                 <option value="">Did the worker pay anyone?</option>
                 <option value="no">No, nothing</option>
                 <option value="yes">Yes, they paid</option>
@@ -361,7 +384,13 @@ function CheckForm({ personId, kind, onDone }: { personId: string; kind: FwCheck
                 </label>
                 <label className="field">
                   <span className="label">Paid to</span>
-                  <input className="input" aria-label="Paid to" placeholder="Paid to, such as the agent in Nepal" value={paidTo} onChange={(e) => setPaidTo(e.target.value)} />
+                  <input
+                    className="input"
+                    aria-label="Paid to"
+                    placeholder="Paid to, such as the agent in Nepal"
+                    value={paidTo}
+                    onChange={(e) => setPaidTo(e.target.value)}
+                  />
                 </label>
               </>
             )}
@@ -370,7 +399,12 @@ function CheckForm({ personId, kind, onDone }: { personId: string; kind: FwCheck
         {kind === 'PASSPORT' && (
           <label className="field">
             <span className="label">Held by</span>
-            <select className="select" aria-label="Held by" value={heldBy} onChange={(e) => setHeldBy(e.target.value as 'worker' | 'company')}>
+            <select
+              className="select"
+              aria-label="Held by"
+              value={heldBy}
+              onChange={(e) => setHeldBy(e.target.value as 'worker' | 'company')}
+            >
               <option value="worker">The worker has it</option>
               <option value="company">The company keeps it</option>
             </select>
@@ -402,7 +436,9 @@ function CheckForm({ personId, kind, onDone }: { personId: string; kind: FwCheck
           onChange={(e) => setNote(e.target.value)}
         />
       </label>
-      {(kind === 'PASSPORT' ? heldBy === 'company' : true) && <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly />}
+      {(kind === 'PASSPORT' ? heldBy === 'company' : true) && (
+        <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly />
+      )}
       <ErrorNotice error={act.error} />
       <div className="hx-form-actions">
         <button
@@ -416,7 +452,9 @@ function CheckForm({ personId, kind, onDone }: { personId: string; kind: FwCheck
                   {
                     kind,
                     checkedOn,
-                    ...(kind === 'ARRIVAL_FEE' ? { agency, paidAnything: paid === 'yes', amount: paid === 'yes' ? Number(amount) : null, paidTo } : {}),
+                    ...(kind === 'ARRIVAL_FEE'
+                      ? { agency, paidAnything: paid === 'yes', amount: paid === 'yes' ? Number(amount) : null, paidTo }
+                      : {}),
                     ...(kind === 'PASSPORT' ? { heldBy } : {}),
                     ...(kind === 'WELFARE' ? { concerns } : {}),
                     note,
@@ -505,7 +543,12 @@ function OpenRow({ o, confidential }: { o: Open; confidential: boolean }) {
               {c.kind === 'PASSPORT' && (
                 <label className="field hx-form-wide">
                   <span className="label">How custody ended</span>
-                  <select className="select" aria-label="How custody ended" value={custody} onChange={(e) => setCustody(e.target.value as '' | 'worker' | 'company')}>
+                  <select
+                    className="select"
+                    aria-label="How custody ended"
+                    value={custody}
+                    onChange={(e) => setCustody(e.target.value as '' | 'worker' | 'company')}
+                  >
                     <option value="">How did it end?</option>
                     <option value="worker">Passport given back to the worker (attach their signed receipt)</option>
                     <option value="company">Worker signed consent for safekeeping (attach the consent)</option>
@@ -514,7 +557,13 @@ function OpenRow({ o, confidential }: { o: Open; confidential: boolean }) {
               )}
               <label className="field hx-form-wide">
                 <span className="label">How it was dealt with</span>
-                <input className="input" aria-label="How it was dealt with" placeholder="How it was dealt with" value={note} onChange={(e) => setNote(e.target.value)} />
+                <input
+                  className="input"
+                  aria-label="How it was dealt with"
+                  placeholder="How it was dealt with"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
               </label>
             </div>
             <ProofPicker
@@ -535,7 +584,11 @@ function OpenRow({ o, confidential }: { o: Open; confidential: boolean }) {
                     () =>
                       api.closeFwCheck(
                         c.id,
-                        { note, repaid: c.kind === 'ARRIVAL_FEE' ? Number(repaid || 0) : null, custody: c.kind === 'PASSPORT' ? custody || null : null },
+                        {
+                          note,
+                          repaid: c.kind === 'ARRIVAL_FEE' ? Number(repaid || 0) : null,
+                          custody: c.kind === 'PASSPORT' ? custody || null : null,
+                        },
                         proof,
                       ),
                     'Follow-up closed.',
@@ -557,8 +610,14 @@ function OpenRow({ o, confidential }: { o: Open; confidential: boolean }) {
 }
 
 function checkDetail(c: Check): string {
-  if (c.kind === 'ARRIVAL_FEE') return c.paidAnything ? `Paid RM${c.amount ?? 0} to ${c.paidTo} (agency ${c.agency})` : `Paid nothing (agency ${c.agency})`;
-  if (c.kind === 'PASSPORT') return c.heldBy === 'company' ? (c.docIds.length ? 'Company keeps it, consent attached' : 'Company keeps it, no consent') : 'Worker holds it';
+  if (c.kind === 'ARRIVAL_FEE')
+    return c.paidAnything ? `Paid RM${c.amount ?? 0} to ${c.paidTo} (agency ${c.agency})` : `Paid nothing (agency ${c.agency})`;
+  if (c.kind === 'PASSPORT')
+    return c.heldBy === 'company'
+      ? c.docIds.length
+        ? 'Company keeps it, consent attached'
+        : 'Company keeps it, no consent'
+      : 'Worker holds it';
   return c.concerns?.length ? c.concerns.map((x) => FW_CONCERN_LABEL[x]).join(', ') : 'No concerns';
 }
 
@@ -584,7 +643,10 @@ function HistoryItem({ c }: { c: Check }) {
       <div className="fw-hist-head">
         <span>
           <strong>{c.label}</strong>
-          <span className="muted"> · {dateLabel(c.checkedOn)} by {c.by}</span>
+          <span className="muted">
+            {' '}
+            · {dateLabel(c.checkedOn)} by {c.by}
+          </span>
         </span>
         <Chip tone={c.status === 'open' ? 'crit' : c.status === 'closed' ? 'ok' : 'neutral'}>
           {c.status === 'open' ? 'Open' : c.status === 'closed' ? 'Closed' : 'Clear'}

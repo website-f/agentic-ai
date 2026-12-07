@@ -18,7 +18,13 @@ export interface HashPinsResult {
   applied: boolean;
 }
 
-export async function hashPins(client: PoolClient, by: string, apply: boolean, env: NodeJS.ProcessEnv = process.env, now = Date.now()): Promise<HashPinsResult> {
+export async function hashPins(
+  client: PoolClient,
+  by: string,
+  apply: boolean,
+  env: NodeJS.ProcessEnv = process.env,
+  now = Date.now(),
+): Promise<HashPinsResult> {
   if (!by.trim()) throw new Error('Say who is running this (--by).');
   const keeper = apiPinKeeper({ ...env, NODE_ENV: 'production' });
   if (!keeper.on) throw new Error('PIN_PEPPER must be the API key from Key Vault (32+ characters, not the test key). Nothing was changed.');
@@ -33,7 +39,9 @@ export async function hashPins(client: PoolClient, by: string, apply: boolean, e
       [[...CENTRAL_EMPLOYER_IDS]],
     );
     await client.query(`SELECT set_config('app.company_ids', $1, true)`, [(ids.rows[0].ids ?? []).join(',')]);
-    const rows = await client.query(`SELECT id, data->>'pin' AS pin, data->>'pinHash' AS hash FROM prima.people WHERE data ? 'pin' FOR UPDATE`);
+    const rows = await client.query(
+      `SELECT id, data->>'pin' AS pin, data->>'pinHash' AS hash FROM prima.people WHERE data ? 'pin' FOR UPDATE`,
+    );
     let hashed = 0;
     let kept = 0;
     let cleared = 0;

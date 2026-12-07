@@ -1,29 +1,28 @@
-import { actsAsCoo } from "./access";
-import { AccessDenied } from "./access";
-import { GROUP_EMPLOYER_ID } from "./access";
-import { isActHead } from "./access";
-import { isGroupLeader } from "./access";
-import { isGroupRole } from "./access";
-import { visibleCompanyIds } from "./access";
-import { sha256Hex } from "./audit";
-import { RULES } from "./rules";
-import { BadRequest as BadInput } from "./service";
-import type { Store } from "./store";
-import { jaNumberResolver, type ClockNumbers } from "./clock-files";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import { dateOf } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import type { AuthorityGrant } from "./types";
-import type { Company } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { JaRecord } from "./types";
-import type { Severity } from "./types";
-import type { User } from "./types";
-
+import { actsAsCoo } from './access';
+import { AccessDenied } from './access';
+import { GROUP_EMPLOYER_ID } from './access';
+import { isActHead } from './access';
+import { isGroupLeader } from './access';
+import { isGroupRole } from './access';
+import { visibleCompanyIds } from './access';
+import { sha256Hex } from './audit';
+import { RULES } from './rules';
+import { BadRequest as BadInput } from './service';
+import type { Store } from './store';
+import { jaNumberResolver, type ClockNumbers } from './clock-files';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import { dateOf } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import type { AuthorityGrant } from './types';
+import type { Company } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { JaRecord } from './types';
+import type { Severity } from './types';
+import type { User } from './types';
 
 // ---------- Types ----------
 
@@ -60,7 +59,14 @@ export const JA_IMPORT_AREA: Record<JaImportKind, JaSwitchArea | null> = {
   guards: null,
 };
 
-export type JaAttendanceRow = { kind: 'attendance'; staffNo: string; date: IsoDate; status: 'present' | 'absent' | 'leave' | 'off'; hours: number | null; siteCode: string | null };
+export type JaAttendanceRow = {
+  kind: 'attendance';
+  staffNo: string;
+  date: IsoDate;
+  status: 'present' | 'absent' | 'leave' | 'off';
+  hours: number | null;
+  siteCode: string | null;
+};
 export type JaPatrolRow = { kind: 'patrol'; siteCode: string; date: IsoDate; scans: number };
 export type JaIncidentRow = {
   kind: 'incidents';
@@ -72,7 +78,17 @@ export type JaIncidentRow = {
   status: 'open' | 'closed';
   summary: string;
 };
-export type JaPayslipRow = { kind: 'payslips'; staffNo: string; period: string; gross: number; net: number; epf: number; socso: number; eis: number; pcb: number };
+export type JaPayslipRow = {
+  kind: 'payslips';
+  staffNo: string;
+  period: string;
+  gross: number;
+  net: number;
+  epf: number;
+  socso: number;
+  eis: number;
+  pcb: number;
+};
 export type JaHostelRow = { kind: 'hostels'; staffNo: string; month: string; hostel: string | null };
 export type JaGuardRow = {
   kind: 'guards';
@@ -191,7 +207,13 @@ export const JA_SETTINGS_ID = 'ja:settings';
 
 export function jaDefaultSettings(): JaSwitchSettings {
   const r = jaSwitchRule();
-  return { sideBySideDays: r.sideBySideDays, hoursTolerance: r.hoursTolerance, incidentMatchMin: r.incidentMatchMin, jaReadOnlyDays: r.jaReadOnlyDays, payToleranceRm: r.payToleranceRm };
+  return {
+    sideBySideDays: r.sideBySideDays,
+    hoursTolerance: r.hoursTolerance,
+    incidentMatchMin: r.incidentMatchMin,
+    jaReadOnlyDays: r.jaReadOnlyDays,
+    payToleranceRm: r.payToleranceRm,
+  };
 }
 
 /** The group-wide settings record: the current values and every change, with who and why. */
@@ -343,7 +365,8 @@ export function parseJaImportRows(
       for (const k of Object.keys(it)) if (!keep.includes(k)) ignored.add(k.slice(0, 40));
       for (const k of keep) {
         const v = it[k];
-        if (typeof v === 'string' && FULL_IC.test(v)) throw new Error(`${k} holds what looks like a full IC number; JA keeps full IC numbers, Prima does not.`);
+        if (typeof v === 'string' && FULL_IC.test(v))
+          throw new Error(`${k} holds what looks like a full IC number; JA keeps full IC numbers, Prima does not.`);
       }
       const row = parseRow(kind, it);
       const key = jaRowKey(row);
@@ -387,7 +410,14 @@ function parseRow(kind: JaImportKind, it: Record<string, unknown>): JaHistoryRow
       if (required) throw new Error(`${k} is missing.`);
       return null;
     }
-    const n = typeof v === 'number' ? v : Number(String(v).replace(/,/g, '').replace(/^RM\s*/i, ''));
+    const n =
+      typeof v === 'number'
+        ? v
+        : Number(
+            String(v)
+              .replace(/,/g, '')
+              .replace(/^RM\s*/i, ''),
+          );
     if (!Number.isFinite(n) || n < 0 || n > max) throw new Error(`${k} must be a number from 0 to ${max}.`);
     return n;
   };
@@ -415,7 +445,9 @@ function parseRow(kind: JaImportKind, it: Record<string, unknown>): JaHistoryRow
       const at = text('occurredAt', 40)!;
       const ms = Date.parse(at);
       if (Number.isNaN(ms) || !/[T ]\d{2}:\d{2}/.test(at)) throw new Error('occurredAt must be a date and time.');
-      const severity = String(it.severity ?? '').trim().toUpperCase() as Severity;
+      const severity = String(it.severity ?? '')
+        .trim()
+        .toUpperCase() as Severity;
       if (!SEVERITIES.includes(severity)) throw new Error('severity must be P1 to P4.');
       const status = norm(text('status', 10));
       if (status !== 'open' && status !== 'closed') throw new Error('status must be open or closed.');
@@ -478,7 +510,11 @@ export interface PrimaAttendanceDay {
 }
 
 /** Attendance per guard per day. Hours may differ by up to the rule's tolerance. */
-export function compareAttendance(ja: JaAttendanceRow[], prima: PrimaAttendanceDay[], toleranceHours: number): { matched: number; differences: JaDifference[] } {
+export function compareAttendance(
+  ja: JaAttendanceRow[],
+  prima: PrimaAttendanceDay[],
+  toleranceHours: number,
+): { matched: number; differences: JaDifference[] } {
   const p = new Map(prima.map((r) => [`${r.staffNo}:${r.date}`, r]));
   const j = new Map(ja.map((r) => [`${r.staffNo}:${r.date}`, r]));
   const keys = [...new Set([...p.keys(), ...j.keys()])].sort();
@@ -497,14 +533,22 @@ export function compareAttendance(ja: JaAttendanceRow[], prima: PrimaAttendanceD
         diff('Hours differ', `${a!.hours} h`, `${b!.hours} h`);
       else matched++;
     } else if (jaPresent) diff('Present in JA, no clock-in in Prima', `present ${a!.hours ?? '?'} h`, 'no clock-in');
-    else if (primaPresent) diff(a ? `JA says ${a.status}, Prima has a clock-in` : 'Clock-in in Prima, nothing in JA', a ? a.status : 'no row', `present ${b!.hours ?? 'still on duty'}${b!.hours == null ? '' : ' h'}`);
+    else if (primaPresent)
+      diff(
+        a ? `JA says ${a.status}, Prima has a clock-in` : 'Clock-in in Prima, nothing in JA',
+        a ? a.status : 'no row',
+        `present ${b!.hours ?? 'still on duty'}${b!.hours == null ? '' : ' h'}`,
+      );
     else matched++;
   }
   return { matched, differences };
 }
 
 /** Patrol tag scans per site per day. */
-export function comparePatrol(ja: JaPatrolRow[], prima: { siteCode: string; date: IsoDate; scans: number }[]): { matched: number; differences: JaDifference[] } {
+export function comparePatrol(
+  ja: JaPatrolRow[],
+  prima: { siteCode: string; date: IsoDate; scans: number }[],
+): { matched: number; differences: JaDifference[] } {
   const p = new Map(prima.map((r) => [`${r.siteCode}:${r.date}`, r]));
   const j = new Map(ja.map((r) => [`${r.siteCode}:${r.date}`, r]));
   const differences: JaDifference[] = [];
@@ -514,7 +558,15 @@ export function comparePatrol(ja: JaPatrolRow[], prima: { siteCode: string; date
     const b = p.get(k)?.scans ?? 0;
     const r = j.get(k) ?? p.get(k)!;
     if (a === b) matched++;
-    else differences.push({ key: `patrol:${k}`, date: r.date, subject: r.siteCode, what: 'Tag scans differ', ja: String(a), prima: String(b) });
+    else
+      differences.push({
+        key: `patrol:${k}`,
+        date: r.date,
+        subject: r.siteCode,
+        what: 'Tag scans differ',
+        ja: String(a),
+        prima: String(b),
+      });
   }
   return { matched, differences };
 }
@@ -531,7 +583,11 @@ export interface PrimaIncident {
  * Incidents matched by site and time (within the rule's minutes), nearest first. Unmatched incidents on either side,
  * and matched ones whose severity or open/closed state differ, are differences.
  */
-export function compareIncidents(ja: JaIncidentRow[], prima: PrimaIncident[], windowMin: number): { matched: number; differences: JaDifference[] } {
+export function compareIncidents(
+  ja: JaIncidentRow[],
+  prima: PrimaIncident[],
+  windowMin: number,
+): { matched: number; differences: JaDifference[] } {
   const pairs: { j: number; p: number; gap: number }[] = [];
   ja.forEach((a, ji) =>
     prima.forEach((b, pi) => {
@@ -592,7 +648,11 @@ export function compareIncidents(ja: JaIncidentRow[], prima: PrimaIncident[], wi
 }
 
 /** Guard pay per guard per month, to the sen. */
-export function comparePayroll(ja: JaPayslipRow[], prima: Omit<JaPayslipRow, 'kind'>[], toleranceRm = 0): { matched: number; differences: JaDifference[] } {
+export function comparePayroll(
+  ja: JaPayslipRow[],
+  prima: Omit<JaPayslipRow, 'kind'>[],
+  toleranceRm = 0,
+): { matched: number; differences: JaDifference[] } {
   const p = new Map(prima.map((r) => [`${r.staffNo}:${r.period}`, r]));
   const j = new Map(ja.map((r) => [`${r.staffNo}:${r.period}`, r]));
   const differences: JaDifference[] = [];
@@ -630,7 +690,10 @@ export function comparePayroll(ja: JaPayslipRow[], prima: Omit<JaPayslipRow, 'ki
 }
 
 /** Which hostel each worker is in at each month end (or the run's last day). */
-export function compareHostels(ja: JaHostelRow[], prima: { staffNo: string; month: string; hostel: string | null }[]): { matched: number; differences: JaDifference[] } {
+export function compareHostels(
+  ja: JaHostelRow[],
+  prima: { staffNo: string; month: string; hostel: string | null }[],
+): { matched: number; differences: JaDifference[] } {
   const p = new Map(prima.map((r) => [`${r.staffNo}:${r.month}`, r]));
   const j = new Map(ja.map((r) => [`${r.staffNo}:${r.month}`, r]));
   const differences: JaDifference[] = [];
@@ -640,7 +703,15 @@ export function compareHostels(ja: JaHostelRow[], prima: { staffNo: string; mont
     const b = p.get(k)?.hostel ?? null;
     const r = (j.get(k) ?? p.get(k))!;
     if (norm(a) === norm(b)) matched++;
-    else differences.push({ key: `hostels:${k}`, date: monthEnd(r.month), subject: r.staffNo, what: 'Hostel differs', ja: a ?? 'no hostel', prima: b ?? 'no hostel' });
+    else
+      differences.push({
+        key: `hostels:${k}`,
+        date: monthEnd(r.month),
+        subject: r.staffNo,
+        what: 'Hostel differs',
+        ja: a ?? 'no hostel',
+        prima: b ?? 'no hostel',
+      });
   }
   return { matched, differences };
 }
@@ -669,7 +740,6 @@ function str(v: unknown, name: string, min: number, max: number): string {
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)) throw new BadInput(`${name} has control characters.`);
   return v.trim();
 }
-
 
 export class JaSwitchService {
   constructor(
@@ -704,15 +774,21 @@ export class JaSwitchService {
 
   private async switchRecord(companyId: Id, area: JaSwitchArea, store = this.store): Promise<JaSwitchRecord> {
     const row = await store.get('jaRecords', jaSwitchId(companyId, area));
-    return (
-      row?.jaSwitch ?? { companyId, area, state: 'ja', run: null, explanations: [], check: null, switched: null, history: [] }
-    );
+    return row?.jaSwitch ?? { companyId, area, state: 'ja', run: null, explanations: [], check: null, switched: null, history: [] };
   }
 
   private async saveSwitch(store: Store, rec: JaSwitchRecord): Promise<void> {
     const id = jaSwitchId(rec.companyId, rec.area);
     const at = this.clock();
-    const row: JaRecord = { id, companyId: rec.companyId, dataset: 'switch', externalId: rec.area, sourceUpdatedAt: at, receivedAt: at, jaSwitch: rec };
+    const row: JaRecord = {
+      id,
+      companyId: rec.companyId,
+      dataset: 'switch',
+      externalId: rec.area,
+      sourceUpdatedAt: at,
+      receivedAt: at,
+      jaSwitch: rec,
+    };
     if (await store.get('jaRecords', id)) await store.update('jaRecords', id, patchOf(row));
     else await store.insert('jaRecords', row);
   }
@@ -738,14 +814,30 @@ export class JaSwitchService {
       if (b && b.kind === kind && b.decision?.decision === 'approved') for (const d of days(b.from, b.to)) covered.add(d);
     }
     if (kind === 'incidents')
-      for (const s of await this.store.list('jaSyncs', {})) if (s.dataset === 'incident' && s.covered?.includes(companyId)) covered.add(dateOf(s.at));
+      for (const s of await this.store.list('jaSyncs', {}))
+        if (s.dataset === 'incident' && s.covered?.includes(companyId)) covered.add(dateOf(s.at));
     return covered;
   }
 
   /** The difference report for one company and area over its run (or a given window). */
-  async compare(companyId: Id, area: JaSwitchArea, from: IsoDate, to: IsoDate, rule: JaSwitchSettings = jaDefaultSettings()): Promise<JaComparison> {
+  async compare(
+    companyId: Id,
+    area: JaSwitchArea,
+    from: IsoDate,
+    to: IsoDate,
+    rule: JaSwitchSettings = jaDefaultSettings(),
+  ): Promise<JaComparison> {
     const end = to < addDays(this.today(), -1) ? to : addDays(this.today(), -1);
-    const base: JaComparison = { area, from, to: end >= from ? end : null, primaReady: true, primaNote: null, jaMissingDays: [], matched: 0, differences: [] };
+    const base: JaComparison = {
+      area,
+      from,
+      to: end >= from ? end : null,
+      primaReady: true,
+      primaNote: null,
+      jaMissingDays: [],
+      matched: 0,
+      differences: [],
+    };
     if (base.to == null) return base;
     const window = days(from, base.to);
     const kind = (Object.keys(JA_IMPORT_AREA) as JaImportKind[]).find((k) => JA_IMPORT_AREA[k] === area)!;
@@ -769,7 +861,12 @@ export class JaSwitchService {
         const k = `${sn}:${date}`;
         const h = a.clockOut ? Math.round(((toMs(a.clockOut) - toMs(a.clockIn)) / 3_600_000) * 100) / 100 : null;
         const old = byKey.get(k);
-        byKey.set(k, { staffNo: sn, date, present: true, hours: old ? (old.hours == null || h == null ? null : Math.round((old.hours + h) * 100) / 100) : h });
+        byKey.set(k, {
+          staffNo: sn,
+          date,
+          present: true,
+          hours: old ? (old.hours == null || h == null ? null : Math.round((old.hours + h) * 100) / 100) : h,
+        });
       }
       const ja = (await this.jaRows(companyId, 'attendance')).filter((r) => inWindow(r.date));
       result = compareAttendance(ja, [...byKey.values()], rule.hoursTolerance);
@@ -789,17 +886,36 @@ export class JaSwitchService {
     } else if (area === 'incidents') {
       const prima: PrimaIncident[] = (await this.store.list('cases', { companyId }))
         .filter((c) => (c.type === 'INCIDENT' || c.type === 'SOS') && inWindow(dateOf(c.openedAt)))
-        .map((c) => ({ ref: c.ref, siteCode: c.siteId ? (siteCode.get(c.siteId) ?? null) : null, at: c.openedAt, severity: c.severity, closed: c.status === 'resolved' || c.status === 'closed' }));
+        .map((c) => ({
+          ref: c.ref,
+          siteCode: c.siteId ? (siteCode.get(c.siteId) ?? null) : null,
+          at: c.openedAt,
+          severity: c.severity,
+          closed: c.status === 'resolved' || c.status === 'closed',
+        }));
       const fromFile = (await this.jaRows(companyId, 'incidents')).filter((r) => inWindow(dateOf(r.occurredAt)));
       const ids = new Set(fromFile.map((r) => r.externalId));
       const fromFeed: JaIncidentRow[] = (await this.store.list('jaRecords', { companyId, dataset: 'incident' }))
         .filter((r) => r.incident && !ids.has(r.externalId) && inWindow(dateOf(r.incident.occurredAt)))
-        .map((r) => ({ kind: 'incidents', externalId: r.externalId, occurredAt: r.incident!.occurredAt, siteCode: r.incident!.siteCode ?? null, category: r.incident!.category, severity: r.incident!.severity, status: r.incident!.status, summary: r.incident!.summary }));
+        .map((r) => ({
+          kind: 'incidents',
+          externalId: r.externalId,
+          occurredAt: r.incident!.occurredAt,
+          siteCode: r.incident!.siteCode ?? null,
+          category: r.incident!.category,
+          severity: r.incident!.severity,
+          status: r.incident!.status,
+          summary: r.incident!.summary,
+        }));
       result = compareIncidents([...fromFile, ...fromFeed], prima, rule.incidentMatchMin);
     } else if (area === 'payroll') {
       // Prima's own guard pay runs (PR #120): the COO-approved (or paid) run of each month, against JA's payslips.
       if (this.store.guardPayReady && !(await this.store.guardPayReady()))
-        return { ...base, primaReady: false, primaNote: "The guard pay run's database part is not installed, so guard pay cannot be compared yet." };
+        return {
+          ...base,
+          primaReady: false,
+          primaNote: "The guard pay run's database part is not installed, so guard pay cannot be compared yet.",
+        };
       const months = [...new Set(wanted.map((d) => d.slice(0, 7)))];
       const runs = await this.store.list('guardPayRuns', { companyId });
       const prima: Omit<JaPayslipRow, 'kind'>[] = [];
@@ -814,10 +930,24 @@ export class JaSwitchService {
         // Guards whose absence waited for a decision are paid in a later run of the same month (Fauzan, 15 Nov 2026).
         const lines = [run, ...ready.filter((r) => r.laterOf === run.id)].flatMap((r) => r.lines);
         // A guard with nothing to pay gets no payslip in JA either, so only paid lines are compared.
-        for (const l of lines.filter((x) => x.gross > 0 || x.net !== 0)) prima.push({ staffNo: l.staffNo, period: m, gross: l.gross, net: l.net, epf: l.epfEe, socso: l.socsoEe, eis: l.eisEe, pcb: l.pcb });
+        for (const l of lines.filter((x) => x.gross > 0 || x.net !== 0))
+          prima.push({
+            staffNo: l.staffNo,
+            period: m,
+            gross: l.gross,
+            net: l.net,
+            epf: l.epfEe,
+            socso: l.socsoEe,
+            eis: l.eisEe,
+            pcb: l.pcb,
+          });
       }
       if (missing.length)
-        return { ...base, primaReady: false, primaNote: `No COO-approved Prima guard pay run yet for ${missing.join(', ')}. HR prepares it and the COO approves it first.` };
+        return {
+          ...base,
+          primaReady: false,
+          primaNote: `No COO-approved Prima guard pay run yet for ${missing.join(', ')}. HR prepares it and the COO approves it first.`,
+        };
       const ja = (await this.jaRows(companyId, 'payslips')).filter((r) => months.includes(r.period));
       result = comparePayroll(ja, prima, rule.payToleranceRm);
     } else {
@@ -855,18 +985,33 @@ export class JaSwitchService {
       const row = await tx.get('jaRecords', JA_SETTINGS_ID);
       const values = { ...(row?.jaSettings?.values ?? jaDefaultSettings()) };
       const input = (body.values ?? {}) as Record<string, unknown>;
-      for (const [k, lim] of Object.entries(JA_SETTINGS_LIMITS) as [keyof JaSwitchSettings, (typeof JA_SETTINGS_LIMITS)[keyof JaSwitchSettings]][]) {
+      for (const [k, lim] of Object.entries(JA_SETTINGS_LIMITS) as [
+        keyof JaSwitchSettings,
+        (typeof JA_SETTINGS_LIMITS)[keyof JaSwitchSettings],
+      ][]) {
         if (input[k] == null || input[k] === '') continue;
         const n = Number(input[k]);
         if (!Number.isFinite(n) || n < lim.min || n > lim.max) throw new BadInput(`${lim.label} must be from ${lim.min} to ${lim.max}.`);
-        if ((k === 'sideBySideDays' || k === 'jaReadOnlyDays' || k === 'incidentMatchMin') && !Number.isInteger(n)) throw new BadInput(`${lim.label} must be a whole number.`);
+        if ((k === 'sideBySideDays' || k === 'jaReadOnlyDays' || k === 'incidentMatchMin') && !Number.isInteger(n))
+          throw new BadInput(`${lim.label} must be a whole number.`);
         values[k] = Math.round(n * 100) / 100;
       }
       const at = this.clock();
-      const rec: JaSettingsRecord = { values, history: [...(row?.jaSettings?.history ?? []), { at, by: user.name, byId: user.id, reason, values }].slice(-50) };
+      const rec: JaSettingsRecord = {
+        values,
+        history: [...(row?.jaSettings?.history ?? []), { at, by: user.name, byId: user.id, reason, values }].slice(-50),
+      };
       if (row) await tx.update('jaRecords', JA_SETTINGS_ID, { sourceUpdatedAt: at, receivedAt: at, jaSettings: rec });
       else
-        await tx.insert('jaRecords', { id: JA_SETTINGS_ID, companyId: GROUP_EMPLOYER_ID, dataset: 'settings', externalId: 'settings', sourceUpdatedAt: at, receivedAt: at, jaSettings: rec });
+        await tx.insert('jaRecords', {
+          id: JA_SETTINGS_ID,
+          companyId: GROUP_EMPLOYER_ID,
+          dataset: 'settings',
+          externalId: 'settings',
+          sourceUpdatedAt: at,
+          receivedAt: at,
+          jaSettings: rec,
+        });
       await tx.audit({
         at,
         actor: user.name,
@@ -874,7 +1019,9 @@ export class JaSwitchService {
         action: 'ja.switch.settings',
         entity: 'ja_switch',
         entityId: JA_SETTINGS_ID,
-        summary: `Switch-over numbers set: ${Object.entries(values).map(([k, v]) => `${k} ${v}`).join(', ')}. ${reason}`,
+        summary: `Switch-over numbers set: ${Object.entries(values)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(', ')}. ${reason}`,
       });
       return values;
     });
@@ -890,7 +1037,14 @@ export class JaSwitchService {
     for (const c of ctx.companies) {
       for (const area of JA_SWITCH_AREAS) {
         const rec = await this.switchRecord(c.id, area);
-        let summary: { differences: number; explained: number; jaMissingDays: number; primaReady: boolean; compared: number; checkStale: boolean } | null = null;
+        let summary: {
+          differences: number;
+          explained: number;
+          jaMissingDays: number;
+          primaReady: boolean;
+          compared: number;
+          checkStale: boolean;
+        } | null = null;
         if (rec.run) {
           const cmp = await this.compare(c.id, area, rec.run.from, rec.run.to, runSettings(rec));
           const keys = new Set(cmp.differences.map((d) => d.key));
@@ -904,7 +1058,18 @@ export class JaSwitchService {
           };
         }
         if (!rec.run && rec.state === 'ja' && !rec.history.length) {
-          rows.push({ companyId: c.id, companyName: c.name, area, state: rec.state, run: null, summary: null, check: null, switched: null, ended: false, ...this.can(user, rec, c.id, null, today) });
+          rows.push({
+            companyId: c.id,
+            companyName: c.name,
+            area,
+            state: rec.state,
+            run: null,
+            summary: null,
+            check: null,
+            switched: null,
+            ended: false,
+            ...this.can(user, rec, c.id, null, today),
+          });
           continue;
         }
         rows.push({
@@ -951,7 +1116,9 @@ export class JaSwitchService {
       }
     imports.sort((a, b) => b.staged.at.localeCompare(a.staged.at));
     const history: Record<JaImportKind, number> = { attendance: 0, patrol: 0, incidents: 0, payslips: 0, hostels: 0, guards: 0 };
-    for (const c of ctx.companies) for (const k of JA_IMPORT_KINDS) history[k] += (await this.store.list('jaRecords', { companyId: c.id, dataset: `hist_${k}` as JaRecord['dataset'] })).length;
+    for (const c of ctx.companies)
+      for (const k of JA_IMPORT_KINDS)
+        history[k] += (await this.store.list('jaRecords', { companyId: c.id, dataset: `hist_${k}` as JaRecord['dataset'] })).length;
     return {
       today,
       rule: { ...rule },
@@ -966,13 +1133,21 @@ export class JaSwitchService {
       settingsShown: isGroupRole(user),
       settings: isGroupRole(user) ? await this.settings() : jaDefaultSettings(),
       settingsLimits: JA_SETTINGS_LIMITS,
-      settingsHistory: isGroupRole(user) ? ((await this.store.get('jaRecords', JA_SETTINGS_ID).catch(() => undefined))?.jaSettings?.history.slice(-10).reverse() ?? []) : [],
+      settingsHistory: isGroupRole(user)
+        ? ((await this.store.get('jaRecords', JA_SETTINGS_ID).catch(() => undefined))?.jaSettings?.history.slice(-10).reverse() ?? [])
+        : [],
       canSetSettings: isActHead(user),
       importKinds: JA_IMPORT_KINDS.map((k) => ({ kind: k, columns: JA_IMPORT_COLUMNS[k], area: JA_IMPORT_AREA[k] })),
     };
   }
 
-  private can(user: User, rec: JaSwitchRecord, companyId: Id, s: { differences: number; explained: number; jaMissingDays: number; primaReady: boolean; checkStale: boolean } | null, today: IsoDate) {
+  private can(
+    user: User,
+    rec: JaSwitchRecord,
+    companyId: Id,
+    s: { differences: number; explained: number; jaMissingDays: number; primaReady: boolean; checkStale: boolean } | null,
+    today: IsoDate,
+  ) {
     const ended = !!rec.run && rec.run.to < today;
     const clean = !!s && s.primaReady && s.jaMissingDays === 0 && s.explained === s.differences;
     const explainers = new Set(rec.explanations.map((e) => e.byId));
@@ -980,7 +1155,8 @@ export class JaSwitchService {
       canStart: (isCeo(user) || isCoo(user)) && rec.state === 'ja',
       canCancel: (isCeo(user) || isCoo(user)) && rec.state === 'side_by_side',
       canExplain: rec.state === 'side_by_side' && canExplainJaDifference(user, rec.area, companyId),
-      canCheck: rec.state === 'side_by_side' && ended && clean && isActChecker(user) && !explainers.has(user.id) && (!rec.check || s!.checkStale),
+      canCheck:
+        rec.state === 'side_by_side' && ended && clean && isActChecker(user) && !explainers.has(user.id) && (!rec.check || s!.checkStale),
       canSwitch: rec.state === 'side_by_side' && isCeo(user) && !!rec.check && !!s && !s.checkStale && clean,
       canUndo: rec.state === 'prima' && isCeo(user),
     };
@@ -992,7 +1168,20 @@ export class JaSwitchService {
     const c = this.company(ctx, companyId);
     const area = this.area(areaIn);
     const rec = await this.switchRecord(c.id, area);
-    if (!rec.run) return { companyId: c.id, companyName: c.name, area, state: rec.state, run: null, comparison: null, reportHash: null, explanations: [], check: rec.check, switched: rec.switched, history: rec.history };
+    if (!rec.run)
+      return {
+        companyId: c.id,
+        companyName: c.name,
+        area,
+        state: rec.state,
+        run: null,
+        comparison: null,
+        reportHash: null,
+        explanations: [],
+        check: rec.check,
+        switched: rec.switched,
+        history: rec.history,
+      };
     const cmp = await this.compare(c.id, area, rec.run.from, rec.run.to, runSettings(rec));
     const keys = new Set(cmp.differences.map((d) => d.key));
     return {
@@ -1039,7 +1228,10 @@ export class JaSwitchService {
       let summary: string;
       if (action === 'start') {
         if (!isCeo(user) && !isCoo(user)) throw new AccessDenied('view', '(only the CEO or COO starts a side-by-side run)');
-        if (rec.state !== 'ja') throw new BadInput(rec.state === 'prima' ? 'Prima already runs this area. Undo the switch first.' : 'A side-by-side run is already going.');
+        if (rec.state !== 'ja')
+          throw new BadInput(
+            rec.state === 'prima' ? 'Prima already runs this area. Undo the switch first.' : 'A side-by-side run is already going.',
+          );
         const from = String(body.from ?? '');
         if (!validDate(from)) throw new BadInput('Give the first day as a date like 2026-11-01.');
         if (from < addDays(today, -rule.startBackDays) || from > addDays(today, rule.startAheadDays))
@@ -1077,10 +1269,12 @@ export class JaSwitchService {
         if (!isActChecker(user)) throw new AccessDenied('view', '(only the ACT Director checks the report)');
         if (rec.state !== 'side_by_side' || !rec.run) throw new BadInput('There is no side-by-side run.');
         if (rec.run.to >= today) throw new BadInput(`The run ends on ${rec.run.to}; check it after that day.`);
-        if (rec.explanations.some((e) => e.byId === user.id)) throw new BadInput('You explained a difference in this report, so someone else in ACT checks it.');
+        if (rec.explanations.some((e) => e.byId === user.id))
+          throw new BadInput('You explained a difference in this report, so someone else in ACT checks it.');
         const cmp = await this.compare(c.id, area, rec.run.from, rec.run.to, runSettings(rec));
         if (!cmp.primaReady) throw new BadInput(cmp.primaNote ?? 'Prima is not ready for this area.');
-        if (cmp.jaMissingDays.length) throw new BadInput(`JA data is missing for ${cmp.jaMissingDays.length} day(s), from ${cmp.jaMissingDays[0]}. Import it first.`);
+        if (cmp.jaMissingDays.length)
+          throw new BadInput(`JA data is missing for ${cmp.jaMissingDays.length} day(s), from ${cmp.jaMissingDays[0]}. Import it first.`);
         const keys = new Set(rec.explanations.map((e) => e.key));
         const open = cmp.differences.filter((d) => !keys.has(d.key));
         if (open.length) throw new BadInput(`${open.length} difference(s) are not explained yet.`);
@@ -1092,9 +1286,11 @@ export class JaSwitchService {
         summary = `ACT checked the ${JA_SWITCH_AREA_LABEL[area]} report (${cmp.differences.length} differences, all explained).`;
       } else if (action === 'switch') {
         if (!isCeo(user)) throw new AccessDenied('view', '(only the CEO switches an area)');
-        if (rec.state !== 'side_by_side' || !rec.run || !rec.check) throw new BadInput('The area needs a finished side-by-side run checked by ACT first.');
+        if (rec.state !== 'side_by_side' || !rec.run || !rec.check)
+          throw new BadInput('The area needs a finished side-by-side run checked by ACT first.');
         const cmp = await this.compare(c.id, area, rec.run.from, rec.run.to, runSettings(rec));
-        if (jaReportHash(cmp, rec.explanations, runSettings(rec)) !== rec.check.reportHash) throw new BadInput('The data changed after ACT checked it. ACT must check the report again.');
+        if (jaReportHash(cmp, rec.explanations, runSettings(rec)) !== rec.check.reportHash)
+          throw new BadInput('The data changed after ACT checked it. ACT must check the report again.');
         if (body.reportHash !== rec.check.reportHash) throw new BadInput('Reload the report and confirm again.');
         const reason = str(body.reason, 'the reason', 10, 1000);
         const on = today;
@@ -1117,7 +1313,15 @@ export class JaSwitchService {
       } else throw new BadInput('Unknown action.');
       rec.history = rec.history.slice(-100);
       await this.saveSwitch(tx, rec);
-      await tx.audit({ at, actor: user.name, companyId: c.id, action: `ja.switch.${String(action)}`, entity: 'ja_switch', entityId: jaSwitchId(c.id, area), summary });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: c.id,
+        action: `ja.switch.${String(action)}`,
+        entity: 'ja_switch',
+        entityId: jaSwitchId(c.id, area),
+        summary,
+      });
       return { state: rec.state, run: rec.run, check: rec.check, switched: rec.switched };
     });
   }
@@ -1144,7 +1348,11 @@ export class JaSwitchService {
     const refused = [...parsed.refused];
     parsed.rows.forEach((r, i) => {
       const d = rowDate(r);
-      const out = d != null && (kind === 'payslips' || kind === 'hostels' ? d.slice(0, 7) < from.slice(0, 7) || d.slice(0, 7) > to.slice(0, 7) : d < from || d > to);
+      const out =
+        d != null &&
+        (kind === 'payslips' || kind === 'hostels'
+          ? d.slice(0, 7) < from.slice(0, 7) || d.slice(0, 7) > to.slice(0, 7)
+          : d < from || d > to);
       if (out) refused.push({ line: parsed.lines[i], reason: `Outside the days the file covers (${from} to ${to}).` });
       else rows.push(r);
     });
@@ -1198,7 +1406,15 @@ export class JaSwitchService {
       written: 0,
     };
     await this.store.transaction(async (tx) => {
-      await tx.insert('jaRecords', { id: `ja:import:${id}`, companyId: c.id, dataset: 'import', externalId: id, sourceUpdatedAt: at, receivedAt: at, jaImport: batch });
+      await tx.insert('jaRecords', {
+        id: `ja:import:${id}`,
+        companyId: c.id,
+        dataset: 'import',
+        externalId: id,
+        sourceUpdatedAt: at,
+        receivedAt: at,
+        jaImport: batch,
+      });
       await tx.audit({
         at,
         actor: user.name,
@@ -1209,7 +1425,16 @@ export class JaSwitchService {
         summary: `Staged JA ${kind} file ${fileName} (${from} to ${to}): ${rows.length} kept, ${refused.length} refused, sha256 ${fileHash}.`,
       });
     });
-    return { id, fileHash, kept: rows.length, refused: refused.length, counts, unknownStaff: unknownStaff.length, byJaNumber, ignoredColumns: parsed.ignoredColumns };
+    return {
+      id,
+      fileHash,
+      kept: rows.length,
+      refused: refused.length,
+      counts,
+      unknownStaff: unknownStaff.length,
+      byJaNumber,
+      ignoredColumns: parsed.ignoredColumns,
+    };
   }
 
   async decideImport(user: User, idIn: unknown, body: Record<string, unknown>) {
@@ -1232,7 +1457,16 @@ export class JaSwitchService {
       if (decision === 'approved') {
         for (const r of b.rows) {
           const rid = jaRecordId(b.companyId, b.kind, jaRowKey(r));
-          const rec: JaRecord = { id: rid, companyId: b.companyId, dataset: `hist_${b.kind}` as JaRecord['dataset'], externalId: jaRowKey(r), sourceUpdatedAt: at, receivedAt: at, jaRow: r, importId: b.id };
+          const rec: JaRecord = {
+            id: rid,
+            companyId: b.companyId,
+            dataset: `hist_${b.kind}` as JaRecord['dataset'],
+            externalId: jaRowKey(r),
+            sourceUpdatedAt: at,
+            receivedAt: at,
+            jaRow: r,
+            importId: b.id,
+          };
           const old = await tx.get('jaRecords', rid);
           if (old?.jaRow && jaHash(old.jaRow) === jaHash(r)) continue;
           if (old) await tx.update('jaRecords', rid, patchOf(rec));
@@ -1260,7 +1494,8 @@ export class JaSwitchService {
     const ctx = await this.ctx(user);
     const c = this.company(ctx, companyId);
     const staffNo = str(staffNoIn, 'the staff number', 1, 40);
-    const pick = async <K extends JaImportKind>(kind: K) => (await this.jaRows(c.id, kind)).filter((r) => 'staffNo' in r && r.staffNo === staffNo);
+    const pick = async <K extends JaImportKind>(kind: K) =>
+      (await this.jaRows(c.id, kind)).filter((r) => 'staffNo' in r && r.staffNo === staffNo);
     const pay = user.role === 'company_manager' || isGroupLeader(user) || isAct(user) || user.department === 'hr';
     return {
       companyId: c.id,

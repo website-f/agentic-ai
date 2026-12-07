@@ -24,8 +24,18 @@ const STATUS_TONE: Record<Status, Tone> = {
   ready_to_connect: 'ok',
 };
 
-const ITEM_TONE: Record<Row['view']['items'][number]['state'], Tone> = { done: 'ok', gap: 'crit', unknown: 'unknown', not_needed: 'neutral' };
-const ITEM_LABEL: Record<Row['view']['items'][number]['state'], string> = { done: 'Done', gap: 'Gap', unknown: 'Not known yet', not_needed: 'Not needed' };
+const ITEM_TONE: Record<Row['view']['items'][number]['state'], Tone> = {
+  done: 'ok',
+  gap: 'crit',
+  unknown: 'unknown',
+  not_needed: 'neutral',
+};
+const ITEM_LABEL: Record<Row['view']['items'][number]['state'], string> = {
+  done: 'Done',
+  gap: 'Gap',
+  unknown: 'Not known yet',
+  not_needed: 'Not needed',
+};
 const VALUE_LABEL = { yes: 'Yes', no: 'No', unknown: 'Not known yet' } as const;
 
 export function CmsReadinessView() {
@@ -54,7 +64,7 @@ export function CmsReadinessView() {
       (status === 'all' || r.view.status === status) &&
       (!ql || [r.site.name, r.site.code, r.site.client, r.companyName].some((x) => x.toLowerCase().includes(ql))),
   );
-  const row = open ? data.sites.find((r) => r.site.id === open) ?? null : null;
+  const row = open ? (data.sites.find((r) => r.site.id === open) ?? null) : null;
   const t = data.tiles;
   return (
     <div className="page">
@@ -73,15 +83,23 @@ export function CmsReadinessView() {
               <ImportButton kind="cmsDevice" label="Import devices" />
             </>
           )}
-          <input className="input" placeholder="Search site, client or company" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
-          <Named label="Status"><select className="select" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all')} aria-label="Status">
-            <option value="all">All statuses</option>
-            <option value="needs_fix">Needs fixing</option>
-            <option value="ready_for_check">Waiting for check</option>
-            <option value="in_progress">In progress</option>
-            <option value="not_started">Not started</option>
-            <option value="ready_to_connect">Ready to connect</option>
-          </select></Named>
+          <input
+            className="input"
+            placeholder="Search site, client or company"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Search"
+          />
+          <Named label="Status">
+            <select className="select" value={status} onChange={(e) => setStatus(e.target.value as Status | 'all')} aria-label="Status">
+              <option value="all">All statuses</option>
+              <option value="needs_fix">Needs fixing</option>
+              <option value="ready_for_check">Waiting for check</option>
+              <option value="in_progress">In progress</option>
+              <option value="not_started">Not started</option>
+              <option value="ready_to_connect">Ready to connect</option>
+            </select>
+          </Named>
         </div>
       </div>
       {picking && (
@@ -155,7 +173,16 @@ export function CmsReadinessView() {
           {rows.length === 0 && <div className="empty">{data.sites.length ? 'No site matches.' : 'No sites you can see.'}</div>}
         </div>
       </section>
-      {row && <SiteReadiness key={row.site.id} row={row} kinds={data.deviceKinds} items={data.items} startNew={newFor === row.site.id && row.canRecord} onClose={() => (setOpen(null), setNewFor(null))} />}
+      {row && (
+        <SiteReadiness
+          key={row.site.id}
+          row={row}
+          kinds={data.deviceKinds}
+          items={data.items}
+          startNew={newFor === row.site.id && row.canRecord}
+          onClose={() => (setOpen(null), setNewFor(null))}
+        />
+      )}
     </div>
   );
 }
@@ -224,7 +251,8 @@ function SiteReadiness({
                     {d.model && ` ${d.model}`} × {d.count}
                   </div>
                   <div className="muted small">
-                    Owner {d.owner} · Client choice: {d.clientChoiceRef || 'not referenced yet'} · Vendor: {d.vendorName || '—'} {d.vendorPhone}
+                    Owner {d.owner} · Client choice: {d.clientChoiceRef || 'not referenced yet'} · Vendor: {d.vendorName || '—'}{' '}
+                    {d.vendorPhone}
                   </div>
                   <div className="muted small">
                     Link: {d.linkMethod || 'not known'} · Vendor confirmed: {VALUE_LABEL[d.linkConfirmed]}
@@ -272,7 +300,9 @@ function SiteReadiness({
                     )}
                   </div>
                 </div>
-                {spec && editItem === i.key && <AnswerForm siteId={row.site.id} spec={spec} answer={answer} onDone={() => setEditItem(null)} />}
+                {spec && editItem === i.key && (
+                  <AnswerForm siteId={row.site.id} spec={spec} answer={answer} onDone={() => setEditItem(null)} />
+                )}
               </div>
             );
           })}
@@ -306,7 +336,8 @@ function DeviceForm({ siteId, kinds, device, onDone }: { siteId: string; kinds: 
   );
   const [reason, setReason] = useState('');
   const { run, busy, error } = useAction();
-  const set = (k: keyof CmsDeviceInput) => (e: { target: { value: string } }) => setF({ ...f, [k]: k === 'count' ? Number(e.target.value) : e.target.value });
+  const set = (k: keyof CmsDeviceInput) => (e: { target: { value: string } }) =>
+    setF({ ...f, [k]: k === 'count' ? Number(e.target.value) : e.target.value });
   const kind = (f.kind ?? 'CCTV_RECORDER') as DeviceKind;
   const save = async () => {
     const r = await run(() => api.saveCmsReadinessDevice(siteId, { ...f, id: device?.id }), 'Device saved');
@@ -353,7 +384,13 @@ function DeviceForm({ siteId, kinds, device, onDone }: { siteId: string; kinds: 
       </div>
       <div className="field">
         <label htmlFor={id('ref')}>Where the client chose the brand</label>
-        <input id={id('ref')} className="input" placeholder="e.g. Client email 1 Nov, PO 1234, contract clause 7" value={f.clientChoiceRef ?? ''} onChange={set('clientChoiceRef')} />
+        <input
+          id={id('ref')}
+          className="input"
+          placeholder="e.g. Client email 1 Nov, PO 1234, contract clause 7"
+          value={f.clientChoiceRef ?? ''}
+          onChange={set('clientChoiceRef')}
+        />
       </div>
       <div className="field">
         <label htmlFor={id('vendor')}>Installer or vendor</label>
@@ -365,7 +402,13 @@ function DeviceForm({ siteId, kinds, device, onDone }: { siteId: string; kinds: 
       </div>
       <div className="field">
         <label htmlFor={id('link')}>How it can share health and events (vendor’s answer)</label>
-        <input id={id('link')} className="input" placeholder="e.g. ONVIF Profile S, SIA DC-09, brand API" value={f.linkMethod ?? ''} onChange={set('linkMethod')} />
+        <input
+          id={id('link')}
+          className="input"
+          placeholder="e.g. ONVIF Profile S, SIA DC-09, brand API"
+          value={f.linkMethod ?? ''}
+          onChange={set('linkMethod')}
+        />
       </div>
       <div className="field">
         <label htmlFor={id('confirmed')}>Vendor confirmed in writing</label>
@@ -390,7 +433,9 @@ function DeviceForm({ siteId, kinds, device, onDone }: { siteId: string; kinds: 
       </div>
       {device && (
         <div className="row" style={{ gap: 6 }}>
-          <Named label="Why remove it"><input className="input" aria-label="Why remove it" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <Named label="Why remove it">
+            <input className="input" aria-label="Why remove it" value={reason} onChange={(e) => setReason(e.target.value)} />
+          </Named>
           <button className="btn" disabled={busy || !reason.trim()} onClick={remove}>
             Remove device
           </button>
@@ -438,7 +483,13 @@ function AnswerForm({
       {spec.needsRef && (
         <div className="field">
           <label htmlFor={`ref-${spec.key}`}>Proof reference</label>
-          <input id={`ref-${spec.key}`} className="input" placeholder="Report, letter or photo reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+          <input
+            id={`ref-${spec.key}`}
+            className="input"
+            placeholder="Report, letter or photo reference"
+            value={ref}
+            onChange={(e) => setRef(e.target.value)}
+          />
         </div>
       )}
       <div className="row">
@@ -458,7 +509,10 @@ function ReviewPanel({ row }: { row: Row }) {
   const { run, busy, error } = useAction();
   const v = row.view;
   const review = (decision: 'pass' | 'return') =>
-    run(() => api.reviewCmsReadiness(row.site.id, { decision, note, fingerprint: v.fingerprint }), decision === 'pass' ? 'Checked: ready to connect' : 'Returned to the company');
+    run(
+      () => api.reviewCmsReadiness(row.site.id, { decision, note, fingerprint: v.fingerprint }),
+      decision === 'pass' ? 'Checked: ready to connect' : 'Returned to the company',
+    );
   if (!row.canCheck)
     return (
       <section>
@@ -476,10 +530,18 @@ function ReviewPanel({ row }: { row: Row }) {
         <input id="crd-review-note" className="input" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="row">
-        <button className="btn btn-primary" disabled={busy || v.status !== 'ready_for_check' || !note.trim()} onClick={() => review('pass')}>
+        <button
+          className="btn btn-primary"
+          disabled={busy || v.status !== 'ready_for_check' || !note.trim()}
+          onClick={() => review('pass')}
+        >
           Pass
         </button>
-        <button className="btn btn-decide-no" disabled={busy || v.status === 'not_started' || !note.trim()} onClick={() => review('return')}>
+        <button
+          className="btn btn-decide-no"
+          disabled={busy || v.status === 'not_started' || !note.trim()}
+          onClick={() => review('return')}
+        >
           Return with what to fix
         </button>
       </div>

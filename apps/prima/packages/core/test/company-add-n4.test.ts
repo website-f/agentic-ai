@@ -9,8 +9,16 @@ describe('N4 add a company', () => {
     const ds = generateDataset({ today: '2026-11-14', now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const ceo = await svc.user('u-fauzan');
-    const input = { code: 'syn1', name: 'Synthetic Guarding Sdn Bhd', ssmNo: '202601009999 (1234567-X)', state: 'Selangor', sourceRef: 'SSM profile 14 Nov (mock)', reason: 'New licensed company joins the group (mock).' };
-    for (const id of ['u-cm-sasa', 'u-fd', 'u-pwvsb-hr']) await expect(svc.addCompany(await svc.user(id), input)).rejects.toThrow(/only the CEO/);
+    const input = {
+      code: 'syn1',
+      name: 'Synthetic Guarding Sdn Bhd',
+      ssmNo: '202601009999 (1234567-X)',
+      state: 'Selangor',
+      sourceRef: 'SSM profile 14 Nov (mock)',
+      reason: 'New licensed company joins the group (mock).',
+    };
+    for (const id of ['u-cm-sasa', 'u-fd', 'u-pwvsb-hr'])
+      await expect(svc.addCompany(await svc.user(id), input)).rejects.toThrow(/only the CEO/);
     await expect(svc.addCompany(ceo, { ...input, reason: '' })).rejects.toThrow(/Why/);
     const c = await svc.addCompany(ceo, input);
     expect(c).toMatchObject({ id: 'co-syn1', code: 'SYN1', verificationStatus: 'draft', draftById: 'u-fauzan', guardCount: 0 });

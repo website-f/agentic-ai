@@ -74,7 +74,9 @@ export function tieOn(ties: PrimaHomeSite[], siteId: Id, date: IsoDate): PrimaHo
 
 /** IT still has to take a company's key scope out: the tie ended and the reminder is due. */
 export function keyScopeReminderDue(t: PrimaHomeSite, today: IsoDate): boolean {
-  return t.status === 'ended' && !t.keyScopeRemovedAt && !!t.until && today >= addDays(t.until, RULES.primaHomeSite.value.keyRemovalReminderDays);
+  return (
+    t.status === 'ended' && !t.keyScopeRemovedAt && !!t.until && today >= addDays(t.until, RULES.primaHomeSite.value.keyRemovalReminderDays)
+  );
 }
 
 /** The Malaysia date of an ISO time. */

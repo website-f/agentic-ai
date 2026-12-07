@@ -297,6 +297,18 @@
     {
       "file": "db/modules/gate-open-consent-v1.sql",
       "sha256": "3ac8d9aacbfe0e6836ed8d6a7e53072857f88609fc65b1fda6ecf0b2e4a4518a"
+    },
+    {
+      "file": "db/modules/qms-lists-walls-v1.sql",
+      "sha256": "166955b2572048adf02cc73e01f0ff11a2395385c4e60212a94966f55a6033f4"
+    },
+    {
+      "file": "db/modules/run-by-dcos-v1.sql",
+      "sha256": "fdbc0238d487c3a9bff09b2843d251348b91dc8d25c4286909703bc0f1ebca17"
+    },
+    {
+      "file": "db/modules/custom-posts-v1.sql",
+      "sha256": "7068c6897040b3f5fff9573ba8483d5e751e7ddc9b96d56af24a69986458f0a5"
     }
   ],
   "heldBack": []

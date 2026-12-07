@@ -11,7 +11,20 @@ const fresh = (today = TODAY) => {
   const svc = new PrimaService(store, () => now);
   return { ds, store, svc, at: (d: string) => (now = myt(d, '09:00')) };
 };
-type Mine = { reports: { id: string; kind: string; owner: boolean; status: string; scopeName: string; name: string; period: string; every: 'monthly' | 'weekly' }[]; canRun: boolean; month: string | null };
+type Mine = {
+  reports: {
+    id: string;
+    kind: string;
+    owner: boolean;
+    status: string;
+    scopeName: string;
+    name: string;
+    period: string;
+    every: 'monthly' | 'weekly';
+  }[];
+  canRun: boolean;
+  month: string | null;
+};
 
 describe('Monthly reports made by Prima', () => {
   it('makes the company reports for last month when the company office opens Reports, owned by that office only', async () => {

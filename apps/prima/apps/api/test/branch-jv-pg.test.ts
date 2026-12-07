@@ -71,7 +71,9 @@ describe('JV branches on PostgreSQL', () => {
       db.asUser('u-bm-sasa-3', (svc, u) => svc.branchAct(u, 'br-sasa-3', 'purchase', buy('INV-PG-R1'))),
     ]);
     assert.equal(r.filter((x) => x.status === 'fulfilled').length, 2);
-    const refs = await db.asUser('u-cm-sasa', async (_s, _u, store) => (await store.get('branches', 'br-sasa-3'))!.purchases!.map((p) => p.invoiceRef).sort());
+    const refs = await db.asUser('u-cm-sasa', async (_s, _u, store) =>
+      (await store.get('branches', 'br-sasa-3'))!.purchases!.map((p) => p.invoiceRef).sort(),
+    );
     assert.deepEqual(refs, ['INV-PG-R1', 'INV-PG-R2']);
   });
 
@@ -79,7 +81,9 @@ describe('JV branches on PostgreSQL', () => {
     const q = await db.asUser('u-fauzan', async (_s, _u, store) => {
       const people = await store.list('people', { companyId: ['co-sasa'] });
       const ids = new Set(people.filter((p) => p.branchId === 'br-sasa-2' && p.id !== 'pr-sasa-2-bm').map((p) => p.id));
-      return (await store.list('leaveRequests', { companyId: ['co-sasa'] })).find((x) => x.status === 'pending' && ids.has(x.personId)) ?? null;
+      return (
+        (await store.list('leaveRequests', { companyId: ['co-sasa'] })).find((x) => x.status === 'pending' && ids.has(x.personId)) ?? null
+      );
     });
     assert.ok(q, 'a pending leave request on the JV branch in the seed');
     await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.decideLeave(u, q!.id, false, 'Company tries')));
@@ -126,9 +130,18 @@ describe('JV branches on PostgreSQL', () => {
       return w;
     });
     const input = { personId: worker.id, to: 2_750, effectiveOn: today(), reason: 'PG synthetic pay review' };
-    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.branchAct(u, 'br-sasa-2', 'staff_pay', input)), /only the JV Branch Manager/);
-    await assert.rejects(db.asUser('u-bm-inas-2', (svc, u) => svc.branchAct(u, 'br-sasa-2', 'staff_pay', input)), /not found|denied/i);
-    await assert.rejects(db.asUser('u-bm-sasa-2', (svc, u) => svc.branchAct(u, 'br-sasa-2', 'staff_pay', { ...input, personId: 'pr-sasa-2-bm' })), /own pay/);
+    await assert.rejects(
+      db.asUser('u-cm-sasa', (svc, u) => svc.branchAct(u, 'br-sasa-2', 'staff_pay', input)),
+      /only the JV Branch Manager/,
+    );
+    await assert.rejects(
+      db.asUser('u-bm-inas-2', (svc, u) => svc.branchAct(u, 'br-sasa-2', 'staff_pay', input)),
+      /not found|denied/i,
+    );
+    await assert.rejects(
+      db.asUser('u-bm-sasa-2', (svc, u) => svc.branchAct(u, 'br-sasa-2', 'staff_pay', { ...input, personId: 'pr-sasa-2-bm' })),
+      /own pay/,
+    );
     await db.asUser('u-bm-sasa-2', (svc, u) => svc.branchAct(u, 'br-sasa-2', 'staff_pay', input));
     const pay = await db.asUser('u-cm-sasa', async (_s, _u, store) => (await store.get('people', worker.id))!.basicPay);
     assert.equal(pay, 2_750);
@@ -139,7 +152,10 @@ describe('JV branches on PostgreSQL', () => {
       board.rows.map((r) => r.branch.id),
       ['br-sasa-2'],
     );
-    await assert.rejects(db.asUser('u-bm-sasa-2', (svc, u) => svc.branchJv(u, 'br-sasa-3')), /not found/i);
+    await assert.rejects(
+      db.asUser('u-bm-sasa-2', (svc, u) => svc.branchJv(u, 'br-sasa-3')),
+      /not found/i,
+    );
     const coo = await db.asUser('u-fauzan', async (_s, _u, store) => (await store.list('users', {})).find((u) => u.opsTier === 'coo')!.id);
     assert.equal((await db.asUser(coo, (svc, u) => svc.branchJv(u, 'br-sasa-2'))).seesPay, true);
     // A synthetic leave request of the Branch Manager themself.
@@ -155,17 +171,28 @@ describe('JV branches on PostgreSQL', () => {
     assert.equal(st, 'rejected');
   });
   it('limits a Branch Manager to their own branch leads, and keeps branch lead clashes for the company manager', async () => {
-    const lead = (prospect: string, branchId: string | null) => ({ prospect, sector: 'COMMERCIAL' as const, source: 'Referral', guardsEst: 6, estMonthly: 20_000, nextOn: today(), nextWhat: 'Site survey', branchId });
+    const lead = (prospect: string, branchId: string | null) => ({
+      prospect,
+      sector: 'COMMERCIAL' as const,
+      source: 'Referral',
+      guardsEst: 6,
+      estMonthly: 20_000,
+      nextOn: today(),
+      nextWhat: 'Site survey',
+      branchId,
+    });
     const other = await db.asUser('u-cm-sasa', (svc, u) => svc.addSalesLead(u, 'co-sasa', lead('PG Synthetic Mall', 'br-sasa-3')));
     const own = await db.asUser('u-bm-sasa-2', (svc, u) => svc.addSalesLead(u, 'co-sasa', lead('PG Synthetic Hospital', 'br-sasa-3')));
     assert.equal(own.branchId, 'br-sasa-2');
     const seen = await db.asUser('u-bm-sasa-2', (svc, u) => svc.salesLeads(u, 'co-sasa'));
     assert.ok(seen.leads.every((r) => r.lead.branchId === 'br-sasa-2'));
     assert.deepEqual(seen.quotations, []);
-    await assert.rejects(db.asUser('u-bm-sasa-2', (svc, u) => svc.salesLeadStep(u, other.id, 'note', { text: 'Called them' })), /not found/i);
+    await assert.rejects(
+      db.asUser('u-bm-sasa-2', (svc, u) => svc.salesLeadStep(u, other.id, 'note', { text: 'Called them' })),
+      /not found/i,
+    );
     await assert.rejects(db.asUser('u-bm-sasa-2', (svc, u) => svc.branchLeadClaims(u, 'co-sasa')));
     const claims = await db.asUser('u-cm-sasa', (svc, u) => svc.branchLeadClaims(u, 'co-sasa'));
     assert.equal(claims.byBranch.length, 3);
   });
 });
-

@@ -1,6 +1,5 @@
-import { registerRollout } from "./rollouts";
-import type { User } from "./types";
-
+import { registerRollout } from './rollouts';
+import type { User } from './types';
 
 /**
  * Central Admin, Phase 5, slice 5A (Fauzan, 1 Nov 2026).
@@ -31,7 +30,9 @@ export function isCompanySecretary(user: User): boolean {
  */
 export function inCentralAdminRollout(user: User): boolean {
   if (user.integration || user.role !== 'pwvsb_officer') return false;
-  return user.leadership === 'cos' || user.leadership === 'deputy_cos' || user.department === 'director_office' || user.corpSecretary === true;
+  return (
+    user.leadership === 'cos' || user.leadership === 'deputy_cos' || user.department === 'director_office' || user.corpSecretary === true
+  );
 }
 
 /** The reason an approver gives: required, trimmed and capped. Returns null when it is missing. */

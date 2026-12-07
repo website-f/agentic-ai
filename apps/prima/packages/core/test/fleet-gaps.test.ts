@@ -7,14 +7,25 @@ const NOW = myt(TODAY, '10:00');
 const DOC = [{ kind: 'document' as const, name: 'paper.pdf', data: 'data:application/pdf;base64,JVBERi0xLjQK' }];
 const DOC2 = [{ kind: 'document' as const, name: 'paper2.pdf', data: 'data:application/pdf;base64,JVBERi0xLjUK' }];
 const DOC3 = [{ kind: 'document' as const, name: 'paper3.pdf', data: 'data:application/pdf;base64,JVBERi0xLjYK' }];
-const doc = (n: number) => [{ kind: 'document' as const, name: `p${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-${n}`).toString('base64')}` }];
+const doc = (n: number) => [
+  { kind: 'document' as const, name: `p${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-${n}`).toString('base64')}` },
+];
 
 async function setup() {
   const ds = generateDataset({ today: TODAY, now: NOW });
   const store = new MemoryStore(ds);
   const svc = new PrimaService(store, () => NOW);
   const u = async (id: string) => svc.user(id);
-  return { ds, store, svc, transport: await u('u-transport'), ogm: await u('u-ogm'), coo: await u('u-coo'), staff: await u('u-it-lead'), cos: await u('u-cos') };
+  return {
+    ds,
+    store,
+    svc,
+    transport: await u('u-transport'),
+    ogm: await u('u-ogm'),
+    coo: await u('u-coo'),
+    staff: await u('u-it-lead'),
+    cos: await u('u-cos'),
+  };
 }
 
 describe('Transport and fleet gaps', () => {
@@ -27,7 +38,7 @@ describe('Transport and fleet gaps', () => {
     await expect(svc.vehicleIn(ogm, 'veh-pwvsb-1', 41_100, '')).rejects.toThrow(/Transport/);
   });
 
-  it('gap 2: nobody decides their own request; the OGM decides a Transport person\'s own', async () => {
+  it("gap 2: nobody decides their own request; the OGM decides a Transport person's own", async () => {
     const { svc, transport, ogm, staff } = await setup();
     const own = await svc.requestVehicle(transport, { purpose: 'Collect parts', from: myt(TODAY, '14:00'), to: myt(TODAY, '16:00') });
     await expect(svc.decideVehicleRequest(transport, own.id, true, 'veh-inas-1', 'ok')).rejects.toThrow(/own vehicle request/);
@@ -59,7 +70,11 @@ describe('Transport and fleet gaps', () => {
     const v = (await store.get('vehicles', 'veh-inas-1'))!;
     await svc.vehicleOut(transport, v.id, null, v.odometerKm, undefined, staff.id);
     await svc.vehicleIn(transport, v.id, v.odometerKm + 84, 'Back');
-    const km = await (svc as unknown as { systemKm: (u: unknown, d: string, k: string) => Promise<number | null> }).systemKm(staff, TODAY, 'COMPANY_CAR');
+    const km = await (svc as unknown as { systemKm: (u: unknown, d: string, k: string) => Promise<number | null> }).systemKm(
+      staff,
+      TODAY,
+      'COMPANY_CAR',
+    );
     expect(km).toBe(84);
   });
 
@@ -74,12 +89,26 @@ describe('Transport and fleet gaps', () => {
     expect(lic.map((r) => r.status).sort()).toEqual(['closed', 'open']);
     await svc.vehicleOut(transport, v.id, null, v.odometerKm, undefined, staff.id);
     // The driver may report an accident in the vehicle out with them; not a summons.
-    const acc = await svc.fleetRecordAct(staff, 'accident', { vehicleId: v.id, at: NOW, place: 'Jalan Ujian', what: 'Scraped a pillar' }, DOC3);
+    const acc = await svc.fleetRecordAct(
+      staff,
+      'accident',
+      { vehicleId: v.id, at: NOW, place: 'Jalan Ujian', what: 'Scraped a pillar' },
+      DOC3,
+    );
     expect(acc.driverUserId).toBe(staff.id);
-    await expect(svc.fleetRecordAct(staff, 'summons', { vehicleId: v.id, at: NOW, issuer: 'JPJ', ref: 'S1', what: 'Speeding' }, DOC3)).rejects.toThrow(/only Transport/);
-    const sum = await svc.fleetRecordAct(transport, 'summons', { vehicleId: v.id, at: NOW, issuer: 'AES', ref: 'AES-001', what: 'Speeding', amountRm: 150, dueOn: '2026-11-20' }, doc(4));
+    await expect(
+      svc.fleetRecordAct(staff, 'summons', { vehicleId: v.id, at: NOW, issuer: 'JPJ', ref: 'S1', what: 'Speeding' }, DOC3),
+    ).rejects.toThrow(/only Transport/);
+    const sum = await svc.fleetRecordAct(
+      transport,
+      'summons',
+      { vehicleId: v.id, at: NOW, issuer: 'AES', ref: 'AES-001', what: 'Speeding', amountRm: 150, dueOn: '2026-11-20' },
+      doc(4),
+    );
     expect(sum.driver).toBe(staff.name);
-    await expect(svc.fleetRecordAct(transport, 'summons', { vehicleId: v.id, at: NOW, issuer: 'AES', ref: 'AES-001', what: 'Again' }, doc(5))).rejects.toThrow(/already recorded/);
+    await expect(
+      svc.fleetRecordAct(transport, 'summons', { vehicleId: v.id, at: NOW, issuer: 'AES', ref: 'AES-001', what: 'Again' }, doc(5)),
+    ).rejects.toThrow(/already recorded/);
     expect((await svc.fleetToday(coo)).some((t) => t.tag === 'Summons')).toBe(true);
     // The driver sees only their own records.
     expect((await svc.fleetRecords(staff)).records.every((r) => r.driverUserId === staff.id)).toBe(true);
@@ -89,10 +118,14 @@ describe('Transport and fleet gaps', () => {
     expect(closed.status).toBe('closed');
     // D2: the company paid; the driver at the wheel pays it back, deduction only with signed consent.
     expect((await svc.fleetToday(transport)).some((t) => /recover AES AES-001/.test(t.title))).toBe(true);
-    await expect(svc.fleetRecordAct(transport, 'recover', { id: sum.id, how: 'DEDUCT', note: 'Deduct next month' }, [])).rejects.toThrow(/signed consent/);
+    await expect(svc.fleetRecordAct(transport, 'recover', { id: sum.id, how: 'DEDUCT', note: 'Deduct next month' }, [])).rejects.toThrow(
+      /signed consent/,
+    );
     const rec = await svc.fleetRecordAct(transport, 'recover', { id: sum.id, how: 'DEDUCT', note: 'Deduct next month' }, doc(7));
     expect(rec.recovery).toMatchObject({ how: 'DEDUCT', amountRm: 150 });
-    await expect(svc.fleetRecordAct(transport, 'recover', { id: sum.id, how: 'COMPANY_BEARS', note: 'Again' }, [])).rejects.toThrow(/Already/);
+    await expect(svc.fleetRecordAct(transport, 'recover', { id: sum.id, how: 'COMPANY_BEARS', note: 'Again' }, [])).rejects.toThrow(
+      /Already/,
+    );
   });
 
   it('D1 and D4: driving limits are Policy; old or high-km vehicles go to the COO for review', async () => {
@@ -106,7 +139,13 @@ describe('Transport and fleet gaps', () => {
 
   it('D3: the named Head of Transport decides bookings, the OGM stands in, other Transport staff do not', async () => {
     const { svc, store, ds, transport, ogm, staff } = await setup();
-    const other = { ...ds.users.find((u) => u.id === 'u-transport')!, id: 'u-transport-2', name: 'Synthetic Transport Clerk', personId: null, headOf: undefined };
+    const other = {
+      ...ds.users.find((u) => u.id === 'u-transport')!,
+      id: 'u-transport-2',
+      name: 'Synthetic Transport Clerk',
+      personId: null,
+      headOf: undefined,
+    };
     await store.insert('users', other as never);
     await store.update('users', 'u-transport', { headOf: ['d_transport'] });
     const clerk = await svc.user('u-transport-2');

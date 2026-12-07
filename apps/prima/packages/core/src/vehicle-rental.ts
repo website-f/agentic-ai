@@ -1,9 +1,8 @@
-import { addDays } from "./time";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { Vehicle } from "./types";
-import type { VehicleRental } from "./types";
-
+import { addDays } from './time';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { Vehicle } from './types';
+import type { VehicleRental } from './types';
 
 /** The last day of month m (YYYY-MM). */
 export function lastDayOf(m: string): IsoDate {

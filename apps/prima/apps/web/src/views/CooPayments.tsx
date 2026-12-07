@@ -8,6 +8,7 @@ import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { SopHelp } from '../sop/SopHelp';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/finance.css';
+import { rm } from '../money';
 
 /**
  * The COO's payment approvals (Fauzan, 1 Nov 2026: approval is by subject matter; only the FD, the CEO and the COO
@@ -16,7 +17,6 @@ import '../styles/finance.css';
  */
 
 type Pay = FinCooDesk['payments'][number];
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const STATUS: Record<Pay['status'], [Tone, string]> = {
   prepared: ['neutral', 'With Finance'],
   reviewed: ['warn', 'To approve'],
@@ -44,9 +44,9 @@ export function CooPaymentsView() {
         actions={<SopHelp id="finance-payment" />}
         sub={
           <>
-            Payments for the departments you monitor (Operations, IT, Foreign Worker Management, Procurement &amp; Inventory, Transport, Goodwill Empire).
-            Finance prepares and reviews them; you approve or return each one with a comment; Finance releases it in the bank portal. The CEO can also
-            approve them. Finance payments go to the Finance Director.
+            Payments for the departments you monitor (Operations, IT, Foreign Worker Management, Procurement &amp; Inventory, Transport,
+            Goodwill Empire). Finance prepares and reviews them; you approve or return each one with a comment; Finance releases it in the
+            bank portal. The CEO can also approve them. Finance payments go to the Finance Director.
           </>
         }
       >
@@ -55,9 +55,26 @@ export function CooPaymentsView() {
         </p>
       </PageHead>
       <Stats>
-        <Stat label="Waiting for you" value={waiting.length} tone={waiting.length ? 'warn' : 'ok'} icon={<HourglassMediumIcon size={18} />} />
-        <Stat label="Approved, to release" value={toRelease} tone={toRelease ? 'info' : 'ok'} note="Finance releases in the bank portal" icon={<PaperPlaneTiltIcon size={18} />} />
-        <Stat label="Returned" value={returned} tone={returned ? 'crit' : 'ok'} note="Back with Finance" icon={<ArrowUUpLeftIcon size={18} />} />
+        <Stat
+          label="Waiting for you"
+          value={waiting.length}
+          tone={waiting.length ? 'warn' : 'ok'}
+          icon={<HourglassMediumIcon size={18} />}
+        />
+        <Stat
+          label="Approved, to release"
+          value={toRelease}
+          tone={toRelease ? 'info' : 'ok'}
+          note="Finance releases in the bank portal"
+          icon={<PaperPlaneTiltIcon size={18} />}
+        />
+        <Stat
+          label="Returned"
+          value={returned}
+          tone={returned ? 'crit' : 'ok'}
+          note="Back with Finance"
+          icon={<ArrowUUpLeftIcon size={18} />}
+        />
       </Stats>
       <MyDailyCash />
       <Card title="Waiting for you" sub={`${waiting.length} payment${waiting.length === 1 ? '' : 's'}`} flush>
@@ -90,7 +107,13 @@ const COO_COLUMNS: DtColumn<Pay>[] = [
   { id: 'subject', label: 'Subject', value: (p) => SUBJECT[p.subject], translate: true, hideBelow: 1200 },
   { id: 'ref', label: 'Reference', value: (p) => p.sqlRef, hideBelow: 1100, phone: 'hidden' },
   { id: 'due', label: 'Due', value: (p) => p.dueOn, sort: 'date' },
-  { id: 'amount', label: 'Amount', value: (p) => p.amount, sort: 'money', render: (p) => <span className="fin-strong">{rm(p.amount)}</span> },
+  {
+    id: 'amount',
+    label: 'Amount',
+    value: (p) => p.amount,
+    sort: 'money',
+    render: (p) => <span className="fin-strong">{rm(p.amount)}</span>,
+  },
   {
     id: 'status',
     label: 'Status',
@@ -100,7 +123,12 @@ const COO_COLUMNS: DtColumn<Pay>[] = [
   },
 ];
 const COO_FILTERS: DtFilter<Pay>[] = [
-  { id: 'status', label: 'Status', value: (p) => p.status, options: (Object.keys(STATUS) as Pay['status'][]).map((s) => ({ value: s, label: STATUS[s][1] })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (p) => p.status,
+    options: (Object.keys(STATUS) as Pay['status'][]).map((s) => ({ value: s, label: STATUS[s][1] })),
+  },
   { id: 'subject', label: 'Subject', value: (p) => p.subject, optionLabel: (s) => SUBJECT[s as Pay['subject']] ?? s },
   { id: 'company', label: 'Company', value: (p) => p.companyName },
 ];
@@ -125,7 +153,10 @@ function Decide({ p, onClose, onDone }: { p: Pay; onClose: () => void; onDone: (
   const act = useAction();
   const [comment, setComment] = useState('');
   const run = async (a: 'approve' | 'return') => {
-    const r = await act.run(() => api.finCooStep(p.companyId, p.id, a, { comment }), a === 'approve' ? 'Approved. Finance releases it next.' : 'Returned to Finance.');
+    const r = await act.run(
+      () => api.finCooStep(p.companyId, p.id, a, { comment }),
+      a === 'approve' ? 'Approved. Finance releases it next.' : 'Returned to Finance.',
+    );
     if (r) onDone();
   };
   return (

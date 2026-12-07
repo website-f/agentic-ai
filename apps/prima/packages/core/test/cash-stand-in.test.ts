@@ -14,8 +14,20 @@ async function setup() {
   const svc = new PrimaService(store, x.now);
   const fwm = x.user('u-fwm-mgr');
   const act = (u: typeof fwm, a: string, b: Record<string, unknown>) => arrival.action(u, x.companyId, a, b);
-  const r = await act(fwm, 'request', { personId: x.guard.id, siteId: x.site.id, arrivedOn: '2026-10-01', months: 3, amount: 300, requestId: 'request-1', purpose: 'Food while awaiting PLKS', awaitingPlks: true, withoutWages: true, recentArrivalConfirmed: true });
-  const decide = (u: typeof fwm, reason = 'Synthetic decision while the CEO is away') => act(u, 'decide', { id: r.id, requestId: 'request-1', personId: x.guard.id, amount: 300, approved: true, reason });
+  const r = await act(fwm, 'request', {
+    personId: x.guard.id,
+    siteId: x.site.id,
+    arrivedOn: '2026-10-01',
+    months: 3,
+    amount: 300,
+    requestId: 'request-1',
+    purpose: 'Food while awaiting PLKS',
+    awaitingPlks: true,
+    withoutWages: true,
+    recentArrivalConfirmed: true,
+  });
+  const decide = (u: typeof fwm, reason = 'Synthetic decision while the CEO is away') =>
+    act(u, 'decide', { id: r.id, requestId: 'request-1', personId: x.guard.id, amount: 300, approved: true, reason });
   return { ...x, store, svc, act, r, decide, fwm };
 }
 
@@ -24,8 +36,12 @@ describe('Finance Director cash stand-in (B2)', () => {
     const x = await setup();
     await expect(x.decide(x.fd)).rejects.toBeInstanceOf(AccessDenied);
     // Only the CEO turns it on, with a reason.
-    await expect(x.svc.setCashStandIn(x.fd, { action: 'away', from: '2026-10-30', to: '2026-11-02', reason: 'FD tries to switch it on' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(x.svc.setCashStandIn(x.ceo, { action: 'away', from: '2026-10-30', to: '2026-11-02', reason: '' })).rejects.toThrow(/reason/);
+    await expect(
+      x.svc.setCashStandIn(x.fd, { action: 'away', from: '2026-10-30', to: '2026-11-02', reason: 'FD tries to switch it on' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(x.svc.setCashStandIn(x.ceo, { action: 'away', from: '2026-10-30', to: '2026-11-02', reason: '' })).rejects.toThrow(
+      /reason/,
+    );
     await x.svc.setCashStandIn(x.ceo, { action: 'away', from: '2026-10-30', to: '2026-11-02', reason: 'Abroad for the client visit' });
     const done = await x.decide(x.fd);
     expect(done.requests[0].decision).toMatchObject({ approved: true, byId: x.fd.id });
@@ -39,9 +55,21 @@ describe('Finance Director cash stand-in (B2)', () => {
 
   it('a named request: the FD decides that one only, once; ending the dates turns it off again', async () => {
     const x = await setup();
-    await x.svc.setCashStandIn(x.ceo, { action: 'request', kind: 'arrival', companyId: x.companyId, ref: 'other-request', reason: 'Please decide that one for me' });
+    await x.svc.setCashStandIn(x.ceo, {
+      action: 'request',
+      kind: 'arrival',
+      companyId: x.companyId,
+      ref: 'other-request',
+      reason: 'Please decide that one for me',
+    });
     await expect(x.decide(x.fd)).rejects.toBeInstanceOf(AccessDenied);
-    await x.svc.setCashStandIn(x.ceo, { action: 'request', kind: 'arrival', companyId: x.companyId, ref: 'request-1', reason: 'Please decide this one for me' });
+    await x.svc.setCashStandIn(x.ceo, {
+      action: 'request',
+      kind: 'arrival',
+      companyId: x.companyId,
+      ref: 'request-1',
+      reason: 'Please decide this one for me',
+    });
     await x.decide(x.fd);
     const board = await x.svc.cashStandInBoard(x.fd);
     expect(board.requests.map((r) => r.ref)).toEqual(['other-request']);

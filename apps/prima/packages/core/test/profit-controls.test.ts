@@ -1,13 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { AccessDenied, DEFAULT_STATUTORY, MemoryStore, PrimaService, addDays, generateDataset, myt, type Contract } from '../src';
-import { agedInvoices, contractCostRow, extraHoursRow, fixExitDue, rosterOverOrder, sitePlanResult, type SitePlan } from '../src/profit-controls';
+import {
+  agedInvoices,
+  contractCostRow,
+  extraHoursRow,
+  fixExitDue,
+  rosterOverOrder,
+  sitePlanResult,
+  type SitePlan,
+} from '../src/profit-controls';
 
 // Profit controls (Fauzan, 28 Nov 2026: "1. Ok 2. Ok 3. Ok 4. Ok but add also make sure staff dont put extra hours than
 // what client wanted to be billed", "5. Yes"). Synthetic data only.
 const TODAY = '2026-11-12';
 const NOW = myt(TODAY, '10:00');
 const RATES = { uniform: 50, equipment: 20, hostel_foreign: 150, transport_foreign: 80 };
-const doc = (n: string) => ({ kind: 'document' as const, name: `${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${n}`).toString('base64')}` });
+const doc = (n: string) => ({
+  kind: 'document' as const,
+  name: `${n}.pdf`,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${n}`).toString('base64')}`,
+});
 
 async function setup() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -29,7 +41,22 @@ const contract = (posts: Contract['versions'][number]['posts'], over: Partial<Co
     state: 'active',
     startOn: '2026-01-01',
     endOn: '2027-12-31',
-    versions: [{ version: 1, effectiveFrom: '2026-01-01', billingMethod: 'M1', posts, fixedFee: null, sla: { replaceAbsentMinutes: 60, incidentReportHours: 24, monthlyReportByDay: 7 }, penalties: '', signedRef: 'S', reason: 'r', by: 'b', at: NOW, ...over }],
+    versions: [
+      {
+        version: 1,
+        effectiveFrom: '2026-01-01',
+        billingMethod: 'M1',
+        posts,
+        fixedFee: null,
+        sla: { replaceAbsentMinutes: 60, incidentReportHours: 24, monthlyReportByDay: 7 },
+        penalties: '',
+        signedRef: 'S',
+        reason: 'r',
+        by: 'b',
+        at: NOW,
+        ...over,
+      },
+    ],
     mobilisation: [],
     rtoCert: null,
     reviews: [],
@@ -61,30 +88,55 @@ describe('1. live contract cost check', () => {
     const row = (await svc.profitControls(fd)).reprice.find((x) => x.contractId === 'ct-cl-st-sasa-004')!;
     expect(row.below).toBe('cost');
     expect(row.canPropose).toBe(false);
-    await expect(svc.profitControlAct(coo, 'proposeReprice', { contractId: 'ct-cl-st-sasa-004', pct: 10, reason: 'Below cost after the check' })).rejects.toBeInstanceOf(AccessDenied);
-    await svc.profitControlAct(cm, 'proposeReprice', { contractId: 'ct-cl-st-sasa-004', pct: row.suggestedPct, reason: 'Below cost after the check' });
-    await expect(svc.profitControlAct(cm, 'proposeReprice', { contractId: 'ct-cl-st-sasa-004', pct: 5, reason: 'Below cost after the check' })).rejects.toThrow(/already waiting/);
-    await expect(svc.profitControlAct(cm, 'decideReprice', { contractId: 'ct-cl-st-sasa-004', approve: true, reason: 'Agreed with the client' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.profitControlAct(coo, 'proposeReprice', { contractId: 'ct-cl-st-sasa-004', pct: 10, reason: 'Below cost after the check' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await svc.profitControlAct(cm, 'proposeReprice', {
+      contractId: 'ct-cl-st-sasa-004',
+      pct: row.suggestedPct,
+      reason: 'Below cost after the check',
+    });
+    await expect(
+      svc.profitControlAct(cm, 'proposeReprice', { contractId: 'ct-cl-st-sasa-004', pct: 5, reason: 'Below cost after the check' }),
+    ).rejects.toThrow(/already waiting/);
+    await expect(
+      svc.profitControlAct(cm, 'decideReprice', { contractId: 'ct-cl-st-sasa-004', approve: true, reason: 'Agreed with the client' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     expect((await svc.profitControls(ceo)).reprice.find((x) => x.contractId === 'ct-cl-st-sasa-004')!.canDecide).toBe(true);
-    await svc.profitControlAct(ceo, 'decideReprice', { contractId: 'ct-cl-st-sasa-004', approve: true, reason: 'Agreed: send the variation' });
+    await svc.profitControlAct(ceo, 'decideReprice', {
+      contractId: 'ct-cl-st-sasa-004',
+      approve: true,
+      reason: 'Agreed: send the variation',
+    });
     const after = (await svc.profitControls(fd)).reprice.find((x) => x.contractId === 'ct-cl-st-sasa-004')!;
     expect(after.reprice!.decision).toMatchObject({ approve: true, by: ceo.name });
     // The CEO cannot approve a reprice they proposed themselves.
     await svc.profitControlAct(ceo, 'proposeReprice', { contractId: 'ct-cl-st-sasa-005', pct: 30, reason: 'Below cost after the check' });
-    await expect(svc.profitControlAct(ceo, 'decideReprice', { contractId: 'ct-cl-st-sasa-005', reason: 'Approve my own one' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.profitControlAct(ceo, 'decideReprice', { contractId: 'ct-cl-st-sasa-005', reason: 'Approve my own one' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
   });
 });
 
 describe('2. renewal pricing', () => {
   it('needs the CEO before the offer goes when the renewal is priced below the suggestion', async () => {
     const { svc, store, cm, ceo } = await setup();
-    await store.update('clientAccounts', 'cl-st-sasa-004', { stage: 'active', contractEndsOn: addDays(TODAY, 50), renewal: null, renewals: [] });
+    await store.update('clientAccounts', 'cl-st-sasa-004', {
+      stage: 'active',
+      contractEndsOn: addDays(TODAY, 50),
+      renewal: null,
+      renewals: [],
+    });
     await svc.decideClientRenewal(cm, 'cl-st-sasa-004', { choice: 'renew', pricePct: 0, reason: 'Good client' });
     const r = (await svc.profitControls(ceo)).renewals.find((x) => x.accountId === 'cl-st-sasa-004')!;
     expect(r.waitingCeo).toBe(true);
     expect(r.suggestedPct).toBeGreaterThan(0);
     await expect(svc.sendClientRenewalOffer(cm, 'cl-st-sasa-004', [doc('offer')])).rejects.toBeInstanceOf(AccessDenied);
-    await svc.profitControlAct(ceo, 'renewalPrice', { accountId: 'cl-st-sasa-004', approve: true, reason: 'Strategic client, keep the price' });
+    await svc.profitControlAct(ceo, 'renewalPrice', {
+      accountId: 'cl-st-sasa-004',
+      approve: true,
+      reason: 'Strategic client, keep the price',
+    });
     await svc.sendClientRenewalOffer(cm, 'cl-st-sasa-004', [doc('offer')]);
     // Renewing at the suggested rise needs no CEO.
     await store.update('clientAccounts', 'cl-st-sasa-004', { renewal: null });
@@ -105,7 +157,12 @@ describe('3. fix or exit', () => {
     expect(fixExitDue(h, 10)).toEqual({ months: ['2026-08', '2026-09', '2026-10'], marginPcts: [6, 4, 8] });
     expect(fixExitDue(h, 7)).toBeNull();
     // A gap in the closed months is not 3 running.
-    expect(fixExitDue([h[0], h[1], h[3]].map((x) => ({ ...x, marginPct: 1 })), 10)).toBeNull();
+    expect(
+      fixExitDue(
+        [h[0], h[1], h[3]].map((x) => ({ ...x, marginPct: 1 })),
+        10,
+      ),
+    ).toBeNull();
     const plan = { marginPcts: [6, 4, 8], targetPct: 10, reviewFrom: '2026-11' } as SitePlan;
     expect(sitePlanResult(plan, h).ready).toBe(false);
     const later = [...h, { month: '2026-11', marginPct: 11 }, { month: '2026-12', marginPct: 12 }, { month: '2027-01', marginPct: 13 }];
@@ -115,14 +172,39 @@ describe('3. fix or exit', () => {
   it('the company manager makes the plan; exit waits for the CEO', async () => {
     const { svc, store, cm, ceo, fd } = await setup();
     for (const [i, m] of ['2026-08', '2026-09', '2026-10'].entries())
-      await store.insert('sitePnlCloses', { id: `spc-syn-${i}`, companyId: 'co-sasa', month: m, seq: 1, state: 'closed', reason: 'Synthetic close for the test', sign: { by: 'FD', byId: 'u-fd', at: NOW }, sites: [{ siteId: 'st-sasa-004', marginPct: 3 }] } as never);
+      await store.insert('sitePnlCloses', {
+        id: `spc-syn-${i}`,
+        companyId: 'co-sasa',
+        month: m,
+        seq: 1,
+        state: 'closed',
+        reason: 'Synthetic close for the test',
+        sign: { by: 'FD', byId: 'u-fd', at: NOW },
+        sites: [{ siteId: 'st-sasa-004', marginPct: 3 }],
+      } as never);
     const row = (await svc.profitControls(fd)).plans.find((x) => x.siteId === 'st-sasa-004')!;
     expect(row).toMatchObject({ needsPlan: true, targetPct: 10 });
-    await expect(svc.profitControlAct(cm, 'openPlan', { siteId: 'st-sasa-004', actions: ['exit'], what: 'short', owner: 'CM', dueOn: addDays(TODAY, 30) })).rejects.toThrow(/at least 20/);
-    await svc.profitControlAct(cm, 'openPlan', { siteId: 'st-sasa-004', actions: ['reprice', 'exit'], what: 'Ask the client for 25% or leave at the end of the term', owner: 'Company Manager', dueOn: addDays(TODAY, 30) });
+    await expect(
+      svc.profitControlAct(cm, 'openPlan', {
+        siteId: 'st-sasa-004',
+        actions: ['exit'],
+        what: 'short',
+        owner: 'CM',
+        dueOn: addDays(TODAY, 30),
+      }),
+    ).rejects.toThrow(/at least 20/);
+    await svc.profitControlAct(cm, 'openPlan', {
+      siteId: 'st-sasa-004',
+      actions: ['reprice', 'exit'],
+      what: 'Ask the client for 25% or leave at the end of the term',
+      owner: 'Company Manager',
+      dueOn: addDays(TODAY, 30),
+    });
     const open = (await svc.profitControls(ceo)).plans.find((x) => x.siteId === 'st-sasa-004')!;
     expect(open).toMatchObject({ needsPlan: false, waitingCeo: true, canDecide: true });
-    await expect(svc.profitControlAct(cm, 'decidePlan', { siteId: 'st-sasa-004', approve: true, reason: 'Approve it myself' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.profitControlAct(cm, 'decidePlan', { siteId: 'st-sasa-004', approve: true, reason: 'Approve it myself' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await svc.profitControlAct(ceo, 'decidePlan', { siteId: 'st-sasa-004', approve: false, reason: 'Try the reprice first, no exit yet' });
     // A returned plan is no plan: the site needs a new one.
     expect((await svc.profitControls(fd)).plans.find((x) => x.siteId === 'st-sasa-004')!.needsPlan).toBe(true);
@@ -131,7 +213,22 @@ describe('3. fix or exit', () => {
 
 describe('4. extra hours only on the client order', () => {
   it('bills ordered extra hours and flags hours the client did not order', () => {
-    const o = (id: string, hours: number, rate: number, at: string) => ({ id, siteId: 's', month: '2026-10', hours, rate, signer: 'x', docId: 'd', note: '', by: 'b', byId: 'u', at, invoice: null, cancelled: null, set: { hours, reason: 'r', by: 'od', byId: 'u-od', at } });
+    const o = (id: string, hours: number, rate: number, at: string) => ({
+      id,
+      siteId: 's',
+      month: '2026-10',
+      hours,
+      rate,
+      signer: 'x',
+      docId: 'd',
+      note: '',
+      by: 'b',
+      byId: 'u',
+      at,
+      invoice: null,
+      cancelled: null,
+      set: { hours, reason: 'r', by: 'od', byId: 'u-od', at },
+    });
     const r = extraHoursRow({ contracted: 300, worked: 380, orders: [o('a', 50, 12, '1'), o('b', 50, 11, '2')] });
     expect(r).toMatchObject({ over: 80, ordered: 100, billable: 80, unordered: 0 });
     expect(r.toBill).toEqual([
@@ -140,8 +237,17 @@ describe('4. extra hours only on the client order', () => {
     ]);
     expect(extraHoursRow({ contracted: 300, worked: 340, orders: [] })).toMatchObject({ unordered: 40, billable: 0 });
     // An order the OD or OGM has not set counts for nothing; a set below the signed hours counts the set hours.
-    expect(extraHoursRow({ contracted: 300, worked: 380, orders: [{ ...o('a', 50, 12, '1'), set: null }] })).toMatchObject({ ordered: 0, unordered: 80 });
-    expect(extraHoursRow({ contracted: 300, worked: 380, orders: [{ ...o('a', 50, 12, '1'), set: { hours: 20, reason: 'r', by: 'od', byId: 'u-od', at: '1' } }] })).toMatchObject({ ordered: 20, unordered: 60 });
+    expect(extraHoursRow({ contracted: 300, worked: 380, orders: [{ ...o('a', 50, 12, '1'), set: null }] })).toMatchObject({
+      ordered: 0,
+      unordered: 80,
+    });
+    expect(
+      extraHoursRow({
+        contracted: 300,
+        worked: 380,
+        orders: [{ ...o('a', 50, 12, '1'), set: { hours: 20, reason: 'r', by: 'od', byId: 'u-od', at: '1' } }],
+      }),
+    ).toMatchObject({ ordered: 20, unordered: 60 });
     expect(rosterOverOrder({ contracted: 300, ordered: 0, rostered: 360 })).toEqual({ allowed: 300, rostered: 360, over: 60 });
     expect(rosterOverOrder({ contracted: 300, ordered: 60, rostered: 360 })).toBeNull();
     expect(rosterOverOrder({ contracted: 0, ordered: 0, rostered: 360 })).toBeNull();
@@ -151,7 +257,15 @@ describe('4. extra hours only on the client order', () => {
     const { svc, store, ds, fd } = await setup();
     const om = await svc.user('u-om-klang');
     const c = ds.contracts.find((x) => x.siteIds.includes('st-inas-001'))!;
-    await store.update('contracts', c.id, { versions: [{ ...c.versions.at(-1)!, effectiveFrom: c.startOn, posts: [{ postId: null, label: 'Gate', guards: 1, hoursPerDay: 10, armed: false, rate: 10 }] }] });
+    await store.update('contracts', c.id, {
+      versions: [
+        {
+          ...c.versions.at(-1)!,
+          effectiveFrom: c.startOn,
+          posts: [{ postId: null, label: 'Gate', guards: 1, hoursPerDay: 10, armed: false, rate: 10 }],
+        },
+      ],
+    });
     const nov = ds.shifts.filter((s) => s.siteId === 'st-inas-001' && s.date.startsWith('2026-11'));
     const rostered = nov.reduce((n, s) => n + (Date.parse(s.end) - Date.parse(s.start)) / 3_600_000, 0);
     expect(rostered).toBeGreaterThan(300);
@@ -159,7 +273,15 @@ describe('4. extra hours only on the client order', () => {
     const acct = ds.clientAccounts.find((a) => a.siteIds.includes('st-inas-001'))!;
     // Fauzan, 28 Nov 2026: the company manager does client confirmation; the OD or OGM sets the extra hours.
     const cm = await svc.user('u-cm-inas');
-    const input = { accountId: acct.id, siteId: 'st-inas-001', month: '2026-11', hours: rostered - 300, rate: 12, signer: 'Synthetic facility manager', proof: [doc('order')] };
+    const input = {
+      accountId: acct.id,
+      siteId: 'st-inas-001',
+      month: '2026-11',
+      hours: rostered - 300,
+      rate: 12,
+      signer: 'Synthetic facility manager',
+      proof: [doc('order')],
+    };
     await expect(svc.profitControlAct(om, 'addOrder', input)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.profitControlAct(cm, 'addOrder', { ...input, proof: [] })).rejects.toThrow(/signed order/);
     await svc.profitControlAct(cm, 'addOrder', input);
@@ -176,7 +298,9 @@ describe('4. extra hours only on the client order', () => {
     await svc.profitControlAct(right, 'setOrderHours', set);
     expect((await svc.publishRoster(om, 'st-inas-001', '2026-11-01', '2026-11-30')).published).toBeGreaterThan(0);
     // Finance records the invoice for the ordered hours; Operations cannot.
-    await expect(svc.profitControlAct(om, 'invoiceOrder', { accountId: acct.id, orderId, invoiceNo: 'INV-SYN-X', amount: 100 })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.profitControlAct(om, 'invoiceOrder', { accountId: acct.id, orderId, invoiceNo: 'INV-SYN-X', amount: 100 }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await svc.profitControlAct(fd, 'invoiceOrder', { accountId: acct.id, orderId, invoiceNo: 'INV-SYN-X', amount: 100 });
     expect((await store.get('clientAccounts', acct.id))!.extraOrders![0].invoice).toMatchObject({ no: 'INV-SYN-X', amount: 100 });
   });
@@ -186,13 +310,48 @@ describe('5. collections for private clients', () => {
   it('ages unpaid invoices, takes the steps, and puts a client 90 days overdue to the CEO', async () => {
     const { svc, store, fd, ceo, cm } = await setup();
     await store.update('sites', 'st-sasa-003', { sector: 'private' });
-    const line = (no: string, date: string, amount: number) => ({ id: `bill-${no}`, contractId: 'ct-cl-st-sasa-003', contractRef: 'SASA/CT/0003', client: 'Synthetic', period: date.slice(0, 7), expected: null, invoice: { no, date, amount, note: '', by: 'FD', byId: 'u-fd', at: NOW }, none: null, history: [] });
+    const line = (no: string, date: string, amount: number) => ({
+      id: `bill-${no}`,
+      contractId: 'ct-cl-st-sasa-003',
+      contractRef: 'SASA/CT/0003',
+      client: 'Synthetic',
+      period: date.slice(0, 7),
+      expected: null,
+      invoice: { no, date, amount, note: '', by: 'FD', byId: 'u-fd', at: NOW },
+      none: null,
+      history: [],
+    });
     const f = (await store.get('finStatus', 'fin-co-sasa'))!;
     await store.update('finStatus', 'fin-co-sasa', {
       billing: [line('INV-SYN-1', '2026-08-01', 5000), line('INV-SYN-2', '2026-07-01', 4000), line('INV-SYN-3', '2026-07-01', 3000)],
       statements: [
         ...(f.statements ?? []),
-        { id: 'st-syn', bankId: 'b', from: '2026-08-01', to: '2026-08-31', lines: [{ id: 'l1', date: '2026-08-15', description: 'Synthetic', ref: 'x', amount: 3000, match: { kind: 'allocated', to: 'invoice', ref: 'INV-SYN-3', payer: 'Client', note: '', by: 'A', byId: 'u-a', at: NOW, checked: { by: 'B', byId: 'u-b', at: NOW, comment: 'ok' } } }] },
+        {
+          id: 'st-syn',
+          bankId: 'b',
+          from: '2026-08-01',
+          to: '2026-08-31',
+          lines: [
+            {
+              id: 'l1',
+              date: '2026-08-15',
+              description: 'Synthetic',
+              ref: 'x',
+              amount: 3000,
+              match: {
+                kind: 'allocated',
+                to: 'invoice',
+                ref: 'INV-SYN-3',
+                payer: 'Client',
+                note: '',
+                by: 'A',
+                byId: 'u-a',
+                at: NOW,
+                checked: { by: 'B', byId: 'u-b', at: NOW, comment: 'ok' },
+              },
+            },
+          ],
+        },
       ] as never,
     });
     const v = await svc.profitControls(fd);
@@ -203,11 +362,32 @@ describe('5. collections for private clients', () => {
       ['INV-SYN-1', '61-90', 'final', false],
     ]);
     expect(v.collect.find((c) => c.companyId === 'co-sasa')!.daysToCollect).toBe(45);
-    await expect(svc.profitControlAct(cm, 'collectionStep', { accountId: 'cl-st-sasa-003', invoiceNo: 'INV-SYN-1', step: 'final', note: 'Final letter by email' })).rejects.toBeInstanceOf(AccessDenied);
-    await svc.profitControlAct(fd, 'collectionStep', { accountId: 'cl-st-sasa-003', invoiceNo: 'INV-SYN-1', step: 'final', note: 'Final letter by email' });
-    await expect(svc.profitControlAct(fd, 'decideOverdue', { accountId: 'cl-st-sasa-003', choice: 'stop_service', reason: 'Over 90 days unpaid' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.profitControlAct(ceo, 'decideOverdue', { accountId: 'cl-st-sasa-003', choice: 'continue', reason: 'Paying next week, promised' })).rejects.toThrow(/until a date/);
-    await svc.profitControlAct(ceo, 'decideOverdue', { accountId: 'cl-st-sasa-003', choice: 'continue', until: addDays(TODAY, 14), reason: 'Paying next week, promised' });
+    await expect(
+      svc.profitControlAct(cm, 'collectionStep', {
+        accountId: 'cl-st-sasa-003',
+        invoiceNo: 'INV-SYN-1',
+        step: 'final',
+        note: 'Final letter by email',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await svc.profitControlAct(fd, 'collectionStep', {
+      accountId: 'cl-st-sasa-003',
+      invoiceNo: 'INV-SYN-1',
+      step: 'final',
+      note: 'Final letter by email',
+    });
+    await expect(
+      svc.profitControlAct(fd, 'decideOverdue', { accountId: 'cl-st-sasa-003', choice: 'stop_service', reason: 'Over 90 days unpaid' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.profitControlAct(ceo, 'decideOverdue', { accountId: 'cl-st-sasa-003', choice: 'continue', reason: 'Paying next week, promised' }),
+    ).rejects.toThrow(/until a date/);
+    await svc.profitControlAct(ceo, 'decideOverdue', {
+      accountId: 'cl-st-sasa-003',
+      choice: 'continue',
+      until: addDays(TODAY, 14),
+      reason: 'Paying next week, promised',
+    });
     const after = (await svc.profitControls(fd)).aged.filter((x) => x.invoiceNo.startsWith('INV-SYN'));
     expect(after.map((x) => x.stepDone)).toEqual([true, true]);
     // Government contracts are followed up as claims, not here.
@@ -222,7 +402,9 @@ describe('5. collections for private clients', () => {
 describe('7. cover at normal rate before overtime', () => {
   it('lists guards who can take a shift at normal rate first, and prices the overtime of the others', async () => {
     const { svc, store, ds } = await setup();
-    const shift = ds.shifts.find((s) => s.companyId === 'co-sasa' && s.date === addDays(TODAY, 2) && (Date.parse(s.end) - Date.parse(s.start)) / 3_600_000 >= 8)!;
+    const shift = ds.shifts.find(
+      (s) => s.companyId === 'co-sasa' && s.date === addDays(TODAY, 2) && (Date.parse(s.end) - Date.parse(s.start)) / 3_600_000 >= 8,
+    )!;
     ds.users.find((x) => x.id === 'u-sv-sasa')!.siteIds.push(shift.siteId);
     const sv = await svc.user('u-sv-sasa');
     const first = await svc.candidates(sv, shift.id);
@@ -234,7 +416,14 @@ describe('7. cover at normal rate before overtime', () => {
     const monday = addDays(shift.date, -dow);
     for (let i = 0; i < 5; i++) {
       const day = addDays(monday, i) === shift.date ? addDays(monday, 6) : addDays(monday, i);
-      await store.insert('shifts', { ...shift, id: `sh-syn-busy-${i}`, personId: busy.person.id, date: day, start: `${day}T00:00:00.000Z`, end: `${day}T09:00:00.000Z` });
+      await store.insert('shifts', {
+        ...shift,
+        id: `sh-syn-busy-${i}`,
+        personId: busy.person.id,
+        date: day,
+        start: `${day}T00:00:00.000Z`,
+        end: `${day}T09:00:00.000Z`,
+      });
     }
     const again = await svc.candidates(sv, shift.id, busy.person.staffNo);
     const c = again.candidates.find((x) => x.person.id === busy.person.id)!;
@@ -260,7 +449,14 @@ describe('9. budget against actual per company', () => {
     const sign = { by: 'Synthetic FD', byId: 'u-fd', at: NOW, comment: 'Synthetic budget' };
     const plan = {
       year: 2026,
-      budget: { months: { revenue: twelve(1_000_000), guard_cost: twelve(800_000), other_opex: twelve(100_000) }, assumptions: 'Synthetic', status: 'approved' as const, prepared: sign, approved: sign, returned: null },
+      budget: {
+        months: { revenue: twelve(1_000_000), guard_cost: twelve(800_000), other_opex: twelve(100_000) },
+        assumptions: 'Synthetic',
+        status: 'approved' as const,
+        prepared: sign,
+        approved: sign,
+        returned: null,
+      },
       actuals: { revenue: actual(1_000_000), guard_cost: actual(850_000), other_opex: actual(100_000) },
       forecasts: [],
       variances: [],
@@ -268,9 +464,17 @@ describe('9. budget against actual per company', () => {
     await store.update('finStatus', f.id, { plans: [...(f.plans ?? []).filter((p) => p.year !== 2026), plan] });
     const row = (await svc.profitControls(cm, month)).budget.find((b) => b.companyId === 'co-sasa')!;
     expect(row).toMatchObject({ budget: 100_000, actual: 50_000, gap: -50_000, gapPct: -50, off: true, canExplain: true, explained: null });
-    await expect(svc.profitControlAct(cm, 'explainGap', { companyId: 'co-sasa', month, reason: 'Too short' })).rejects.toThrow(/20 characters/);
-    await svc.profitControlAct(cm, 'explainGap', { companyId: 'co-sasa', month, reason: 'Overtime at two sites while relief guards were on leave' });
-    await expect(svc.profitControlAct(cm, 'acceptGap', { companyId: 'co-sasa', month, reason: 'Accept my own reason' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.profitControlAct(cm, 'explainGap', { companyId: 'co-sasa', month, reason: 'Too short' })).rejects.toThrow(
+      /20 characters/,
+    );
+    await svc.profitControlAct(cm, 'explainGap', {
+      companyId: 'co-sasa',
+      month,
+      reason: 'Overtime at two sites while relief guards were on leave',
+    });
+    await expect(
+      svc.profitControlAct(cm, 'acceptGap', { companyId: 'co-sasa', month, reason: 'Accept my own reason' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await svc.profitControlAct(fd, 'acceptGap', { companyId: 'co-sasa', month, reason: 'Checked against the roster' });
     const after = (await svc.profitControls(fd, month)).budget.find((b) => b.companyId === 'co-sasa')!;
     expect(after.explained?.text).toMatch(/relief guards/);

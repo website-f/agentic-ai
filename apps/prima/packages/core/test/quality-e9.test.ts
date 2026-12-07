@@ -19,7 +19,15 @@ describe('quality items (E9)', () => {
     const creds = ds.credentials.filter((c) => c.personId === g.id);
     expect(deployability(old, creds, TODAY, false).some((f) => f.code === 'MEDICAL_56' && f.level === 'warn')).toBe(true);
     expect(deployability(young, creds, TODAY, false).some((f) => f.code === 'MEDICAL_56')).toBe(false);
-    const med = { id: 'cr-med', companyId: g.companyId, personId: g.id, type: 'MEDICAL_CHECK' as const, number: 'CLINIC-1', issuedOn: addDays(TODAY, -30), expiresOn: addDays(TODAY, 335) };
+    const med = {
+      id: 'cr-med',
+      companyId: g.companyId,
+      personId: g.id,
+      type: 'MEDICAL_CHECK' as const,
+      number: 'CLINIC-1',
+      issuedOn: addDays(TODAY, -30),
+      expiresOn: addDays(TODAY, 335),
+    };
     expect(deployability(old, [...creds, med], TODAY, false).some((f) => f.code === 'MEDICAL_56')).toBe(false);
   });
 
@@ -33,16 +41,46 @@ describe('quality items (E9)', () => {
     expect(first.some((f) => f.code === 'RISK_BRIEFING')).toBe(true);
     // Not the first shift there: no warning.
     const earlier = { ...shift, id: 'sh-earlier', date: addDays(shift.date, -7), start: shift.start, end: shift.end };
-    expect(checkAssignment({ person, credentials: creds, shift, site, otherShifts: [earlier] }).some((f) => f.code === 'RISK_BRIEFING')).toBe(false);
+    expect(
+      checkAssignment({ person, credentials: creds, shift, site, otherShifts: [earlier] }).some((f) => f.code === 'RISK_BRIEFING'),
+    ).toBe(false);
     // Another company's office cannot record it; the company office can, with what it covered.
     const guardUser = ds.users.find((u) => u.role === 'company_manager' && !u.companyIds.includes(site.companyId));
-    if (guardUser) await expect(svc.recordRiskBriefing(await svc.user(guardUser.id), { personId: person.id, siteId: site.id, on: TODAY, note: 'site risks and post orders' })).rejects.toBeInstanceOf(AccessDenied);
+    if (guardUser)
+      await expect(
+        svc.recordRiskBriefing(await svc.user(guardUser.id), {
+          personId: person.id,
+          siteId: site.id,
+          on: TODAY,
+          note: 'site risks and post orders',
+        }),
+      ).rejects.toBeInstanceOf(AccessDenied);
     const cm = ds.users.find((u) => u.role === 'company_manager' && u.companyIds.includes(site.companyId))!;
-    await expect(svc.recordRiskBriefing(await svc.user(cm.id), { personId: person.id, siteId: site.id, on: TODAY, note: 'x' })).rejects.toThrow(/what the briefing covered/);
-    const cred = await svc.recordRiskBriefing(await svc.user(cm.id), { personId: person.id, siteId: site.id, on: addDays(shift.date, -1) < TODAY ? addDays(shift.date, -1) : TODAY, note: 'Site risks, post orders, who to call' });
-    const after = checkAssignment({ person, credentials: [...creds, cred], shift: { ...shift, date: shift.date < TODAY ? TODAY : shift.date }, site, otherShifts: [] });
+    await expect(
+      svc.recordRiskBriefing(await svc.user(cm.id), { personId: person.id, siteId: site.id, on: TODAY, note: 'x' }),
+    ).rejects.toThrow(/what the briefing covered/);
+    const cred = await svc.recordRiskBriefing(await svc.user(cm.id), {
+      personId: person.id,
+      siteId: site.id,
+      on: addDays(shift.date, -1) < TODAY ? addDays(shift.date, -1) : TODAY,
+      note: 'Site risks, post orders, who to call',
+    });
+    const after = checkAssignment({
+      person,
+      credentials: [...creds, cred],
+      shift: { ...shift, date: shift.date < TODAY ? TODAY : shift.date },
+      site,
+      otherShifts: [],
+    });
     expect(after.some((f) => f.code === 'RISK_BRIEFING')).toBe(false);
-    await expect(svc.recordRiskBriefing(await svc.user(cm.id), { personId: person.id, siteId: site.id, on: cred.issuedOn, note: 'Site risks, post orders, who to call' })).rejects.toThrow(/already recorded/);
+    await expect(
+      svc.recordRiskBriefing(await svc.user(cm.id), {
+        personId: person.id,
+        siteId: site.id,
+        on: cred.issuedOn,
+        note: 'Site risks, post orders, who to call',
+      }),
+    ).rejects.toThrow(/already recorded/);
   });
 
   it('builds the client information pack from records, showing what is missing as unknown', async () => {

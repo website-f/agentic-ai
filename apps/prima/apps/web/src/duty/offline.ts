@@ -15,14 +15,39 @@
  * server); after that the signal may drop. Not yet tested on a real phone in airplane mode.
  */
 import { fromMs } from '@prima/core';
-import { api, ApiError, type DoSiteTaskInput, type GateInInput, type GateInsideCheckInput, type GateRefuseInput, type HomePanicStepInput, type HomePanicStepName, type HomeEstateInput, type HomeEstateOpName, type HomeParcelInput, type HomeParcelOp, type PostLogInput, type PrimaHomeGateSync } from '../api';
+import {
+  api,
+  ApiError,
+  type DoSiteTaskInput,
+  type GateInInput,
+  type GateInsideCheckInput,
+  type GateRefuseInput,
+  type HomePanicStepInput,
+  type HomePanicStepName,
+  type HomeEstateInput,
+  type HomeEstateOpName,
+  type HomeParcelInput,
+  type HomeParcelOp,
+  type PostLogInput,
+  type PrimaHomeGateSync,
+} from '../api';
 
 import { assertDutyLease, bindDutyContext, contextGeneration, contextKey, dutyLease, OfflineContextError, type DutyLease } from './context';
 
 type Job =
   | { kind: 'post'; body: PostLogInput }
   | { kind: 'gateIn'; body: GateInInput }
-  | { kind: 'gateOut'; id: string; body: { staffNo: string; pin: string; recordedAt: string; peopleCountOut?: number | null; goodsOut?: { passId?: string | null; calledWho?: string | null; what?: string } | null } }
+  | {
+      kind: 'gateOut';
+      id: string;
+      body: {
+        staffNo: string;
+        pin: string;
+        recordedAt: string;
+        peopleCountOut?: number | null;
+        goodsOut?: { passId?: string | null; calledWho?: string | null; what?: string } | null;
+      };
+    }
   | { kind: 'task'; id: string; title: string; body: DoSiteTaskInput }
   | { kind: 'gateRefuse'; body: GateRefuseInput }
   | { kind: 'insideCheck'; id: string; body: GateInsideCheckInput }
@@ -122,19 +147,29 @@ async function deviceKey(lease: DutyLease, create: boolean): Promise<CryptoKey> 
       t.onerror = () => reject(t.error);
       t.onabort = () => reject(t.error ?? new Error('Encryption key was not saved.'));
     });
-  } finally { db.close(); }
+  } finally {
+    db.close();
+  }
 }
 function aad(lease: DutyLease, purpose: string): Uint8Array {
   return new TextEncoder().encode(JSON.stringify(['prima-duty-v2', contextKey(lease.context), purpose]));
 }
 async function lock(lease: DutyLease, purpose: string, value: unknown): Promise<{ iv: Uint8Array; data: ArrayBuffer }> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(lease, purpose) }, await deviceKey(lease, true), new TextEncoder().encode(JSON.stringify(value)));
+  const data = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData: aad(lease, purpose) },
+    await deviceKey(lease, true),
+    new TextEncoder().encode(JSON.stringify(value)),
+  );
   assertDutyLease(lease);
   return { iv, data };
 }
 async function unlock<T>(lease: DutyLease, purpose: string, iv: Uint8Array, data: ArrayBuffer): Promise<T> {
-  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: aad(lease, purpose) }, await deviceKey(lease, false), data);
+  const plain = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData: aad(lease, purpose) },
+    await deviceKey(lease, false),
+    data,
+  );
   assertDutyLease(lease);
   return JSON.parse(new TextDecoder().decode(plain)) as T;
 }
@@ -151,10 +186,35 @@ function isNetwork(e: unknown): boolean {
   return e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 502;
 }
 
-const ESTATE_STEP: Record<HomeEstateOpName, string> = { booking_checkin: 'facility check-in', return_dropped: 'return left at the guardhouse', return_collected: 'return taken by courier', lobby_food: 'food at the lobby', rollcall_start: 'roll call asked', rollcall_mark: 'roll call mark', parking_offence: 'parked car', lost_item: 'lost and found', task_step: 'task for a resident', child_stop: 'child at the gate', face_check: 'face check' };
-const PARCEL_STEP: Record<HomeParcelOp, string> = { in: 'in', collect: 'handed over', lock: 'locked', correct: 'hand-over reopened', exception: 'problem', count: 'shift count', return: 'back to courier' };
+const ESTATE_STEP: Record<HomeEstateOpName, string> = {
+  booking_checkin: 'facility check-in',
+  return_dropped: 'return left at the guardhouse',
+  return_collected: 'return taken by courier',
+  lobby_food: 'food at the lobby',
+  rollcall_start: 'roll call asked',
+  rollcall_mark: 'roll call mark',
+  parking_offence: 'parked car',
+  lost_item: 'lost and found',
+  task_step: 'task for a resident',
+  child_stop: 'child at the gate',
+  face_check: 'face check',
+};
+const PARCEL_STEP: Record<HomeParcelOp, string> = {
+  in: 'in',
+  collect: 'handed over',
+  lock: 'locked',
+  correct: 'hand-over reopened',
+  exception: 'problem',
+  count: 'shift count',
+  return: 'back to courier',
+};
 
-const PANIC_STEP: Record<HomePanicStepName, string> = { on_the_way: 'on the way', arrived: 'arrived', help_given: 'help given', resolved: 'resolved' };
+const PANIC_STEP: Record<HomePanicStepName, string> = {
+  on_the_way: 'on the way',
+  arrived: 'arrived',
+  help_given: 'help given',
+  resolved: 'resolved',
+};
 
 function label(job: Job): string {
   if (job.kind === 'post') return `Post log: ${job.body.text.slice(0, 60)}`;
@@ -210,10 +270,18 @@ async function keep(lease: DutyLease, job: Job, clientRef: string): Promise<void
 export async function submit<T>(job: Job): Promise<{ sent: true; result: T } | { sent: false; clientRef: string }> {
   // Snapshot before any await: a failed send must never be queued under a later account.
   let lease: DutyLease | undefined;
-  try { lease = dutyLease(); } catch { /* online-only, no enrolled offline context */ }
+  try {
+    lease = dutyLease();
+  } catch {
+    /* online-only, no enrolled offline context */
+  }
   job = structuredClone(job);
   const clientRef =
-    job.kind === 'gateOut' ? `${job.id}-out` : job.kind === 'task' ? `${job.id}-${deviceNow().slice(0, 10)}` : ((job.body as { clientRef?: string }).clientRef ??= newClientRef());
+    job.kind === 'gateOut'
+      ? `${job.id}-out`
+      : job.kind === 'task'
+        ? `${job.id}-${deviceNow().slice(0, 10)}`
+        : ((job.body as { clientRef?: string }).clientRef ??= newClientRef());
   if (job.kind !== 'gateOut') (job.body as { recordedAt?: string | null }).recordedAt ??= deviceNow();
   try {
     return { sent: true, result: (await send(job, lease)) as T };
@@ -228,17 +296,39 @@ export async function submit<T>(job: Job): Promise<{ sent: true; result: T } | {
 
 export async function outbox(siteId: string | null): Promise<OutboxItem[]> {
   let lease: DutyLease;
-  try { lease = dutyLease(); } catch { return []; }
+  try {
+    lease = dutyLease();
+  } catch {
+    return [];
+  }
   if (siteId && siteId !== lease.context.siteId) throw new OfflineContextError('Wrong site for this outbox.');
   const rows = await tx<Row[]>(lease, OUT, 'readonly', (s) => s.getAll() as IDBRequest<Row[]>);
   const items: OutboxItem[] = [];
   for (const r of rows.sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
     try {
       const { label: l, canLeave } = await unlock<{ label: string; canLeave?: boolean }>(lease, rowPurpose(r), r.iv, r.data);
-      items.push({ clientRef: r.clientRef, kind: r.kind, label: l, createdAt: r.createdAt, status: r.status, error: r.error, tries: r.tries, gateId: canLeave ? `gate-${lease.context.siteId}-${r.clientRef}` : null });
+      items.push({
+        clientRef: r.clientRef,
+        kind: r.kind,
+        label: l,
+        createdAt: r.createdAt,
+        status: r.status,
+        error: r.error,
+        tries: r.tries,
+        gateId: canLeave ? `gate-${lease.context.siteId}-${r.clientRef}` : null,
+      });
     } catch (e) {
       assertDutyLease(lease);
-      items.push({ clientRef: r.clientRef, kind: r.kind, label: 'Cannot be opened on this device', createdAt: r.createdAt, status: 'refused', error: 'Encryption verification failed. Record retained; ask a supervisor for recovery.', tries: r.tries, gateId: null });
+      items.push({
+        clientRef: r.clientRef,
+        kind: r.kind,
+        label: 'Cannot be opened on this device',
+        createdAt: r.createdAt,
+        status: 'refused',
+        error: 'Encryption verification failed. Record retained; ask a supervisor for recovery.',
+        tries: r.tries,
+        gateId: null,
+      });
     }
   }
   assertDutyLease(lease);
@@ -251,9 +341,15 @@ export function flush(): Promise<{ sent: number; left: number }> {
   if (flushing) return flushing;
   flushing = (async () => {
     let lease: DutyLease;
-    try { lease = dutyLease(); } catch { return { sent: 0, left: 0 }; }
+    try {
+      lease = dutyLease();
+    } catch {
+      return { sent: 0, left: 0 };
+    }
     let sent = 0;
-    const rows = (await tx<Row[]>(lease, OUT, 'readonly', (s) => s.getAll() as IDBRequest<Row[]>)).filter((r) => r.status === 'waiting').sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const rows = (await tx<Row[]>(lease, OUT, 'readonly', (s) => s.getAll() as IDBRequest<Row[]>))
+      .filter((r) => r.status === 'waiting')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     for (const r of rows) {
       let job: Job;
       try {
@@ -275,7 +371,9 @@ export function flush(): Promise<{ sent: number; left: number }> {
           break;
         }
         // Refused: kept on the device for the supervisor, never dropped silently.
-        await tx(lease, OUT, 'readwrite', (s) => s.put({ ...r, tries: r.tries + 1, status: 'refused', error: e instanceof Error ? e.message : 'Refused' }));
+        await tx(lease, OUT, 'readwrite', (s) =>
+          s.put({ ...r, tries: r.tries + 1, status: 'refused', error: e instanceof Error ? e.message : 'Refused' }),
+        );
       }
     }
     assertDutyLease(lease);
@@ -310,7 +408,12 @@ export async function cacheDuty<T>(value: T): Promise<void> {
 export async function cachedDuty<T>(): Promise<T | null> {
   try {
     const lease = dutyLease();
-    const v = await tx<{ iv: Uint8Array; data: ArrayBuffer } | undefined>(lease, META, 'readonly', (s) => s.get('duty') as IDBRequest<{ iv: Uint8Array; data: ArrayBuffer } | undefined>);
+    const v = await tx<{ iv: Uint8Array; data: ArrayBuffer } | undefined>(
+      lease,
+      META,
+      'readonly',
+      (s) => s.get('duty') as IDBRequest<{ iv: Uint8Array; data: ArrayBuffer } | undefined>,
+    );
     return v ? await unlock<T>(lease, 'cache', v.iv, v.data) : null;
   } catch {
     return null;
@@ -375,7 +478,12 @@ export async function loadHomeGate(): Promise<{ held: HomeGateHeld | null; off: 
     if (!isNetwork(e)) throw e;
     try {
       const lease = dutyLease();
-      const v = await tx<{ iv: Uint8Array; data: ArrayBuffer } | undefined>(lease, META, 'readonly', (x) => x.get('homegate') as IDBRequest<{ iv: Uint8Array; data: ArrayBuffer } | undefined>);
+      const v = await tx<{ iv: Uint8Array; data: ArrayBuffer } | undefined>(
+        lease,
+        META,
+        'readonly',
+        (x) => x.get('homegate') as IDBRequest<{ iv: Uint8Array; data: ArrayBuffer } | undefined>,
+      );
       return { held: v ? await unlock<HomeGateHeld>(lease, 'homegate', v.iv, v.data) : null, off: false, offline: true };
     } catch {
       return { held: null, off: false, offline: true };

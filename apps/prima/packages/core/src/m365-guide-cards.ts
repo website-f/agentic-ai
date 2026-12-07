@@ -12,10 +12,24 @@ import type { User } from './types';
 const t = (bm: string, en: string): GuideText => ({ bm, en });
 /** Office staff the Microsoft use board covers (the same rule the server uses); the date only decides closed access. */
 const office = (u: User) => usageCovered(u, new Date().toISOString().slice(0, 10));
-const fromIt = [{ what: t('Akaun Microsoft kerja anda dan aplikasi yang dibenarkan diuruskan oleh IT.', 'Your work Microsoft account and the apps allowed for it are managed by IT.'), askDesk: 'it' as const }];
+const fromIt = [
+  {
+    what: t(
+      'Akaun Microsoft kerja anda dan aplikasi yang dibenarkan diuruskan oleh IT.',
+      'Your work Microsoft account and the apps allowed for it are managed by IT.',
+    ),
+    askDesk: 'it' as const,
+  },
+];
 const notVerified = [
-  t('Papan ini membaca rekod Microsoft sekali sehari; perubahan hari ini muncul dalam 2 hingga 3 hari.', 'The board reads Microsoft records once a day; what you do today shows in 2 to 3 days.'),
-  t('Tiada siapa akan minta kata laluan atau kod masuk anda, termasuk IT.', 'Nobody will ask for your password or sign-in code, including IT.'),
+  t(
+    'Papan ini membaca rekod Microsoft sekali sehari; perubahan hari ini muncul dalam 2 hingga 3 hari.',
+    'The board reads Microsoft records once a day; what you do today shows in 2 to 3 days.',
+  ),
+  t(
+    'Tiada siapa akan minta kata laluan atau kod masuk anda, termasuk IT.',
+    'Nobody will ask for your password or sign-in code, including IT.',
+  ),
 ];
 
 export const M365_GUIDE_CARDS: GuideCardSpec[] = [
@@ -29,7 +43,11 @@ export const M365_GUIDE_CARDS: GuideCardSpec[] = [
       'See what is not yet set up or used in Microsoft 365, and finish each item with simple steps.',
     ),
     who: t('Semua staf pejabat dengan akaun Prima.', 'Every office staff member with a Prima sign-in.'),
-    screen: { view: 'connections', name: 'Connections > Microsoft use', action: t('Buka "Cara buat" pada setiap perkara yang belum siap.', 'Open "How to do it" on each item that is not done yet.') },
+    screen: {
+      view: 'connections',
+      name: 'Connections > Microsoft use',
+      action: t('Buka "Cara buat" pada setiap perkara yang belum siap.', 'Open "How to do it" on each item that is not done yet.'),
+    },
     allowed: office,
     sources: fromIt,
     enteredOnce: t(
@@ -37,11 +55,17 @@ export const M365_GUIDE_CARDS: GuideCardSpec[] = [
       'Nothing is typed in: Prima reads Microsoft’s own records, so you never report anything yourself.',
     ),
     steps: {
-      save: t('Ikut langkah bernombor dan tekan "Buka" untuk halaman Microsoft yang betul.', 'Follow the numbered steps and press "Open" for the right Microsoft page.'),
+      save: t(
+        'Ikut langkah bernombor dan tekan "Buka" untuk halaman Microsoft yang betul.',
+        'Follow the numbered steps and press "Open" for the right Microsoft page.',
+      ),
       review: t('Tiada semakan: ini bimbingan, bukan tindakan disiplin.', 'No review: this is coaching, never discipline.'),
       returned: t('Jika langkah tidak berjaya, tekan "Minta IT bantu".', 'If a step does not work, press "Ask IT to help".'),
       done: t('Perkara bertukar kepada Siap selepas Microsoft melaporkannya.', 'The item turns Done once Microsoft reports it.'),
-      recover: t('Tersalah langkah? Ulang dari langkah 1 atau minta IT bantu.', 'Made a mistake? Start again from step 1 or ask IT to help.'),
+      recover: t(
+        'Tersalah langkah? Ulang dari langkah 1 atau minta IT bantu.',
+        'Made a mistake? Start again from step 1 or ask IT to help.',
+      ),
     },
     notVerified,
   },
@@ -55,7 +79,11 @@ export const M365_GUIDE_CARDS: GuideCardSpec[] = [
       'IT can sit with you to set up Authenticator, Teams, Outlook, OneDrive, desktop Office or enrol your laptop.',
     ),
     who: t('Semua staf pejabat dengan akaun Prima.', 'Every office staff member with a Prima sign-in.'),
-    screen: { view: 'connections', name: 'Connections > Microsoft use', action: t('Tekan "Minta IT bantu" pada perkara itu.', 'Press "Ask IT to help" on that item.') },
+    screen: {
+      view: 'connections',
+      name: 'Connections > Microsoft use',
+      action: t('Tekan "Minta IT bantu" pada perkara itu.', 'Press "Ask IT to help" on that item.'),
+    },
     allowed: office,
     sources: fromIt,
     enteredOnce: t(
@@ -64,10 +92,19 @@ export const M365_GUIDE_CARDS: GuideCardSpec[] = [
     ),
     steps: {
       save: t('Tekan "Minta IT bantu"; nombor permintaan dipaparkan.', 'Press "Ask IT to help"; the request number is shown.'),
-      review: t('IT ambil permintaan dan hubungi anda untuk masa yang sesuai.', 'IT takes the request and contacts you for a suitable time.'),
-      returned: t('Jika IT perlukan maklumat, mereka tulis dalam permintaan di skrin IT > Permintaan saya.', 'If IT needs more, they write it on the request under IT > My requests.'),
+      review: t(
+        'IT ambil permintaan dan hubungi anda untuk masa yang sesuai.',
+        'IT takes the request and contacts you for a suitable time.',
+      ),
+      returned: t(
+        'Jika IT perlukan maklumat, mereka tulis dalam permintaan di skrin IT > Permintaan saya.',
+        'If IT needs more, they write it on the request under IT > My requests.',
+      ),
       done: t('IT selesaikan, kemudian anda sahkan di IT > Permintaan saya.', 'IT resolves it, then you confirm under IT > My requests.'),
-      recover: t('Tersilap hantar? Tambah nota pada permintaan yang sama di skrin IT.', 'Sent by mistake? Add a note on the same request in the IT screen.'),
+      recover: t(
+        'Tersilap hantar? Tambah nota pada permintaan yang sama di skrin IT.',
+        'Sent by mistake? Add a note on the same request in the IT screen.',
+      ),
     },
     notVerified,
   },

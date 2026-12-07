@@ -56,8 +56,9 @@ export function InboxPanel() {
         </div>
       )}
       <Help className="muted small" style={{ padding: '0 16px' }}>
-        Questions staff send with the Ask about my data button, and lost or stolen devices reported to IT. A question becomes a data request with its 21 days counted from the day it was
-        asked. A device is either a breach case (72 hours from the report) or closed with the reason no personal data was exposed.
+        Questions staff send with the Ask about my data button, and lost or stolen devices reported to IT. A question becomes a data request
+        with its 21 days counted from the day it was asked. A device is either a breach case (72 hours from the report) or closed with the
+        reason no personal data was exposed.
       </Help>
       <div className="list">
         {data.rows.length === 0 && <div className="empty">Nothing here.</div>}
@@ -75,7 +76,8 @@ function InboxLine({ r, acts, companies }: { r: InboxRow; acts: boolean; compani
   const [note, setNote] = useState('');
   const [companyId, setCompanyId] = useState('');
   const act = useAction();
-  const run = (action: string) => act.run(() => api.pdpaOfficerAct('handle', { id: r.id, action, note, companyId: companyId || undefined }), 'Saved.');
+  const run = (action: string) =>
+    act.run(() => api.pdpaOfficerAct('handle', { id: r.id, action, note, companyId: companyId || undefined }), 'Saved.');
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
@@ -84,7 +86,8 @@ function InboxLine({ r, acts, companies }: { r: InboxRow; acts: boolean; compani
             {r.kind === 'ask' ? `${r.personName}: ${r.askKind?.toLowerCase().replace('_', ' ')}` : `Device: ${r.detail}`}
           </div>
           <div className="muted small">
-            {r.kind === 'ask' ? r.detail : `Reported by ${r.personName}${r.sourceRef ? ` · ${r.sourceRef}` : ''}`} · {r.companyName ?? 'Group'} · {dateTimeLabel(r.at)}
+            {r.kind === 'ask' ? r.detail : `Reported by ${r.personName}${r.sourceRef ? ` · ${r.sourceRef}` : ''}`} ·{' '}
+            {r.companyName ?? 'Group'} · {dateTimeLabel(r.at)}
           </div>
           {r.handled && (
             <div className="muted small">
@@ -94,21 +97,38 @@ function InboxLine({ r, acts, companies }: { r: InboxRow; acts: boolean; compani
             </div>
           )}
         </div>
-        <Chip tone={r.handled ? 'ok' : r.kind === 'device' ? 'crit' : 'warn'}>{r.handled ? 'Handled' : `${r.daysOpen} day${r.daysOpen === 1 ? '' : 's'} open`}</Chip>
+        <Chip tone={r.handled ? 'ok' : r.kind === 'device' ? 'crit' : 'warn'}>
+          {r.handled ? 'Handled' : `${r.daysOpen} day${r.daysOpen === 1 ? '' : 's'} open`}
+        </Chip>
       </div>
       {acts && !r.handled && (
         <>
           {r.kind === 'ask' && !r.companyId && (
-            <Named label="Company that holds the data"><select className="select" aria-label="Company that holds the data" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-              <option value="">Company that holds the data</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select></Named>
+            <Named label="Company that holds the data">
+              <select
+                className="select"
+                aria-label="Company that holds the data"
+                value={companyId}
+                onChange={(e) => setCompanyId(e.target.value)}
+              >
+                <option value="">Company that holds the data</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </Named>
           )}
-          <Named label="Note"><input className="input" aria-label="Note" placeholder={r.kind === 'device' ? 'Why no personal data was exposed (to close)' : 'Reason (to close without a request)'} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Note">
+            <input
+              className="input"
+              aria-label="Note"
+              placeholder={r.kind === 'device' ? 'Why no personal data was exposed (to close)' : 'Reason (to close without a request)'}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {r.kind === 'ask' ? (
@@ -147,7 +167,8 @@ export function DownloadsPanel() {
       <div className="panel-head">
         <h3>Personal data downloads</h3>
         <Help className="muted small">
-          Every download of pay, medical, bank or personal details, with the reason the person gave. Each file carries its reference. Read only.
+          Every download of pay, medical, bank or personal details, with the reason the person gave. Each file carries its reference. Read
+          only.
         </Help>
         <Chip tone="info">{`Last ${data.days} days`}</Chip>
       </div>
@@ -186,7 +207,8 @@ export function ClientStepsPanel({ officer }: { officer: boolean }) {
       <div className="panel-head">
         <h3>Client onboarding: PDPA step</h3>
         <Help className="muted small">
-          A new client becomes active only when the PDPA officer closes this step: from the client's signed consent, or with the reason no consent is needed.
+          A new client becomes active only when the PDPA officer closes this step: from the client's signed consent, or with the reason no
+          consent is needed.
         </Help>
         <Chip tone={data.length ? 'warn' : 'ok'}>{data.length} open</Chip>
       </div>
@@ -213,28 +235,44 @@ function ClientStepLine({ s, officer }: { s: ClientStepRow; officer: boolean }) 
         <div>
           <div style={{ fontWeight: 600 }}>{s.client}</div>
           <div className="muted small">
-            {s.companyName} · {s.stage} · {s.consentCases.length ? s.consentCases.map((c) => `${c.product}: ${c.decision}`).join(', ') : 'no client consent case yet'}
+            {s.companyName} · {s.stage} ·{' '}
+            {s.consentCases.length ? s.consentCases.map((c) => `${c.product}: ${c.decision}`).join(', ') : 'no client consent case yet'}
           </div>
         </div>
         <Chip tone="warn">PDPA step open</Chip>
       </div>
       {officer && (
         <>
-          <Named label="Client consent case"><select className="select" aria-label="Client consent case" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
-            <option value="">No consent needed (say why below)</option>
-            {given.map((c) => (
-              <option key={c.id} value={c.id}>
-                Consent given: {c.product} ({c.title})
-              </option>
-            ))}
-          </select></Named>
-          <Named label="Note"><input className="input" aria-label="Note" placeholder={caseId ? 'Note (optional)' : 'Why no consent is needed, e.g. no camera or tracker at this client'} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Client consent case">
+            <select className="select" aria-label="Client consent case" value={caseId} onChange={(e) => setCaseId(e.target.value)}>
+              <option value="">No consent needed (say why below)</option>
+              {given.map((c) => (
+                <option key={c.id} value={c.id}>
+                  Consent given: {c.product} ({c.title})
+                </option>
+              ))}
+            </select>
+          </Named>
+          <Named label="Note">
+            <input
+              className="input"
+              aria-label="Note"
+              placeholder={caseId ? 'Note (optional)' : 'Why no consent is needed, e.g. no camera or tracker at this client'}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || (!caseId && note.trim().length < 10)}
-              onClick={() => act.run(() => api.pdpaOfficerAct('client-step', { accountId: s.accountId, caseId: caseId || undefined, note }), 'Step closed.')}
+              onClick={() =>
+                act.run(
+                  () => api.pdpaOfficerAct('client-step', { accountId: s.accountId, caseId: caseId || undefined, note }),
+                  'Step closed.',
+                )
+              }
             >
               Close the PDPA step
             </button>
@@ -256,7 +294,9 @@ export function KeepPanel() {
     <section className="panel">
       <div className="panel-head">
         <h3>Keep periods</h3>
-        <Chip tone={data.ok ? 'ok' : 'warn'}>{data.ok ? `Clean-up OK until ${dateLabel(data.ok.validUntil)}` : 'No clean-up OK this week'}</Chip>
+        <Chip tone={data.ok ? 'ok' : 'warn'}>
+          {data.ok ? `Clean-up OK until ${dateLabel(data.ok.validUntil)}` : 'No clean-up OK this week'}
+        </Chip>
       </div>
       <div className="list">
         {data.rows.map((r) => (
@@ -274,8 +314,8 @@ export function KeepPanel() {
       <div style={{ padding: '10px 16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
         <div style={{ fontWeight: 600 }}>Clean-up of data past its keep period</div>
         <div className="muted small">
-          The daily clean-up deletes site gate records, CMS clips and location readings past their keep period only while your OK is valid ({data.okDays} days). Records on an open legal
-          hold or a case are never deleted.
+          The daily clean-up deletes site gate records, CMS clips and location readings past their keep period only while your OK is valid (
+          {data.okDays} days). Records on an open legal hold or a case are never deleted.
         </div>
         {!data.installed && (
           <div className="notice" data-tone="warn" role="status">
@@ -284,10 +324,22 @@ export function KeepPanel() {
         )}
         {data.canOk && !data.ok && (
           <>
-            <Named label="What you checked"><input className="input" aria-label="What you checked" placeholder="What you checked, e.g. no open legal hold or case needs the records due" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+            <Named label="What you checked">
+              <input
+                className="input"
+                aria-label="What you checked"
+                placeholder="What you checked, e.g. no open legal hold or case needs the records due"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Named>
             <ErrorNotice error={act.error} />
             <div>
-              <button className="btn btn-primary btn-sm" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.pdpaOfficerAct('purge-ok', { reason }), 'OK given.').then((x) => x && setReason(''))}>
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy || reason.trim().length < 10}
+                onClick={() => act.run(() => api.pdpaOfficerAct('purge-ok', { reason }), 'OK given.').then((x) => x && setReason(''))}
+              >
                 Give this week's OK
               </button>
             </div>
@@ -341,8 +393,8 @@ export function AskMyDataPanel() {
       <div className="panel-head">
         <h3>My personal data (PDPA)</h3>
         <Help className="muted small">
-          You may ask to see, correct or take a copy of your personal data, withdraw a consent or stop a use of it. The PDPA officer answers within {data.days} days. Tanya pegawai PDPA tentang
-          data peribadi anda.
+          You may ask to see, correct or take a copy of your personal data, withdraw a consent or stop a use of it. The PDPA officer answers
+          within {data.days} days. Tanya pegawai PDPA tentang data peribadi anda.
         </Help>
         {!open && (
           <button className="btn btn-sm" onClick={() => setOpen(true)}>
@@ -352,28 +404,40 @@ export function AskMyDataPanel() {
       </div>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '0 16px 12px' }}>
-          <Named label="What you want"><select className="select" aria-label="What you want" value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="">What do you want to do?</option>
-            {data.kinds.map((k) => (
-              <option key={k.kind} value={k.kind}>
-                {k.en} / {k.bm}
-              </option>
-            ))}
-          </select></Named>
-          <Named label="Which data"><textarea className="textarea" aria-label="Which data" placeholder="Which data, in a few words" value={detail} onChange={(e) => setDetail(e.target.value)} /></Named>
+          <Named label="What you want">
+            <select className="select" aria-label="What you want" value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">What do you want to do?</option>
+              {data.kinds.map((k) => (
+                <option key={k.kind} value={k.kind}>
+                  {k.en} / {k.bm}
+                </option>
+              ))}
+            </select>
+          </Named>
+          <Named label="Which data">
+            <textarea
+              className="textarea"
+              aria-label="Which data"
+              placeholder="Which data, in a few words"
+              value={detail}
+              onChange={(e) => setDetail(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || !kind || detail.trim().length < 5}
               onClick={() =>
-                act.run(() => api.pdpaOfficerAct('ask', { kind, detail }), 'Sent to the PDPA officer.').then((r) => {
-                  if (r) {
-                    setOpen(false);
-                    setKind('');
-                    setDetail('');
-                  }
-                })
+                act
+                  .run(() => api.pdpaOfficerAct('ask', { kind, detail }), 'Sent to the PDPA officer.')
+                  .then((r) => {
+                    if (r) {
+                      setOpen(false);
+                      setKind('');
+                      setDetail('');
+                    }
+                  })
               }
             >
               Send
@@ -392,10 +456,14 @@ export function AskMyDataPanel() {
                 <div style={{ fontWeight: 600 }}>{data.kinds.find((k) => k.kind === r.askKind)?.en ?? r.askKind}</div>
                 <div className="muted small">
                   {r.detail} · asked {dateLabel(r.at.slice(0, 10))}
-                  {r.handled ? ` · ${r.handled.outcome === 'request' ? `logged as ${r.handled.ref}` : r.handled.note || 'closed'}` : ` · answer due by ${dateLabel(r.dueOn)}`}
+                  {r.handled
+                    ? ` · ${r.handled.outcome === 'request' ? `logged as ${r.handled.ref}` : r.handled.note || 'closed'}`
+                    : ` · answer due by ${dateLabel(r.dueOn)}`}
                 </div>
               </div>
-              <Chip tone={r.handled ? 'ok' : 'warn'}>{r.handled ? (r.handled.outcome === 'request' ? 'Being answered' : 'Closed') : 'Sent'}</Chip>
+              <Chip tone={r.handled ? 'ok' : 'warn'}>
+                {r.handled ? (r.handled.outcome === 'request' ? 'Being answered' : 'Closed') : 'Sent'}
+              </Chip>
             </div>
           ))}
         </div>

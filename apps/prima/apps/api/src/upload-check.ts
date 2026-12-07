@@ -83,11 +83,17 @@ export function mislabelledFile(body: unknown): FileProblem | null {
   return walk(body, '', 0);
 }
 
-const KIND: Record<string, string> = { 'application/pdf': 'a PDF', 'video/webm': 'a video', 'video/mp4': 'a video', 'video/quicktime': 'a video' };
+const KIND: Record<string, string> = {
+  'application/pdf': 'a PDF',
+  'video/webm': 'a video',
+  'video/mp4': 'a video',
+  'video/quicktime': 'a video',
+};
 
 /** Express middleware: refuses a request whose body holds a file that is not what its label says (HTTP 400). */
 export function uploadCheck(req: Request, res: Response, next: NextFunction): void {
-  if (req.path.startsWith('/api/integrations/') || req.body === undefined || req.body === null || typeof req.body !== 'object') return next();
+  if (req.path.startsWith('/api/integrations/') || req.body === undefined || req.body === null || typeof req.body !== 'object')
+    return next();
   const p = mislabelledFile(req.body);
   if (!p) return next();
   if (p.mime === 'too-deep') {
@@ -95,5 +101,7 @@ export function uploadCheck(req: Request, res: Response, next: NextFunction): vo
     return;
   }
   const kind = KIND[p.mime] ?? (IMAGE_TYPES.has(p.mime) ? 'a picture' : 'this kind of file');
-  res.status(400).json({ message: `The attached file says it is ${kind} but its contents are not. Save it again in that format and attach it again.` });
+  res
+    .status(400)
+    .json({ message: `The attached file says it is ${kind} but its contents are not. Save it again in that format and attach it again.` });
 }

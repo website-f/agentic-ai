@@ -12,17 +12,25 @@ const staff = { id: 'u-it-mgr', opsTier: 'manager' };
 describe('Arisha: everyone consults, the four leaders prepare', () => {
   it('keeps the leadership pilot to the designated CEO, Finance Director, COO and ACT Lead accounts', () => {
     for (const user of [ceo, finance, coo, act]) assert.equal(arishaPilotAllowed(user), true);
-    for (const user of [staff, { id: 'u-act-dep', actRole: 'deputy' }, { id: 'u-chair' },
-      { id: 'other', opsTier: 'ceo' }, { id: 'other', leadership: 'finance_director' },
-      { id: 'other', opsTier: 'coo' }, { id: 'other', actRole: 'lead' },
-      { id: 'u-fd', leadership: 'chairman' }, { id: 'u-audit', actRole: 'deputy' },
+    for (const user of [
+      staff,
+      { id: 'u-act-dep', actRole: 'deputy' },
+      { id: 'u-chair' },
+      { id: 'other', opsTier: 'ceo' },
+      { id: 'other', leadership: 'finance_director' },
+      { id: 'other', opsTier: 'coo' },
+      { id: 'other', actRole: 'lead' },
+      { id: 'u-fd', leadership: 'chairman' },
+      { id: 'u-audit', actRole: 'deputy' },
       { id: 'u-fauzan', opsTier: 'coo' },
       { id: 'u-coo', opsTier: 'coo', integration: 'feed' },
-    ]) assert.equal(arishaPilotAllowed(user), false);
+    ])
+      assert.equal(arishaPilotAllowed(user), false);
   });
 
   it('P80: lets everyone who opens Prima consult her, never an integration login', () => {
-    for (const user of [ceo, finance, coo, act, staff, { id: 'u-off-1' }, { id: 'other', opsTier: 'ceo' }]) assert.equal(arishaMayConsult(user), true);
+    for (const user of [ceo, finance, coo, act, staff, { id: 'u-off-1' }, { id: 'other', opsTier: 'ceo' }])
+      assert.equal(arishaMayConsult(user), true);
     assert.equal(arishaMayConsult({ id: 'u-coo', opsTier: 'coo', integration: 'feed' }), false);
   });
 
@@ -43,8 +51,14 @@ describe('Arisha: everyone consults, the four leaders prepare', () => {
     assert.equal(names(coo).includes('prepare_record'), true);
     assert.equal(names(act).includes('finance_papers'), true);
     // P80: anyone else gets only the read-only guide, never summaries, records or finance; integrations get nothing.
-    assert.deepEqual(arishaToolsFor({ id: 'spoof', opsTier: 'ceo' }).map((t) => t.name), ['task_guide']);
-    assert.deepEqual(arishaToolsFor(staff).map((t) => t.name), ['task_guide']);
+    assert.deepEqual(
+      arishaToolsFor({ id: 'spoof', opsTier: 'ceo' }).map((t) => t.name),
+      ['task_guide'],
+    );
+    assert.deepEqual(
+      arishaToolsFor(staff).map((t) => t.name),
+      ['task_guide'],
+    );
     assert.deepEqual(arishaToolsFor({ ...ceo, integration: 'feed' }), []);
     const context = arishaToolsFor(coo).find((t) => t.name === 'executive_summary')!.inputSchema.properties.context as { enum: string[] };
     assert.deepEqual(context.enum, ['operations']);
@@ -59,4 +73,3 @@ describe('Arisha: everyone consults, the four leaders prepare', () => {
     }
   });
 });
-

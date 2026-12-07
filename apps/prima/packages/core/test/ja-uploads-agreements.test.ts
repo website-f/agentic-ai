@@ -11,7 +11,14 @@ async function setup() {
   const ds = generateDataset({ today: TODAY, now: NOW });
   const store = new MemoryStore(ds);
   const svc = new PrimaService(store, () => NOW);
-  return { svc, store, cm: await svc.user('u-cm-sasa'), om: await svc.user('u-om-klang'), it: await svc.user('u-it-mgr'), otherCm: await svc.user('u-cm-arsh') };
+  return {
+    svc,
+    store,
+    cm: await svc.user('u-cm-sasa'),
+    om: await svc.user('u-om-klang'),
+    it: await svc.user('u-it-mgr'),
+    otherCm: await svc.user('u-cm-arsh'),
+  };
 }
 
 async function siteWithGuards(store: MemoryStore, companyId: string) {
@@ -27,7 +34,21 @@ describe('JA salary upload', () => {
     const { svc, cm, om, it: itMgr, otherCm, store } = await setup();
     const g = (await siteWithGuards(store, 'co-sasa')).guards;
     const rows = [
-      { staffNo: g[0].staffNo, basic: '1700', otHours: '20', otPay: '200', allowances: '100', epf: '220', socso: '10', eis: '4', pcb: '', otherDeductions: '', gross: '2000', net: '1766', paidOn: '' },
+      {
+        staffNo: g[0].staffNo,
+        basic: '1700',
+        otHours: '20',
+        otPay: '200',
+        allowances: '100',
+        epf: '220',
+        socso: '10',
+        eis: '4',
+        pcb: '',
+        otherDeductions: '',
+        gross: '2000',
+        net: '1766',
+        paidOn: '',
+      },
       { staffNo: g[1].staffNo, basic: '1700', gross: '1700', net: '1700' },
       { staffNo: 'NOPE-1', basic: '1', gross: '1', net: '1' },
       { staffNo: g[0].staffNo, basic: '1', gross: '1', net: '1' },
@@ -38,11 +59,20 @@ describe('JA salary upload', () => {
     expect(r.rejected.map((x) => x.line)).toEqual([4, 5, 6]);
     expect(r.rejected[2].reason).toMatch(/gross less deductions/);
     expect(r.totalNet).toBe(3466);
-    const kept = (await store.list('jaRecords', { companyId: ['co-sasa'] })).filter((x) => x.dataset === 'paySummary' && x.externalId.startsWith('upload:2026-10:'));
+    const kept = (await store.list('jaRecords', { companyId: ['co-sasa'] })).filter(
+      (x) => x.dataset === 'paySummary' && x.externalId.startsWith('upload:2026-10:'),
+    );
     expect(kept).toHaveLength(2);
     // Uploading again replaces each guard's line for the month.
-    await svc.jaUploadPay(om, { companyId: 'co-sasa', period: '2026-10', fileName: 'oct2.csv', rows: [{ staffNo: g[0].staffNo, basic: '1800', gross: '1800', net: '1800' }] });
-    const again = (await store.list('jaRecords', { companyId: ['co-sasa'] })).filter((x) => x.externalId === `upload:2026-10:${g[0].staffNo.toUpperCase()}`);
+    await svc.jaUploadPay(om, {
+      companyId: 'co-sasa',
+      period: '2026-10',
+      fileName: 'oct2.csv',
+      rows: [{ staffNo: g[0].staffNo, basic: '1800', gross: '1800', net: '1800' }],
+    });
+    const again = (await store.list('jaRecords', { companyId: ['co-sasa'] })).filter(
+      (x) => x.externalId === `upload:2026-10:${g[0].staffNo.toUpperCase()}`,
+    );
     expect(again).toHaveLength(1);
     expect(again[0].paySummary?.net).toBe(1800);
     await expect(svc.jaUploadPay(otherCm, { companyId: 'co-sasa', period: '2026-10', rows })).rejects.toThrow();
@@ -81,7 +111,9 @@ describe('JA roster upload', () => {
     // A new file without guard B takes B's duty off (to draft), never deleting it.
     const r2 = await svc.jaUploadRoster(cm, { siteId: site.id, month: '2026-11', rows: rows.slice(0, 2) });
     expect(r2.removed).toBe(1);
-    const bDuty = (await store.list('shifts', { companyId: ['co-sasa'] })).find((s) => s.id.startsWith(`jaroster:${site.id}:2026-11-25:${b.id}`))!;
+    const bDuty = (await store.list('shifts', { companyId: ['co-sasa'] })).find((s) =>
+      s.id.startsWith(`jaroster:${site.id}:2026-11-25:${b.id}`),
+    )!;
     expect(bDuty.status).toBe('draft');
     await expect(svc.jaUploadRoster(otherCm, { siteId: site.id, month: '2026-11', rows })).rejects.toThrow();
   });
@@ -107,13 +139,35 @@ describe('Guard employment agreements', () => {
     expect(after.rows[0].missing.find((m) => m.personId === old.id)?.overdue).toBe(true);
     const home = await svc.home(cm, 'co-sasa');
     expect(home.todo.some((t) => t.tag === 'Agreements')).toBe(true);
-    const shift: Shift = { id: 'x', companyId: 'co-sasa', siteId: site.id, postId: 'p', personId: old.id, date: '2026-11-25', start: myt('2026-11-25', '07:00'), end: myt('2026-11-25', '15:00'), status: 'draft' };
-    const f = checkAssignment({ person: { ...old, hiringDocs: [] }, credentials: [], shift, site, otherShifts: [] }).find((x) => x.code === 'NO_AGREEMENT');
+    const shift: Shift = {
+      id: 'x',
+      companyId: 'co-sasa',
+      siteId: site.id,
+      postId: 'p',
+      personId: old.id,
+      date: '2026-11-25',
+      start: myt('2026-11-25', '07:00'),
+      end: myt('2026-11-25', '15:00'),
+      status: 'draft',
+    };
+    const f = checkAssignment({ person: { ...old, hiringDocs: [] }, credentials: [], shift, site, otherShifts: [] }).find(
+      (x) => x.code === 'NO_AGREEMENT',
+    );
     expect(f?.level).toBe('warn');
     // A guard who joined within the grace days is not warned yet; once uploaded, no warning.
-    expect(checkAssignment({ person: { ...old, hiringDocs: [], hiredOn: '2026-11-20' }, credentials: [], shift, site, otherShifts: [] }).some((x) => x.code === 'NO_AGREEMENT')).toBe(false);
     expect(
-      checkAssignment({ person: { ...old, hiringDocs: [{ kind: 'AGREEMENT', docIds: ['d1'], by: 'HR', at: NOW }] }, credentials: [], shift, site, otherShifts: [] }).some((x) => x.code === 'NO_AGREEMENT'),
+      checkAssignment({ person: { ...old, hiringDocs: [], hiredOn: '2026-11-20' }, credentials: [], shift, site, otherShifts: [] }).some(
+        (x) => x.code === 'NO_AGREEMENT',
+      ),
+    ).toBe(false);
+    expect(
+      checkAssignment({
+        person: { ...old, hiringDocs: [{ kind: 'AGREEMENT', docIds: ['d1'], by: 'HR', at: NOW }] },
+        credentials: [],
+        shift,
+        site,
+        otherShifts: [],
+      }).some((x) => x.code === 'NO_AGREEMENT'),
     ).toBe(false);
     // The people list carries the flag for the "No agreement" filter.
     const people = await svc.people(cm, 'co-sasa');
@@ -126,14 +180,26 @@ describe('Operations standards duties', () => {
     const { svc, cm, om, it: itMgr, store } = await setup();
     const asCm = await svc.opsStandardsDuties(cm);
     const keys = asCm.duties.map((d) => d.key);
-    for (const k of ['instructions', 'roster-NO_AGREEMENT', 'roster-RISK_BRIEFING', 'deployable', 'client-visit', 'client-ack', 'cases']) expect(keys).toContain(k);
+    for (const k of ['instructions', 'roster-NO_AGREEMENT', 'roster-RISK_BRIEFING', 'deployable', 'client-visit', 'client-ack', 'cases'])
+      expect(keys).toContain(k);
     expect(asCm.duties.every((d) => d.count === null || d.count >= 0)).toBe(true);
     // A site with no client-signed instructions is counted; signing them takes it off.
     const { site } = await siteWithGuards(store, 'co-sasa');
     await store.update('sites', site.id, { instructions: null });
     const before = (await svc.opsStandardsDuties(cm)).duties.find((d) => d.key === 'instructions')!.count!;
     await store.update('sites', site.id, {
-      instructions: { version: 1, general: 'g', posts: [], emergency: 'e', reporting: 'r', by: 'x', byId: 'x', at: NOW, clientSigned: { name: 'Client', role: 'Manager', on: TODAY, ref: 'file', by: 'x', at: NOW }, history: [] },
+      instructions: {
+        version: 1,
+        general: 'g',
+        posts: [],
+        emergency: 'e',
+        reporting: 'r',
+        by: 'x',
+        byId: 'x',
+        at: NOW,
+        clientSigned: { name: 'Client', role: 'Manager', on: TODAY, ref: 'file', by: 'x', at: NOW },
+        history: [],
+      },
     });
     expect((await svc.opsStandardsDuties(cm)).duties.find((d) => d.key === 'instructions')!.count).toBe(before - 1);
     const asOm = await svc.opsStandardsDuties(om);
@@ -149,18 +215,52 @@ describe("JA's Monthly Salary Type 2 report", () => {
     const g = (await siteWithGuards(store, 'co-sasa')).guards[0];
     // Synthetic line in the report's shape: basic 1700 + allowance 100 + OT 800 + extra OT 50 + off-day 100 = 2750 gross;
     // 2750 - EPF 187 - SOCSO 12 - EIS 5 - SKBBK 19 - deduction 10 - advance 500 - absence 60 = 1957 net.
-    const row: Record<string, string> = { textBox8: 'Note', textBox1: 'Synthetic Guard', [b.staffNo]: g.staffNo, [b.basic]: '1700.00', [b.allowances]: '100.00', [b.otPay]: '800.00', [b.extraOt]: '50.00', [b.offDayPay]: '100.00', [b.holidayPay]: '0.00', [b.day31Pay]: '0.00', [b.epf]: '187.00', [b.socso]: '12.00', [b.eis]: '5.00', [b.socsoSkbbk]: '19.00', [b.deduction]: '10.00', [b.advance]: '500.00', [b.absenceDeduction]: '60.00', [b.gross]: '2750.00', [b.net]: '1957.00' };
+    const row: Record<string, string> = {
+      textBox8: 'Note',
+      textBox1: 'Synthetic Guard',
+      [b.staffNo]: g.staffNo,
+      [b.basic]: '1700.00',
+      [b.allowances]: '100.00',
+      [b.otPay]: '800.00',
+      [b.extraOt]: '50.00',
+      [b.offDayPay]: '100.00',
+      [b.holidayPay]: '0.00',
+      [b.day31Pay]: '0.00',
+      [b.epf]: '187.00',
+      [b.socso]: '12.00',
+      [b.eis]: '5.00',
+      [b.socsoSkbbk]: '19.00',
+      [b.deduction]: '10.00',
+      [b.advance]: '500.00',
+      [b.absenceDeduction]: '60.00',
+      [b.gross]: '2750.00',
+      [b.net]: '1957.00',
+    };
     expect(isJaSalaryType2(Object.keys(row))).toBe(true);
     expect(isJaSalaryType2(['staffNo', 'gross', 'net'])).toBe(false);
     const lines = fromJaSalaryType2([row, { textBox8: 'Note' }]);
     expect(lines).toHaveLength(1);
     // Each pay and deduction box keeps its own column (Fauzan, 3 Dec 2026), never one overtime or "other" total.
-    expect(lines[0]).toMatchObject({ otPay: '800', extraOtPay: '50', restDayPay: '100', holidayPay: '0', socso: '12', skbbk: '19', advance: '500', absenceDeduction: '60', otherDeductions: '10', gross: '2750', net: '1957' });
+    expect(lines[0]).toMatchObject({
+      otPay: '800',
+      extraOtPay: '50',
+      restDayPay: '100',
+      holidayPay: '0',
+      socso: '12',
+      skbbk: '19',
+      advance: '500',
+      absenceDeduction: '60',
+      otherDeductions: '10',
+      gross: '2750',
+      net: '1957',
+    });
     const r = await svc.jaUploadPay(cm, { companyId: 'co-sasa', period: '2026-10', fileName: 'MonthlySalaryType2.csv', rows: lines });
     expect(r.rejected).toEqual([]);
     expect(r.accepted).toBe(1);
     expect(r.rejected).toEqual([]);
-    const kept = (await store.list('jaRecords', { companyId: ['co-sasa'] })).find((x) => x.dataset === 'paySummary' && x.paySummary?.staffNo === g.staffNo.toUpperCase())!.paySummary!;
+    const kept = (await store.list('jaRecords', { companyId: ['co-sasa'] })).find(
+      (x) => x.dataset === 'paySummary' && x.paySummary?.staffNo === g.staffNo.toUpperCase(),
+    )!.paySummary!;
     expect(kept.otPay).toBe(950);
     expect(kept.payLines).toEqual([
       { kind: 'Overtime', amount: 800 },
@@ -169,7 +269,12 @@ describe("JA's Monthly Salary Type 2 report", () => {
     ]);
     expect(kept.deductions.map((d) => d.kind)).toEqual(['EPF', 'SOCSO', 'SOCSO SKBBK', 'EIS', 'Advance', 'Absence', 'Other']);
     // A file with only the old columns still reads, with overtime as one line.
-    const old = await svc.jaUploadPay(cm, { companyId: 'co-sasa', period: '2026-09', fileName: 'old.csv', rows: [{ staffNo: g.staffNo, basic: '1700', otPay: '950', allowances: '100', gross: '2750', net: '2750' }] });
+    const old = await svc.jaUploadPay(cm, {
+      companyId: 'co-sasa',
+      period: '2026-09',
+      fileName: 'old.csv',
+      rows: [{ staffNo: g.staffNo, basic: '1700', otPay: '950', allowances: '100', gross: '2750', net: '2750' }],
+    });
     expect(old.rejected).toEqual([]);
     expect(old.accepted).toBe(1);
   });
@@ -185,15 +290,31 @@ describe('Age exception 61 to 65', () => {
     await store.update('people', g.id, { dob: '1963-06-01', ageException: null }); // 63 on 23 Nov 2026
     const codes = async () => {
       const p = (await store.get('people', g.id))!;
-      return deployability(p, await store.list('credentials', { companyId: ['co-sasa'] }), TODAY, false).filter((f) => f.code === 'OVER_AGE' || f.code === 'AGE_EXCEPTION').map((f) => `${f.level}:${f.code}`);
+      return deployability(p, await store.list('credentials', { companyId: ['co-sasa'] }), TODAY, false)
+        .filter((f) => f.code === 'OVER_AGE' || f.code === 'AGE_EXCEPTION')
+        .map((f) => `${f.level}:${f.code}`);
     };
     expect(await codes()).toEqual(['block:OVER_AGE']);
     // No medical yet: refused. The company manager may not decide.
-    await expect(svc.decideAgeException(cos, g.id, { until: '2027-05-31', reason: 'Experienced guard, client asked to keep him' })).rejects.toThrow(/medical/);
-    await expect(svc.decideAgeException(cm, g.id, { until: '2027-05-31', reason: 'Experienced guard, client asked to keep him' })).rejects.toThrow();
-    await store.insert('credentials', { id: 'med-x', companyId: 'co-sasa', personId: g.id, type: 'MEDICAL_CHECK', number: 'MED-1', issuedOn: '2026-11-01', expiresOn: '2027-10-31' });
+    await expect(
+      svc.decideAgeException(cos, g.id, { until: '2027-05-31', reason: 'Experienced guard, client asked to keep him' }),
+    ).rejects.toThrow(/medical/);
+    await expect(
+      svc.decideAgeException(cm, g.id, { until: '2027-05-31', reason: 'Experienced guard, client asked to keep him' }),
+    ).rejects.toThrow();
+    await store.insert('credentials', {
+      id: 'med-x',
+      companyId: 'co-sasa',
+      personId: g.id,
+      type: 'MEDICAL_CHECK',
+      number: 'MED-1',
+      issuedOn: '2026-11-01',
+      expiresOn: '2027-10-31',
+    });
     // More than 12 months, or no reason: refused.
-    await expect(svc.decideAgeException(cos, g.id, { until: '2027-12-31', reason: 'Experienced guard, client asked to keep him' })).rejects.toThrow(/12 months/);
+    await expect(
+      svc.decideAgeException(cos, g.id, { until: '2027-12-31', reason: 'Experienced guard, client asked to keep him' }),
+    ).rejects.toThrow(/12 months/);
     await expect(svc.decideAgeException(cos, g.id, { until: '2027-05-31', reason: 'ok' })).rejects.toThrow(/reason/);
     await svc.decideAgeException(cos, g.id, { until: '2027-05-31', reason: 'Experienced guard, client asked to keep him' });
     expect(await codes()).toEqual(['warn:AGE_EXCEPTION']);
@@ -201,8 +322,13 @@ describe('Age exception 61 to 65', () => {
     await svc.decideAgeException(ceo, g.id, { action: 'end', reason: 'Medical advice received, stop deployment' });
     expect(await codes()).toEqual(['block:OVER_AGE']);
     // Over 65: always blocked and no exception possible.
-    await store.update('people', g.id, { dob: '1960-01-01', ageException: { until: '2027-01-01', reason: 'x'.repeat(12), by: 'x', byId: 'x', at: NOW } });
+    await store.update('people', g.id, {
+      dob: '1960-01-01',
+      ageException: { until: '2027-01-01', reason: 'x'.repeat(12), by: 'x', byId: 'x', at: NOW },
+    });
     expect(await codes()).toEqual(['block:OVER_AGE']);
-    await expect(svc.decideAgeException(cos, g.id, { until: '2027-01-01', reason: 'Experienced guard, client asked to keep him' })).rejects.toThrow(/over 65/);
+    await expect(
+      svc.decideAgeException(cos, g.id, { until: '2027-01-01', reason: 'Experienced guard, client asked to keep him' }),
+    ).rejects.toThrow(/over 65/);
   });
 });

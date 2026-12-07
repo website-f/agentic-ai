@@ -45,7 +45,12 @@ describe('Teams approvals read job', () => {
       graphGet: async (path: string) => {
         calls.push(path);
         if (path.endsWith('/versions')) return { value: [{}] };
-        if (path.includes('/requests/')) return { ...item, id: '3', fields: { PrimaPaymentId: 'pay-1', CompanyId: 'pwvsb', Fingerprint: 'f00d', _UIVersionString: '1.0' } };
+        if (path.includes('/requests/'))
+          return {
+            ...item,
+            id: '3',
+            fields: { PrimaPaymentId: 'pay-1', CompanyId: 'pwvsb', Fingerprint: 'f00d', _UIVersionString: '1.0' },
+          };
         return { value: [item] };
       },
       record: async (companyId: string, result: { itemId: string }, request: { version: string } | null) => {

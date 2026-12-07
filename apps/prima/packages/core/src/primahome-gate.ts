@@ -68,7 +68,14 @@ export interface HomeGateState {
   serviceVehicles: { name: string; plate: string | null }[];
   services: string[];
   rules: { unitLabel: string; rule: HomeUnitRule; on: boolean }[];
-  walkinAnswers: { requestId: string; answer: 'yes' | 'no'; answeredByRole: string | null; answeredAt: string; receivedAt: string; later: { answer: string; answeredAt: string }[] }[];
+  walkinAnswers: {
+    requestId: string;
+    answer: 'yes' | 'no';
+    answeredByRole: string | null;
+    answeredAt: string;
+    receivedAt: string;
+    later: { answer: string; answeredAt: string }[];
+  }[];
   calls: { requestId: string; unitLabel: string; outcome: string; at: string }[];
   consents: { unitLabel: string; feature: string; unitHasConsent: boolean; at: string }[];
   /** The latest saved row's time: the device's cursor. */
@@ -87,13 +94,24 @@ const UNIT_RULES: HomeUnitRule[] = ['always_ask', 'let_riders_in', 'leave_parcel
 export function homePayloadProblem(kind: PhInKind, p: Record<string, unknown>): string | null {
   switch (kind) {
     case 'pass.upserted': {
-      if (!str(p.passId, 64) || !str(p.unitLabel, 40) || !str(p.guestName, 120) || !optStr(p.plate, 20) || !optStr(p.purpose, 200)) return 'pass ids, unit or guest name';
+      if (!str(p.passId, 64) || !str(p.unitLabel, 40) || !str(p.guestName, 120) || !optStr(p.plate, 20) || !optStr(p.purpose, 200))
+        return 'pass ids, unit or guest name';
       if (!PASS_KINDS.includes(p.kind as HomePassKind)) return 'pass kind';
-      if (!isTime(p.validFrom) || !isTime(p.validTo) || Date.parse(String(p.validTo)) < Date.parse(String(p.validFrom))) return 'pass times';
-      if (!Number.isInteger(p.entriesAllowed) || (p.entriesAllowed as number) < 1 || (p.entriesAllowed as number) > 1000) return 'entries allowed';
-      if (!str(p.qrKeyId, 80) || !str(p.rotationSeed, 64) || !B64U.test(String(p.rotationSeed)) || !str(p.codeSalt, 64) || !/^[0-9a-f]{64}$/.test(String(p.codeHash ?? ''))) return 'QR or code';
+      if (!isTime(p.validFrom) || !isTime(p.validTo) || Date.parse(String(p.validTo)) < Date.parse(String(p.validFrom)))
+        return 'pass times';
+      if (!Number.isInteger(p.entriesAllowed) || (p.entriesAllowed as number) < 1 || (p.entriesAllowed as number) > 1000)
+        return 'entries allowed';
+      if (
+        !str(p.qrKeyId, 80) ||
+        !str(p.rotationSeed, 64) ||
+        !B64U.test(String(p.rotationSeed)) ||
+        !str(p.codeSalt, 64) ||
+        !/^[0-9a-f]{64}$/.test(String(p.codeHash ?? ''))
+      )
+        return 'QR or code';
       if (p.days != null && (!Array.isArray(p.days) || p.days.some((d) => !Number.isInteger(d) || d < 0 || d > 6))) return 'days';
-      if ((p.dailyFrom != null && !HHMM.test(String(p.dailyFrom))) || (p.dailyTo != null && !HHMM.test(String(p.dailyTo)))) return 'daily hours';
+      if ((p.dailyFrom != null && !HHMM.test(String(p.dailyFrom))) || (p.dailyTo != null && !HHMM.test(String(p.dailyTo))))
+        return 'daily hours';
       if (p.flags != null && (!Array.isArray(p.flags) || p.flags.some((f) => !str(f, 60)))) return 'flags';
       return null;
     }
@@ -106,13 +124,23 @@ export function homePayloadProblem(kind: PhInKind, p: Record<string, unknown>): 
       return str(p.unitLabel, 40) && UNIT_RULES.includes(p.rule as HomeUnitRule) && typeof p.on === 'boolean' ? null : 'unit rule';
     case 'units.roll': {
       if (!Array.isArray(p.units) || p.units.length > 20000) return 'units';
-      for (const u of p.units as Record<string, unknown>[]) if (!u || !str(u.unitLabel, 40) || (u.plates != null && !Array.isArray(u.plates))) return 'unit line';
+      for (const u of p.units as Record<string, unknown>[])
+        if (!u || !str(u.unitLabel, 40) || (u.plates != null && !Array.isArray(u.plates))) return 'unit line';
       if (p.serviceVehicles != null && !Array.isArray(p.serviceVehicles)) return 'service vehicles';
       return null;
     }
     case 'passkeys.update': {
       if (!Array.isArray(p.keys) || !p.keys.length || p.keys.length > 20) return 'keys';
-      for (const k of p.keys as Record<string, unknown>[]) if (!k || !str(k.qrKeyId, 80) || k.alg !== 'Ed25519' || !str(k.publicKey, 100) || !B64U.test(String(k.publicKey)) || !isTime(k.validFrom)) return 'key line';
+      for (const k of p.keys as Record<string, unknown>[])
+        if (
+          !k ||
+          !str(k.qrKeyId, 80) ||
+          k.alg !== 'Ed25519' ||
+          !str(k.publicKey, 100) ||
+          !B64U.test(String(k.publicKey)) ||
+          !isTime(k.validFrom)
+        )
+          return 'key line';
       return null;
     }
     case 'call.placed':
@@ -125,7 +153,16 @@ export function homePayloadProblem(kind: PhInKind, p: Record<string, unknown>): 
 }
 
 /** The gate kinds this file applies. Each is kept in the inbox as it arrived; the device reads the picture from there. */
-export const HOME_GATE_IN_KINDS: PhInKind[] = ['pass.upserted', 'pass.cancelled', 'walkin.answer', 'unit.rule', 'units.roll', 'passkeys.update', 'call.placed', 'consent.withdrawn'];
+export const HOME_GATE_IN_KINDS: PhInKind[] = [
+  'pass.upserted',
+  'pass.cancelled',
+  'walkin.answer',
+  'unit.rule',
+  'units.roll',
+  'passkeys.update',
+  'call.placed',
+  'consent.withdrawn',
+];
 
 const keepAsArrived: InboundHandler = async ({ env }) => {
   const problem = homePayloadProblem(env.kind as PhInKind, env.payload ?? {});
@@ -135,7 +172,9 @@ for (const k of HOME_GATE_IN_KINDS) registerInboundHandler(k, keepAsArrived);
 
 /** Builds the site's gate picture from its saved inbox rows (status saved only; held and stale rows never count). */
 export function homeGateState(rows: PrimaHomeInboxRow[], nowMs: number): HomeGateState {
-  const saved = rows.filter((r) => r.status === 'saved' && HOME_GATE_IN_KINDS.includes(r.kind as PhInKind)).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.revision - b.revision);
+  const saved = rows
+    .filter((r) => r.status === 'saved' && HOME_GATE_IN_KINDS.includes(r.kind as PhInKind))
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.revision - b.revision);
   const days = RULES.homeGate.value.syncPassDays;
   const passes = new Map<string, HomePass>();
   const cancels = new Map<string, { at: string; reason: string | null }>();
@@ -191,22 +230,41 @@ export function homeGateState(rows: PrimaHomeInboxRow[], nowMs: number): HomeGat
       case 'unit.rule': {
         const k = `${p.unitLabel}|${p.rule}`;
         const old = rules.get(k);
-        if (!old || r.revision >= old.rev) rules.set(k, { unitLabel: String(p.unitLabel), rule: p.rule as HomeUnitRule, on: p.on === true, rev: r.revision });
+        if (!old || r.revision >= old.rev)
+          rules.set(k, { unitLabel: String(p.unitLabel), rule: p.rule as HomeUnitRule, on: p.on === true, rev: r.revision });
         break;
       }
       case 'walkin.answer': {
         // Two different answers: the first one stands; later ones are shown but not used (V3 change to W2.2).
         const id = String(p.requestId);
         const first = answers.get(id);
-        if (!first) answers.set(id, { requestId: id, answer: p.answer as 'yes' | 'no', answeredByRole: typeof p.answeredByRole === 'string' ? p.answeredByRole : null, answeredAt: String(p.answeredAt), receivedAt: r.receivedAt, later: [] });
+        if (!first)
+          answers.set(id, {
+            requestId: id,
+            answer: p.answer as 'yes' | 'no',
+            answeredByRole: typeof p.answeredByRole === 'string' ? p.answeredByRole : null,
+            answeredAt: String(p.answeredAt),
+            receivedAt: r.receivedAt,
+            later: [],
+          });
         else first.later.push({ answer: String(p.answer), answeredAt: String(p.answeredAt) });
         break;
       }
       case 'call.placed':
-        calls.push({ requestId: String(p.requestId), unitLabel: String(p.unitLabel), outcome: String(p.outcome).slice(0, 40), at: r.occurredAt });
+        calls.push({
+          requestId: String(p.requestId),
+          unitLabel: String(p.unitLabel),
+          outcome: String(p.outcome).slice(0, 40),
+          at: r.occurredAt,
+        });
         break;
       case 'consent.withdrawn':
-        consents.set(`${p.unitLabel}|${p.feature}`, { unitLabel: String(p.unitLabel), feature: String(p.feature), unitHasConsent: p.unitHasConsent === true, at: String(p.at) });
+        consents.set(`${p.unitLabel}|${p.feature}`, {
+          unitLabel: String(p.unitLabel),
+          feature: String(p.feature),
+          unitHasConsent: p.unitHasConsent === true,
+          at: String(p.at),
+        });
         break;
     }
   }
@@ -239,9 +297,17 @@ export function homeGateState(rows: PrimaHomeInboxRow[], nowMs: number): HomeGat
   const kp = (keys?.payload ?? {}) as Record<string, unknown>;
   return {
     passes: list,
-    keys: ((kp.keys as Record<string, unknown>[]) ?? []).map((k) => ({ qrKeyId: String(k.qrKeyId), alg: 'Ed25519' as const, publicKey: String(k.publicKey), validFrom: String(k.validFrom), validTo: typeof k.validTo === 'string' ? k.validTo : null })),
+    keys: ((kp.keys as Record<string, unknown>[]) ?? []).map((k) => ({
+      qrKeyId: String(k.qrKeyId),
+      alg: 'Ed25519' as const,
+      publicKey: String(k.publicKey),
+      validFrom: String(k.validFrom),
+      validTo: typeof k.validTo === 'string' ? k.validTo : null,
+    })),
     units,
-    serviceVehicles: ((rp.serviceVehicles as Record<string, unknown>[]) ?? []).filter((v) => v && typeof v.name === 'string').map((v) => ({ name: String(v.name).slice(0, 80), plate: typeof v.plate === 'string' ? v.plate : null })),
+    serviceVehicles: ((rp.serviceVehicles as Record<string, unknown>[]) ?? [])
+      .filter((v) => v && typeof v.name === 'string')
+      .map((v) => ({ name: String(v.name).slice(0, 80), plate: typeof v.plate === 'string' ? v.plate : null })),
     services: ((rp.services as unknown[]) ?? []).filter((x): x is string => typeof x === 'string'),
     rules: [...rules.values()].map(({ rev: _r, ...x }) => x),
     walkinAnswers: [...answers.values()],
@@ -254,14 +320,32 @@ export function homeGateState(rows: PrimaHomeInboxRow[], nowMs: number): HomeGat
 // ---------- Pattern flags (W2.19, B36; rule HOME-GATE-PATTERNS) ----------
 
 /** The codes a pattern flag can carry. */
-export const HOME_PATTERN_CODES = ['id_many_names', 'plate_many_drivers', 'person_many_units', 'unit_many_invites', 'unit_empty_or_away', 'night_entry', 'pass_shown_twice', 'pass_not_valid_at_server', 'device_unsure'] as const;
+export const HOME_PATTERN_CODES = [
+  'id_many_names',
+  'plate_many_drivers',
+  'person_many_units',
+  'unit_many_invites',
+  'unit_empty_or_away',
+  'night_entry',
+  'pass_shown_twice',
+  'pass_not_valid_at_server',
+  'device_unsure',
+] as const;
 
 /**
  * Pattern codes for a new Prima Home entry, from the site's recent entries and its gate picture. Rules only; the guard
  * still decides and the entry is never refused for a flag.
  */
 export function homePatterns(
-  e: { at: IsoDateTime; visitorName: string | null; idKind: string | null; idLast4: string | null; plate: string | null; unitLabel: string; passId: string | null },
+  e: {
+    at: IsoDateTime;
+    visitorName: string | null;
+    idKind: string | null;
+    idLast4: string | null;
+    plate: string | null;
+    unitLabel: string;
+    passId: string | null;
+  },
   recent: Pick<GateEntry, 'id' | 'inAt' | 'visitor' | 'vehicle' | 'home'>[],
   state: Pick<HomeGateState, 'passes' | 'units'>,
 ): string[] {
@@ -274,18 +358,28 @@ export function homePatterns(
   if (e.idLast4 && e.idKind) {
     const same = win.filter((x) => x.visitor && x.visitor.idKind === e.idKind && x.visitor.idLast4 === e.idLast4);
     if (e.visitorName && same.some((x) => norm(x.visitor!.name) !== norm(e.visitorName))) codes.add('id_many_names');
-    const units = new Set(within(r.unitsPerPersonDays).filter((x) => x.visitor && x.visitor.idKind === e.idKind && x.visitor.idLast4 === e.idLast4 && x.home).map((x) => x.home!.unitLabel));
+    const units = new Set(
+      within(r.unitsPerPersonDays)
+        .filter((x) => x.visitor && x.visitor.idKind === e.idKind && x.visitor.idLast4 === e.idLast4 && x.home)
+        .map((x) => x.home!.unitLabel),
+    );
     units.add(e.unitLabel);
     if (units.size >= r.unitsPerPerson) codes.add('person_many_units');
   }
   if (e.plate) {
     const p = norm(e.plate);
-    const drivers = new Set(win.filter((x) => x.vehicle && norm(x.vehicle.plate) === p && x.visitor?.idLast4).map((x) => `${x.visitor!.idKind}:${x.visitor!.idLast4}`));
+    const drivers = new Set(
+      win
+        .filter((x) => x.vehicle && norm(x.vehicle.plate) === p && x.visitor?.idLast4)
+        .map((x) => `${x.visitor!.idKind}:${x.visitor!.idLast4}`),
+    );
     if (e.idLast4) drivers.add(`${e.idKind}:${e.idLast4}`);
     if (drivers.size >= 2) codes.add('plate_many_drivers');
   }
   const day = new Date(at + 8 * 3_600_000).toISOString().slice(0, 10);
-  const invites = state.passes.filter((p) => p.unitLabel === e.unitLabel && new Date(Date.parse(p.validFrom) + 8 * 3_600_000).toISOString().slice(0, 10) === day).length;
+  const invites = state.passes.filter(
+    (p) => p.unitLabel === e.unitLabel && new Date(Date.parse(p.validFrom) + 8 * 3_600_000).toISOString().slice(0, 10) === day,
+  ).length;
   if (invites >= r.invitesPerUnitDay) codes.add('unit_many_invites');
   const unit = state.units.find((u) => u.unitLabel === e.unitLabel);
   if (unit && (unit.empty || unit.away)) codes.add('unit_empty_or_away');

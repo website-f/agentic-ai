@@ -12,7 +12,9 @@ describe('SHAREPOINT_PROOF_HOSTS', () => {
     assert.deepEqual(apiProofLinkHosts({ SHAREPOINT_PROOF_HOSTS: '  ' }), []);
   });
   it('keeps exact SharePoint hosts and drops personal OneDrive and other hosts', () => {
-    assert.deepEqual(apiProofLinkHosts({ SHAREPOINT_PROOF_HOSTS: 'Example.sharepoint.com, example-my.sharepoint.com,evil.test' }), ['example.sharepoint.com']);
+    assert.deepEqual(apiProofLinkHosts({ SHAREPOINT_PROOF_HOSTS: 'Example.sharepoint.com, example-my.sharepoint.com,evil.test' }), [
+      'example.sharepoint.com',
+    ]);
   });
   it('refuses every link when set but with no usable host, never falling back to any host', async () => {
     const hosts = apiProofLinkHosts({ SHAREPOINT_PROOF_HOSTS: 'evil.test' });
@@ -23,9 +25,19 @@ describe('SHAREPOINT_PROOF_HOSTS', () => {
     svc.proofLinkHosts = hosts;
     const mgr = await svc.user('u-it-mgr');
     const ex = await svc.user('u-it-ex1');
-    const j = await svc.giveItJob(mgr, { kind: 'task', title: 'UAT host check', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex1', dueOn: '2026-11-02' });
+    const j = await svc.giveItJob(mgr, {
+      kind: 'task',
+      title: 'UAT host check',
+      detail: '',
+      priority: 'P3',
+      technical: false,
+      assigneeId: 'u-it-ex1',
+      dueOn: '2026-11-02',
+    });
     await assert.rejects(
-      svc.itJobStep(ex, j.id, 'submit', 'Done in SharePoint', [{ kind: 'link', url: 'https://example.sharepoint.com/sites/IT/Shared%20Documents/a.pdf' }]),
+      svc.itJobStep(ex, j.id, 'submit', 'Done in SharePoint', [
+        { kind: 'link', url: 'https://example.sharepoint.com/sites/IT/Shared%20Documents/a.pdf' },
+      ]),
       /not in the group SharePoint/,
     );
   });

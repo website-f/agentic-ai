@@ -2,7 +2,17 @@ import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useMemo, useState } from 'react';
-import { ClockCountdownIcon, HeadsetIcon, KeyIcon, ListChecksIcon, PlusIcon, SealCheckIcon, TrayIcon, UsersThreeIcon, WarningIcon } from '@phosphor-icons/react';
+import {
+  ClockCountdownIcon,
+  HeadsetIcon,
+  KeyIcon,
+  ListChecksIcon,
+  PlusIcon,
+  SealCheckIcon,
+  TrayIcon,
+  UsersThreeIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
 import { api, type ItBoard } from '../api';
 import { openProofItem } from '../save';
@@ -163,7 +173,8 @@ const JOB_COLUMNS: DtColumn<JobRow>[] = [
     label: 'Kind',
     value: (r) => JOB_KIND[r.job.kind],
     translate: true,
-    render: (r) => `${JOB_KIND[r.job.kind]}${r.job.technical ? ' · technical' : ''}${r.job.returns ? ` · sent back ${r.job.returns}×` : ''}`,
+    render: (r) =>
+      `${JOB_KIND[r.job.kind]}${r.job.technical ? ' · technical' : ''}${r.job.returns ? ` · sent back ${r.job.returns}×` : ''}`,
     hideBelow: 1200,
     phone: 'sub',
   },
@@ -247,9 +258,10 @@ export function Jobs({ data }: { data: ItBoard }) {
           empty={<Empty title="Nothing here." />}
         />
         <Help className="iw-rule">
-          Every job has one named person and a due date. It is finished only when it is submitted with proof and accepted by the IT Manager; a
-          technical job is checked by the IT Lead first, and the IT Manager checks the proof of the IT Lead’s own technical jobs. Nobody checks or accepts their own work. The COO may accept or return any job, and whoever was in charge of checking it is told. A job {data.jobRule.cooAfterDays} days late goes to the COO,
-          and {data.jobRule.ceoAfterDays} days late to the CEO.
+          Every job has one named person and a due date. It is finished only when it is submitted with proof and accepted by the IT Manager;
+          a technical job is checked by the IT Lead first, and the IT Manager checks the proof of the IT Lead’s own technical jobs. Nobody
+          checks or accepts their own work. The COO may accept or return any job, and whoever was in charge of checking it is told. A job{' '}
+          {data.jobRule.cooAfterDays} days late goes to the COO, and {data.jobRule.ceoAfterDays} days late to the CEO.
         </Help>
       </Card>
       {row && <JobDrawer data={data} r={row} onClose={() => setOpen(null)} />}
@@ -277,11 +289,23 @@ export function GiveJob({ data, onDone, preset }: { data: ItBoard; onDone: () =>
     <div className="iw-form">
       <label className="field iw-span">
         <span className="label">Job</span>
-        <input className="input" aria-label="Job" placeholder="What has to be done" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Job"
+          placeholder="What has to be done"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="field iw-span">
         <span className="label">Details</span>
-        <textarea className="input" aria-label="Details" placeholder="Details: where, for whom, what counts as done" value={detail} onChange={(e) => setDetail(e.target.value)} />
+        <textarea
+          className="input"
+          aria-label="Details"
+          placeholder="Details: where, for whom, what counts as done"
+          value={detail}
+          onChange={(e) => setDetail(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Kind</span>
@@ -306,7 +330,12 @@ export function GiveJob({ data, onDone, preset }: { data: ItBoard; onDone: () =>
       </label>
       <label className="field">
         <span className="label">Urgency</span>
-        <select className="select" aria-label="Urgency" value={priority} onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}>
+        <select
+          className="select"
+          aria-label="Urgency"
+          value={priority}
+          onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}
+        >
           <option value="P1">P1 urgent</option>
           <option value="P2">P2 soon</option>
           <option value="P3">P3 normal</option>
@@ -327,7 +356,10 @@ export function GiveJob({ data, onDone, preset }: { data: ItBoard; onDone: () =>
           disabled={act.busy || !title.trim() || !assigneeId}
           onClick={() =>
             act
-              .run(() => api.itAct('giveJob', { kind, title, detail, assigneeId, dueOn, priority, technical, planKey: preset?.planKey }), 'Job given.')
+              .run(
+                () => api.itAct('giveJob', { kind, title, detail, assigneeId, dueOn, priority, technical, planKey: preset?.planKey }),
+                'Job given.',
+              )
               .then((r) => r && onDone())
           }
         >
@@ -350,10 +382,10 @@ const LOG_WHAT: Record<string, string> = {
 };
 
 export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onClose: () => void }) {
-  const {me}=useApp();
-  const emailClient=useMemo(()=>jobEmailClient((...args)=>api.m365Call(me.user.id,...args)),[me.user.id]);
+  const { me } = useApp();
+  const emailClient = useMemo(() => jobEmailClient((...args) => api.m365Call(me.user.id, ...args)), [me.user.id]);
   // P78: inside the Agentic Office the browser holds no Microsoft token, so filing emails to a job uses the office's mail.
-  const inOffice=(api as { office?: boolean }).office===true;
+  const inOffice = (api as { office?: boolean }).office === true;
   // The COO may decide anyone's IT job, always with a reason; whoever was in charge is told (Fauzan, 31 Oct 2026).
   const coo = data.role === 'coo' || data.role === 'view'; // The CEO's IT role is 'view'; he has full authority (Fauzan, 31 Oct 2026).
   const act = useAction();
@@ -362,12 +394,14 @@ export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onCl
   const [proof, setProof] = useState<ProofInput[]>([]);
   const [edit, setEdit] = useState(false);
   const step = (s: string, ok: string) =>
-    act.run(() => api.itAct('jobStep', { id: j.id, step: s, note, proof: s === 'submit' ? proof : [] }), ok).then((x) => {
-      if (x) {
-        setNote('');
-        setProof([]);
-      }
-    });
+    act
+      .run(() => api.itAct('jobStep', { id: j.id, step: s, note, proof: s === 'submit' ? proof : [] }), ok)
+      .then((x) => {
+        if (x) {
+          setNote('');
+          setProof([]);
+        }
+      });
   const download = async (sha256: string, name: string) => {
     const f = (await act.run(() => api.itAct('jobProof', { id: j.id, sha256 }))) as { data: string; link?: string } | undefined;
     if (f) {
@@ -377,7 +411,11 @@ export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onCl
   };
   const c = r.can;
   return (
-    <Drawer title={`${j.ref} · ${j.title}`} sub={`${JOB_KIND[j.kind]} · ${j.priority}${j.technical ? ' · technical' : ''}`} onClose={onClose}>
+    <Drawer
+      title={`${j.ref} · ${j.title}`}
+      sub={`${JOB_KIND[j.kind]} · ${j.priority}${j.technical ? ' · technical' : ''}`}
+      onClose={onClose}
+    >
       <ErrorNotice error={act.error} />
       <div className="iw-chips">
         {lateChip(r)}
@@ -394,9 +432,13 @@ export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onCl
         />
         {j.detail && <p className="iw-detail">{j.detail}</p>}
       </div>
-      {inOffice
-        ? <p className="notice" data-tone="info">Job emails use your office Microsoft 365 connection. Open Mail in the office to find the email and file it to {j.ref}.</p>
-        : <JobEmails key={`${me.user.id}:${j.id}`} client={emailClient} userId={me.user.id} jobId={j.id} />}
+      {inOffice ? (
+        <p className="notice" data-tone="info">
+          Job emails use your office Microsoft 365 connection. Open Mail in the office to find the email and file it to {j.ref}.
+        </p>
+      ) : (
+        <JobEmails key={`${me.user.id}:${j.id}`} client={emailClient} userId={me.user.id} jobId={j.id} />
+      )}
       <section className="iw-sec">
         <h3>Proof</h3>
         {!j.proof.length && <p className="muted small">No proof yet. A job cannot be submitted without it.</p>}
@@ -450,22 +492,38 @@ export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onCl
               </button>
             )}
             {c.submit && (
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim() || !proof.length} onClick={() => void step('submit', 'Submitted with proof.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy || !note.trim() || !proof.length}
+                onClick={() => void step('submit', 'Submitted with proof.')}
+              >
                 Submit as done
               </button>
             )}
             {c.check && (
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => void step('check', 'Technical check passed.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy || !note.trim()}
+                onClick={() => void step('check', 'Technical check passed.')}
+              >
                 Technical check passed
               </button>
             )}
             {c.accept && (
-              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => void step('accept', 'Accepted.')}>
+              <button
+                className="btn btn-sm btn-primary btn-decide-yes"
+                disabled={act.busy || !note.trim()}
+                onClick={() => void step('accept', 'Accepted.')}
+              >
                 Accept
               </button>
             )}
             {c.back && (
-              <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 5} onClick={() => void step('return', 'Sent back.')}>
+              <button
+                className="btn btn-sm btn-decide-no"
+                disabled={act.busy || note.trim().length < 5}
+                onClick={() => void step('return', 'Sent back.')}
+              >
                 Send back
               </button>
             )}
@@ -475,7 +533,12 @@ export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onCl
               </button>
             )}
             {c.cancel && (
-              <button className="btn btn-sm" disabled={act.busy || note.trim().length < 5} onClick={() => void step('cancel', 'Cancelled.')}>
+              <button
+                data-step="final"
+                className="btn btn-sm"
+                disabled={act.busy || note.trim().length < 5}
+                onClick={() => void step('cancel', 'Cancelled.')}
+              >
                 Cancel job
               </button>
             )}
@@ -547,7 +610,12 @@ function EditJob({ data, j, onDone }: { data: ItBoard; j: Job; onDone: () => voi
         </label>
         <label className="field">
           <span className="label">Urgency</span>
-          <select className="select" aria-label="Urgency" value={priority} onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}>
+          <select
+            className="select"
+            aria-label="Urgency"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}
+          >
             <option value="P1">P1 urgent</option>
             <option value="P2">P2 soon</option>
             <option value="P3">P3 normal</option>
@@ -563,7 +631,13 @@ function EditJob({ data, j, onDone }: { data: ItBoard; j: Job; onDone: () => voi
         </label>
         <label className="field iw-span">
           <span className="label">Why</span>
-          <input className="input" aria-label="Why" placeholder="Why it is changed (kept in the history)" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Why"
+            placeholder="Why it is changed (kept in the history)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         <div className="iw-span iw-form-foot">
           <ErrorNotice error={act.error} />
@@ -600,16 +674,34 @@ function EditJob({ data, j, onDone }: { data: ItBoard; j: Job; onDone: () => voi
 }
 
 /** Assign a help request, a joiner or leaver, or a tender's IT part to one person. */
-export function AssignPick({ data, current, onPick, busy }: { data: ItBoard; current: string | null | undefined; onPick: (id: string) => void; busy: boolean }) {
+export function AssignPick({
+  data,
+  current,
+  onPick,
+  busy,
+}: {
+  data: ItBoard;
+  current: string | null | undefined;
+  onPick: (id: string) => void;
+  busy: boolean;
+}) {
   return (
-    <Named label="Give to"><Select className="select iw-assign" aria-label="Give to" value={current ?? ''} disabled={busy} onChange={(e) => e.target.value && onPick(e.target.value)}>
-      <option value="">{current ? 'Give to…' : 'Nobody yet: give to…'}</option>
-      {doers(data).map((t) => (
-        <option key={t.id} value={t.id}>
-          {t.name}
-        </option>
-      ))}
-    </Select></Named>
+    <Named label="Give to">
+      <Select
+        className="select iw-assign"
+        aria-label="Give to"
+        value={current ?? ''}
+        disabled={busy}
+        onChange={(e) => e.target.value && onPick(e.target.value)}
+      >
+        <option value="">{current ? 'Give to…' : 'Nobody yet: give to…'}</option>
+        {doers(data).map((t) => (
+          <option key={t.id} value={t.id}>
+            {t.name}
+          </option>
+        ))}
+      </Select>
+    </Named>
   );
 }
 
@@ -622,7 +714,16 @@ export function MyWork({ data, openTab }: { data: ItBoard; openTab: (t: 'jobs' |
   const row = (data.jobs ?? []).find((r) => r.job.id === open) ?? null;
   const manager = data.role === 'manager';
   const late = manager ? (data.jobs ?? []).filter((r) => r.lateDays > 0 && !r.can.accept && r.job.status !== 'submitted') : [];
-  const nothing = !w.jobs.length && !w.toCheck.length && !w.tickets.length && !w.unassigned.length && !w.onboarding.length && !w.tenders.length && !late.length && !(w.tenderSteps ?? []).length && !(w.cooNotices ?? []).length;
+  const nothing =
+    !w.jobs.length &&
+    !w.toCheck.length &&
+    !w.tickets.length &&
+    !w.unassigned.length &&
+    !w.onboarding.length &&
+    !w.tenders.length &&
+    !late.length &&
+    !(w.tenderSteps ?? []).length &&
+    !(w.cooNotices ?? []).length;
   const myLate = w.jobs.filter((r) => r.lateDays > 0).length;
   const ticketsLate = w.tickets.filter((t) => t.breached).length;
   const given = w.onboarding.length + w.tenders.length;
@@ -637,11 +738,31 @@ export function MyWork({ data, openTab }: { data: ItBoard; openTab: (t: 'jobs' |
       </Help>
       <ErrorNotice error={act.error} />
       <Stats>
-        {!manager && <Stat label="My jobs" value={w.jobs.length} note={myLate ? `${myLate} late` : 'None late'} tone={myLate ? 'crit' : undefined} icon={<ListChecksIcon size={16} />} />}
-        {(manager || data.lead) && (
-          <Stat label={manager ? 'Done, for you to accept' : 'For your technical check'} value={w.toCheck.length} tone={w.toCheck.length ? 'warn' : undefined} icon={<SealCheckIcon size={16} />} />
+        {!manager && (
+          <Stat
+            label="My jobs"
+            value={w.jobs.length}
+            note={myLate ? `${myLate} late` : 'None late'}
+            tone={myLate ? 'crit' : undefined}
+            icon={<ListChecksIcon size={16} />}
+          />
         )}
-        {manager && <Stat label="Late jobs to chase" value={late.length} tone={late.length ? 'crit' : undefined} icon={<ClockCountdownIcon size={16} />} />}
+        {(manager || data.lead) && (
+          <Stat
+            label={manager ? 'Done, for you to accept' : 'For your technical check'}
+            value={w.toCheck.length}
+            tone={w.toCheck.length ? 'warn' : undefined}
+            icon={<SealCheckIcon size={16} />}
+          />
+        )}
+        {manager && (
+          <Stat
+            label="Late jobs to chase"
+            value={late.length}
+            tone={late.length ? 'crit' : undefined}
+            icon={<ClockCountdownIcon size={16} />}
+          />
+        )}
         <Stat
           label="My help requests"
           value={w.tickets.length}
@@ -672,7 +793,11 @@ export function MyWork({ data, openTab }: { data: ItBoard; openTab: (t: 'jobs' |
                   </span>
                 </div>
                 <div className="iw-row-side">
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.itAct('seenNotice', { id: n.jobId, noticeId: n.noticeId }), 'Noted.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() => void act.run(() => api.itAct('seenNotice', { id: n.jobId, noticeId: n.noticeId }), 'Noted.')}
+                  >
                     Seen
                   </button>
                 </div>
@@ -714,7 +839,12 @@ export function MyWork({ data, openTab }: { data: ItBoard; openTab: (t: 'jobs' |
                   </span>
                 </div>
                 <div className="iw-row-side">
-                  <AssignPick data={data} current={null} busy={act.busy} onPick={(id) => void act.run(() => api.itAct('assignTicket', { id: t.ticket.id, toId: id }), 'Given.')} />
+                  <AssignPick
+                    data={data}
+                    current={null}
+                    busy={act.busy}
+                    onPick={(id) => void act.run(() => api.itAct('assignTicket', { id: t.ticket.id, toId: id }), 'Given.')}
+                  />
                 </div>
               </li>
             ))}
@@ -795,15 +925,33 @@ export function Team({ data }: { data: ItBoard }) {
     <>
       <Stats>
         <Stat label="Jobs open" value={k.jobsOpen} note={`${k.jobsWaitingCheck} waiting for a check`} icon={<ListChecksIcon size={16} />} />
-        <Stat label="Jobs late" value={k.jobsLate} tone={k.jobsLate ? 'crit' : 'ok'} note={`${k.jobsToCoo} gone to the COO or CEO`} icon={<ClockCountdownIcon size={16} />} />
-        <Stat label="Help requests late" value={k.ticketsLate} tone={k.ticketsLate ? 'crit' : 'ok'} note={`${k.ticketsUnassigned} not given to anyone`} icon={<WarningIcon size={16} />} />
-        <Stat label="Access for the CEO" value={k.accessWaiting} tone={k.accessWaiting ? 'warn' : 'ok'} note={`${k.accessReviewDue} systems due for review`} icon={<KeyIcon size={16} />} />
+        <Stat
+          label="Jobs late"
+          value={k.jobsLate}
+          tone={k.jobsLate ? 'crit' : 'ok'}
+          note={`${k.jobsToCoo} gone to the COO or CEO`}
+          icon={<ClockCountdownIcon size={16} />}
+        />
+        <Stat
+          label="Help requests late"
+          value={k.ticketsLate}
+          tone={k.ticketsLate ? 'crit' : 'ok'}
+          note={`${k.ticketsUnassigned} not given to anyone`}
+          icon={<WarningIcon size={16} />}
+        />
+        <Stat
+          label="Access for the CEO"
+          value={k.accessWaiting}
+          tone={k.accessWaiting ? 'warn' : 'ok'}
+          note={`${k.accessReviewDue} systems due for review`}
+          icon={<KeyIcon size={16} />}
+        />
       </Stats>
       <Card title="Who is doing what (last 30 days)" sub={`${rows.length} people`} flush>
         <Help className="iw-rule iw-rule-top">
-          On time means accepted jobs submitted by the due date and help requests fixed within their time limit. Sent back counts work the IT Manager
-          or IT Lead returned. Reopened counts fixes the person who asked said did not work. Tender steps counts eP tender steps finished, and how many took
-          longer than their minutes.
+          On time means accepted jobs submitted by the due date and help requests fixed within their time limit. Sent back counts work the
+          IT Manager or IT Lead returned. Reopened counts fixes the person who asked said did not work. Tender steps counts eP tender steps
+          finished, and how many took longer than their minutes.
         </Help>
         <div className="table-wrap iw-table" tabIndex={0}>
           <table className="table">
@@ -844,7 +992,13 @@ export function Team({ data }: { data: ItBoard }) {
                       <td className="iw-num">{r.ticketsLate ? <Chip tone="crit">{r.ticketsLate}</Chip> : 0}</td>
                       <td className="iw-num">{r.ticketsDone}</td>
                       <td className="iw-num">{r.reopened}</td>
-                      <td>{r.onTimePct == null ? <Chip tone="unknown">No work yet</Chip> : <Chip tone={r.onTimePct >= 90 ? 'ok' : r.onTimePct >= 75 ? 'warn' : 'crit'}>{`${r.onTimePct}%`}</Chip>}</td>
+                      <td>
+                        {r.onTimePct == null ? (
+                          <Chip tone="unknown">No work yet</Chip>
+                        ) : (
+                          <Chip tone={r.onTimePct >= 90 ? 'ok' : r.onTimePct >= 75 ? 'warn' : 'crit'}>{`${r.onTimePct}%`}</Chip>
+                        )}
+                      </td>
                     </>
                   )}
                   <td className="iw-num">
@@ -868,7 +1022,8 @@ export function Team({ data }: { data: ItBoard }) {
 
 type AccessRow = NonNullable<ItBoard['accessRequests']>[number];
 type AccountRow = NonNullable<ItBoard['accounts']>[number];
-const accessAsk = (r: AccessRow) => (r.request.action === 'grant' ? `Give ${r.request.name} ${r.request.level} access` : `Remove ${r.request.name}`);
+const accessAsk = (r: AccessRow) =>
+  r.request.action === 'grant' ? `Give ${r.request.name} ${r.request.level} access` : `Remove ${r.request.name}`;
 function accessState(r: AccessRow): [Parameters<typeof Chip>[0]['tone'], string] {
   return r.request.status === 'waiting'
     ? ['warn', 'With the CEO']
@@ -881,12 +1036,24 @@ function accessState(r: AccessRow): [Parameters<typeof Chip>[0]['tone'], string]
 const mfaText = (a: AccountRow) => (a.account.mfa == null ? 'unknown' : a.account.mfa ? 'on' : 'OFF');
 /** P107: access requests and the systems register as data tables; a row opens its decision or review in a drawer. */
 const ACCESS_COLUMNS: DtColumn<AccessRow>[] = [
-  { id: 'ref', label: 'Reference', value: (r) => r.request.ref, render: (r) => <span className="iw-ref">{r.request.ref}</span>, width: '8rem' },
+  {
+    id: 'ref',
+    label: 'Reference',
+    value: (r) => r.request.ref,
+    render: (r) => <span className="iw-ref">{r.request.ref}</span>,
+    width: '8rem',
+  },
   { id: 'ask', label: 'Request', value: (r) => accessAsk(r), phone: 'title' },
   { id: 'system', label: 'System', value: (r) => r.system, phone: 'sub' },
   { id: 'by', label: 'Asked by', value: (r) => r.request.askedBy, hideBelow: 1100 },
   { id: 'at', label: 'Asked on', value: (r) => r.request.at, sort: 'date', hideBelow: 1200 },
-  { id: 'status', label: 'Status', value: (r) => accessState(r)[1], translate: true, render: (r) => <Chip tone={accessState(r)[0]}>{accessState(r)[1]}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => accessState(r)[1],
+    translate: true,
+    render: (r) => <Chip tone={accessState(r)[0]}>{accessState(r)[1]}</Chip>,
+  },
 ];
 const ACCESS_FILTERS: DtFilter<AccessRow>[] = [
   { id: 'status', label: 'Status', value: (r) => accessState(r)[1] },
@@ -902,9 +1069,20 @@ const ACCESS_FILTERS: DtFilter<AccessRow>[] = [
   },
 ];
 const ACCOUNT_COLUMNS: DtColumn<AccountRow>[] = [
-  { id: 'name', label: 'System', value: (a) => a.account.name, render: (a) => <span className="iw-row-title">{a.account.name}</span>, phone: 'title' },
+  {
+    id: 'name',
+    label: 'System',
+    value: (a) => a.account.name,
+    render: (a) => <span className="iw-row-title">{a.account.name}</span>,
+    phone: 'title',
+  },
   { id: 'owner', label: 'Owner', value: (a) => a.account.owner, phone: 'sub' },
-  { id: 'mfa', label: 'Two-step sign-in', value: (a) => mfaText(a), render: (a) => (a.account.mfa === false ? <Chip tone="crit">Two-step sign-in off</Chip> : mfaText(a)) },
+  {
+    id: 'mfa',
+    label: 'Two-step sign-in',
+    value: (a) => mfaText(a),
+    render: (a) => (a.account.mfa === false ? <Chip tone="crit">Two-step sign-in off</Chip> : mfaText(a)),
+  },
   { id: 'access', label: 'Recorded access', value: (a) => a.account.access.length, sort: 'number' },
   { id: 'reviewed', label: 'Reviewed', value: (a) => a.account.reviewedOn ?? '', sort: 'date', hideBelow: 1100 },
   {
@@ -972,11 +1150,26 @@ export function Systems({ data }: { data: ItBoard }) {
     <>
       <Stats>
         <Stat label="Systems" value={accounts.length} icon={<UsersThreeIcon size={16} />} />
-        <Stat label="With the CEO" value={waiting} note="Access requests waiting" tone={waiting ? 'warn' : undefined} icon={<KeyIcon size={16} />} />
+        <Stat
+          label="With the CEO"
+          value={waiting}
+          note="Access requests waiting"
+          tone={waiting ? 'warn' : undefined}
+          icon={<KeyIcon size={16} />}
+        />
         <Stat label="Review due" value={reviewDue} tone={reviewDue ? 'warn' : undefined} icon={<ClockCountdownIcon size={16} />} />
-        <Stat label="Two-step sign-in off" value={mfaOff} note={notCeo ? `${notCeo} not owned by the CEO` : undefined} tone={mfaOff || notCeo ? 'crit' : undefined} icon={<WarningIcon size={16} />} />
+        <Stat
+          label="Two-step sign-in off"
+          value={mfaOff}
+          note={notCeo ? `${notCeo} not owned by the CEO` : undefined}
+          tone={mfaOff || notCeo ? 'crit' : undefined}
+          icon={<WarningIcon size={16} />}
+        />
       </Stats>
-      <Card title="Recorded access requests for the CEO" sub={waiting ? `${waiting} waiting for a decision` : `${requests.length} recorded`}>
+      <Card
+        title="Recorded access requests for the CEO"
+        sub={waiting ? `${waiting} waiting for a decision` : `${requests.length} recorded`}
+      >
         <ErrorNotice error={act.error} />
         <DataTable
           label="Recorded access requests for the CEO"
@@ -1009,15 +1202,37 @@ export function Systems({ data }: { data: ItBoard }) {
             </div>
             {r.canDecide && (
               <div className="iw-row-extra iw-decide">
-                <Named label="Note"><input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={notes[r.request.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })} /></Named>
+                <Named label="Note">
+                  <input
+                    className="input"
+                    aria-label="Note"
+                    placeholder="Comment (needed to approve or reject)"
+                    value={notes[r.request.id] ?? ''}
+                    onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })}
+                  />
+                </Named>
                 <div className="iw-actions">
-                  <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy || !(notes[r.request.id] ?? '').trim()} onClick={() => void act.run(() => api.itAct('decideAccess', { id: r.request.id, approve: true, note: notes[r.request.id] ?? '' }), 'Approval recorded. Apply and verify external access separately.')}>
+                  <button
+                    className="btn btn-sm btn-primary btn-decide-yes"
+                    disabled={act.busy || !(notes[r.request.id] ?? '').trim()}
+                    onClick={() =>
+                      void act.run(
+                        () => api.itAct('decideAccess', { id: r.request.id, approve: true, note: notes[r.request.id] ?? '' }),
+                        'Approval recorded. Apply and verify external access separately.',
+                      )
+                    }
+                  >
                     Approve
                   </button>
                   <button
                     className="btn btn-sm btn-decide-no"
                     disabled={act.busy || !(notes[r.request.id] ?? '').trim()}
-                    onClick={() => void act.run(() => api.itAct('decideAccess', { id: r.request.id, approve: false, note: notes[r.request.id] ?? '' }), 'Rejected.')}
+                    onClick={() =>
+                      void act.run(
+                        () => api.itAct('decideAccess', { id: r.request.id, approve: false, note: notes[r.request.id] ?? '' }),
+                        'Rejected.',
+                      )
+                    }
                   >
                     Reject
                   </button>
@@ -1026,9 +1241,24 @@ export function Systems({ data }: { data: ItBoard }) {
             )}
             {r.canWithdraw && !r.canDecide && (
               <div className="iw-row-extra iw-decide">
-                <Named label="Reason to withdraw"><input className="input" aria-label="Reason to withdraw" placeholder="Why it is no longer needed" value={notes[r.request.id] ?? ''} onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })} /></Named>
+                <Named label="Reason to withdraw">
+                  <input
+                    className="input"
+                    aria-label="Reason to withdraw"
+                    placeholder="Why it is no longer needed"
+                    value={notes[r.request.id] ?? ''}
+                    onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })}
+                  />
+                </Named>
                 <div className="iw-actions">
-                  <button className="btn btn-sm" disabled={act.busy || (notes[r.request.id] ?? '').trim().length < 3} onClick={() => void act.run(() => api.itAct('withdrawAccess', { id: r.request.id, note: notes[r.request.id] ?? '' }), 'Withdrawn.')}>
+                  <button
+                    data-step="final"
+                    className="btn btn-sm"
+                    disabled={act.busy || (notes[r.request.id] ?? '').trim().length < 3}
+                    onClick={() =>
+                      void act.run(() => api.itAct('withdrawAccess', { id: r.request.id, note: notes[r.request.id] ?? '' }), 'Withdrawn.')
+                    }
+                  >
                     Withdraw
                   </button>
                 </div>
@@ -1038,10 +1268,14 @@ export function Systems({ data }: { data: ItBoard }) {
           </div>
         </Drawer>
       )}
-      <Card title="Systems and recorded access" sub={`${accounts.length} systems · the CEO confirms each list every ${data.jobRule.accessReviewDays} days`}>
+      <Card
+        title="Systems and recorded access"
+        sub={`${accounts.length} systems · the CEO confirms each list every ${data.jobRule.accessReviewDays} days`}
+      >
         <p className="iw-rule iw-rule-top">
-          The CEO is the owner and master administrator of every system, domain and account. IT staff only operate them with approved access. This register records decisions; it does not grant or revoke access in Microsoft or other systems.
-          Passwords are never kept here; only where the CEO’s master sign-in and recovery codes are kept. The CEO confirms each list every{' '}
+          The CEO is the owner and master administrator of every system, domain and account. IT staff only operate them with approved
+          access. This register records decisions; it does not grant or revoke access in Microsoft or other systems. Passwords are never
+          kept here; only where the CEO’s master sign-in and recovery codes are kept. The CEO confirms each list every{' '}
           {data.jobRule.accessReviewDays} days.
         </p>
         <DataTable
@@ -1063,8 +1297,7 @@ export function Systems({ data }: { data: ItBoard }) {
             <div className="iw-sys-main">
               <span className="iw-row-title">{a.account.name}</span>
               <span className="iw-row-meta">
-                Owner {a.account.owner} · master sign-in kept: {a.account.masterKeptAt} · two-step sign-in{' '}
-                {mfaText(a)}
+                Owner {a.account.owner} · master sign-in kept: {a.account.masterKeptAt} · two-step sign-in {mfaText(a)}
                 {a.account.note ? ` · ${a.account.note}` : ''}
               </span>
             </div>
@@ -1088,21 +1321,36 @@ export function Systems({ data }: { data: ItBoard }) {
             {(data.ceo || staff) && (
               <div className="iw-sys-actions">
                 {data.ceo && (
-                  <Named label={`Review comment for ${a.account.name}`}><input
-                    className="input"
-                    aria-label={`Review comment for ${a.account.name}`}
-                    placeholder="Comment to confirm"
-                    value={reviewNote[a.account.id] ?? ''}
-                    onChange={(e) => setReviewNote({ ...reviewNote, [a.account.id]: e.target.value })}
-                  /></Named>
+                  <Named label={`Review comment for ${a.account.name}`}>
+                    <input
+                      className="input"
+                      aria-label={`Review comment for ${a.account.name}`}
+                      placeholder="Comment to confirm"
+                      value={reviewNote[a.account.id] ?? ''}
+                      onChange={(e) => setReviewNote({ ...reviewNote, [a.account.id]: e.target.value })}
+                    />
+                  </Named>
                 )}
                 {data.ceo && (
-                  <button className="btn btn-sm" disabled={act.busy || !(reviewNote[a.account.id] ?? '').trim()} onClick={() => void act.run(() => api.itAct('reviewAccount', { id: a.account.id, note: reviewNote[a.account.id] ?? '' }), 'Recorded access list reviewed; external permissions still require verification.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || !(reviewNote[a.account.id] ?? '').trim()}
+                    onClick={() =>
+                      void act.run(
+                        () => api.itAct('reviewAccount', { id: a.account.id, note: reviewNote[a.account.id] ?? '' }),
+                        'Recorded access list reviewed; external permissions still require verification.',
+                      )
+                    }
+                  >
                     Confirm the recorded list
                   </button>
                 )}
                 {staff && (
-                  <button className="btn btn-sm" aria-expanded={ask === a.account.id} onClick={() => setAsk(ask === a.account.id ? null : a.account.id)}>
+                  <button
+                    className="btn btn-sm"
+                    aria-expanded={ask === a.account.id}
+                    onClick={() => setAsk(ask === a.account.id ? null : a.account.id)}
+                  >
                     Ask the CEO to change access
                   </button>
                 )}
@@ -1165,7 +1413,11 @@ function AskAccess({ data, accountId, onDone }: { data: ItBoard; accountId: stri
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy || !userId || reason.trim().length < 5}
-          onClick={() => act.run(() => api.itAct('askAccess', { accountId, action, userId, level, reason }), 'Sent to the CEO.').then((x) => x && onDone())}
+          onClick={() =>
+            act
+              .run(() => api.itAct('askAccess', { accountId, action, userId, level, reason }), 'Sent to the CEO.')
+              .then((x) => x && onDone())
+          }
         >
           Send to the CEO
         </button>

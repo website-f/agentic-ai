@@ -17,7 +17,12 @@ function fresh(allowed?: string[]) {
 }
 
 const help = (title = 'UAT printer on floor 2 offline') => ({ title, category: 'DEVICE', priority: 'P2', detail: 'UAT detail' });
-const op = (kind: string, payload: unknown, opId: string = crypto.randomUUID()) => ({ opId, kind, createdAt: '2026-10-31T09:00:00+08:00', payload });
+const op = (kind: string, payload: unknown, opId: string = crypto.randomUUID()) => ({
+  opId,
+  kind,
+  createdAt: '2026-10-31T09:00:00+08:00',
+  payload,
+});
 /** Each operation carries the lease it was saved under (unless it already names one). */
 const batch = (leaseId: string, ops: Record<string, unknown>[]) => ({ ops: ops.map((o) => ({ leaseId, ...o })) });
 
@@ -32,8 +37,12 @@ describe('offline sync', () => {
     const me = await svc.user(doer);
     const off = fresh([]).offline;
     await expect(off.lease(me, { deviceLabel: 'UAT phone' })).rejects.toThrow(/not switched on/);
-    await expect(svc.offlineSync([doer]).lease({ ...me, integration: 'ja' } as never, { deviceLabel: 'UAT phone' })).rejects.toThrow(/not switched on/);
-    await expect(svc.offlineSync([doer]).lease({ ...me, role: 'site_device' } as never, { deviceLabel: 'UAT phone' })).rejects.toThrow(/not switched on/);
+    await expect(svc.offlineSync([doer]).lease({ ...me, integration: 'ja' } as never, { deviceLabel: 'UAT phone' })).rejects.toThrow(
+      /not switched on/,
+    );
+    await expect(svc.offlineSync([doer]).lease({ ...me, role: 'site_device' } as never, { deviceLabel: 'UAT phone' })).rejects.toThrow(
+      /not switched on/,
+    );
   });
 
   it('applies a help request once; a retry after a lost answer returns the same receipt', async () => {
@@ -85,14 +94,17 @@ describe('offline sync', () => {
     // Saved under the old lease, never sent before, and sent after it ended while the newer one is still open.
     const unseen = { ...op('helpRequest', help('UAT unseen old work')), leaseId: old.id };
     const out = await offline.sync(me, { ops: [unseen, { ...op('helpRequest', help('UAT current work')), leaseId: newer.id }] });
-    expect(out.receipts.map((r) => [r.status, r.reason])).toEqual([['rejected', 'lease_expired'], ['applied', null]]);
+    expect(out.receipts.map((r) => [r.status, r.reason])).toEqual([
+      ['rejected', 'lease_expired'],
+      ['applied', null],
+    ]);
     expect((await store.list('itTickets', {})).filter((x) => x.offlineOpId === unseen.opId)).toHaveLength(0);
     // Each operation must name its lease; the batch-level lease of the first draft is refused.
     await expect(offline.sync(me, { leaseId: newer.id, ops: [op('helpRequest', help())] })).rejects.toThrow(/Send the operations/);
     await expect(offline.sync(me, { ops: [op('helpRequest', help())] })).rejects.toThrow(/lease it was saved under/);
   });
 
-  it('another account cannot use someone else\'s lease, and an access closed since is refused', async () => {
+  it("another account cannot use someone else's lease, and an access closed since is refused", async () => {
     const { store, svc, offline, doer, otherId } = fresh();
     const me = await svc.user(doer);
     const other = await svc.user(otherId);
@@ -103,7 +115,10 @@ describe('offline sync', () => {
     const job = (await store.list('itJobs', {})).find((j) => j.assigneeId === doer && j.status === 'doing')!;
     await store.update('users', doer, { department: 'finance', itRole: undefined } as never);
     const revoked = await svc.user(doer);
-    const note = await offline.sync(revoked, batch(lease.id, [op('jobNote', { targetId: job.id, baseVersion: job.log.length, note: 'UAT note' })]));
+    const note = await offline.sync(
+      revoked,
+      batch(lease.id, [op('jobNote', { targetId: job.id, baseVersion: job.log.length, note: 'UAT note' })]),
+    );
     expect(note.receipts[0]).toMatchObject({ status: 'rejected', reason: 'not_allowed' });
     expect((await store.get('itJobs', job.id))!.log.length).toBe(job.log.length);
   });
@@ -146,11 +161,23 @@ describe('offline sync', () => {
     const lease = await offline.lease(me, { deviceLabel: 'UAT phone' });
     const one = op('helpRequest', help());
     await expect(offline.sync(me, batch(lease.id, [one, one]))).rejects.toThrow(/twice/);
-    await expect(offline.sync(me, batch(lease.id, Array.from({ length: 51 }, () => op('helpRequest', help()))))).rejects.toThrow(/1 to 50/);
+    await expect(
+      offline.sync(
+        me,
+        batch(
+          lease.id,
+          Array.from({ length: 51 }, () => op('helpRequest', help())),
+        ),
+      ),
+    ).rejects.toThrow(/1 to 50/);
     await expect(offline.sync(me, batch(lease.id, [{ ...one, opId: 'abc' }]))).rejects.toThrow(/UUID v4/);
     const out = await offline.sync(
       me,
-      batch(lease.id, [op('helpRequest', { ...help(), extra: 1 }), op('deleteEverything', {}), op('jobNote', { targetId: 'itj-nope', baseVersion: 0, note: 'x' })]),
+      batch(lease.id, [
+        op('helpRequest', { ...help(), extra: 1 }),
+        op('deleteEverything', {}),
+        op('jobNote', { targetId: 'itj-nope', baseVersion: 0, note: 'x' }),
+      ]),
     );
     expect(out.receipts.map((r) => r.reason)).toEqual(['bad_payload', 'bad_payload', 'not_found']);
     const lines = (await store.list('audit', {})).filter((e: AuditEntry) => e.entity === 'offline_op');

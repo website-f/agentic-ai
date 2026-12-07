@@ -1,19 +1,18 @@
-import { AccessDenied } from "./access";
-import { requireComment } from "./finance";
-import type { FinActor } from "./finance";
-import { finCash13 } from "./finance-forecast13";
-import { finIcPairs } from "./finance-intercompany";
-import { finRegularDues } from "./finance-regular";
-import { finRegularExpected } from "./finance-regular";
-import { BadRequest } from "./service";
-import type { Contract } from "./types";
-import type { FinPlanLine } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { StaffPayRun } from "./types";
-
+import { AccessDenied } from './access';
+import { requireComment } from './finance';
+import type { FinActor } from './finance';
+import { finCash13 } from './finance-forecast13';
+import { finIcPairs } from './finance-intercompany';
+import { finRegularDues } from './finance-regular';
+import { finRegularExpected } from './finance-regular';
+import { BadRequest } from './service';
+import type { Contract } from './types';
+import type { FinPlanLine } from './types';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { StaffPayRun } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const COST_LINES: FinPlanLine[] = [
@@ -56,7 +55,9 @@ function profitOf(f: FinStatus, period: string) {
   if (!plan) return null;
   const i = monthIndex(period);
   const act = (line: FinPlanLine, k: number) => {
-    const cashPaid = (f.exceptionalGuardCash ?? []).some(r => r.payout && r.occasion.slice(0,7) === `${year}-${String(k+1).padStart(2,'0')}`);
+    const cashPaid = (f.exceptionalGuardCash ?? []).some(
+      (r) => r.payout && r.occasion.slice(0, 7) === `${year}-${String(k + 1).padStart(2, '0')}`,
+    );
     // Old periods with no support retain zero; a paid-support period needs an explicit reconciled Finance actual.
     return plan.actuals[line]?.[k] ?? (line === 'misc_payroll' && !cashPaid ? 0 : null);
   };
@@ -167,16 +168,25 @@ export function finPackData(f: FinStatus, x: FinPackInput) {
     arTotal != null && rev3Known && rev3Known.reduce((n, v) => n + v, 0) > 0
       ? Math.round((arTotal / rev3Known.reduce((n, v) => n + v, 0)) * rev3Known.length * 30.4)
       : null;
-  const pay = plan ? [plan.actuals.guard_cost?.[i], plan.actuals.misc_payroll?.[i] ?? 0, plan.actuals.staff_cost?.[i], plan.actuals.statutory?.[i]] : [];
+  const pay = plan
+    ? [plan.actuals.guard_cost?.[i], plan.actuals.misc_payroll?.[i] ?? 0, plan.actuals.staff_cost?.[i], plan.actuals.statutory?.[i]]
+    : [];
   const payroll = pay.length && pay.every((v) => v != null) ? (pay as number[]).reduce((n, v) => n + v, 0) : null;
   const payrollPct = payroll != null && revMonth ? round2((payroll / revMonth) * 100) : null;
   // Profit per site: the contract's money for the month (collected where Prima knows it, else billed) less its guards'
   // cost and the shared costs per guard (Fauzan, 1 Nov 2026).
-  const running = x.contracts.filter((c) => c.companyId === f.companyId && c.startOn <= periodEnd && (!c.endOn || c.endOn >= `${period}-01`));
+  const running = x.contracts.filter(
+    (c) => c.companyId === f.companyId && c.startOn <= periodEnd && (!c.endOn || c.endOn >= `${period}-01`),
+  );
   const guardsOf = (c: Contract) =>
-    (c.versions[c.versions.length - 1]?.posts ?? []).reduce((n, p) => n + p.guards * Math.max(1, Math.round((p.hoursPerDay || 12) / 12)), 0);
+    (c.versions[c.versions.length - 1]?.posts ?? []).reduce(
+      (n, p) => n + p.guards * Math.max(1, Math.round((p.hoursPerDay || 12) / 12)),
+      0,
+    );
   const totalGuards = running.reduce((n, c) => n + guardsOf(c), 0);
-  const costLines = plan ? (['guard_cost', 'statutory', ...SHARED_LINES] as FinPlanLine[]).map((l) => plan.actuals[l]?.[i] ?? (l === 'misc_payroll' ? 0 : null)) : [];
+  const costLines = plan
+    ? (['guard_cost', 'statutory', ...SHARED_LINES] as FinPlanLine[]).map((l) => plan.actuals[l]?.[i] ?? (l === 'misc_payroll' ? 0 : null))
+    : [];
   const costPool = costLines.length && costLines.every((v) => v != null) ? (costLines as number[]).reduce((n, v) => n + v, 0) : null;
   const perGuard = costPool != null && totalGuards > 0 ? costPool / totalGuards : null;
   const sites = running
@@ -188,9 +198,17 @@ export function finPackData(f: FinStatus, x: FinPackInput) {
       const revenue = collected > 0 ? round2(collected) : billed;
       const guards = guardsOf(c);
       // Additional payroll is assigned by immutable approved site, never spread over other sites by headcount.
-      const siteCash = (f.exceptionalGuardCash ?? []).filter(r => r.companyId === f.companyId && r.occasion.slice(0,7) === period && c.siteIds.includes(r.siteId) && r.payout);
-      const cashUnresolved = siteCash.some(r => !r.accounting || running.filter(other => other.siteIds.includes(r.siteId)).length !== 1);
-      const cashPayroll = round2(siteCash.filter(r => r.accounting && running.filter(other => other.siteIds.includes(r.siteId)).length === 1).reduce((n,r) => n+r.accounting!.amount,0));
+      const siteCash = (f.exceptionalGuardCash ?? []).filter(
+        (r) => r.companyId === f.companyId && r.occasion.slice(0, 7) === period && c.siteIds.includes(r.siteId) && r.payout,
+      );
+      const cashUnresolved = siteCash.some(
+        (r) => !r.accounting || running.filter((other) => other.siteIds.includes(r.siteId)).length !== 1,
+      );
+      const cashPayroll = round2(
+        siteCash
+          .filter((r) => r.accounting && running.filter((other) => other.siteIds.includes(r.siteId)).length === 1)
+          .reduce((n, r) => n + r.accounting!.amount, 0),
+      );
       const cost = perGuard != null && !cashUnresolved ? round2(perGuard * guards + cashPayroll) : null;
       return {
         cashPayroll,
@@ -228,7 +246,14 @@ export function finPackData(f: FinStatus, x: FinPackInput) {
 }
 
 /** A reviewer signs off the whole pack once the month is closed (one review for the pack). */
-export function finPackReview(a: FinActor, reviewer: boolean, f: FinStatus, data: FinPackData, sign: (c: string) => FinSign, input: Record<string, unknown>) {
+export function finPackReview(
+  a: FinActor,
+  reviewer: boolean,
+  f: FinStatus,
+  data: FinPackData,
+  sign: (c: string) => FinSign,
+  input: Record<string, unknown>,
+) {
   if (!reviewer) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO reviews the monthly pack)');
   if (a.kind === 'viewer' || a.kind === 'coo') throw new AccessDenied('view', '(Finance reviews the pack)');
   if (data.close.status !== 'approved') throw new BadRequest('The pack is reviewed after the month is closed and the close approved.');

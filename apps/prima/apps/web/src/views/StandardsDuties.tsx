@@ -32,8 +32,8 @@ export function StandardsDutiesPanel() {
           <div key={d.key} className="list-item" style={{ alignItems: 'flex-start' }}>
             <div style={{ flex: 1 }}>
               <div>
-                <Chip tone={d.tone === 'unknown' ? 'neutral' : d.tone}>{d.count === null ? 'Not known' : d.count}</Chip> <strong>{d.title}</strong>{' '}
-                <span className="muted small">{d.refs}</span>
+                <Chip tone={d.tone === 'unknown' ? 'neutral' : d.tone}>{d.count === null ? 'Not known' : d.count}</Chip>{' '}
+                <strong>{d.title}</strong> <span className="muted small">{d.refs}</span>
               </div>
               <div className="muted small">{d.how}</div>
               {d.examples.length > 0 && <div className="small">{d.examples.join('; ')}</div>}

@@ -21,13 +21,22 @@ const base = {
 
 describe('preset numbers, 2 Dec 2026', () => {
   it('rules answered are Policy with the decision', () => {
-    for (const r of [RULES.financeRequestKinds, RULES.teamCommissionProposed, RULES.autoReportsWeekly, RULES.leaveMcCheck, RULES.upgradeCourses, RULES.deployProposal, RULES.deploySizing, RULES.siteDeviceLink])
+    for (const r of [
+      RULES.financeRequestKinds,
+      RULES.teamCommissionProposed,
+      RULES.autoReportsWeekly,
+      RULES.leaveMcCheck,
+      RULES.upgradeCourses,
+      RULES.deployProposal,
+      RULES.deploySizing,
+      RULES.siteDeviceLink,
+    ])
       expect([r.id, r.label, r.source.includes('2 Dec 2026')]).toEqual([r.id, 'Policy', true]);
     expect(RULES.autoReportsWeekly.value.on).toBe(false);
     expect(RULES.armsMaint.value).toMatchObject({ inspectDays: 120, vaultInspectDays: 30, jacketInspectDays: 182 });
   });
 
-  it('item 9: the OM sets a site\'s own limits, stricter than the law but never looser', () => {
+  it("item 9: the OM sets a site's own limits, stricter than the law but never looser", () => {
     const usual = deploymentProposal(base);
     expect(usual.siteLimits).toBe(false);
     const site = deploymentProposal({ ...base, limits: { leaveReliefPct: 20, restDaysPerWeek: 2 } });
@@ -41,7 +50,9 @@ describe('preset numbers, 2 Dec 2026', () => {
   it('item 3: team awards wait for the CEO each month; only the CEO approves, once, for a month that has ended', async () => {
     const { svc, ds } = fresh();
     const ceo = await svc.user('u-fauzan');
-    await expect(svc.model4bMonthApprove(await svc.user('u-coo'), { month: '2026-11', reason: 'Synthetic approval' })).rejects.toThrow(/only the CEO/);
+    await expect(svc.model4bMonthApprove(await svc.user('u-coo'), { month: '2026-11', reason: 'Synthetic approval' })).rejects.toThrow(
+      /only the CEO/,
+    );
     await expect(svc.model4bMonthApprove(ceo, { month: '2026-12', reason: 'Synthetic approval' })).rejects.toThrow(/ended/);
     await expect(svc.model4bMonthApprove(ceo, { month: '2026-11', reason: 'short' })).rejects.toThrow(/reason/);
     await svc.model4bMonthApprove(ceo, { month: '2026-11', reason: 'Synthetic approval of November' });
@@ -50,7 +61,7 @@ describe('preset numbers, 2 Dec 2026', () => {
     expect(model4bMonthOk(ds.siteTeamMarks, '2026-10')).toBeNull();
   });
 
-  it('item 8: the upgrade list comes from the optional courses on HR\'s course list', async () => {
+  it("item 8: the upgrade list comes from the optional courses on HR's course list", async () => {
     const { svc, ds } = fresh();
     const guard = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active')!;
     const cm = await svc.user('u-cm-sasa');

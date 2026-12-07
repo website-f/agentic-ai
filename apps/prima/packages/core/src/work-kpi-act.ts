@@ -1,10 +1,9 @@
-import { toMs } from "./time";
-import type { User } from "./types";
-import { WORK_KPI_DEPTS } from "./work-kpi";
-import { endOfOfficeDay } from "./work-kpi";
-import { registerWorkKpiAdapter } from "./work-kpi";
-import type { WorkKpiDept } from "./work-kpi";
-
+import { toMs } from './time';
+import type { User } from './types';
+import { WORK_KPI_DEPTS } from './work-kpi';
+import { endOfOfficeDay } from './work-kpi';
+import { registerWorkKpiAdapter } from './work-kpi';
+import type { WorkKpiDept } from './work-kpi';
 
 /**
  * ACT (Audit, Compliance and Transformation) on the Work KPIs screen (Fauzan, 5 Nov 2026: "Kpi will be done for all").
@@ -52,25 +51,83 @@ registerWorkKpiAdapter({
     for (const a of data.actAudits ?? []) {
       if (a.kind === 'investigation' || a.investigation) continue;
       if (a.assigned && a.doneOn && a.status === 'done')
-        put.step({ dept: 'act', workflow: 'audit', stage: 'do', kind: 'work', recordId: a.id, companyId: a.companyId, byId: null, by: a.by, arrivedAt: a.assigned.at, doneAt: endOfOfficeDay(a.doneOn), dueAt: a.dueOn ? endOfOfficeDay(a.dueOn) : null });
+        put.step({
+          dept: 'act',
+          workflow: 'audit',
+          stage: 'do',
+          kind: 'work',
+          recordId: a.id,
+          companyId: a.companyId,
+          byId: null,
+          by: a.by,
+          arrivedAt: a.assigned.at,
+          doneAt: endOfOfficeDay(a.doneOn),
+          dueAt: a.dueOn ? endOfOfficeDay(a.dueOn) : null,
+        });
     }
     const users = new Map((data.users ?? []).map((u) => [u.id, u]));
     for (const f of data.actFindings ?? []) {
       const ownerDept = workKpiDeptOf(users.get(f.ownerUserId));
       const due = endOfOfficeDay(f.plan?.targetOn ?? f.dueOn);
       if (f.plan && ownerDept)
-        put.step({ dept: ownerDept, workflow: 'act_finding', stage: 'plan', kind: 'work', recordId: f.id, companyId: f.companyId, byId: null, by: f.plan.by, arrivedAt: f.raisedAt, doneAt: f.plan.at, dueAt: endOfOfficeDay(f.dueOn) });
+        put.step({
+          dept: ownerDept,
+          workflow: 'act_finding',
+          stage: 'plan',
+          kind: 'work',
+          recordId: f.id,
+          companyId: f.companyId,
+          byId: null,
+          by: f.plan.by,
+          arrivedAt: f.raisedAt,
+          doneAt: f.plan.at,
+          dueAt: endOfOfficeDay(f.dueOn),
+        });
       if (f.plan && f.fix && ownerDept) {
         // A failed ACT check sends the fix back; the redo is timed from that check.
         const failed = f.checks.filter((c) => !c.ok && toMs(c.at) <= toMs(f.fix!.at)).pop();
-        put.step({ dept: ownerDept, workflow: 'act_finding', stage: 'fix', kind: 'work', recordId: f.id, companyId: f.companyId, byId: null, by: f.fix.by, arrivedAt: failed?.at ?? f.plan.at, doneAt: f.fix.at, dueAt: due });
+        put.step({
+          dept: ownerDept,
+          workflow: 'act_finding',
+          stage: 'fix',
+          kind: 'work',
+          recordId: f.id,
+          companyId: f.companyId,
+          byId: null,
+          by: f.fix.by,
+          arrivedAt: failed?.at ?? f.plan.at,
+          doneAt: f.fix.at,
+          dueAt: due,
+        });
       }
       // ACT's checks: each from the fix it checked. A failed check clears the fix, so only the last check is known.
       const last = f.checks[f.checks.length - 1];
       if (f.fix && last && toMs(last.at) >= toMs(f.fix.at))
-        put.step({ dept: 'act', workflow: 'finding', stage: 'check', kind: 'check', recordId: f.id, companyId: f.companyId, byId: null, by: last.by, arrivedAt: f.fix.at, doneAt: last.at });
+        put.step({
+          dept: 'act',
+          workflow: 'finding',
+          stage: 'check',
+          kind: 'check',
+          recordId: f.id,
+          companyId: f.companyId,
+          byId: null,
+          by: last.by,
+          arrivedAt: f.fix.at,
+          doneAt: last.at,
+        });
       if (f.status === 'closed' && last)
-        put.finished({ dept: 'act', workflow: 'finding', recordId: f.id, companyId: f.companyId, preparer: f.ownerName, finishedAt: last.at, returns: f.checks.filter((c) => !c.ok).length, reopens: null, evidenceComplete: !!f.fix?.proof, requesterConfirmed: null });
+        put.finished({
+          dept: 'act',
+          workflow: 'finding',
+          recordId: f.id,
+          companyId: f.companyId,
+          preparer: f.ownerName,
+          finishedAt: last.at,
+          returns: f.checks.filter((c) => !c.ok).length,
+          reopens: null,
+          evidenceComplete: !!f.fix?.proof,
+          requesterConfirmed: null,
+        });
     }
   },
 });

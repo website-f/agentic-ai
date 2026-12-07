@@ -89,7 +89,7 @@ function CaseRow({ data, c }: { data: ItemBoard; c: ItemBoard['cases'][number] }
               onResult={({ verdict, entry }) => verdict.outcome !== 'not_found' && a.run(() => act({ kind: 'case.resolve', caseId: c.id, outcome, note, scan: entry }), 'Case closed.')}
             />
           ) : (
-            <button className="btn btn-primary" type="button" disabled={a.busy || !outcome} onClick={() => a.run(() => act({ kind: 'case.resolve', caseId: c.id, outcome, note }), 'Case closed.')}>
+            <button data-step="final" className="btn btn-primary" type="button" disabled={a.busy || !outcome} onClick={() => a.run(() => act({ kind: 'case.resolve', caseId: c.id, outcome, note }), 'Case closed.')}>
               Close case
             </button>
           )}

@@ -25,17 +25,32 @@ export async function purgeLocations(client: PoolClient, by: string, apply: bool
     const windows = await keepWindows(client);
     // The person each staff account belongs to, so a person's hold also keeps their staff clock readings.
     const personOf = new Map<string, string>();
-    for (const r of (await client.query(`SELECT id, data->>'personId' AS p FROM prima.users WHERE data->>'personId' IS NOT NULL`)).rows) personOf.set(r.id, r.p);
+    for (const r of (await client.query(`SELECT id, data->>'personId' AS p FROM prima.users WHERE data->>'personId' IS NOT NULL`)).rows)
+      personOf.set(r.id, r.p);
     let held = 0;
-    const q = async (table: string, cut: string, reading: (d: Record<string, string | null>) => { capturedAt: string; personId: string | null; siteId: string | null }) => {
-      const old = (await client.query(`SELECT id, data FROM prima.${table} WHERE (data->>'receivedAt')::timestamptz < $1::timestamptz`, [cut])).rows as { id: string; data: Record<string, string | null> }[];
+    const q = async (
+      table: string,
+      cut: string,
+      reading: (d: Record<string, string | null>) => { capturedAt: string; personId: string | null; siteId: string | null },
+    ) => {
+      const old = (
+        await client.query(`SELECT id, data FROM prima.${table} WHERE (data->>'receivedAt')::timestamptz < $1::timestamptz`, [cut])
+      ).rows as { id: string; data: Record<string, string | null> }[];
       const go = old.filter((r) => !locationReadingHeld(reading(r.data), windows)).map((r) => r.id);
       held += old.length - go.length;
       if (apply && go.length) await client.query(`DELETE FROM prima.${table} WHERE id = ANY($1::text[])`, [go]);
       return go.length;
     };
-    const guard = await q('guard_pings', guardCut, (d) => ({ capturedAt: d.capturedAt ?? d.receivedAt ?? '', personId: d.personId ?? null, siteId: d.siteId ?? null }));
-    const staff = await q('location_pings', staffCut, (d) => ({ capturedAt: d.capturedAt ?? d.receivedAt ?? '', personId: personOf.get(d.userId ?? '') ?? null, siteId: null }));
+    const guard = await q('guard_pings', guardCut, (d) => ({
+      capturedAt: d.capturedAt ?? d.receivedAt ?? '',
+      personId: d.personId ?? null,
+      siteId: d.siteId ?? null,
+    }));
+    const staff = await q('location_pings', staffCut, (d) => ({
+      capturedAt: d.capturedAt ?? d.receivedAt ?? '',
+      personId: personOf.get(d.userId ?? '') ?? null,
+      siteId: null,
+    }));
     if (apply && guard + staff > 0)
       await new PgStore(client).audit({
         at: fromMs(now),
@@ -46,7 +61,12 @@ export async function purgeLocations(client: PoolClient, by: string, apply: bool
         entityId: 'daily',
         summary: `Location readings deleted: ${guard} guard phone reading(s) before ${guardCut}, ${staff} staff reading(s) before ${staffCut}; ${held} kept under an open hold. Under the PDPA officer's OK ${ok!.id} (${ok!.by})`,
       });
-    if (ok) await notePurgeRun(client, ok.id, { at: fromMs(now), by: by.trim(), what: `${guard} guard phone and ${staff} staff location reading(s)` });
+    if (ok)
+      await notePurgeRun(client, ok.id, {
+        at: fromMs(now),
+        by: by.trim(),
+        what: `${guard} guard phone and ${staff} staff location reading(s)`,
+      });
     await client.query(apply ? 'COMMIT' : 'ROLLBACK');
     return { guard, staff, held, guardCut, staffCut, applied: apply, okId: ok?.id ?? null };
   } catch (e) {
@@ -78,7 +98,9 @@ if (require.main === module) {
     const client = await pool.connect();
     try {
       const r = await purgeLocations(client, by, args.includes('--apply'));
-      console.log(`${r.applied ? 'Deleted' : 'Would delete'} ${r.guard} guard phone and ${r.staff} staff location reading(s); ${r.held} kept under an open hold.`);
+      console.log(
+        `${r.applied ? 'Deleted' : 'Would delete'} ${r.guard} guard phone and ${r.staff} staff location reading(s); ${r.held} kept under an open hold.`,
+      );
     } catch (e) {
       console.error(e instanceof Error ? e.message : e);
       process.exitCode = 1;

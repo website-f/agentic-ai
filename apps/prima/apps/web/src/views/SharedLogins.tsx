@@ -1,7 +1,13 @@
 import { Help } from '../help';
 import { Named } from '../named';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CENTRAL_EMPLOYER_IDS, SHARED_LOGIN_DEPARTMENTS, SHARED_LOGIN_MASTER, SHARED_LOGIN_PLACES, SHARED_LOGIN_PLACE_LABEL } from '@prima/core';
+import {
+  CENTRAL_EMPLOYER_IDS,
+  SHARED_LOGIN_DEPARTMENTS,
+  SHARED_LOGIN_MASTER,
+  SHARED_LOGIN_PLACES,
+  SHARED_LOGIN_PLACE_LABEL,
+} from '@prima/core';
 import { api } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
@@ -23,9 +29,23 @@ const USUAL_LABEL: Record<Board['kinds'][number]['usual'], string> = {
 };
 
 const DEPT_LABEL: Record<string, string> = {
-  finance: 'Finance', hr: 'HR', fwm: 'Foreign Worker Management', it: 'IT', procurement: 'Procurement', transport: 'Transport',
-  arms_control: 'Arms Control', asset: 'Asset Management', audit: 'ACT', operations: 'Operations', cms: 'CMS', chief_of_staff: 'Chief of Staff office',
-  director_office: 'Director Office', pdpa: 'PDPA', legal: 'Legal', marketing: 'Marketing', [SHARED_LOGIN_MASTER]: 'CEO master accounts',
+  finance: 'Finance',
+  hr: 'HR',
+  fwm: 'Foreign Worker Management',
+  it: 'IT',
+  procurement: 'Procurement',
+  transport: 'Transport',
+  arms_control: 'Arms Control',
+  asset: 'Asset Management',
+  audit: 'ACT',
+  operations: 'Operations',
+  cms: 'CMS',
+  chief_of_staff: 'Chief of Staff office',
+  director_office: 'Director Office',
+  pdpa: 'PDPA',
+  legal: 'Legal',
+  marketing: 'Marketing',
+  [SHARED_LOGIN_MASTER]: 'CEO master accounts',
 };
 const STATE: Record<Row['state'], { tone: 'ok' | 'warn' | 'crit' | 'neutral'; label: string }> = {
   ok: { tone: 'ok', label: 'Up to date' },
@@ -60,14 +80,21 @@ function Screen({ b, reload }: { b: Board; reload: () => void }) {
     return b.rows.filter(
       (r) =>
         (!show || (show === 'action' ? needs(r) : show === `c:${r.companyId}` || show === `d:${r.department}`)) &&
-        (!q || `${r.system} ${r.companyName ?? ''} ${DEPT_LABEL[r.department ?? ''] ?? ''} ${r.owner.name} ${r.backup.name}`.toLowerCase().includes(q)),
+        (!q ||
+          `${r.system} ${r.companyName ?? ''} ${DEPT_LABEL[r.department ?? ''] ?? ''} ${r.owner.name} ${r.backup.name}`
+            .toLowerCase()
+            .includes(q)),
     );
   }, [b, find, show]);
   // Places to filter by: those on the list, and for the group-wide view every company and department.
   const places = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of b.coverage) m.set(c.key, c.kind === 'department' ? (DEPT_LABEL[c.name] ?? c.name) : c.name);
-    for (const r of b.rows) m.set(r.companyId ? `c:${r.companyId}` : `d:${r.department}`, r.companyName ?? DEPT_LABEL[r.department ?? ''] ?? String(r.department));
+    for (const r of b.rows)
+      m.set(
+        r.companyId ? `c:${r.companyId}` : `d:${r.department}`,
+        r.companyName ?? DEPT_LABEL[r.department ?? ''] ?? String(r.department),
+      );
     return [...m.entries()].sort((x, y) => x[1].localeCompare(y[1]));
   }, [b]);
   const count = (s: Row['state'][]) => active.filter((r) => s.includes(r.state)).length;
@@ -84,9 +111,9 @@ function Screen({ b, reload }: { b: Board; reload: () => void }) {
         </div>
         <div className="panel-body">
           <p className="muted small">
-            The list of logins a team shares (bank, SSM, eSIMS, LHDN, EPF, SOCSO, tender portals, suppliers). Prima keeps the list only. Never type a
-            password here: it stays in the Microsoft tile or the vault. A shared password is changed every {b.rule.changeDays} days, and within{' '}
-            {b.rule.leaverWorkingDays} working days after anyone on it leaves.
+            The list of logins a team shares (bank, SSM, eSIMS, LHDN, EPF, SOCSO, tender portals, suppliers). Prima keeps the list only.
+            Never type a password here: it stays in the Microsoft tile or the vault. A shared password is changed every {b.rule.changeDays}{' '}
+            days, and within {b.rule.leaverWorkingDays} working days after anyone on it leaves.
           </p>
         </div>
         <Kpis>
@@ -106,7 +133,9 @@ function Screen({ b, reload }: { b: Board; reload: () => void }) {
           onCancel={() => setEditing(null)}
         />
       )}
-      {b.coverage.length > 0 && <Coverage b={b} onPick={(key) => (setShow(key), setFind(''))} onAdd={b.mayAdd ? (p) => setEditing(p) : null} />}
+      {b.coverage.length > 0 && (
+        <Coverage b={b} onPick={(key) => (setShow(key), setFind(''))} onAdd={b.mayAdd ? (p) => setEditing(p) : null} />
+      )}
       {b.mayKinds && <Kinds b={b} reload={reload} />}
       {b.mayLeaverList && <Leaver b={b} />}
       <section className="panel">
@@ -115,16 +144,31 @@ function Screen({ b, reload }: { b: Board; reload: () => void }) {
         </div>
         <div className="panel-body">
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <input className="input" style={{ flex: 2, minWidth: 180 }} aria-label="Find" placeholder="Find a system, company or person" value={find} onChange={(e) => setFind(e.target.value)} />
-            <Named label="Show"><select className="input" style={{ flex: 1, minWidth: 160 }} aria-label="Show" value={show} onChange={(e) => setShow(e.target.value)}>
-              <option value="">Every login</option>
-              <option value="action">Needs a change</option>
-              {places.map(([k, label]) => (
-                <option key={k} value={k}>
-                  {label}
-                </option>
-              ))}
-            </select></Named>
+            <input
+              className="input"
+              style={{ flex: 2, minWidth: 180 }}
+              aria-label="Find"
+              placeholder="Find a system, company or person"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+            <Named label="Show">
+              <select
+                className="input"
+                style={{ flex: 1, minWidth: 160 }}
+                aria-label="Show"
+                value={show}
+                onChange={(e) => setShow(e.target.value)}
+              >
+                <option value="">Every login</option>
+                <option value="action">Needs a change</option>
+                {places.map(([k, label]) => (
+                  <option key={k} value={k}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </Named>
           </div>
           <div className="list" style={{ marginTop: 6 }}>
             {shown.length === 0 && <div className="empty">No shared logins on the list yet.</div>}
@@ -155,7 +199,15 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
   const wallets = b.coverage.reduce((n, c) => n + c.walletLogins, 0);
   const groupWide = b.coverage.some((c) => c.kind === 'department');
   const list = [...b.coverage]
-    .filter((c) => !onlyEmpty || c.logins === 0 || c.needAction > 0 || c.missing.length > 0 || (c.bankAccounts?.noLogin.length ?? 0) > 0 || c.tenderStaffNotNamed.length > 0)
+    .filter(
+      (c) =>
+        !onlyEmpty ||
+        c.logins === 0 ||
+        c.needAction > 0 ||
+        c.missing.length > 0 ||
+        (c.bankAccounts?.noLogin.length ?? 0) > 0 ||
+        c.tenderStaffNotNamed.length > 0,
+    )
     .sort((x, y) => y.needAction - x.needAction || (x.logins === 0 ? 0 : 1) - (y.logins === 0 ? 0 : 1) || label(x).localeCompare(label(y)));
   const companies = b.coverage.filter((c) => c.kind === 'company');
   const depts = b.coverage.filter((c) => c.kind === 'department');
@@ -166,11 +218,13 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
       </div>
       <div className="panel-body">
         <p className="muted small">
-          {companies.filter((c) => c.logins > 0).length} of {companies.length} companies and {depts.filter((c) => c.logins > 0).length} of {depts.length} central
-          departments have logins on the list. {empty.length} have none yet; {action.length} have a password to change now. {gaps.length} of{' '}
-          {companies.length} companies still miss one of the usual portals ({b.usualPortals.map((k) => kindLabel(b, k)).join(', ')}
-          {b.securityPortals.length > 0 && <>; {b.securityPortals.map((k) => kindLabel(b, k)).join(', ')} too for security companies</>}).{' '}
-          {onAdd && 'Press a missing portal or bank account to add its login.'}
+          {companies.filter((c) => c.logins > 0).length} of {companies.length} companies and {depts.filter((c) => c.logins > 0).length} of{' '}
+          {depts.length} central departments have logins on the list. {empty.length} have none yet; {action.length} have a password to
+          change now. {gaps.length} of {companies.length} companies still miss one of the usual portals (
+          {b.usualPortals.map((k) => kindLabel(b, k)).join(', ')}
+          {b.securityPortals.length > 0 && (
+            <>; {b.securityPortals.map((k) => kindLabel(b, k)).join(', ')} too for security companies</>
+          )}). {onAdd && 'Press a missing portal or bank account to add its login.'}
         </p>
         <p className="muted small">
           Banks and e-wallets:{' '}
@@ -188,10 +242,27 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
           {list.map((c) => (
             <div key={c.key} className="list-item" style={{ gap: 6, flexWrap: 'wrap' }}>
               <span style={{ flex: 1, minWidth: 160 }}>
-                <button style={{ textAlign: 'left', background: 'none', border: 0, padding: 0, color: 'inherit', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }} onClick={() => onPick(c.key)} title="Show its logins">
+                <button
+                  style={{
+                    textAlign: 'left',
+                    background: 'none',
+                    border: 0,
+                    padding: 0,
+                    color: 'inherit',
+                    font: 'inherit',
+                    textDecoration: 'underline',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => onPick(c.key)}
+                  title="Show its logins"
+                >
                   {label(c)}
                 </button>
-                {c.kind === 'department' ? <span className="muted small"> · central department</span> : c.central ? <span className="muted small"> · central company</span> : null}
+                {c.kind === 'department' ? (
+                  <span className="muted small"> · central department</span>
+                ) : c.central ? (
+                  <span className="muted small"> · central company</span>
+                ) : null}
               </span>
               {c.logins === 0 ? <Chip tone="warn">None listed</Chip> : <Chip tone="neutral">{c.logins} logins</Chip>}
               {c.needAction > 0 && <Chip tone="crit">{c.needAction} to change now</Chip>}
@@ -201,7 +272,11 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
                 </Chip>
               )}
               {onAdd && (
-                <button className="btn btn-sm" aria-label={`Add a login for ${label(c)}`} onClick={() => onAdd({ scope: c.key, kind: 'other' })}>
+                <button
+                  className="btn btn-sm"
+                  aria-label={`Add a login for ${label(c)}`}
+                  onClick={() => onAdd({ scope: c.key, kind: 'other' })}
+                >
                   + Add
                 </button>
               )}
@@ -210,7 +285,12 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
                   Missing: {onAdd ? '' : c.missing.map((k) => kindLabel(b, k)).join(', ')}
                   {onAdd &&
                     c.missing.map((k) => (
-                      <button key={k} className="btn btn-sm" aria-label={`Add ${kindLabel(b, k)} for ${label(c)}`} onClick={() => onAdd({ scope: c.key, kind: k })}>
+                      <button
+                        key={k}
+                        className="btn btn-sm"
+                        aria-label={`Add ${kindLabel(b, k)} for ${label(c)}`}
+                        onClick={() => onAdd({ scope: c.key, kind: k })}
+                      >
                         + {kindLabel(b, k)}
                       </button>
                     ))}
@@ -222,7 +302,11 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
                     ? `Marketing staff who cover it but are not named on its tender portal login: ${c.tenderStaffNotNamed.join(', ')}`
                     : `No ePerolehan or tender portal login listed, and Marketing covers it (${c.tenderStaffNotNamed.join(', ')})`}
                   {onAdd && !c.tenderLogins && (
-                    <button className="btn btn-sm" aria-label={`Add ePerolehan for ${label(c)}`} onClick={() => onAdd({ scope: c.key, kind: 'eperolehan' })}>
+                    <button
+                      className="btn btn-sm"
+                      aria-label={`Add ePerolehan for ${label(c)}`}
+                      onClick={() => onAdd({ scope: c.key, kind: 'eperolehan' })}
+                    >
                       + {kindLabel(b, 'eperolehan')}
                     </button>
                   )}
@@ -235,7 +319,12 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
                     c.bankAccounts!.noLogin.map((a) => {
                       const m = /^(.*) ••(\d{4})$/.exec(a);
                       return (
-                        <button key={a} className="btn btn-sm" aria-label={`Add a bank login for ${a}`} onClick={() => onAdd({ scope: c.key, kind: 'bank', provider: m?.[1] ?? '', accounts: m?.[2] ?? '' })}>
+                        <button
+                          key={a}
+                          className="btn btn-sm"
+                          aria-label={`Add a bank login for ${a}`}
+                          onClick={() => onAdd({ scope: c.key, kind: 'bank', provider: m?.[1] ?? '', accounts: m?.[2] ?? '' })}
+                        >
                           + {a}
                         </button>
                       );
@@ -250,7 +339,19 @@ function Coverage({ b, onPick, onAdd }: { b: Board; onPick: (key: string) => voi
   );
 }
 
-function RowItem({ r, onEdit, reload, today, kind }: { r: Row; onEdit: () => void; reload: () => void; today: string; kind: (k: string) => string }) {
+function RowItem({
+  r,
+  onEdit,
+  reload,
+  today,
+  kind,
+}: {
+  r: Row;
+  onEdit: () => void;
+  reload: () => void;
+  today: string;
+  kind: (k: string) => string;
+}) {
   const act = useAction();
   const [mode, setMode] = useState<'changed' | 'close' | null>(null);
   const [date, setDate] = useState(today);
@@ -258,7 +359,10 @@ function RowItem({ r, onEdit, reload, today, kind }: { r: Row; onEdit: () => voi
   const s = STATE[r.state];
   const send = () =>
     act
-      .run(() => api.sharedLoginsAct(mode!, mode === 'changed' ? { id: r.id, date, reason } : { id: r.id, reason }), mode === 'changed' ? 'Password change recorded.' : 'Login closed.')
+      .run(
+        () => api.sharedLoginsAct(mode!, mode === 'changed' ? { id: r.id, date, reason } : { id: r.id, reason }),
+        mode === 'changed' ? 'Password change recorded.' : 'Login closed.',
+      )
       .then((x) => x && (setMode(null), setReason(''), reload()));
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
@@ -293,7 +397,10 @@ function RowItem({ r, onEdit, reload, today, kind }: { r: Row; onEdit: () => voi
       </div>
       {r.leavers.length > 0 && (
         <div className="small" style={{ fontWeight: 600 }}>
-          {r.leavers.join(', ')} left. {r.place === 'own_account' ? 'Close their own login on the portal, then ask IT to take them off this row.' : `Change the password by ${dateLabel(r.changeBy)} and record it here.`}
+          {r.leavers.join(', ')} left.{' '}
+          {r.place === 'own_account'
+            ? 'Close their own login on the portal, then ask IT to take them off this row.'
+            : `Change the password by ${dateLabel(r.changeBy)} and record it here.`}
         </div>
       )}
       {r.note && <div className="muted small">{r.note}</div>}
@@ -341,7 +448,19 @@ function RowItem({ r, onEdit, reload, today, kind }: { r: Row; onEdit: () => voi
   );
 }
 
-function Form({ b, row, preset, onDone, onCancel }: { b: Board; row: Row | null; preset: Preset | null; onDone: () => void; onCancel: () => void }) {
+function Form({
+  b,
+  row,
+  preset,
+  onDone,
+  onCancel,
+}: {
+  b: Board;
+  row: Row | null;
+  preset: Preset | null;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
   const act = useAction();
   const top = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -423,11 +542,18 @@ function Form({ b, row, preset, onDone, onCancel }: { b: Board; row: Row | null;
         {money && (
           <>
             <label className="field">
-              <span>{kind === 'bank' ? 'Bank (for example: Maybank, CIMB, Bank Islam)' : "E-wallet provider (for example: Touch 'n Go, GrabPay, Boost)"}</span>
+              <span>
+                {kind === 'bank'
+                  ? 'Bank (for example: Maybank, CIMB, Bank Islam)'
+                  : "E-wallet provider (for example: Touch 'n Go, GrabPay, Boost)"}
+              </span>
               <input className="input" value={provider} onChange={(e) => setProvider(e.target.value)} maxLength={60} />
             </label>
             <label className="field">
-              <span>Last 4 digits of each {kind === 'bank' ? 'account' : 'wallet'} this login reaches (for example: 1234, 5678). Never the full number.</span>
+              <span>
+                Last 4 digits of each {kind === 'bank' ? 'account' : 'wallet'} this login reaches (for example: 1234, 5678). Never the full
+                number.
+              </span>
               <input className="input" value={accounts} onChange={(e) => setAccounts(e.target.value)} inputMode="numeric" />
             </label>
           </>
@@ -448,18 +574,22 @@ function Form({ b, row, preset, onDone, onCancel }: { b: Board; row: Row | null;
               ))}
             </optgroup>
             <optgroup label="Central companies">
-              {b.companies.filter((c) => CENTRAL_EMPLOYER_IDS.includes(c.id)).map((c) => (
-                <option key={c.id} value={`c:${c.id}`}>
-                  {c.name}
-                </option>
-              ))}
+              {b.companies
+                .filter((c) => CENTRAL_EMPLOYER_IDS.includes(c.id))
+                .map((c) => (
+                  <option key={c.id} value={`c:${c.id}`}>
+                    {c.name}
+                  </option>
+                ))}
             </optgroup>
             <optgroup label="Security companies">
-              {b.companies.filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id)).map((c) => (
-                <option key={c.id} value={`c:${c.id}`}>
-                  {c.name}
-                </option>
-              ))}
+              {b.companies
+                .filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id))
+                .map((c) => (
+                  <option key={c.id} value={`c:${c.id}`}>
+                    {c.name}
+                  </option>
+                ))}
             </optgroup>
           </select>
         </label>
@@ -495,16 +625,33 @@ function Form({ b, row, preset, onDone, onCancel }: { b: Board; row: Row | null;
           <span>Others who may use it</span>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {userIds.map((id) => (
-              <button key={id} className="btn btn-sm" onClick={() => setUserIds((x) => x.filter((y) => y !== id))} title="Take off the list">
+              <button
+                key={id}
+                className="btn btn-sm"
+                onClick={() => setUserIds((x) => x.filter((y) => y !== id))}
+                title="Take off the list"
+              >
                 {name(id)} ✕
               </button>
             ))}
           </div>
           <div className="row" style={{ gap: 6, minWidth: 0 }}>
-            <Named label="Add a user"><select className="input" aria-label="Add a user" style={{ minWidth: 0, flex: '1 1 auto', maxWidth: '100%' }} value={addUser} onChange={(e) => setAddUser(e.target.value)}>
-              {people}
-            </select></Named>
-            <button className="btn btn-sm" disabled={!addUser || userIds.includes(addUser)} onClick={() => (setUserIds((x) => [...x, addUser]), setAddUser(''))}>
+            <Named label="Add a user">
+              <select
+                className="input"
+                aria-label="Add a user"
+                style={{ minWidth: 0, flex: '1 1 auto', maxWidth: '100%' }}
+                value={addUser}
+                onChange={(e) => setAddUser(e.target.value)}
+              >
+                {people}
+              </select>
+            </Named>
+            <button
+              className="btn btn-sm"
+              disabled={!addUser || userIds.includes(addUser)}
+              onClick={() => (setUserIds((x) => [...x, addUser]), setAddUser(''))}
+            >
               Add
             </button>
           </div>
@@ -520,7 +667,11 @@ function Form({ b, row, preset, onDone, onCancel }: { b: Board; row: Row | null;
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
         </label>
         <div className="row" style={{ gap: 6 }}>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || system.trim().length < 2 || !scope || !ownerId || !backupId} onClick={save}>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || system.trim().length < 2 || !scope || !ownerId || !backupId}
+            onClick={save}
+          >
             Save
           </button>
           <button className="btn btn-sm" onClick={onCancel}>
@@ -554,10 +705,17 @@ function Kinds({ b, reload }: { b: Board; reload: () => void }) {
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 6, gridTemplateColumns: 'minmax(0, 1fr)' }}>
         <Help className="muted small">
-          The kinds IT can choose for a login, and which ones every company must have. A company without one shows it as missing above. Turning a kind off
-          keeps the logins that have it.
+          The kinds IT can choose for a login, and which ones every company must have. A company without one shows it as missing above.
+          Turning a kind off keeps the logins that have it.
         </Help>
-        {editing && <KindForm key={editing === 'new' ? 'new' : editing.key} k={editing === 'new' ? null : editing} onDone={() => (setEditing(null), reload())} onCancel={() => setEditing(null)} />}
+        {editing && (
+          <KindForm
+            key={editing === 'new' ? 'new' : editing.key}
+            k={editing === 'new' ? null : editing}
+            onDone={() => (setEditing(null), reload())}
+            onCancel={() => setEditing(null)}
+          />
+        )}
         {open && (
           <div className="list">
             {b.kinds.map((k) => (
@@ -583,7 +741,8 @@ function KindForm({ k, onDone, onCancel }: { k: Board['kinds'][number] | null; o
   const [label, setLabel] = useState(k?.label ?? '');
   const [usual, setUsual] = useState<string>(k?.usual ?? 'none');
   const [active, setActive] = useState(k?.active ?? true);
-  const save = () => act.run(() => api.sharedLoginsAct('kind', { key: k?.key ?? null, label, usual, active }), 'Saved.').then((x) => x && onDone());
+  const save = () =>
+    act.run(() => api.sharedLoginsAct('kind', { key: k?.key ?? null, label, usual, active }), 'Saved.').then((x) => x && onDone());
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <strong>{k ? `Change ${k.label}` : 'Add a kind of portal'}</strong>
@@ -636,7 +795,9 @@ function Leaver({ b }: { b: Board }) {
         <h3>When someone leaves</h3>
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 6, gridTemplateColumns: 'minmax(0, 1fr)' }}>
-        <Help className="muted small">Choose the person to see every shared login they are on. The owner of each one changes the password and records it.</Help>
+        <Help className="muted small">
+          Choose the person to see every shared login they are on. The owner of each one changes the password and records it.
+        </Help>
         <select className="input" aria-label="Person leaving" value={id} onChange={(e) => setId(e.target.value)}>
           <option value="">Choose a person</option>
           {named.map(([pid, n]) => (

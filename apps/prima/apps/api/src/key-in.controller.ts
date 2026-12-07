@@ -12,8 +12,23 @@ export function keyInAudit(db: Pick<Db, 'asUser'>): KeyInAudit {
     append: async (e) => {
       await db.asUser(e.actorId, async (_svc, _user, store) => {
         await store.audit({
-          at: e.at, actor: e.actorId, companyId: null, action: 'key-in.online', entity: 'key_in', entityId: e.readId,
-          summary: JSON.stringify({ team: e.team, paper: e.paper, inputSha256: e.inputSha256, fieldsAsked: e.fieldsAsked, fieldsFilled: e.fieldsFilled, tokensIn: e.tokensIn, tokensOut: e.tokensOut, costUsd: Number(e.costUsd.toFixed(6)), outcome: e.outcome }),
+          at: e.at,
+          actor: e.actorId,
+          companyId: null,
+          action: 'key-in.online',
+          entity: 'key_in',
+          entityId: e.readId,
+          summary: JSON.stringify({
+            team: e.team,
+            paper: e.paper,
+            inputSha256: e.inputSha256,
+            fieldsAsked: e.fieldsAsked,
+            fieldsFilled: e.fieldsFilled,
+            tokensIn: e.tokensIn,
+            tokensOut: e.tokensOut,
+            costUsd: Number(e.costUsd.toFixed(6)),
+            outcome: e.outcome,
+          }),
         });
       });
     },

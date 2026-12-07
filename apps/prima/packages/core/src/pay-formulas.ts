@@ -1,6 +1,6 @@
-import type { Id } from "./types";
-import type { IsoDateTime } from "./types";
-
+import type { Id } from './types';
+import { minimumWageLaw, salesLineOf, stepCovers } from './minimum-wage';
+import type { IsoDateTime } from './types';
 
 /**
  * Pay formulas set by ACT (Fauzan, 5 Nov 2026): "guard salary counting formula can be set per site or per company or
@@ -172,12 +172,6 @@ export const PAY_SCOPES_FOR: Record<PayFormulaKind, PayFormulaScope[]> = {
 
 /** EA s.60I(1A): the daily rate of a monthly-paid employee is the monthly pay divided by 26. Fixed by law. */
 export const ORP_DIVISOR = 26;
-/** Minimum Wages Order 2024: RM1,700 a month from 1 Feb 2025 (1 Aug 2025 for employers with fewer than 5). */
-export const MIN_WAGE: { from: PayMonth; amount: number; gazetted: boolean }[] = [
-  { from: '2025-02', amount: 1700, gazetted: true },
-  // Budget 2027 announcement; refused only once it is gazetted, flagged until then.
-  { from: '2027-06', amount: 2000, gazetted: false },
-];
 /** Employment (Limitation of Overtime Work) Regulations 1980: at most 104 overtime hours a month. */
 export const OT_MONTH_CAP = 104;
 /** EA s.60A(1): normal hours at most 8 a day and 45 a week, a spread-over of at most 10 hours, a 30-minute break after 5 hours. */
@@ -198,7 +192,8 @@ export interface PayLawSettings {
   ordinaryRateDivisor: number;
   /** Minimum wage a month, and an announced next step (flagged until gazetted). */
   minimumWage: number;
-  nextMinimumWage: { from: PayMonth; amount: number; gazetted: boolean } | null;
+  /** salesAtLeast: only employers with yearly sales of at least this are covered (Budget 2027: RM50 million); null: all. */
+  nextMinimumWage: { from: PayMonth; amount: number; gazetted: boolean; salesAtLeast?: number | null } | null;
   /** Lowest overtime multipliers and extra days' wages the law allows (below them is flagged). */
   otMinNormal: number;
   otMinRestDay: number;
@@ -229,8 +224,12 @@ export interface PayLawVersion {
 
 export const DEFAULT_PAY_LAW: PayLawSettings = {
   ordinaryRateDivisor: 26,
-  minimumWage: 1700,
-  nextMinimumWage: { from: '2027-06', amount: 2000, gazetted: false },
+  // From rule HR-MIN-WAGE (one place for the minimum wage, retest 6 Dec 2026).
+  minimumWage: minimumWageLaw().monthly,
+  nextMinimumWage: (() => {
+    const n = minimumWageLaw().next;
+    return n ? { from: n.from, amount: n.amount, gazetted: n.gazetted, salesAtLeast: n.salesAtLeast } : null;
+  })(),
   otMinNormal: 1.5,
   otMinRestDay: 2,
   otMinPublicHoliday: 3,
@@ -246,7 +245,9 @@ export const DEFAULT_PAY_LAW: PayLawSettings = {
 
 /** The settings in force for a month: the newest version starting on or before it, else the defaults. */
 export function payLawFor(versions: PayLawVersion[], month: PayMonth): PayLawSettings {
-  const v = versions.filter((x) => !x.replacedBy && x.effectiveFrom <= month).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.setAt.localeCompare(a.setAt))[0];
+  const v = versions
+    .filter((x) => !x.replacedBy && x.effectiveFrom <= month)
+    .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom) || b.setAt.localeCompare(a.setAt))[0];
   return v ? { ...DEFAULT_PAY_LAW, ...v.settings } : DEFAULT_PAY_LAW;
 }
 
@@ -254,10 +255,22 @@ export function payLawFor(versions: PayLawVersion[], month: PayMonth): PayLawSet
 export function payLawSettingsProblem(x: PayLawSettings): string | null {
   const pos = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && v > 0;
   if (!pos(x.ordinaryRateDivisor) || x.ordinaryRateDivisor > 31) return 'The day divisor must be more than 0 and at most 31.';
-  for (const k of ['minimumWage', 'otMinNormal', 'otMinRestDay', 'otMinPublicHoliday', 'otWageLimit', 'otMonthCap', 'normalHoursDayMax', 'normalHoursWeekMax', 'workDaysWeekMax'] as const)
+  for (const k of [
+    'minimumWage',
+    'otMinNormal',
+    'otMinRestDay',
+    'otMinPublicHoliday',
+    'otWageLimit',
+    'otMonthCap',
+    'normalHoursDayMax',
+    'normalHoursWeekMax',
+    'workDaysWeekMax',
+  ] as const)
     if (!pos(x[k])) return `Enter ${k} as a number above 0.`;
-  for (const k of ['restDayDaysMin', 'publicHolidayDaysMin'] as const) if (typeof x[k] !== 'number' || !Number.isFinite(x[k]) || x[k] < 0) return `Enter ${k} as 0 or more.`;
-  if (x.nextMinimumWage && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(x.nextMinimumWage.from) || !pos(x.nextMinimumWage.amount))) return 'Enter the next minimum wage with its month (YYYY-MM) and amount.';
+  for (const k of ['restDayDaysMin', 'publicHolidayDaysMin'] as const)
+    if (typeof x[k] !== 'number' || !Number.isFinite(x[k]) || x[k] < 0) return `Enter ${k} as 0 or more.`;
+  if (x.nextMinimumWage && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(x.nextMinimumWage.from) || !pos(x.nextMinimumWage.amount)))
+    return 'Enter the next minimum wage with its month (YYYY-MM) and amount.';
   return null;
 }
 
@@ -268,16 +281,34 @@ export function payLawSettingsProblem(x: PayLawSettings): string | null {
  * Security guards are exempt from the hours limits (Fauzan, 5 Nov 2026), so guard formulas carry no spread-over,
  * 12-hour or monthly overtime-hour flags; the rest-break rule stays.
  */
-export function payFormulaLawCheck(kind: PayFormulaKind, a: PayFormulaAmounts, month: PayMonth, law: PayLawSettings = DEFAULT_PAY_LAW): { refuse: string[]; flags: string[] } {
+export function payFormulaLawCheck(
+  kind: PayFormulaKind,
+  a: PayFormulaAmounts,
+  month: PayMonth,
+  law: PayLawSettings = DEFAULT_PAY_LAW,
+  /** The company's yearly sales for the minimum wage step (a group or region formula: none, so below the line). */
+  sales?: number | null,
+): { refuse: string[]; flags: string[] } {
   const refuse: string[] = [];
   const flags: string[] = [];
   const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
-  for (const k of ['basicMonthly', 'normalHoursPerDay', 'workDaysPerWeek', 'otNormalRate', 'otRestDayRate', 'otPublicHolidayRate', 'restDayDays', 'publicHolidayDays'] as const)
+  for (const k of [
+    'basicMonthly',
+    'normalHoursPerDay',
+    'workDaysPerWeek',
+    'otNormalRate',
+    'otRestDayRate',
+    'otPublicHolidayRate',
+    'restDayDays',
+    'publicHolidayDays',
+  ] as const)
     if (!num(a[k]) || a[k] < 0) refuse.push(`Enter ${k} as a number of 0 or more.`);
   for (const x of a.fixedAllowances ?? [])
-    if (!x || typeof x.label !== 'string' || !x.label.trim() || !num(x.amount) || x.amount < 0) refuse.push('Each allowance needs a name and an amount of 0 or more.');
+    if (!x || typeof x.label !== 'string' || !x.label.trim() || !num(x.amount) || x.amount < 0)
+      refuse.push('Each allowance needs a name and an amount of 0 or more.');
   if (refuse.length) return { refuse, flags };
-  if (a.normalHoursPerDay <= 0 || a.normalHoursPerDay > 24) refuse.push('Normal hours a day must be more than 0: the hourly rate is the daily rate divided by them.');
+  if (a.normalHoursPerDay <= 0 || a.normalHoursPerDay > 24)
+    refuse.push('Normal hours a day must be more than 0: the hourly rate is the daily rate divided by them.');
   if (a.workDaysPerWeek <= 0 || a.workDaysPerWeek > 7) refuse.push('Working days a week must be more than 0 and at most 7.');
   if (kind === 'guard_shift') {
     const shift = a.shiftHours ?? 0;
@@ -286,10 +317,18 @@ export function payFormulaLawCheck(kind: PayFormulaKind, a: PayFormulaAmounts, m
     if (!num(shift) || shift <= 0 || shift > 24) refuse.push('Enter the shift length in hours.');
     if (!num(rest) || rest < 0 || rest >= shift) refuse.push('Rest hours must be 0 or more and shorter than the shift.');
     if (!num(full) || full < 1 || full > 31) refuse.push('Enter the days counted as a full month.');
-    if (a.fixedOtHoursPerMonth != null && (!num(a.fixedOtHoursPerMonth) || a.fixedOtHoursPerMonth < 0 || a.fixedOtHoursPerMonth > 200)) refuse.push('Fixed overtime is 0 to 200 hours a month.');
+    if (a.fixedOtHoursPerMonth != null && (!num(a.fixedOtHoursPerMonth) || a.fixedOtHoursPerMonth < 0 || a.fixedOtHoursPerMonth > 200))
+      refuse.push('Fixed overtime is 0 to 200 hours a month.');
     if (a.dailyRate != null && (!num(a.dailyRate) || a.dailyRate < 0)) refuse.push('Enter the daily rate in RM.');
     if (a.dailyRate && a.payMode && a.payMode !== 'count_days') refuse.push('A daily rate is paid on the count of days only.');
-    if (a.foreignFixedHours && (!num(a.foreignFixedHours.hoursPerMonth) || a.foreignFixedHours.hoursPerMonth < 0 || a.foreignFixedHours.hoursPerMonth > 200 || !num(a.foreignFixedHours.ratePerHour) || a.foreignFixedHours.ratePerHour < 0))
+    if (
+      a.foreignFixedHours &&
+      (!num(a.foreignFixedHours.hoursPerMonth) ||
+        a.foreignFixedHours.hoursPerMonth < 0 ||
+        a.foreignFixedHours.hoursPerMonth > 200 ||
+        !num(a.foreignFixedHours.ratePerHour) ||
+        a.foreignFixedHours.ratePerHour < 0)
+    )
       refuse.push('Fixed hour pay needs 0 to 200 hours a month and an RM rate an hour.');
   } else {
     for (const k of ['otMealAllowance', 'mealAfterHours', 'outstationPerNight'] as const)
@@ -299,30 +338,54 @@ export function payFormulaLawCheck(kind: PayFormulaKind, a: PayFormulaAmounts, m
 
   // Labour law points: flags only.
   const next = law.nextMinimumWage;
-  const floor = next && next.gazetted && next.from <= month ? next.amount : law.minimumWage;
-  if (a.basicMonthly < floor) flags.push(`Basic pay RM${a.basicMonthly} is below the minimum wage of RM${floor} a month (Minimum Wages Order).`);
+  const covered = !!next && stepCovers({ salesAtLeast: salesLineOf(next) }, sales);
+  const floor = next && covered && next.gazetted && next.from <= month ? next.amount : law.minimumWage;
+  if (a.basicMonthly < floor)
+    flags.push(`Basic pay RM${a.basicMonthly} is below the minimum wage of RM${floor} a month (Minimum Wages Order).`);
   if (a.dailyRate && a.dailyRate * law.ordinaryRateDivisor < floor)
-    flags.push(`Daily rate RM${a.dailyRate} is below the minimum wage of RM${r2(floor / law.ordinaryRateDivisor)} a day (RM${floor} / ${law.ordinaryRateDivisor}).`);
-  if (next && !next.gazetted && next.from <= month && a.basicMonthly < next.amount)
-    flags.push(`From ${next.from} the minimum wage is announced at RM${next.amount}. Raise the basic pay once it is gazetted.`);
-  if (a.otNormalRate < law.otMinNormal) flags.push(`Overtime on a working day is below ${law.otMinNormal} times the hourly rate (EA s.60A(3)(a)).`);
-  if (a.otRestDayRate < law.otMinRestDay) flags.push(`Overtime on a rest day is below ${law.otMinRestDay} times the hourly rate (EA s.60(3)(c)).`);
-  if (a.otPublicHolidayRate < law.otMinPublicHoliday) flags.push(`Overtime on a public holiday is below ${law.otMinPublicHoliday} times the hourly rate (EA s.60D(3)(b)).`);
-  if (a.restDayDays < law.restDayDaysMin) flags.push(`A rest day worked is paid less than ${law.restDayDaysMin === 1 ? 'one extra day’s' : `${law.restDayDaysMin} extra days’`} wages (EA s.60(3)(a)).`);
-  if (a.publicHolidayDays < law.publicHolidayDaysMin) flags.push(`A public holiday worked is paid less than ${law.publicHolidayDaysMin === 2 ? 'two extra days’' : `${law.publicHolidayDaysMin} extra days’`} wages (EA s.60D(3)(a)).`);
+    flags.push(
+      `Daily rate RM${a.dailyRate} is below the minimum wage of RM${r2(floor / law.ordinaryRateDivisor)} a day (RM${floor} / ${law.ordinaryRateDivisor}).`,
+    );
+  if (next && covered && !next.gazetted && next.from <= month && a.basicMonthly < next.amount)
+    flags.push(
+      `From ${next.from} the minimum wage is announced at RM${next.amount}${salesLineOf(next) ? ` for employers with yearly sales of RM${salesLineOf(next)! / 1e6} million or more` : ''}. Raise the basic pay once it is gazetted.`,
+    );
+  if (a.otNormalRate < law.otMinNormal)
+    flags.push(`Overtime on a working day is below ${law.otMinNormal} times the hourly rate (EA s.60A(3)(a)).`);
+  if (a.otRestDayRate < law.otMinRestDay)
+    flags.push(`Overtime on a rest day is below ${law.otMinRestDay} times the hourly rate (EA s.60(3)(c)).`);
+  if (a.otPublicHolidayRate < law.otMinPublicHoliday)
+    flags.push(`Overtime on a public holiday is below ${law.otMinPublicHoliday} times the hourly rate (EA s.60D(3)(b)).`);
+  if (a.restDayDays < law.restDayDaysMin)
+    flags.push(
+      `A rest day worked is paid less than ${law.restDayDaysMin === 1 ? 'one extra day’s' : `${law.restDayDaysMin} extra days’`} wages (EA s.60(3)(a)).`,
+    );
+  if (a.publicHolidayDays < law.publicHolidayDaysMin)
+    flags.push(
+      `A public holiday worked is paid less than ${law.publicHolidayDaysMin === 2 ? 'two extra days’' : `${law.publicHolidayDaysMin} extra days’`} wages (EA s.60D(3)(a)).`,
+    );
   if (a.basicMonthly > law.otWageLimit)
-    flags.push(`Basic pay is above RM${law.otWageLimit}: the Act's overtime rules bind only up to RM${law.otWageLimit} (First Schedule). The formula pays the rates set here.`);
+    flags.push(
+      `Basic pay is above RM${law.otWageLimit}: the Act's overtime rules bind only up to RM${law.otWageLimit} (First Schedule). The formula pays the rates set here.`,
+    );
   if (kind === 'guard_shift') {
     const rest = a.restHours ?? 0;
     // Guards: the normal-hours limits do not apply (exemption), so only the rest-break rule is flagged.
-    if (a.holidaysArePaidDays === false) flags.push('Public holidays not worked are not paid days in this formula (EA s.60D gives a paid holiday).');
+    if (a.holidaysArePaidDays === false)
+      flags.push('Public holidays not worked are not paid days in this formula (EA s.60D gives a paid holiday).');
     if (rest > 0 && !a.restRelieved)
-      flags.push(`The guard is not relieved from the post during the ${rest}-hour rest, so the rest is paid as work (rule PAY-REST-BREAK). Tick "relieved" only when a relief guard covers or the guard may leave.`);
+      flags.push(
+        `The guard is not relieved from the post during the ${rest}-hour rest, so the rest is paid as work (rule PAY-REST-BREAK). Tick "relieved" only when a relief guard covers or the guard may leave.`,
+      );
   } else {
-    if (a.normalHoursPerDay > law.normalHoursDayMax) flags.push(`Normal hours are more than ${law.normalHoursDayMax} a day (EA s.60A(1)); hours past it are normally overtime.`);
+    if (a.normalHoursPerDay > law.normalHoursDayMax)
+      flags.push(`Normal hours are more than ${law.normalHoursDayMax} a day (EA s.60A(1)); hours past it are normally overtime.`);
     if (a.normalHoursPerDay * a.workDaysPerWeek > law.normalHoursWeekMax + 1e-9)
-      flags.push(`${r2(a.normalHoursPerDay * a.workDaysPerWeek)} normal hours a week is more than ${law.normalHoursWeekMax} (EA s.60A(1)).`);
-    if (a.workDaysPerWeek > law.workDaysWeekMax) flags.push(`More than ${law.workDaysWeekMax} working days a week: the Act gives one rest day a week (EA s.59).`);
+      flags.push(
+        `${r2(a.normalHoursPerDay * a.workDaysPerWeek)} normal hours a week is more than ${law.normalHoursWeekMax} (EA s.60A(1)).`,
+      );
+    if (a.workDaysPerWeek > law.workDaysWeekMax)
+      flags.push(`More than ${law.workDaysWeekMax} working days a week: the Act gives one rest day a week (EA s.59).`);
   }
   return { refuse, flags };
 }
@@ -362,7 +425,12 @@ export interface PayPreviewLine {
  * What one month comes to under a formula. Rates follow EA s.60I: the daily rate is the monthly basic / 26 and the
  * hourly rate is the daily rate / the normal hours. A worked example only: it is not a payslip and pays nothing.
  */
-export function payFormulaPreview(kind: PayFormulaKind, a: PayFormulaAmounts, input: PayPreviewInput = {}, law: PayLawSettings = DEFAULT_PAY_LAW) {
+export function payFormulaPreview(
+  kind: PayFormulaKind,
+  a: PayFormulaAmounts,
+  input: PayPreviewInput = {},
+  law: PayLawSettings = DEFAULT_PAY_LAW,
+) {
   const daily = a.basicMonthly / law.ordinaryRateDivisor;
   const hourly = daily / a.normalHoursPerDay;
   const n = (v: number | undefined) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
@@ -386,7 +454,13 @@ export function payFormulaPreview(kind: PayFormulaKind, a: PayFormulaAmounts, in
     add('Rest day worked', restDays, 'day', daily * a.restDayDays, restDays * daily * a.restDayDays);
     add('Overtime, rest days', perDay * restDays, 'hour', hourly * a.otRestDayRate, perDay * restDays * hourly * a.otRestDayRate);
     add('Public holiday worked', holidays, 'day', daily * a.publicHolidayDays, holidays * daily * a.publicHolidayDays);
-    add('Overtime, public holidays', perDay * holidays, 'hour', hourly * a.otPublicHolidayRate, perDay * holidays * hourly * a.otPublicHolidayRate);
+    add(
+      'Overtime, public holidays',
+      perDay * holidays,
+      'hour',
+      hourly * a.otPublicHolidayRate,
+      perDay * holidays * hourly * a.otPublicHolidayRate,
+    );
   } else {
     const otN = n(input.otHoursNormal);
     const otR = n(input.otHoursRestDay);
@@ -405,7 +479,14 @@ export function payFormulaPreview(kind: PayFormulaKind, a: PayFormulaAmounts, in
   }
   for (const x of a.fixedAllowances ?? []) add(x.label, null, null, null, x.amount);
   const gross = r2(lines.reduce((s, l) => s + l.amount, 0));
-  return { dailyRate: r2(daily), hourlyRate: r2(hourly), otHours: r2(otHours), overOtCap: kind !== 'guard_shift' && otHours > law.otMonthCap, lines, gross };
+  return {
+    dailyRate: r2(daily),
+    hourlyRate: r2(hourly),
+    otHours: r2(otHours),
+    overOtCap: kind !== 'guard_shift' && otHours > law.otMonthCap,
+    lines,
+    gross,
+  };
 }
 
 /** The place chain for a guard post, narrowest first. */

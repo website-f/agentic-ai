@@ -29,7 +29,9 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
     const usual = new Map<string, number>();
     for (const pid of new Set(history.attendance.map((a) => a.personId))) {
       const c = new Map<number, number>();
-      for (const a of history.attendance) if (a.personId === pid && a.shiftId && shiftById.get(a.shiftId)) c.set(len(shiftById.get(a.shiftId)!), (c.get(len(shiftById.get(a.shiftId)!)) ?? 0) + 1);
+      for (const a of history.attendance)
+        if (a.personId === pid && a.shiftId && shiftById.get(a.shiftId))
+          c.set(len(shiftById.get(a.shiftId)!), (c.get(len(shiftById.get(a.shiftId)!)) ?? 0) + 1);
       const top = [...c.entries()].sort((x, y) => y[1] - x[1])[0];
       if (top) usual.set(pid, top[0]);
     }
@@ -37,25 +39,38 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
       const sh = a.shiftId ? shiftById.get(a.shiftId) : undefined;
       if (!sh || !a.clockIn || !a.clockOut) continue;
       const want = usual.get(a.personId) ?? len(sh);
-      if (len(sh) !== want) Object.assign(a, { shiftId: null, clockIn: sh.start, clockOut: new Date(Date.parse(sh.start) + want).toISOString() });
+      if (len(sh) !== want)
+        Object.assign(a, { shiftId: null, clockIn: sh.start, clockOut: new Date(Date.parse(sh.start) + want).toISOString() });
       else Object.assign(a, { clockIn: sh.start, clockOut: sh.end });
     }
     for (const table of ['shifts', 'attendance'] as const) {
       await db.pool.query(`DELETE FROM prima.${table} WHERE company_id = 'co-arsh'`);
       const rows = history[table].filter((row) => row.companyId === 'co-arsh');
-      await db.pool.query(`INSERT INTO prima.${table} (id, company_id, data)
+      await db.pool.query(
+        `INSERT INTO prima.${table} (id, company_id, data)
         SELECT value->>'id', value->>'companyId', value FROM jsonb_array_elements($1::jsonb)
-        ON CONFLICT (id) DO UPDATE SET data = excluded.data`, [JSON.stringify(rows)]);
+        ON CONFLICT (id) DO UPDATE SET data = excluded.data`,
+        [JSON.stringify(rows)],
+      );
     }
     // The site formulas that go with these shifts (8-hour and office-hours sites, B1b).
     await db.pool.query(`DELETE FROM prima.pay_formula_uses WHERE data->>'scope' = 'site'`).catch(() => undefined);
-    await db.pool.query(`INSERT INTO prima.pay_formula_uses (id, data) SELECT value->>'id', value FROM jsonb_array_elements($1::jsonb) ON CONFLICT (id) DO UPDATE SET data = excluded.data`, [JSON.stringify(history.payFormulaUses)]);
-    await db.pool.query(`UPDATE prima.people SET data = jsonb_set(data, '{bank}', '{"bank":"Synthetic","accountMasked":"****9999"}'::jsonb) WHERE data->'bank' IS NULL OR data->'bank' = 'null'::jsonb`);
+    await db.pool.query(
+      `INSERT INTO prima.pay_formula_uses (id, data) SELECT value->>'id', value FROM jsonb_array_elements($1::jsonb) ON CONFLICT (id) DO UPDATE SET data = excluded.data`,
+      [JSON.stringify(history.payFormulaUses)],
+    );
+    await db.pool.query(
+      `UPDATE prima.people SET data = jsonb_set(data, '{bank}', '{"bank":"Synthetic","accountMasked":"****9999"}'::jsonb) WHERE data->'bank' IS NULL OR data->'bank' = 'null'::jsonb`,
+    );
   });
-  after(async () => { RULES.guardPayroll.value.primaPays = false; if (db) await db.onModuleDestroy(); });
+  after(async () => {
+    RULES.guardPayroll.value.primaPays = false;
+    if (db) await db.onModuleDestroy();
+  });
   const prepare = () => db.asUser('u-pwvsb-hr', (svc, u) => svc.prepareGuardPay(u, 'co-arsh', '2026-10'), clock);
   const submit = (run: GuardPayRun) => db.asUser('u-pwvsb-hr', (svc, u) => svc.guardPayStep(u, run.id, 'submit'), clock);
-  const approve = (run: GuardPayRun) => db.asUser('u-coo', (svc, u) => svc.guardPayStep(u, run.id, 'approve', { note: 'Synthetic approval' }), clock);
+  const approve = (run: GuardPayRun) =>
+    db.asUser('u-coo', (svc, u) => svc.guardPayStep(u, run.id, 'approve', { note: 'Synthetic approval' }), clock);
   const save = (run: GuardPayRun) => {
     const { id, companyId: _companyId, ...patch } = run;
     return db.asUser('u-pwvsb-hr', (_svc, _u, store) => store.update('guardPayRuns', id, patch), clock);
@@ -66,21 +81,38 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
       const run = await prepare();
       const line = run.lines.find((l) => l.gross > 1000)!;
       assert.ok(line);
-      const expected = kind === 'cap' ? /50%/ : kind === 'missing-formula' ? /no pay formula/ : kind === 'leave' ? /dates are unclear/ : /recalculate/;
+      const expected =
+        kind === 'cap' ? /50%/ : kind === 'missing-formula' ? /no pay formula/ : kind === 'leave' ? /dates are unclear/ : /recalculate/;
       if (kind === 'cap') line.otherDeductions = line.gross * 0.6;
       if (kind === 'missing-formula') line.missingFormulaSites = ['synthetic-secondary-site'];
       if (kind === 'leave') line.holds = ['Leave dates are unclear'];
       if (kind === 'legacy') delete line.calculationVersion;
       await save(run);
       await assert.rejects(submit(run), expected);
-      run.stage = 'submitted'; await save(run);
+      run.stage = 'submitted';
+      await save(run);
       await assert.rejects(approve(run), expected);
-      run.stage = 'approved'; await save(run);
-      await assert.rejects(db.asUser('u-fin-t1-lead', (svc, u) => svc.guardPayStep(u, run.id, 'pay', { bankRef: 'NO-TRANSFER', paidOn: '2026-11-05', pcbChecked: true }), clock), expected);
-      await assert.rejects(db.asUser('u-fin-t1-lead', (svc, u) => svc.guardPayExport(u, run.id, 'bank'), clock), expected);
+      run.stage = 'approved';
+      await save(run);
+      await assert.rejects(
+        db.asUser(
+          'u-fin-t1-lead',
+          (svc, u) => svc.guardPayStep(u, run.id, 'pay', { bankRef: 'NO-TRANSFER', paidOn: '2026-11-05', pcbChecked: true }),
+          clock,
+        ),
+        expected,
+      );
+      await assert.rejects(
+        db.asUser('u-fin-t1-lead', (svc, u) => svc.guardPayExport(u, run.id, 'bank'), clock),
+        expected,
+      );
       const stored = await db.asUser('u-pwvsb-hr', (svc, u) => svc.guardPayRun(u, run.id), clock);
-      assert.equal(stored.run.stage, 'approved'); assert.equal(stored.run.paid, null);
-      const audit = await db.pool.query(`SELECT count(*)::int AS n FROM prima.audit WHERE data->>'entityId'=$1 AND data->>'action' IN ('guardpay.submit','guardpay.approve','guardpay.pay')`, [run.id]);
+      assert.equal(stored.run.stage, 'approved');
+      assert.equal(stored.run.paid, null);
+      const audit = await db.pool.query(
+        `SELECT count(*)::int AS n FROM prima.audit WHERE data->>'entityId'=$1 AND data->>'action' IN ('guardpay.submit','guardpay.approve','guardpay.pay')`,
+        [run.id],
+      );
       assert.equal(audit.rows[0].n, 0);
     });
   }
@@ -89,9 +121,28 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
     const at = () => myt('2026-10-19', '10:00');
     const board = await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId: 'co-arsh' }), at);
     const personId = board.choices.guards[0].id;
-    await db.asUser('u-om-klang', (svc, u) => svc.setGuardAdvances(u, { companyId: 'co-arsh', period: '2026-10', basis: 'guard', ref: personId, amount: 200, payOn: '2026-10-20', reason: 'Synthetic advance' }), at);
-    const a = (await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId: 'co-arsh', period: '2026-10' }), at)).advances.find((a) => a.personId === personId)!;
-    await db.asUser(a.approverTier === 'ogm' ? 'u-ogm' : 'u-opsdir', (svc, u) => svc.approveGuardAdvances(u, [a.id], 'Synthetic approval'), at);
+    await db.asUser(
+      'u-om-klang',
+      (svc, u) =>
+        svc.setGuardAdvances(u, {
+          companyId: 'co-arsh',
+          period: '2026-10',
+          basis: 'guard',
+          ref: personId,
+          amount: 200,
+          payOn: '2026-10-20',
+          reason: 'Synthetic advance',
+        }),
+      at,
+    );
+    const a = (
+      await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId: 'co-arsh', period: '2026-10' }), at)
+    ).advances.find((a) => a.personId === personId)!;
+    await db.asUser(
+      a.approverTier === 'ogm' ? 'u-ogm' : 'u-opsdir',
+      (svc, u) => svc.approveGuardAdvances(u, [a.id], 'Synthetic approval'),
+      at,
+    );
     return a;
   }
 
@@ -104,9 +155,14 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
     await assert.rejects(submit(run), /Paid advances have changed/);
     const fresh = await prepare();
     assert.equal(fresh.lines.find((l) => l.personId === advance.personId)?.advance, 200);
-    await submit(fresh); await approve(fresh);
+    await submit(fresh);
+    await approve(fresh);
     await preparePayout(db, 'guard_pay', fresh.id, clock);
-    const paid = await db.asUser('u-fd', (svc, u) => svc.guardPayStep(u, fresh.id, 'pay', { bankRef: 'NO-TRANSFER', paidOn: '2026-11-05', pcbChecked: true }), clock);
+    const paid = await db.asUser(
+      'u-fd',
+      (svc, u) => svc.guardPayStep(u, fresh.id, 'pay', { bankRef: 'NO-TRANSFER', paidOn: '2026-11-05', pcbChecked: true }),
+      clock,
+    );
     assert.equal(paid.stage, 'paid');
     assert.equal(paid.lines.find((l) => l.personId === advance.personId)?.advance, 200);
   });
@@ -115,18 +171,39 @@ describe('payroll repair release gates (actual PostgreSQL)', () => {
     const advance = await approvedAdvance();
     const run = await prepare();
     let locked!: () => void, release!: () => void;
-    const acquired = new Promise<void>((resolve) => { locked = resolve; });
-    const released = new Promise<void>((resolve) => { release = resolve; });
-    const submitting = db.asUser('u-pwvsb-hr', async (svc, u, store) => {
-      await store.lock!('guardPayRuns', run.id); locked(); await released;
-      return svc.guardPayStep(u, run.id, 'submit');
-    }, clock);
+    const acquired = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const submitting = db.asUser(
+      'u-pwvsb-hr',
+      async (svc, u, store) => {
+        await store.lock!('guardPayRuns', run.id);
+        locked();
+        await released;
+        return svc.guardPayStep(u, run.id, 'submit');
+      },
+      clock,
+    );
     await acquired;
     let payoutSettled = false;
-    const payout = db.asUser('u-fin-t1-lead', (svc, u) => svc.payGuardAdvance(u, advance.id, { bankRef: 'NO-TRANSFER', paidOn: '2026-10-20' }), clock)
-      .then(() => ({ error: null as unknown }), (error: unknown) => ({ error })).finally(() => { payoutSettled = true; });
-    try { await new Promise((resolve) => setTimeout(resolve, 100)); assert.equal(payoutSettled, false); }
-    finally { release(); }
+    const payout = db
+      .asUser('u-fin-t1-lead', (svc, u) => svc.payGuardAdvance(u, advance.id, { bankRef: 'NO-TRANSFER', paidOn: '2026-10-20' }), clock)
+      .then(
+        () => ({ error: null as unknown }),
+        (error: unknown) => ({ error }),
+      )
+      .finally(() => {
+        payoutSettled = true;
+      });
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      assert.equal(payoutSettled, false);
+    } finally {
+      release();
+    }
     assert.equal((await submitting).stage, 'submitted');
     assert.match(String((await payout).error), /already submitted or paid/);
     const after = await db.asUser('u-om-klang', (svc, u) => svc.guardAdvances(u, { companyId: 'co-arsh', period: '2026-10' }), clock);

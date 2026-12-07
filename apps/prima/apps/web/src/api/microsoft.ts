@@ -74,7 +74,12 @@ export class MicrosoftSignIn {
    */
   reauthenticate(claims?: string): Promise<void> {
     const account = this.account() ?? undefined;
-    return this.app.acquireTokenRedirect({ scopes: [this.scope], account, ...(claims ? { claims } : {}), redirectStartPage: `${window.location.origin}/` });
+    return this.app.acquireTokenRedirect({
+      scopes: [this.scope],
+      account,
+      ...(claims ? { claims } : {}),
+      redirectStartPage: `${window.location.origin}/`,
+    });
   }
 
   signOut(): Promise<void> {

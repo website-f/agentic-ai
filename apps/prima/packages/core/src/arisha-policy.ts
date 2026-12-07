@@ -49,7 +49,14 @@ export function arishaMayDraftCompany(user: ArishaPilotUser): boolean {
 
 /** AI never asserts source verification; the server must force verificationStatus='draft'. */
 export const ARISHA_COMPANY_DRAFT_FIELDS: readonly string[] = Object.freeze([
-  'name', 'ssmNo', 'registeredOn', 'registeredAddress', 'businessAddress', 'state', 'headOfCompany', 'sourceRef',
+  'name',
+  'ssmNo',
+  'registeredOn',
+  'registeredAddress',
+  'businessAddress',
+  'state',
+  'headOfCompany',
+  'sourceRef',
 ]);
 
 /** A small initial drafting slice, not new operational or approval authority. */

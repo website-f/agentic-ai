@@ -53,7 +53,9 @@ export function accountsMade(q: AccountRequest) {
   const creates = q.items.filter((x) => x.op === 'create');
   return creates
     .map((item, k) => ({ item, userId: item.op === 'create' ? (item.userId ?? q.applied?.users[k] ?? null) : null }))
-    .filter((x): x is { item: Extract<AccountRequest['items'][number], { op: 'create' }>; userId: Id } => !!x.userId && x.item.op === 'create');
+    .filter(
+      (x): x is { item: Extract<AccountRequest['items'][number], { op: 'create' }>; userId: Id } => !!x.userId && x.item.op === 'create',
+    );
 }
 
 /** Devices assigned (by name) to a person, still in use or in repair. */
@@ -100,8 +102,19 @@ export function itFromHr(input: {
       if (!approved && !m365(u.id).length) todo.push('record the Microsoft 365 account (approved here)');
       if (!todo.length) return;
       out.push({
-        kind: 'join', userId: u.id, name: u.name, title: u.title ?? item.title, on: q.decidedAt!.slice(0, 10), approvedBy: q.decidedBy,
-        accessRequestId: q.id, companyId: item.companyId ?? null, devices: [], checklist, m365Active: m365(u.id).length, m365Approved: approved, todo,
+        kind: 'join',
+        userId: u.id,
+        name: u.name,
+        title: u.title ?? item.title,
+        on: q.decidedAt!.slice(0, 10),
+        approvedBy: q.decidedBy,
+        accessRequestId: q.id,
+        companyId: item.companyId ?? null,
+        devices: [],
+        checklist,
+        m365Active: m365(u.id).length,
+        m365Approved: approved,
+        todo,
       });
     });
   }
@@ -118,8 +131,19 @@ export function itFromHr(input: {
     if (active) todo.push(`block ${active} Microsoft 365 account${active === 1 ? '' : 's'}`);
     if (!todo.length) continue;
     out.push({
-      kind: 'leave', userId: u.id, name: u.name, title: u.title ?? '', on: u.accessClosedFrom, approvedBy: null, accessRequestId: null,
-      companyId: u.companyIds[0] ?? null, devices, checklist, m365Active: active, m365Approved: false, todo,
+      kind: 'leave',
+      userId: u.id,
+      name: u.name,
+      title: u.title ?? '',
+      on: u.accessClosedFrom,
+      approvedBy: null,
+      accessRequestId: null,
+      companyId: u.companyIds[0] ?? null,
+      devices,
+      checklist,
+      m365Active: active,
+      m365Approved: false,
+      todo,
     });
   }
   return out.sort((a, b) => (a.kind === b.kind ? b.on.localeCompare(a.on) : a.kind === 'leave' ? -1 : 1));
@@ -134,7 +158,9 @@ export interface CompanyItRentals {
 /** B3: what a company rents from Merdeka, read through the store (the database store uses prima.it_company_rentals). */
 export async function companyItRentals(store: Store, companyId: Id): Promise<CompanyItRentals> {
   if (store.companyItRentals) return store.companyItRentals(companyId);
-  const assets = (await store.list('itAssets', {})).filter((a) => a.ownerId === companyId && (a.status === 'in_use' || a.status === 'repair'));
+  const assets = (await store.list('itAssets', {})).filter(
+    (a) => a.ownerId === companyId && (a.status === 'in_use' || a.status === 'repair'),
+  );
   const bills = (await store.list('itRentalBills', {})).filter((b: ItRentalBill) => b.companyId === companyId);
   return {
     companyId,

@@ -35,14 +35,41 @@ describe('Prima Home estate life on PostgreSQL', () => {
   let sign: { staffNo: string; pin: string };
   const saved = { ...process.env };
   const photo = (n: number) => ({ image: jpeg(n), lat: site.lat, lng: site.lng, accuracyM: 8 });
-  const visitor = (name = 'Sample Guest') => ({ name, idKind: 'driving_licence' as const, idLast4: '5678', idRead: 'scan' as const, host: '', purpose: 'Dinner', face: { score: 0.95, live: true } });
+  const visitor = (name = 'Sample Guest') => ({
+    name,
+    idKind: 'driving_licence' as const,
+    idLast4: '5678',
+    idRead: 'scan' as const,
+    host: '',
+    purpose: 'Dinner',
+    face: { score: 0.95, live: true },
+  });
   const dev = <R>(fn: Parameters<Db['asUser']>[1]) => db.asUser('u-dev-sasa-001', fn) as Promise<R>;
   const office = <R>(fn: Parameters<Db['asUser']>[1]) => db.asUser('u-fauzan', fn) as Promise<R>;
 
   /** Sends one message from Prima Home over the signed link route. */
   const send = async (kind: string, subjectId: string, payload: Record<string, unknown>, revision = 1) => {
     const now = new Date().toISOString();
-    const body = JSON.stringify({ messages: [{ messageId: randomUUID(), kind, version: 1, estateId: 'est-pg', companyId: site.companyId, siteId: site.id, source: 'prima-home', subjectId, revision, correlationId: null, occurredAt: now, sentAt: now, keyId: KEY, payload }] });
+    const body = JSON.stringify({
+      messages: [
+        {
+          messageId: randomUUID(),
+          kind,
+          version: 1,
+          estateId: 'est-pg',
+          companyId: site.companyId,
+          siteId: site.id,
+          source: 'prima-home',
+          subjectId,
+          revision,
+          correlationId: null,
+          occurredAt: now,
+          sentAt: now,
+          keyId: KEY,
+          payload,
+        },
+      ],
+    });
     const path = '/api/integrations/primahome/v1/messages';
     const headers = await gateKit.signFeedRequest({ method: 'POST', path, body, keyId: KEY, secret: gateKit.utf8(SECRET) });
     const res = await fetch(`${base}${path}`, { method: 'POST', headers, body });
@@ -74,12 +101,57 @@ describe('Prima Home estate life on PostgreSQL', () => {
     for (const f of ['site-log-lock-v1.sql', 'primahome-link-v1.sql', 'gate-home-v1.sql']) await owner.query(moduleSql(f));
     const d = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-dev-sasa-001'")).rows[0].data as User;
     site = (await owner.query('SELECT data FROM prima.sites WHERE id = $1', [d.siteIds[0]])).rows[0].data;
-    const guard = (await owner.query("SELECT data FROM prima.people WHERE data->>'companyId' = $1 AND data->>'status' = 'active' AND data->>'staffNo' IS NOT NULL AND data->>'pinHash' IS NOT NULL LIMIT 1", [site.companyId])).rows[0].data as { staffNo: string };
+    const guard = (
+      await owner.query(
+        "SELECT data FROM prima.people WHERE data->>'companyId' = $1 AND data->>'status' = 'active' AND data->>'staffNo' IS NOT NULL AND data->>'pinHash' IS NOT NULL LIMIT 1",
+        [site.companyId],
+      )
+    ).rows[0].data as { staffNo: string };
     sign = { staffNo: guard.staffNo, pin: demoPin(guard.staffNo) };
-    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', ['gr-ph-est', site.companyId, { id: 'gr-ph-est', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic link test only', validFrom: '2026-01-01', validTo: '2027-12-31' }]);
-    const tie = { id: 'phs-ESPGXXXX', companyId: site.companyId, siteId: site.id, siteCode: 'S', siteName: 'Site', estateId: 'est-pg', from: '2026-01-01', until: null, status: 'active', reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om', requestedAt: '2026-01-01T09:00:00+08:00', decidedBy: 'CM', decidedById: 'u-cm', decidedAt: '2026-01-01T10:00:00+08:00', decisionNote: 'ok', screensOn: true, screensLog: [], endedBy: null, endedById: null, endedAt: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null };
+    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', [
+      'gr-ph-est',
+      site.companyId,
+      {
+        id: 'gr-ph-est',
+        userId: 'u-primahome-link',
+        companyId: site.companyId,
+        scope: 'monitor',
+        basis: 'Synthetic link test only',
+        validFrom: '2026-01-01',
+        validTo: '2027-12-31',
+      },
+    ]);
+    const tie = {
+      id: 'phs-ESPGXXXX',
+      companyId: site.companyId,
+      siteId: site.id,
+      siteCode: 'S',
+      siteName: 'Site',
+      estateId: 'est-pg',
+      from: '2026-01-01',
+      until: null,
+      status: 'active',
+      reason: 'Synthetic tie',
+      requestedBy: 'OM',
+      requestedById: 'u-om',
+      requestedAt: '2026-01-01T09:00:00+08:00',
+      decidedBy: 'CM',
+      decidedById: 'u-cm',
+      decidedAt: '2026-01-01T10:00:00+08:00',
+      decisionNote: 'ok',
+      screensOn: true,
+      screensLog: [],
+      endedBy: null,
+      endedById: null,
+      endedAt: null,
+      endReason: null,
+      keyScopeRemovedAt: null,
+      keyScopeRemovedBy: null,
+    };
     await owner.query('INSERT INTO prima.primahome_sites (id, company_id, data) VALUES ($1, $2, $3)', [tie.id, site.companyId, tie]);
-    const keys = [{ keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-pg' }], notAfter: null }];
+    const keys = [
+      { keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-pg' }], notAfter: null },
+    ];
     Object.assign(process.env, { PRIMAHOME_LINK: 'on', PRIMAHOME_IN_KEYS_JSON: JSON.stringify(keys) });
     db = new Db();
     app = await createApp();
@@ -96,31 +168,117 @@ describe('Prima Home estate life on PostgreSQL', () => {
   });
 
   it('estate steps are saved once under the wall, sent without the guard, and written once', async () => {
-    assert.equal((await send('units.roll', 'roll', { units: [{ unitLabel: 'B-3-1', block: 'B', floor: '3' }], guardDuties: ['returns', 'lobby_food', 'parking'], gates: [{ name: 'Main gate', kind: 'gate' }] })).status, 'saved');
-    assert.equal((await send('booking.upserted', 'booking:b1', { bookingId: 'b1', facility: 'BBQ', unitLabel: 'B-3-1', startsAt: iso(Date.now()), endsAt: iso(Date.now() + 3_600_000), guests: 4 })).reason, 'duty_not_agreed');
+    assert.equal(
+      (
+        await send('units.roll', 'roll', {
+          units: [{ unitLabel: 'B-3-1', block: 'B', floor: '3' }],
+          guardDuties: ['returns', 'lobby_food', 'parking'],
+          gates: [{ name: 'Main gate', kind: 'gate' }],
+        })
+      ).status,
+      'saved',
+    );
+    assert.equal(
+      (
+        await send('booking.upserted', 'booking:b1', {
+          bookingId: 'b1',
+          facility: 'BBQ',
+          unitLabel: 'B-3-1',
+          startsAt: iso(Date.now()),
+          endsAt: iso(Date.now() + 3_600_000),
+          guests: 4,
+        })
+      ).reason,
+      'duty_not_agreed',
+    );
     const codeHash = await gateKit.hashPassCode('pg-ret', '135790');
-    assert.equal((await send('return.upserted', 'return:r1', { returnId: 'r1', unitLabel: 'B-3-1', courier: 'Pos Laju', codeSalt: 'pg-ret', codeHash })).status, 'saved');
+    assert.equal(
+      (
+        await send('return.upserted', 'return:r1', {
+          returnId: 'r1',
+          unitLabel: 'B-3-1',
+          courier: 'Pos Laju',
+          codeSalt: 'pg-ret',
+          codeHash,
+        })
+      ).status,
+      'saved',
+    );
     await dev((svc, u) => svc.homeEstateAct(u, 'return_dropped', { ...sign, clientRef: cref(), returnId: 'r1' }));
     await dev((svc, u) => svc.homeEstateAct(u, 'return_collected', { ...sign, clientRef: cref(), returnId: 'r1', codeChecked: true }));
-    const food = await dev<{ event: { id: string } }>((svc, u) => svc.homeEstateAct(u, 'lobby_food', { ...sign, clientRef: cref(), unitLabel: 'B-3-1', note: 'Food' }));
-    const pk = await dev<{ event: { id: string; photoId: string } }>((svc, u) => svc.homeEstateAct(u, 'parking_offence', { ...sign, clientRef: cref(), plate: 'ABC 123', place: 'Fire lane', photo: photo(1) }));
+    const food = await dev<{ event: { id: string } }>((svc, u) =>
+      svc.homeEstateAct(u, 'lobby_food', { ...sign, clientRef: cref(), unitLabel: 'B-3-1', note: 'Food' }),
+    );
+    const pk = await dev<{ event: { id: string; photoId: string } }>((svc, u) =>
+      svc.homeEstateAct(u, 'parking_offence', { ...sign, clientRef: cref(), plate: 'ABC 123', place: 'Fire lane', photo: photo(1) }),
+    );
     assert.ok(pk.event.photoId);
-    await assert.rejects(dev((svc, u) => svc.homeEstateAct(u, 'lost_item', { ...sign, clientRef: cref(), step: 'posted', title: 'Keys', place: 'Lobby', photo: photo(2) })), /not a job agreed/);
-    const out = (await owner.query(`SELECT data->>'kind' AS k, data->'envelope' AS e FROM prima.primahome_outbox WHERE data->>'kind' IN ('return.event', 'lobby.food', 'parking.offence') ORDER BY data->>'createdAt'`)).rows;
+    await assert.rejects(
+      dev((svc, u) =>
+        svc.homeEstateAct(u, 'lost_item', { ...sign, clientRef: cref(), step: 'posted', title: 'Keys', place: 'Lobby', photo: photo(2) }),
+      ),
+      /not a job agreed/,
+    );
+    const out = (
+      await owner.query(
+        `SELECT data->>'kind' AS k, data->'envelope' AS e FROM prima.primahome_outbox WHERE data->>'kind' IN ('return.event', 'lobby.food', 'parking.offence') ORDER BY data->>'createdAt'`,
+      )
+    ).rows;
     assert.deepEqual(out.map((o) => o.k).sort(), ['lobby.food', 'parking.offence', 'return.event', 'return.event']);
     for (const o of out) assert.ok(!JSON.stringify(o.e).includes(sign.staffNo));
     assert.ok(!JSON.stringify(out).includes('135790'));
-    await assert.rejects(owner.query(`UPDATE prima.home_estate_events SET data = jsonb_set(data, '{op}', '"thanks"') WHERE id = $1`, [food.event.id]), /written once/);
+    await assert.rejects(
+      owner.query(`UPDATE prima.home_estate_events SET data = jsonb_set(data, '{op}', '"thanks"') WHERE id = $1`, [food.event.id]),
+      /written once/,
+    );
     await assert.rejects(owner.query('DELETE FROM prima.home_estate_events WHERE id = $1', [food.event.id]), /keep date/);
-    await assert.rejects(owner.query(`INSERT INTO prima.home_estate_events (id, company_id, data) VALUES ('x1', $1, $2)`, [site.companyId, { id: 'x1', companyId: site.companyId, op: 'other' }]), /op_known/);
+    await assert.rejects(
+      owner.query(`INSERT INTO prima.home_estate_events (id, company_id, data) VALUES ('x1', $1, $2)`, [
+        site.companyId,
+        { id: 'x1', companyId: site.companyId, op: 'other' },
+      ]),
+      /op_known/,
+    );
   });
 
   it('a fire roll call rings the device and a thanks with no guard clocked in is kept without a name, never deleted', async () => {
-    assert.equal((await send('rollcall.started', 'rc:pg', { rollCallId: 'rcpg', blocks: ['B'], reason: 'Alarm', drill: true, startedAt: iso(Date.now()) })).status, 'saved');
-    const d = (await owner.query(`SELECT data FROM prima.site_dispatches WHERE data->>'siteId' = $1 AND data->>'origin' = 'home_estate'`, [site.id])).rows;
+    assert.equal(
+      (
+        await send('rollcall.started', 'rc:pg', {
+          rollCallId: 'rcpg',
+          blocks: ['B'],
+          reason: 'Alarm',
+          drill: true,
+          startedAt: iso(Date.now()),
+        })
+      ).status,
+      'saved',
+    );
+    const d = (
+      await owner.query(`SELECT data FROM prima.site_dispatches WHERE data->>'siteId' = $1 AND data->>'origin' = 'home_estate'`, [site.id])
+    ).rows;
     assert.equal(d.length, 1);
-    await dev((svc, u) => svc.homeEstateAct(u, 'rollcall_mark', { ...sign, clientRef: cref(), rollCallId: 'rcpg', unitLabel: 'B-3-1', answer: 'safe', peopleCount: 2 }));
-    assert.equal((await send('guard.thanks', 'thanks:pg', { thanksId: 'pg1', about: 'general', happenedAt: '2026-01-02T03:00:00Z', text: 'Thank you' })).status, 'saved');
+    await dev((svc, u) =>
+      svc.homeEstateAct(u, 'rollcall_mark', {
+        ...sign,
+        clientRef: cref(),
+        rollCallId: 'rcpg',
+        unitLabel: 'B-3-1',
+        answer: 'safe',
+        peopleCount: 2,
+      }),
+    );
+    assert.equal(
+      (
+        await send('guard.thanks', 'thanks:pg', {
+          thanksId: 'pg1',
+          about: 'general',
+          happenedAt: '2026-01-02T03:00:00Z',
+          text: 'Thank you',
+        })
+      ).status,
+      'saved',
+    );
     const t = (await owner.query(`SELECT id, data FROM prima.home_estate_events WHERE data->>'op' = 'thanks'`)).rows[0];
     assert.equal(t.data.by, null);
     await assert.rejects(owner.query('DELETE FROM prima.home_estate_events WHERE id = $1', [t.id]), /keep date/);
@@ -130,18 +288,59 @@ describe('Prima Home estate life on PostgreSQL', () => {
 
   it('Build 4: a task step and a child stop are saved under the wall and sent with roles only; clip-link answers 404', async () => {
     const child = '22222222-2222-4222-8222-222222222222';
-    assert.equal((await send('units.roll', 'roll', { units: [{ unitLabel: 'B-3-1', block: 'B', floor: '3' }], guardDuties: ['returns', 'lobby_food', 'parking', 'elderly_check', 'child_alone'], gates: [{ name: 'Main gate', kind: 'gate' }], children: [{ childId: child, unitLabel: 'B-3-1', firstName: 'Sample', until: '2099-01-01' }], access: { faceMatch: true } }, 2)).status, 'saved');
-    assert.equal((await send('guard.task', 'task:pg', { taskId: 'pgtask1', what: 'knock', unitLabel: 'B-3-1', where: 'B-3-1', by: iso(Date.now() + 3_600_000), cancelled: false })).status, 'saved');
-    assert.equal((await send('guard.task', 'task:pg-watch', { taskId: 'pgtask2', what: 'holiday_watch', unitLabel: 'B-3-1' })).reason, 'duty_not_agreed');
+    assert.equal(
+      (
+        await send(
+          'units.roll',
+          'roll',
+          {
+            units: [{ unitLabel: 'B-3-1', block: 'B', floor: '3' }],
+            guardDuties: ['returns', 'lobby_food', 'parking', 'elderly_check', 'child_alone'],
+            gates: [{ name: 'Main gate', kind: 'gate' }],
+            children: [{ childId: child, unitLabel: 'B-3-1', firstName: 'Sample', until: '2099-01-01' }],
+            access: { faceMatch: true },
+          },
+          2,
+        )
+      ).status,
+      'saved',
+    );
+    assert.equal(
+      (
+        await send('guard.task', 'task:pg', {
+          taskId: 'pgtask1',
+          what: 'knock',
+          unitLabel: 'B-3-1',
+          where: 'B-3-1',
+          by: iso(Date.now() + 3_600_000),
+          cancelled: false,
+        })
+      ).status,
+      'saved',
+    );
+    assert.equal(
+      (await send('guard.task', 'task:pg-watch', { taskId: 'pgtask2', what: 'holiday_watch', unitLabel: 'B-3-1' })).reason,
+      'duty_not_agreed',
+    );
     await dev((svc, u) => svc.homeEstateAct(u, 'task_step', { ...sign, clientRef: cref(), taskId: 'pgtask1', step: 'answered' }));
-    await dev((svc, u) => svc.homeEstateAct(u, 'child_stop', { ...sign, clientRef: cref(), childId: child, outcome: 'parent_came', gate: 'Main gate' }));
-    const out = (await owner.query(`SELECT data->>'kind' AS k, data->'envelope' AS e, data->>'urgent' AS urgent FROM prima.primahome_outbox WHERE data->>'kind' IN ('task.result', 'child.stopped')`)).rows;
+    await dev((svc, u) =>
+      svc.homeEstateAct(u, 'child_stop', { ...sign, clientRef: cref(), childId: child, outcome: 'parent_came', gate: 'Main gate' }),
+    );
+    const out = (
+      await owner.query(
+        `SELECT data->>'kind' AS k, data->'envelope' AS e, data->>'urgent' AS urgent FROM prima.primahome_outbox WHERE data->>'kind' IN ('task.result', 'child.stopped')`,
+      )
+    ).rows;
     assert.deepEqual(out.map((o) => o.k).sort(), ['child.stopped', 'task.result']);
     for (const o of out) {
       assert.equal(o.urgent, 'true');
       assert.ok(!JSON.stringify(o.e).includes(sign.staffNo));
     }
-    const ops = (await owner.query(`SELECT data->>'op' AS op FROM prima.home_estate_events WHERE data->>'op' IN ('task_step', 'child_stop')`)).rows.map((r) => r.op).sort();
+    const ops = (
+      await owner.query(`SELECT data->>'op' AS op FROM prima.home_estate_events WHERE data->>'op' IN ('task_step', 'child_stop')`)
+    ).rows
+      .map((r) => r.op)
+      .sort();
     assert.deepEqual(ops, ['child_stop', 'task_step']);
     const path = '/api/integrations/primahome/v1/clip-link';
     const body = JSON.stringify({ clipRef: 'cms-clip:abc', estateId: 'est-pg' });

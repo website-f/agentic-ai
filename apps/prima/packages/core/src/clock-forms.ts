@@ -92,7 +92,8 @@ export function readClockForm(items: ClockPdfItem[], month: string, fileName = '
   const kind = clockFormKind(items);
   if (!kind) return null;
   const all = text(items);
-  const source: ClockSource = /tracker\s*hero/i.test(fileName) || /SUMMARY ATTENDANCE|PENGAWAL TETAP|GUARDTOUR/i.test(all) ? 'trackerhero' : 'gep';
+  const source: ClockSource =
+    /tracker\s*hero/i.test(fileName) || /SUMMARY ATTENDANCE|PENGAWAL TETAP|GUARDTOUR/i.test(all) ? 'trackerhero' : 'gep';
   switch (kind) {
     case 'pkk3':
       return { kind, label: 'PKK 3: attendance of each guard', source, lines: readPkk3(items, month), note: null };
@@ -108,7 +109,12 @@ export function readClockForm(items: ClockPdfItem[], month: string, fileName = '
         label: 'Not a clocking record',
         source,
         lines: [],
-        note: /PKK\s*5\b/i.test(items.filter((i) => i.p === Math.min(...items.map((x) => x.p))).sort((a, b) => b.y - a.y).find((i) => /PKK/i.test(i.s))?.s ?? '')
+        note: /PKK\s*5\b/i.test(
+          items
+            .filter((i) => i.p === Math.min(...items.map((x) => x.p)))
+            .sort((a, b) => b.y - a.y)
+            .find((i) => /PKK/i.test(i.s))?.s ?? '',
+        )
           ? 'This is PKK 5 (the guard list with IC numbers). It is not a clocking record, and nothing from it is sent.'
           : 'This form has no clocking times per guard (PKK 1, PKK 2 counts, PKK A or a monthly summary). Nothing from it is sent; upload PKK 3 and PKK 4 instead.',
       };
@@ -137,7 +143,13 @@ function readPkk3(items: ClockPdfItem[], month: string): string[] {
       const pairs = ins.map((m) => ({ inX: m.x, outX: outs.find((o) => o.x > m.x)?.x ?? m.x + 40 }));
       // The names: the nearest rows above the header (within about four lines) holding names.
       const names = page
-        .filter((i) => i.y > hy && i.y <= hy + 50 && looksName(i.s) && !/^(PKK|BORANG|PERKHIDMATAN|NAMA SYARIKAT|SEKOLAH|PENGAWAL TETAP|PENGAWAL GANTIAN)/i.test(i.s.trim()))
+        .filter(
+          (i) =>
+            i.y > hy &&
+            i.y <= hy + 50 &&
+            looksName(i.s) &&
+            !/^(PKK|BORANG|PERKHIDMATAN|NAMA SYARIKAT|SEKOLAH|PENGAWAL TETAP|PENGAWAL GANTIAN)/i.test(i.s.trim()),
+        )
         // Not a heading row ("SEKOLAH/INSTITUSI PENDIDIKAN: SK ..."), and only the top row of names: the row under it
         // holds each guard's status (TETAP, GANTIAN or other words).
         .filter((i) => !page.some((j) => near(j.y, i.y, 2) && /:/.test(j.s)))
@@ -188,7 +200,10 @@ function readPkk2(items: ClockPdfItem[], month: string): string[] {
       const cols = page
         .filter((i) => i.y === hy && /^syif$/i.test(i.s.trim()))
         .sort((a, b) => a.x - b.x)
-        .map((c) => ({ x: c.x, n: Number(page.find((d) => d.y === hy && d.x > c.x && d.x < c.x + 16 && /^[12]$/.test(d.s.trim()))?.s ?? 0) }));
+        .map((c) => ({
+          x: c.x,
+          n: Number(page.find((d) => d.y === hy && d.x > c.x && d.x < c.x + 16 && /^[12]$/.test(d.s.trim()))?.s ?? 0),
+        }));
       const days = page.filter((i) => i.y > hy && i.y <= hy + 14 && /^\d{2}$/.test(i.s.trim())).sort((a, b) => a.x - b.x);
       if (!days.length) return;
       const dayOf = (x: number) => days.reduce((best, d) => (Math.abs(d.x + 5 - x) < Math.abs(best.x + 5 - x) ? d : best), days[0]);
@@ -261,7 +276,8 @@ function readThAttendance(items: ClockPdfItem[]): string[] {
           .map((i) => i.s)
           .join(' '),
       );
-      const at = (x: number) => band.find((i) => i.x >= x - 3 && i.x < x + 40 && /^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}(:\d{2})?$/.test(i.s.trim()));
+      const at = (x: number) =>
+        band.find((i) => i.x >= x - 3 && i.x < x + 40 && /^\d{4}-\d{2}-\d{2} \d{1,2}:\d{2}(:\d{2})?$/.test(i.s.trim()));
       const a = at(hIn.x);
       const b = at(hOut.x);
       if (!name || (!a && !b)) return;
@@ -273,7 +289,9 @@ function readThAttendance(items: ClockPdfItem[]): string[] {
 }
 
 /** Reads one clocking line made by readClockForm. */
-export function parseFormLine(line: string): { name: string; in: string | null; out: string | null; planned: boolean } | { checkpoint: string; at: string } | null {
+export function parseFormLine(
+  line: string,
+): { name: string; in: string | null; out: string | null; planned: boolean } | { checkpoint: string; at: string } | null {
   const t = line.trim();
   let m = /^@(.{2,80}?)\s*\|\s*(-|\d{4}-\d{2}-\d{2} \d{2}:\d{2})\s*\|\s*(-|\d{4}-\d{2}-\d{2} \d{2}:\d{2})(\s*\|\s*planned)?$/.exec(t);
   if (m) return { name: m[1].trim(), in: m[2] === '-' ? null : m[2], out: m[3] === '-' ? null : m[3], planned: !!m[4] };

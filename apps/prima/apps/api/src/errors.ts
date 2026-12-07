@@ -12,7 +12,9 @@ function safeErrorCategory(err: unknown): string {
     if (['40001', '40P01'].includes(code)) return 'database_concurrency';
     if (['08001', '08006', '57P01', '53300'].includes(code)) return 'database_unavailable';
     if (['42P01', '42703', '42501'].includes(code)) return 'database_configuration';
-  } catch { /* Untrusted object/proxy access must not prevent the generic error response. */ }
+  } catch {
+    /* Untrusted object/proxy access must not prevent the generic error response. */
+  }
   return 'unexpected';
 }
 
@@ -30,7 +32,8 @@ function ownString(err: unknown, key: string): string | undefined {
 const NAME = /^[A-Za-z0-9_.]{1,80}$/;
 // A name in double quotes must close right after it, and a bare name must end at a space or the end, so a part of a
 // longer quoted value is never taken.
-const CONFIG_OBJECT = /\b(relation|column|table|function|schema|sequence|view)\s+(?:"([A-Za-z0-9_.]{1,80})"|([A-Za-z0-9_.]{1,80})(?=[\s(]|$))/g;
+const CONFIG_OBJECT =
+  /\b(relation|column|table|function|schema|sequence|view)\s+(?:"([A-Za-z0-9_.]{1,80})"|([A-Za-z0-9_.]{1,80})(?=[\s(]|$))/g;
 
 /**
  * Which database object a setup error names (guard phone sign-in, 1 Dec 2026: the log said only "database_configuration",
@@ -102,7 +105,8 @@ export class DomainErrors implements ExceptionFilter {
     if (err instanceof HttpException) {
       // A locked or remotely signed-out tab (rule WEB-IDLE-LOCK) tells the screen so with a fixed code.
       const body = err.getResponse();
-      const code = body && typeof body === 'object' && (body as { code?: unknown }).code === 'session_locked' ? 'session_locked' : undefined;
+      const code =
+        body && typeof body === 'object' && (body as { code?: unknown }).code === 'session_locked' ? 'session_locked' : undefined;
       res.status(err.getStatus()).json(code ? { message: err.message, code } : { message: err.message });
     } else if (err instanceof RuleBlocked) {
       res.status(422).json({ message: err.message, findings: err.findings });

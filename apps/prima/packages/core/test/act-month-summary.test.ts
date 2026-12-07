@@ -26,7 +26,16 @@ describe('ACT month summary for the CEO', () => {
     const before = await svc.actMonthSummary(dir, '2026-11');
     const enf = await svc.user('u-act-enf1');
     const cm = await svc.user('u-cm-arsh');
-    const f = await svc.raiseActFinding(enf, { companyId: 'co-arsh', area: 'ARMS', source: 'workflow_audit', title: 'Key log gap', detail: '', severity: 'high', evidence: 'Synthetic log pages', ownerUserId: cm.id });
+    const f = await svc.raiseActFinding(enf, {
+      companyId: 'co-arsh',
+      area: 'ARMS',
+      source: 'workflow_audit',
+      title: 'Key log gap',
+      detail: '',
+      severity: 'high',
+      evidence: 'Synthetic log pages',
+      ownerUserId: cm.id,
+    });
     await svc.actFindingStep(cm, f.id, 'plan', { rootCause: 'No second signer', solution: 'Two signatures', targetOn: '2026-11-20' });
     await svc.actFindingStep(cm, f.id, 'fixed', { proof: 'Synthetic log with two signatures' });
     await svc.actFindingStep(dir, f.id, 'check', { ok: true, note: 'Seen the log' });

@@ -61,7 +61,8 @@ export interface NoticeDoc {
 /** A link that is a document by its file type: PDF, Word, Excel or a zipped set. */
 export const DOC_FILE = /\.(pdf|docx?|xlsx?|zip|rar|7z)(?:$|[?#])/i;
 /** A link whose words say it is a tender paper, in Malay and English. */
-const DOC_WORDS = /\b(dokumen|arahan|iklan|lampiran|jadual|spesifikasi|borang|muat\s*turun|download|tender\s+document|specification|addendum|pindaan)\b/i;
+const DOC_WORDS =
+  /\b(dokumen|arahan|iklan|lampiran|jadual|spesifikasi|borang|muat\s*turun|download|tender\s+document|specification|addendum|pindaan)\b/i;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '-', mdash: '-' };
 
@@ -82,16 +83,48 @@ export function pageBlocks(html: string): { text: string; href: string | null }[
   const out: { text: string; href: string | null }[] = [];
   for (const p of parts) {
     const href = /<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i.exec(p);
-    const text = decode(p.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const text = decode(p.replace(/<[^>]*>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
     if (text) out.push({ text, href: href ? decode(href[1] ?? href[2] ?? href[3] ?? '') : null });
   }
   return out;
 }
 
 const MONTHS: Record<string, number> = {
-  jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mac: 3, mar: 3, march: 3, apr: 4, april: 4,
-  mei: 5, may: 5, jun: 6, june: 6, jul: 7, julai: 7, july: 7, ogos: 8, aug: 8, august: 8, sep: 9, sept: 9,
-  september: 9, okt: 10, oct: 10, oktober: 10, october: 10, nov: 11, november: 11, dis: 12, dec: 12, disember: 12,
+  jan: 1,
+  januari: 1,
+  january: 1,
+  feb: 2,
+  februari: 2,
+  february: 2,
+  mac: 3,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  mei: 5,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  julai: 7,
+  july: 7,
+  ogos: 8,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  okt: 10,
+  oct: 10,
+  oktober: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dis: 12,
+  dec: 12,
+  disember: 12,
   december: 12,
 };
 
@@ -119,17 +152,25 @@ export function datesIn(text: string): { at: number; date: IsoDate }[] {
 export function closingDate(text: string): IsoDate | null {
   const dates = datesIn(text);
   if (!dates.length) return null;
-  const close = /(tarikh\s+tutup|tutup|ditutup|tarikh\s+akhir|closing(?:\s+date)?|closes?|close\s+date|due\s+date|batas\s+waktu)/i.exec(text);
+  const close = /(tarikh\s+tutup|tutup|ditutup|tarikh\s+akhir|closing(?:\s+date)?|closes?|close\s+date|due\s+date|batas\s+waktu)/i.exec(
+    text,
+  );
   if (close) {
     const after = dates.find((d) => d.at >= close.index);
     if (after) return after.date;
   }
-  return dates.map((d) => d.date).sort().at(-1)!;
+  return dates
+    .map((d) => d.date)
+    .sort()
+    .at(-1)!;
 }
 
 /** The buyer's tender or quotation number, if the notice shows one. */
 export function noticeRef(text: string): string {
-  const named = /\b(?:no\.?|nombor|number|ruj(?:ukan)?\.?|ref(?:erence)?\.?)\s*(?:tender|sebut\s*harga|quotation|rujukan|ruj\.?|ref\.?)?\s*[:.]?\s*([A-Z0-9][A-Z0-9/\-.()]{3,40})/i.exec(text);
+  const named =
+    /\b(?:no\.?|nombor|number|ruj(?:ukan)?\.?|ref(?:erence)?\.?)\s*(?:tender|sebut\s*harga|quotation|rujukan|ruj\.?|ref\.?)?\s*[:.]?\s*([A-Z0-9][A-Z0-9/\-.()]{3,40})/i.exec(
+      text,
+    );
   if (named && /\d/.test(named[1]) && /[/\-.]/.test(named[1])) return named[1].replace(/[.)]+$/, '');
   const shaped = /\b[A-Z][A-Z0-9]{1,15}(?:[/.-][A-Z0-9()]{1,12}){2,6}\b/.exec(text);
   return shaped && /\d/.test(shaped[0]) ? shaped[0] : '';
@@ -159,7 +200,9 @@ export function noticeDocuments(html: string, pageUrl: string): NoticeDoc[] {
   for (const m of clean.matchAll(/<a\b[^>]*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))[^>]*>([\s\S]*?)<\/a\s*>/gi)) {
     const url = link(decode(m[1] ?? m[2] ?? m[3] ?? ''), pageUrl);
     if (!url || seen.has(url) || url === pageUrl) continue;
-    const words = decode(m[4].replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+    const words = decode(m[4].replace(/<[^>]*>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim();
     if (!DOC_FILE.test(url) && !DOC_WORDS.test(words)) continue;
     seen.add(url);
     const file = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '');
@@ -171,7 +214,11 @@ export function noticeDocuments(html: string, pageUrl: string): NoticeDoc[] {
 
 /** One key for one notice: its number where it has one, else its words, on that site. */
 export function watchKey(host: string, ref: string, title: string): string {
-  const norm = (ref || title).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().slice(0, 160);
+  const norm = (ref || title)
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .slice(0, 160);
   return sha256Hex(`${host.toLowerCase()}|${norm}`).slice(0, 16);
 }
 

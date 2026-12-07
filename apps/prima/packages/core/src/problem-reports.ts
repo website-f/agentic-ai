@@ -1,9 +1,9 @@
-import { AccessDenied } from "./access";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { Store } from "./store";
-import type { Id, IsoDateTime, User } from "./types";
-import { registerWall } from "./walls";
+import { AccessDenied } from './access';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { Store } from './store';
+import type { Id, IsoDateTime, User } from './types';
+import { registerWall } from './walls';
 
 /**
  * Part N8 (Fitri package, 13 Nov 2026): "Lapor masalah / Report a problem" on every screen during the learning months.
@@ -45,9 +45,15 @@ export class ProblemReportService {
   async report(user: User, input: Record<string, unknown>) {
     if (user.integration) throw new AccessDenied('view', 'reporting a problem');
     await this.ready();
-    const what = String(input.what ?? '').trim().slice(0, 2000);
+    const what = String(input.what ?? '')
+      .trim()
+      .slice(0, 2000);
     if (what.length < 5) throw new BadRequest('Say what went wrong (a sentence is enough).');
-    const screen = String(input.screen ?? '').trim().replace(/[^\w ./#:-]/g, '').slice(0, 80) || 'unknown';
+    const screen =
+      String(input.screen ?? '')
+        .trim()
+        .replace(/[^\w ./#:-]/g, '')
+        .slice(0, 80) || 'unknown';
     const photo = input.photo == null || input.photo === '' ? null : String(input.photo);
     if (photo && (!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(photo) || photo.length > PHOTO_MAX))
       throw new BadRequest('The photo must be a PNG, JPEG or WebP picture under 500 KB.');
@@ -56,7 +62,15 @@ export class ProblemReportService {
     const row: ProblemReport = { id, reporterId: user.id, reporter: user.name, screen, what, photo, at, status: 'open', replies: [] };
     await this.store.transaction(async (tx) => {
       await tx.insert('problemReports', row);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'support.problem_reported', entity: 'problem_report', entityId: id, summary: `Problem reported on ${screen}.` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'support.problem_reported',
+        entity: 'problem_report',
+        entityId: id,
+        summary: `Problem reported on ${screen}.`,
+      });
     });
     return row;
   }
@@ -79,7 +93,9 @@ export class ProblemReportService {
   async reply(user: User, id: Id, text: string) {
     if (!holdsItSupport(user)) throw new AccessDenied('view', 'replying to problem reports (IT support only)');
     await this.ready();
-    const t = String(text ?? '').trim().slice(0, 2000);
+    const t = String(text ?? '')
+      .trim()
+      .slice(0, 2000);
     if (t.length < 3) throw new BadRequest('Write the reply.');
     return this.store.transaction(async (tx) => {
       await tx.lock?.('problemReports', id);
@@ -89,7 +105,15 @@ export class ProblemReportService {
       const at = this.now();
       const next = { replies: [...r.replies, { by: user.name, byId: user.id, at, text: t }].slice(-20), status: 'answered' as const };
       await tx.update('problemReports', id, next);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'support.problem_replied', entity: 'problem_report', entityId: id, summary: `Reply sent to ${r.reporter} about ${r.screen}.` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'support.problem_replied',
+        entity: 'problem_report',
+        entityId: id,
+        summary: `Reply sent to ${r.reporter} about ${r.screen}.`,
+      });
       return { ...r, ...next };
     });
   }
@@ -100,6 +124,17 @@ export class ProblemReportService {
     if (this.store.hasTable && !(await this.store.hasTable('problemReports'))) return [];
     const open = (await this.store.list('problemReports', {})).filter((r) => r.status === 'open' && r.reporterId !== user.id);
     if (!open.length) return [];
-    return [{ tone: 'warn' as const, tag: 'Support', title: `${open.length} problem report(s) to answer`, detail: open.slice(0, 3).map((r) => `${r.reporter} on ${r.screen}`).join(' · '), go: { view: 'it' as const, tab: 'jobs', anchor: 'problem-reports' } }];
+    return [
+      {
+        tone: 'warn' as const,
+        tag: 'Support',
+        title: `${open.length} problem report(s) to answer`,
+        detail: open
+          .slice(0, 3)
+          .map((r) => `${r.reporter} on ${r.screen}`)
+          .join(' · '),
+        go: { view: 'it' as const, tab: 'jobs', anchor: 'problem-reports' },
+      },
+    ];
   }
 }

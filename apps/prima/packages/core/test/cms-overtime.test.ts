@@ -10,11 +10,22 @@ function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
   // A synthetic PWVSB office person behind the CMS Head Control account, with two 12-hour seats worked in October.
   const hrPerson = ds.users.find((u) => u.id === 'u-pwvsb-hr')!.personId;
-  const person = ds.people.find((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && p.id !== hrPerson && (p.basicPay ?? 0) > 0)!;
+  const person = ds.people.find(
+    (p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && p.id !== hrPerson && (p.basicPay ?? 0) > 0,
+  )!;
   ds.users.find((u) => u.id === 'u-cms-head')!.personId = person.id;
   const seat = (d: string, extra: Partial<CmsShift> = {}): CmsShift => ({
-    id: `cms-test-${d}`, date: d, start: `${d}T07:00:00+08:00`, end: `${d}T19:00:00+08:00`, post: 'HEAD_CONTROL', seat: 9, staffName: 'x', staffId: 'cms-st-01',
-    clockIn: `${d}T06:55:00+08:00`, clockOut: `${d}T19:05:00+08:00`, ...extra,
+    id: `cms-test-${d}`,
+    date: d,
+    start: `${d}T07:00:00+08:00`,
+    end: `${d}T19:00:00+08:00`,
+    post: 'HEAD_CONTROL',
+    seat: 9,
+    staffName: 'x',
+    staffId: 'cms-st-01',
+    clockIn: `${d}T06:55:00+08:00`,
+    clockOut: `${d}T19:05:00+08:00`,
+    ...extra,
   });
   ds.staffPayRuns = ds.staffPayRuns.filter((r) => r.id !== `sp-${GROUP_EMPLOYER_ID}-${PERIOD}`);
   ds.cmsShifts = ds.cmsShifts.filter((s) => !(s.staffId === 'cms-st-01' && s.date.startsWith(PERIOD)));
@@ -40,17 +51,28 @@ describe('C12: CMS overtime into the staff payroll', () => {
     expect(otLines(await svc.prepareStaffPay(hr, GROUP_EMPLOYER_ID, PERIOD))).toHaveLength(0);
     // Only Arms Control approves, with a reason, never their own.
     await expect(svc.approveCmsOvertime(hr, { period: PERIOD, staffId: 'cms-st-01', reason: 'ok' })).rejects.toThrow();
-    await expect(svc.approveCmsOvertime(await svc.user('u-cms-head'), { period: PERIOD, staffId: 'cms-st-01', reason: 'Mine' })).rejects.toThrow();
+    await expect(
+      svc.approveCmsOvertime(await svc.user('u-cms-head'), { period: PERIOD, staffId: 'cms-st-01', reason: 'Mine' }),
+    ).rejects.toThrow();
     await expect(svc.approveCmsOvertime(arms, { period: PERIOD, staffId: 'cms-st-01', reason: '' })).rejects.toThrow();
     const a = await svc.approveCmsOvertime(arms, { period: PERIOD, staffId: 'cms-st-01', reason: 'Covered the seat of a sick officer' });
     expect(a.hours).toBe(4);
-    await expect(svc.approveCmsOvertime(arms, { period: PERIOD, staffId: 'cms-st-01', reason: 'Again please' })).rejects.toThrow(/already approved/);
+    await expect(svc.approveCmsOvertime(arms, { period: PERIOD, staffId: 'cms-st-01', reason: 'Again please' })).rejects.toThrow(
+      /already approved/,
+    );
     // Approved, but HR's overtime (HR-OT) is off for this person: flagged, not paid.
     const off = await svc.prepareStaffPay(hr, GROUP_EMPLOYER_ID, PERIOD);
     expect(otLines(off)).toHaveLength(0);
     expect(off.lines.find((l) => l.personId === person.id)!.flags.join(' ')).toMatch(/CMS overtime 4 hours approved .* not paid/);
     // HR switches overtime on for the person: paid once at 1.5x of basic / 26 / 8, not EPF wages.
-    await svc.setStaffOvertime(hr, { enabled: true, normal: 1.5, restDay: 2, publicHoliday: 3, personIds: [person.id], comment: 'CMS officers paid overtime' });
+    await svc.setStaffOvertime(hr, {
+      enabled: true,
+      normal: 1.5,
+      restDay: 2,
+      publicHoliday: 3,
+      personIds: [person.id],
+      comment: 'CMS officers paid overtime',
+    });
     const on = await svc.prepareStaffPay(hr, GROUP_EMPLOYER_ID, PERIOD);
     const lines = otLines(on);
     expect(lines).toHaveLength(1);

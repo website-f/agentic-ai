@@ -19,7 +19,12 @@ export interface InvoiceSuggestion {
  * month has a fixed monthly amount (a fixed fee, or contracted hours times the rate), it is their sum. Otherwise it is
  * the last invoice's amount, to check against the month's hours. Null when there is neither.
  */
-export function invoiceSuggestion(a: Pick<ClientAccount, 'id' | 'companyId' | 'invoices'>, contracts: Contract[], period: string, billing: FinBillingLine[] = []): InvoiceSuggestion | null {
+export function invoiceSuggestion(
+  a: Pick<ClientAccount, 'id' | 'companyId' | 'invoices'>,
+  contracts: Contract[],
+  period: string,
+  billing: FinBillingLine[] = [],
+): InvoiceSuggestion | null {
   const due = finBillingDue(contracts, a.companyId, period).filter((x) => x.contract.clientAccountId === a.id);
   // Item 12 (Fauzan, 3 Dec 2026, key once): Finance already recorded the month's SQL Account invoice for every one of
   // the client's contracts, so the amount is what Finance invoiced.
@@ -27,13 +32,16 @@ export function invoiceSuggestion(a: Pick<ClientAccount, 'id' | 'companyId' | 'i
   if (due.length && done.every(Boolean)) {
     const amount = Math.round(done.reduce((n, b) => n + (b!.invoice!.amount ?? 0), 0) * 100) / 100;
     const nos = done.map((b) => b!.invoice!.no);
-    if (amount > 0) return { period, amount, from: 'finance', invoiceNos: nos, note: `As Finance invoiced in SQL Account: ${nos.join(', ')}` };
+    if (amount > 0)
+      return { period, amount, from: 'finance', invoiceNos: nos, note: `As Finance invoiced in SQL Account: ${nos.join(', ')}` };
   }
   if (due.length && due.every((x) => x.expected != null)) {
     const amount = Math.round(due.reduce((n, x) => n + (x.expected ?? 0), 0) * 100) / 100;
-    if (amount > 0) return { period, amount, from: 'contract', note: `From ${due.map((x) => x.contract.ref).join(', ')}: the contract's monthly amount` };
+    if (amount > 0)
+      return { period, amount, from: 'contract', note: `From ${due.map((x) => x.contract.ref).join(', ')}: the contract's monthly amount` };
   }
   const last = [...(a.invoices ?? [])].filter((x) => x.period < period && x.amount > 0).sort((x, y) => y.period.localeCompare(x.period))[0];
-  if (last) return { period, amount: last.amount, from: 'last', note: `Same as the ${last.period} invoice; check it against this month's hours` };
+  if (last)
+    return { period, amount: last.amount, from: 'last', note: `Same as the ${last.period} invoice; check it against this month's hours` };
   return null;
 }

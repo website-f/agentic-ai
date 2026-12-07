@@ -43,23 +43,45 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
 
   it('A9: without the module the staff pay run is as before; with it, claims sit behind the time slip wall', async () => {
     await admin(`DELETE FROM prima.staff_pay_runs WHERE id = $1`, [`sp-${GROUP_EMPLOYER_ID}-2026-10`]);
-    const before = await db.asUser('u-pwvsb-hr', (svc, u) => svc.prepareStaffPay(u, GROUP_EMPLOYER_ID, '2026-10'), () => NOW);
+    const before = await db.asUser(
+      'u-pwvsb-hr',
+      (svc, u) => svc.prepareStaffPay(u, GROUP_EMPLOYER_ID, '2026-10'),
+      () => NOW,
+    );
     assert.ok(before.lines.length > 0);
-    const none = await db.asUser('u-it-ex3', (svc, u) => svc.myOtClaims(u), () => NOW);
+    const none = await db.asUser(
+      'u-it-ex3',
+      (svc, u) => svc.myOtClaims(u),
+      () => NOW,
+    );
     assert.equal(none.allowed, false);
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/time-slip-v1.sql'), 'utf8'));
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/staff-ot-claims-v1.sql'), 'utf8'));
-    const r = await admin(`SELECT c.relrowsecurity, c.relforcerowsecurity, has_table_privilege('prima_app', c.oid, 'DELETE') AS del FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relname = 'staff_ot_claims'`);
+    const r = await admin(
+      `SELECT c.relrowsecurity, c.relforcerowsecurity, has_table_privilege('prima_app', c.oid, 'DELETE') AS del FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relname = 'staff_ot_claims'`,
+    );
     assert.deepEqual([r.rows[0].relrowsecurity, r.rows[0].relforcerowsecurity, r.rows[0].del], [true, true, false]);
-    const c = await db.asUser('u-it-ex3', (svc, u) => svc.requestOtClaim(u, { date: '2026-10-28', hours: 2, kind: 'normal', reason: 'Server move after hours' }), () => NOW);
-    const mine = await db.asUser('u-it-ex3', (svc, u) => svc.myOtClaims(u), () => NOW);
+    const c = await db.asUser(
+      'u-it-ex3',
+      (svc, u) => svc.requestOtClaim(u, { date: '2026-10-28', hours: 2, kind: 'normal', reason: 'Server move after hours' }),
+      () => NOW,
+    );
+    const mine = await db.asUser(
+      'u-it-ex3',
+      (svc, u) => svc.myOtClaims(u),
+      () => NOW,
+    );
     assert.ok(mine.mine.some((x) => x.id === c.id));
   });
 
   it('A12: makes guard sign-ins in bulk only on --apply, never twice, with one audit entry', async () => {
     const client = await pool.connect();
     try {
-      const co = (await admin(`SELECT company_id FROM prima.people WHERE data->>'role' = 'guard' AND data->>'status' = 'active' GROUP BY company_id ORDER BY count(*) DESC LIMIT 1`)).rows[0].company_id as string;
+      const co = (
+        await admin(
+          `SELECT company_id FROM prima.people WHERE data->>'role' = 'guard' AND data->>'status' = 'active' GROUP BY company_id ORDER BY count(*) DESC LIMIT 1`,
+        )
+      ).rows[0].company_id as string;
       const dry = await createGuardLogins(client, co, 'Sample IT', false, Date.parse(NOW));
       assert.ok(dry.create.length > 0);
       const countUsers = async () => Number((await admin('SELECT count(*) FROM prima.users')).rows[0].count);
@@ -83,8 +105,28 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
       // Kept 12 months (Fauzan, 1 Dec 2026): a reading 400 days old goes, one 5 days old stays.
       const old = new Date(Date.parse(NOW) - 400 * 86_400_000).toISOString();
       const fresh = new Date(Date.parse(NOW) - 5 * 86_400_000).toISOString();
-      for (const [id, at] of [['gpg-a12-old', old], ['gpg-a12-new', fresh]])
-        await admin('INSERT INTO prima.guard_pings (id, company_id, data) VALUES ($1, $2, $3)', [id, co, { id, companyId: co, sessionId: 's', userId: 'u', personId: 'p', siteId: null, shiftId: null, capturedAt: at, receivedAt: at, lat: 3.1, lng: 101.6, accuracyM: null }]);
+      for (const [id, at] of [
+        ['gpg-a12-old', old],
+        ['gpg-a12-new', fresh],
+      ])
+        await admin('INSERT INTO prima.guard_pings (id, company_id, data) VALUES ($1, $2, $3)', [
+          id,
+          co,
+          {
+            id,
+            companyId: co,
+            sessionId: 's',
+            userId: 'u',
+            personId: 'p',
+            siteId: null,
+            shiftId: null,
+            capturedAt: at,
+            receivedAt: at,
+            lat: 3.1,
+            lng: 101.6,
+            accuracyM: null,
+          },
+        ]);
       const dry = await purgeLocations(client, 'Daily job', false, Date.parse(NOW));
       assert.ok(dry.guard >= 1);
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-a12-old'`)).rows[0].count), 1);
@@ -93,7 +135,11 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
       await admin(readFileSync(resolve(__dirname, '../../../../db/modules/pdpa-officer-v1.sql'), 'utf8'));
       await assert.rejects(purgeLocations(client, 'Daily job', true, Date.parse(NOW)), /No PDPA officer OK/);
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-a12-old'`)).rows[0].count), 1);
-      await db.asUser('u-pdpa', (svc, u) => svc.pdpaOfficer.okCleanUp(u, { reason: 'No open legal hold needs these (synthetic)' }), () => NOW);
+      await db.asUser(
+        'u-pdpa',
+        (svc, u) => svc.pdpaOfficer.okCleanUp(u, { reason: 'No open legal hold needs these (synthetic)' }),
+        () => NOW,
+      );
       await purgeLocations(client, 'Daily job', true, Date.parse(NOW));
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-a12-old'`)).rows[0].count), 0);
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-a12-new'`)).rows[0].count), 1);
@@ -108,7 +154,10 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
       const g = (await admin(`SELECT id, company_id, data FROM prima.gate_entries LIMIT 1`)).rows[0];
       assert.ok(g, 'the test data has a gate entry');
       const old = new Date(Date.parse(NOW) - 8 * 365 * 86_400_000).toISOString();
-      await admin(`INSERT INTO prima.gate_entries (id, company_id, data) VALUES ('gate-n16-old', $1, $2)`, [g.company_id, { ...g.data, id: 'gate-n16-old', inAt: old, receivedAt: old }]);
+      await admin(`INSERT INTO prima.gate_entries (id, company_id, data) VALUES ('gate-n16-old', $1, $2)`, [
+        g.company_id,
+        { ...g.data, id: 'gate-n16-old', inAt: old, receivedAt: old },
+      ]);
       const dry = await purgeRetention(client, 'Daily job', false, Date.parse(NOW));
       assert.ok(dry.gate >= 1);
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.gate_entries WHERE id = 'gate-n16-old'`)).rows[0].count), 1);
@@ -128,19 +177,61 @@ describe('workflow go-ahead items (PostgreSQL)', () => {
     const client = await pool.connect();
     try {
       await admin(readFileSync(resolve(__dirname, '../../../../db/modules/location-holds-v1.sql'), 'utf8'));
-      const r = await admin(`SELECT c.relrowsecurity, c.relforcerowsecurity, has_table_privilege('prima_app', c.oid, 'DELETE') AS del FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relname = 'location_holds'`);
+      const r = await admin(
+        `SELECT c.relrowsecurity, c.relforcerowsecurity, has_table_privilege('prima_app', c.oid, 'DELETE') AS del FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relname = 'location_holds'`,
+      );
       assert.deepEqual([r.rows[0].relrowsecurity, r.rows[0].relforcerowsecurity, r.rows[0].del], [true, true, false]);
-      const g = (await admin(`SELECT id, company_id FROM prima.people WHERE data->>'role' = 'guard' AND data->>'status' = 'active' LIMIT 1`)).rows[0];
+      const g = (
+        await admin(`SELECT id, company_id FROM prima.people WHERE data->>'role' = 'guard' AND data->>'status' = 'active' LIMIT 1`)
+      ).rows[0];
       const old = new Date(Date.parse(NOW) - 400 * 86_400_000).toISOString();
-      await admin('INSERT INTO prima.guard_pings (id, company_id, data) VALUES ($1, $2, $3)', ['gpg-hold-old', g.company_id, { id: 'gpg-hold-old', companyId: g.company_id, sessionId: 's', userId: 'u', personId: g.id, siteId: null, shiftId: null, capturedAt: old, receivedAt: old, lat: 3.1, lng: 101.6, accuracyM: null }]);
+      await admin('INSERT INTO prima.guard_pings (id, company_id, data) VALUES ($1, $2, $3)', [
+        'gpg-hold-old',
+        g.company_id,
+        {
+          id: 'gpg-hold-old',
+          companyId: g.company_id,
+          sessionId: 's',
+          userId: 'u',
+          personId: g.id,
+          siteId: null,
+          shiftId: null,
+          capturedAt: old,
+          receivedAt: old,
+          lat: 3.1,
+          lng: 101.6,
+          accuracyM: null,
+        },
+      ]);
       const day = old.slice(0, 10);
-      const h = await db.asUser('u-pwvsb-hr', (svc, u) => svc.placeLocationHold(u, { personId: g.id, from: day, to: day, reason: 'Late client complaint (synthetic)' }), () => NOW);
-      await assert.rejects(db.asUser('u-it-mgr', (svc, u) => svc.placeLocationHold(u, { personId: g.id, from: day, to: day, reason: 'Not my job (synthetic)' }), () => NOW), /location holds/);
-      await db.asUser('u-pdpa', (svc, u) => svc.pdpaOfficer.okCleanUp(u, { reason: 'Holds checked (synthetic)' }), () => NOW).catch(() => undefined);
+      const h = await db.asUser(
+        'u-pwvsb-hr',
+        (svc, u) => svc.placeLocationHold(u, { personId: g.id, from: day, to: day, reason: 'Late client complaint (synthetic)' }),
+        () => NOW,
+      );
+      await assert.rejects(
+        db.asUser(
+          'u-it-mgr',
+          (svc, u) => svc.placeLocationHold(u, { personId: g.id, from: day, to: day, reason: 'Not my job (synthetic)' }),
+          () => NOW,
+        ),
+        /location holds/,
+      );
+      await db
+        .asUser(
+          'u-pdpa',
+          (svc, u) => svc.pdpaOfficer.okCleanUp(u, { reason: 'Holds checked (synthetic)' }),
+          () => NOW,
+        )
+        .catch(() => undefined);
       const kept = await purgeLocations(client, 'Daily job', true, Date.parse(NOW));
       assert.ok(kept.held >= 1);
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-hold-old'`)).rows[0].count), 1);
-      await db.asUser('u-opsdir', (svc, u) => svc.releaseLocationHold(u, h.id, 'Complaint settled (synthetic)'), () => NOW);
+      await db.asUser(
+        'u-opsdir',
+        (svc, u) => svc.releaseLocationHold(u, h.id, 'Complaint settled (synthetic)'),
+        () => NOW,
+      );
       await purgeLocations(client, 'Daily job', true, Date.parse(NOW));
       assert.equal(Number((await admin(`SELECT count(*) FROM prima.guard_pings WHERE id = 'gpg-hold-old'`)).rows[0].count), 0);
     } finally {

@@ -1,11 +1,25 @@
 // Part R (Fitri package, Fauzan's answers R-X1..R-X11, 13-14 Nov 2026): arms, vault, licence and bulletproof jacket
 // policies. Made-up data only, in memory. PostgreSQL is tested apart in apps/api/test/arms-policies-pg.test.ts.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, FIREARM_OUT_OF_USE, MemoryStore, PrimaService, TradingOff, armsIssueCheck, generateDataset, myt, type ArmsPolicyRec, type Dataset, type User } from '../src';
+import {
+  AccessDenied,
+  FIREARM_OUT_OF_USE,
+  MemoryStore,
+  PrimaService,
+  TradingOff,
+  armsIssueCheck,
+  generateDataset,
+  myt,
+  type ArmsPolicyRec,
+  type Dataset,
+  type User,
+} from '../src';
 
 const TODAY = '2026-11-16';
 const NOW = myt(TODAY, '10:30');
-const PDF = (n: string) => [{ kind: 'document', name: `${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 ' + n).toString('base64')}` }];
+const PDF = (n: string) => [
+  { kind: 'document', name: `${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 ' + n).toString('base64')}` },
+];
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -14,7 +28,8 @@ function fresh() {
   const act = async (uid: string, op: string, i: Record<string, unknown>) => svc.armsPolicyAct(await svc.user(uid), op, i);
   return { ds, svc, act };
 }
-const inVault = (ds: Dataset, companyId = 'co-sasa') => ds.firearms.find((f) => f.companyId === companyId && f.status === 'IN_VAULT' && f.ownership !== 'TRADE')!;
+const inVault = (ds: Dataset, companyId = 'co-sasa') =>
+  ds.firearms.find((f) => f.companyId === companyId && f.status === 'IN_VAULT' && f.ownership !== 'TRADE')!;
 const allTrue = (keys: readonly string[]) => Object.fromEntries(keys.map((k) => [k, true]));
 const GRN_CHECKS = ['quantity', 'type', 'serials', 'deliveryOrder', 'invoice', 'condition', 'approvalLetter', 'supplier'];
 const INSPECT = ['outerClean', 'rustCrackWear', 'serialMatch', 'statusNotes', 'noIsolationNeeded'];
@@ -28,7 +43,18 @@ describe('Part R arms policies: firearm condition (R1-R6)', () => {
     const person = ds.people.find((p) => p.companyId === f.companyId && p.status === 'active')!;
     for (const status of ['NEEDS_MAINTENANCE', 'UNDER_INSPECTION', 'DAMAGED', 'IN_REPAIR', 'UNUSABLE'] as const) {
       expect(FIREARM_OUT_OF_USE).toContain(status);
-      const out = armsIssueCheck({ person, credentials: ds.credentials, firearm: { ...f, status }, vault: v, site, shift: null, issuer: 'x', witness: 'y', today: TODAY, firearmBusy: false });
+      const out = armsIssueCheck({
+        person,
+        credentials: ds.credentials,
+        firearm: { ...f, status },
+        vault: v,
+        site,
+        shift: null,
+        issuer: 'x',
+        witness: 'y',
+        today: TODAY,
+        firearmBusy: false,
+      });
       const hit = out.find((x) => x.code === 'NOT_IN_VAULT');
       expect(hit?.level).toBe('block');
       expect(hit?.message).toMatch(/JANGAN DIGUNAKAN/);
@@ -38,9 +64,16 @@ describe('Part R arms policies: firearm condition (R1-R6)', () => {
   it('a damage report puts the firearm out of use; a category is lowered only by Arms Control with a reason; a critical one opens a P1 case', async () => {
     const { ds, act } = fresh();
     const f = inVault(ds);
-    const r = (await act('u-cm-sasa', 'damageReport', { firearmId: f.id, what: 'Cracked grip', category: 'MEDIUM', photos: PDF('grip') })) as ArmsPolicyRec;
+    const r = (await act('u-cm-sasa', 'damageReport', {
+      firearmId: f.id,
+      what: 'Cracked grip',
+      category: 'MEDIUM',
+      photos: PDF('grip'),
+    })) as ArmsPolicyRec;
     expect(ds.firearms.find((x) => x.id === f.id)!.status).toBe('DAMAGED');
-    await expect(act('u-cm-sasa', 'damageCategory', { id: r.id, category: 'LIGHT', reason: 'looks fine' })).rejects.toThrow(/Only Arms Control lowers/);
+    await expect(act('u-cm-sasa', 'damageCategory', { id: r.id, category: 'LIGHT', reason: 'looks fine' })).rejects.toThrow(
+      /Only Arms Control lowers/,
+    );
     await expect(act('u-pwvsb-arms', 'damageCategory', { id: r.id, category: 'LIGHT' })).rejects.toThrow(/why the category is lowered/);
     await act('u-pwvsb-arms', 'damageCategory', { id: r.id, category: 'LIGHT', reason: 'Armourer says cosmetic only' });
     const cases = ds.cases.length;
@@ -62,8 +95,14 @@ describe('Part R arms policies: firearm condition (R1-R6)', () => {
     const { ds, act } = fresh();
     const f = inVault(ds);
     // Arms Control reports it, so Arms Control (the reporter) cannot confirm; the assistant can.
-    const r = (await act('u-pwvsb-arms', 'damageReport', { firearmId: f.id, what: 'Rust on the barrel', category: 'MEDIUM' })) as ArmsPolicyRec;
-    await expect(act('u-pwvsb-arms-asst', 'reuse', { firearmId: f.id, reason: 'Cleaned and checked' })).rejects.toThrow(/passing inspection/);
+    const r = (await act('u-pwvsb-arms', 'damageReport', {
+      firearmId: f.id,
+      what: 'Rust on the barrel',
+      category: 'MEDIUM',
+    })) as ArmsPolicyRec;
+    await expect(act('u-pwvsb-arms-asst', 'reuse', { firearmId: f.id, reason: 'Cleaned and checked' })).rejects.toThrow(
+      /passing inspection/,
+    );
     await act('u-pwvsb-arms-asst', 'inspect', { firearmId: f.id, checks: allTrue(INSPECT) });
     await expect(act('u-pwvsb-arms', 'reuse', { firearmId: f.id, reason: 'Cleaned and checked' })).rejects.toThrow(/did not report it/);
     await expect(act('u-pwvsb-arms-asst', 'reuse', { firearmId: f.id, reason: 'Cleaned and checked' })).rejects.toThrow(/company manager/);
@@ -81,7 +120,12 @@ describe('Part R arms policies: firearm condition (R1-R6)', () => {
     const dmg = ds.armsPolicyRecs.find((r) => r.kind === 'damage' && r.firearmId === f.id)!;
     expect(String(dmg.d.what)).toMatch(/Serial plate loose/);
     expect(ds.firearms.find((x) => x.id === f.id)!.status).toBe('DAMAGED');
-    const neg = (await act('u-cm-sasa', 'damageReport', { firearmId: inVault(ds).id, what: 'Dropped on duty', negligence: true, negligenceFacts: 'Left unholstered' })) as ArmsPolicyRec;
+    const neg = (await act('u-cm-sasa', 'damageReport', {
+      firearmId: inVault(ds).id,
+      what: 'Dropped on duty',
+      negligence: true,
+      negligenceFacts: 'Left unholstered',
+    })) as ArmsPolicyRec;
     await expect(act('u-cm-sasa', 'negligenceLink', { id: neg.id, hrCaseRef: 'HR-1' })).rejects.toBeInstanceOf(AccessDenied);
     const linked = (await act('u-pwvsb-hr', 'negligenceLink', { id: neg.id, hrCaseRef: 'HR-DC-0001' })) as ArmsPolicyRec;
     expect(linked.d.hrCaseRef).toBe('HR-DC-0001');
@@ -93,11 +137,17 @@ describe('Part R arms policies: licences and vaults (R7-R11)', () => {
     const { ds, act } = fresh();
     const p = ds.people.find((x) => x.companyId === 'co-sasa' && x.status === 'active')!;
     const app = (await act('u-pwvsb-arms', 'licenceApp', { personId: p.id, category: 'AMRA' })) as ArmsPolicyRec;
-    await expect(act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') })).rejects.toThrow(/Not complete/);
-    await expect(act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'check', reason: 'All in order' })).rejects.toThrow(/never the preparer/);
+    await expect(
+      act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }),
+    ).rejects.toThrow(/Not complete/);
+    await expect(act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'check', reason: 'All in order' })).rejects.toThrow(
+      /never the preparer/,
+    );
     await expect(act('u-cm-sasa', 'licStep', { id: app.id, step: 'hr', reason: 'eligible' })).rejects.toBeInstanceOf(AccessDenied);
     await act('u-pwvsb-hr', 'licStep', { id: app.id, step: 'hr', reason: 'Eligible on the HR file' });
-    const err = await act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }).catch((e: Error) => e.message);
+    const err = await act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }).catch(
+      (e: Error) => e.message,
+    );
     expect(err).not.toMatch(/HR eligibility/);
     expect(err).toMatch(/record and drug check/);
   });
@@ -110,16 +160,38 @@ describe('Part R arms policies: licences and vaults (R7-R11)', () => {
     const f = inVault(ds);
     const site = ds.sites.find((s) => s.companyId === 'co-sasa' && s.armed)!;
     const person = ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active')!;
-    expect((await svc.armsPolicy.issueFindings(f, v, person, site, TODAY)).some((x) => x.code === 'VAULT_APPLYING' && x.level === 'block')).toBe(true);
+    expect(
+      (await svc.armsPolicy.issueFindings(f, v, person, site, TODAY)).some((x) => x.code === 'VAULT_APPLYING' && x.level === 'block'),
+    ).toBe(true);
     const main = ds.vaults.find((x) => x.id === f.vaultId)!;
     main.custodianPersonId = person.id;
     expect((await svc.armsPolicy.issueFindings(f, main, person, site, TODAY)).some((x) => x.code === 'VAULT_STAFF_LICENCE')).toBe(true);
-    ds.credentials.push({ id: 'cr-amra-test', companyId: 'co-sasa', personId: person.id, type: 'FIREARM_PERMIT', number: 'AMRA-T1', issuedOn: '2026-01-01', expiresOn: '2027-06-30', licenceCategory: 'AMRA', licenceState: 'active' } as never);
+    ds.credentials.push({
+      id: 'cr-amra-test',
+      companyId: 'co-sasa',
+      personId: person.id,
+      type: 'FIREARM_PERMIT',
+      number: 'AMRA-T1',
+      issuedOn: '2026-01-01',
+      expiresOn: '2027-06-30',
+      licenceCategory: 'AMRA',
+      licenceState: 'active',
+    } as never);
     expect((await svc.armsPolicy.issueFindings(f, main, person, site, TODAY)).some((x) => x.code === 'VAULT_STAFF_LICENCE')).toBe(false);
     // Moving a firearm into the applying vault is refused at the register change.
     const cm = await svc.user('u-cm-sasa');
-    const move = await svc.raiseArmsRequest(cm, { companyId: 'co-sasa', kind: 'MOVE', title: 'Move to the new armoury', note: '', firearmIds: [f.id], toVaultId: v.id });
-    Object.assign(ds.armsRequests.find((x) => x.id === move.id)!, { state: 'verified' });
+    const move = await svc.raiseArmsRequest(cm, {
+      companyId: 'co-sasa',
+      kind: 'MOVE',
+      title: 'Move to the new armoury',
+      note: '',
+      firearmIds: [f.id],
+      toVaultId: v.id,
+    });
+    Object.assign(
+      ds.armsRequests.find((x) => x.id === move.id)!,
+      { state: 'verified' },
+    );
     await expect(svc.armsRequestStep(await svc.user('u-pwvsb-arms'), move.id, 'reconcile', '')).rejects.toThrow(/still being applied for/);
   });
 
@@ -127,10 +199,23 @@ describe('Part R arms policies: licences and vaults (R7-R11)', () => {
     const { ds, act } = fresh();
     const cm = ds.users.find((u) => u.id === 'u-cm-sasa')!;
     const v = ds.vaults.find((x) => x.companyId === 'co-sasa')!;
-    await expect(act('u-cm-sasa', 'vaultAuth', { vaultId: v.id, name: cm.name, letterRef: 'AUTH/1', letterOn: TODAY, reason: 'Custodian' })).rejects.toThrow(/Nobody authorises themselves/);
-    await act('u-cm-sasa', 'vaultAuth', { vaultId: v.id, name: 'Vault Officer A (test)', letterRef: 'AUTH/2', letterOn: TODAY, reason: 'Appointed vault officer' });
+    await expect(
+      act('u-cm-sasa', 'vaultAuth', { vaultId: v.id, name: cm.name, letterRef: 'AUTH/1', letterOn: TODAY, reason: 'Custodian' }),
+    ).rejects.toThrow(/Nobody authorises themselves/);
+    await act('u-cm-sasa', 'vaultAuth', {
+      vaultId: v.id,
+      name: 'Vault Officer A (test)',
+      letterRef: 'AUTH/2',
+      letterOn: TODAY,
+      reason: 'Appointed vault officer',
+    });
     const cases = ds.cases.length;
-    const log = (await act('u-cm-sasa', 'vaultLog', { vaultId: v.id, person: 'Stranger (test)', purpose: 'Count', witness: 'Vault Officer A (test)' })) as ArmsPolicyRec;
+    const log = (await act('u-cm-sasa', 'vaultLog', {
+      vaultId: v.id,
+      person: 'Stranger (test)',
+      purpose: 'Count',
+      witness: 'Vault Officer A (test)',
+    })) as ArmsPolicyRec;
     expect(log.status).toBe('unauthorised');
     expect(ds.cases.length).toBe(cases + 1);
     expect(ds.cases.at(-1)!.severity).toBe('P1');
@@ -139,9 +224,21 @@ describe('Part R arms policies: licences and vaults (R7-R11)', () => {
 
 describe('Part R arms policies: buying (R12-R18)', () => {
   async function approvedBuy(ds: Dataset, svc: PrimaService, supplierOk = true) {
-    Object.assign(ds.armsSuppliers[0], supplierOk ? { licenceRef: 'DL-T', licenceExpiresOn: '2027-12-31' } : { licenceRef: 'DL-T', licenceExpiresOn: '2026-01-31' });
+    Object.assign(
+      ds.armsSuppliers[0],
+      supplierOk ? { licenceRef: 'DL-T', licenceExpiresOn: '2027-12-31' } : { licenceRef: 'DL-T', licenceExpiresOn: '2026-01-31' },
+    );
     const arms = await svc.user('u-pwvsb-arms');
-    const r = await svc.raiseArmsRequest(arms, { companyId: 'co-sasa', kind: 'ACQUIRE', title: 'Buy pistols and rounds (test)', note: 'Posts', calibre: '9 mm', quantity: 200, estCost: 9000, supplierId: ds.armsSuppliers[0].id });
+    const r = await svc.raiseArmsRequest(arms, {
+      companyId: 'co-sasa',
+      kind: 'ACQUIRE',
+      title: 'Buy pistols and rounds (test)',
+      note: 'Posts',
+      calibre: '9 mm',
+      quantity: 200,
+      estCost: 9000,
+      supplierId: ds.armsSuppliers[0].id,
+    });
     return r;
   }
 
@@ -149,23 +246,71 @@ describe('Part R arms policies: buying (R12-R18)', () => {
     const { ds, svc } = fresh();
     const r = await approvedBuy(ds, svc, false);
     // D1 (23 Nov 2026): the Arms Control Manager passes requests, so here the Assistant prepared this one.
-    Object.assign(ds.armsRequests.find((x) => x.id === r.id)!, { raisedById: 'u-pwvsb-arms-asst', raisedBy: 'Nur Izzati binti Kamal' });
-    await expect(svc.armsRequestStep(await svc.user('u-pwvsb-arms'), r.id, 'pass', 'Quantities match the posts')).rejects.toThrow(/expired/);
+    Object.assign(
+      ds.armsRequests.find((x) => x.id === r.id)!,
+      { raisedById: 'u-pwvsb-arms-asst', raisedBy: 'Nur Izzati binti Kamal' },
+    );
+    await expect(svc.armsRequestStep(await svc.user('u-pwvsb-arms'), r.id, 'pass', 'Quantities match the posts')).rejects.toThrow(
+      /expired/,
+    );
     ds.armsSuppliers[0].licenceRef = null as never;
-    await expect(svc.armsRequestStep(await svc.user('u-pwvsb-arms'), r.id, 'pass', 'Quantities match the posts')).rejects.toThrow(/Only licensed dealers/);
+    await expect(svc.armsRequestStep(await svc.user('u-pwvsb-arms'), r.id, 'pass', 'Quantities match the posts')).rejects.toThrow(
+      /Only licensed dealers/,
+    );
   });
 
   it('receiving above the approved quantity is refused, the requester cannot receive, and ammunition is added by counted rounds', async () => {
     const { ds, svc, act } = fresh();
     const r = await approvedBuy(ds, svc);
     const vault = ds.vaults.find((v) => v.companyId === 'co-sasa' && (v.kind ?? 'COMPANY_ARMOURY') === 'COMPANY_ARMOURY')!;
-    await act('u-cm-sasa', 'approvalLetter', { requestId: r.id, permitNo: 'PDRM/T/1', on: TODAY, firearmKind: 'Pistol', firearmQty: 1, calibre: '9 mm', rounds: 200, holderName: 'Licence holder (test)', docs: PDF('letter') });
-    const firearms = [{ tag: 'SASA-PT-NEW1', kind: 'Pistol', serial: 'TESTSERIAL001', serialConfirm: 'TESTSERIAL001', vaultId: vault.id, licenceRef: 'LIC-T' }];
-    await expect(act('u-pwvsb-arms', 'armsGrn', { requestId: r.id, firearms, roundsCounted: 150, doNo: 'DO-T', checks: allTrue(GRN_CHECKS) })).rejects.toThrow(/not the requester/);
-    await expect(act('u-pwvsb-arms-asst', 'armsGrn', { requestId: r.id, firearms, roundsCounted: 250, doNo: 'DO-T', checks: allTrue(GRN_CHECKS) })).rejects.toThrow(/More rounds/);
-    await expect(act('u-pwvsb-arms-asst', 'armsGrn', { requestId: r.id, firearms: [...firearms, { ...firearms[0], tag: 'SASA-PT-NEW2', serial: 'TESTSERIAL002' }], roundsCounted: 150, doNo: 'DO-T', checks: allTrue(GRN_CHECKS) })).rejects.toThrow(/More firearms/);
-    await act('u-pwvsb-arms-asst', 'armsGrn', { requestId: r.id, firearms, roundsCounted: 150, calibre: '9 mm', doNo: 'DO-T', checks: allTrue(GRN_CHECKS) });
-    Object.assign(ds.armsRequests.find((x) => x.id === r.id)!, { state: 'verified' });
+    await act('u-cm-sasa', 'approvalLetter', {
+      requestId: r.id,
+      permitNo: 'PDRM/T/1',
+      on: TODAY,
+      firearmKind: 'Pistol',
+      firearmQty: 1,
+      calibre: '9 mm',
+      rounds: 200,
+      holderName: 'Licence holder (test)',
+      docs: PDF('letter'),
+    });
+    const firearms = [
+      {
+        tag: 'SASA-PT-NEW1',
+        kind: 'Pistol',
+        serial: 'TESTSERIAL001',
+        serialConfirm: 'TESTSERIAL001',
+        vaultId: vault.id,
+        licenceRef: 'LIC-T',
+      },
+    ];
+    await expect(
+      act('u-pwvsb-arms', 'armsGrn', { requestId: r.id, firearms, roundsCounted: 150, doNo: 'DO-T', checks: allTrue(GRN_CHECKS) }),
+    ).rejects.toThrow(/not the requester/);
+    await expect(
+      act('u-pwvsb-arms-asst', 'armsGrn', { requestId: r.id, firearms, roundsCounted: 250, doNo: 'DO-T', checks: allTrue(GRN_CHECKS) }),
+    ).rejects.toThrow(/More rounds/);
+    await expect(
+      act('u-pwvsb-arms-asst', 'armsGrn', {
+        requestId: r.id,
+        firearms: [...firearms, { ...firearms[0], tag: 'SASA-PT-NEW2', serial: 'TESTSERIAL002' }],
+        roundsCounted: 150,
+        doNo: 'DO-T',
+        checks: allTrue(GRN_CHECKS),
+      }),
+    ).rejects.toThrow(/More firearms/);
+    await act('u-pwvsb-arms-asst', 'armsGrn', {
+      requestId: r.id,
+      firearms,
+      roundsCounted: 150,
+      calibre: '9 mm',
+      doNo: 'DO-T',
+      checks: allTrue(GRN_CHECKS),
+    });
+    Object.assign(
+      ds.armsRequests.find((x) => x.id === r.id)!,
+      { state: 'verified' },
+    );
     const stock = () => ds.ammoStocks.find((s) => s.vaultId === vault.id && s.ownership !== 'TRADE' && s.calibre.toLowerCase() === '9 mm');
     const before = stock()?.ledger ?? 0;
     await svc.armsRequestStep(await svc.user('u-pwvsb-arms-asst'), r.id, 'reconcile', '');
@@ -178,7 +323,16 @@ describe('Part R arms policies: buying (R12-R18)', () => {
   it('after day 14 of the approval letter there is no order or receipt on it', async () => {
     const { ds, svc, act } = fresh();
     const r = await approvedBuy(ds, svc);
-    await act('u-cm-sasa', 'approvalLetter', { requestId: r.id, permitNo: 'PDRM/T/2', on: '2026-10-30', firearmQty: 0, calibre: '9 mm', rounds: 200, holderName: 'Holder (test)', docs: PDF('l2') });
+    await act('u-cm-sasa', 'approvalLetter', {
+      requestId: r.id,
+      permitNo: 'PDRM/T/2',
+      on: '2026-10-30',
+      firearmQty: 0,
+      calibre: '9 mm',
+      rounds: 200,
+      holderName: 'Holder (test)',
+      docs: PDF('l2'),
+    });
     await expect(act('u-cm-sasa', 'order', { requestId: r.id, poRef: 'PO-1' })).rejects.toThrow(/Lebih 14 hari/);
   });
 });
@@ -186,26 +340,59 @@ describe('Part R arms policies: buying (R12-R18)', () => {
 describe('Part R arms policies: bulletproof jackets (R19-R22)', () => {
   it('a jacket is never passed guard to guard without the return being recorded', async () => {
     const { act } = fresh();
-    const j = (await act('u-proc-store1', 'jacket', { serial: 'BV-T-0001', maker: 'Maker (test)', model: 'Level IIIA (test)', size: 'L' })) as ArmsPolicyRec;
+    const j = (await act('u-proc-store1', 'jacket', {
+      serial: 'BV-T-0001',
+      maker: 'Maker (test)',
+      model: 'Level IIIA (test)',
+      size: 'L',
+    })) as ArmsPolicyRec;
     expect(j.companyId).toBe('goodwill');
     await act('u-proc-store1', 'jacketIssue', { id: j.id, guard: 'Guard A (test)', guardConfirmed: true, condition: 'Good' });
-    await expect(act('u-proc-store1', 'jacketIssue', { id: j.id, guard: 'Guard B (test)', guardConfirmed: true, condition: 'Good' })).rejects.toThrow(/Pulangkan dan rekod dahulu/);
-    const h = (await act('u-proc-store1', 'jacketHandover', { id: j.id, guard: 'Guard B (test)', guardConfirmed: true, returnCondition: 'Good' })) as ArmsPolicyRec;
+    await expect(
+      act('u-proc-store1', 'jacketIssue', { id: j.id, guard: 'Guard B (test)', guardConfirmed: true, condition: 'Good' }),
+    ).rejects.toThrow(/Pulangkan dan rekod dahulu/);
+    const h = (await act('u-proc-store1', 'jacketHandover', {
+      id: j.id,
+      guard: 'Guard B (test)',
+      guardConfirmed: true,
+      returnCondition: 'Good',
+    })) as ArmsPolicyRec;
     expect(h.d.holder).toBe('Guard B (test)');
     expect((h.d.issues as { returnedOn: string | null }[])[0].returnedOn).toBe(TODAY);
   });
 
   it('price alone cannot win a jacket purchase, and the inspector does not decide on a quarantined jacket', async () => {
     const { act } = fresh();
-    const b = (await act('u-cm-sasa', 'jacketBuy', { project: 'Bank CIT (test)', purpose: 'CIT crews', justification: 'Two crews', needed: 4, guards: 4, held: 0 })) as ArmsPolicyRec;
+    const b = (await act('u-cm-sasa', 'jacketBuy', {
+      project: 'Bank CIT (test)',
+      purpose: 'CIT crews',
+      justification: 'Two crews',
+      needed: 4,
+      guards: 4,
+      held: 0,
+    })) as ArmsPolicyRec;
     await expect(act('u-proc-exec', 'jacketBuyStep', { id: b.id, step: 'quotes', quotes: [] })).rejects.toThrow(/specification/);
     await act('u-pwvsb-arms', 'jacketBuyStep', { id: b.id, step: 'spec', spec: 'NIJ IIIA, sizes M-XL' });
-    await act('u-proc-exec', 'jacketBuyStep', { id: b.id, step: 'quotes', quotes: [{ supplier: 'Cheap (test)', price: 100, specMet: false, docs: true }, { supplier: 'Good (test)', price: 300, specMet: true, docs: true }, { supplier: 'Mid (test)', price: 250, specMet: true, docs: false }] });
-    await expect(act('u-proc-exec', 'jacketBuyStep', { id: b.id, step: 'choose', supplier: 'Cheap (test)' })).rejects.toThrow(/Price alone/);
-    await expect(act('u-proc-exec', 'jacketBuyStep', { id: b.id, step: 'choose', supplier: 'Mid (test)' })).rejects.toThrow(/product documents/);
+    await act('u-proc-exec', 'jacketBuyStep', {
+      id: b.id,
+      step: 'quotes',
+      quotes: [
+        { supplier: 'Cheap (test)', price: 100, specMet: false, docs: true },
+        { supplier: 'Good (test)', price: 300, specMet: true, docs: true },
+        { supplier: 'Mid (test)', price: 250, specMet: true, docs: false },
+      ],
+    });
+    await expect(act('u-proc-exec', 'jacketBuyStep', { id: b.id, step: 'choose', supplier: 'Cheap (test)' })).rejects.toThrow(
+      /Price alone/,
+    );
+    await expect(act('u-proc-exec', 'jacketBuyStep', { id: b.id, step: 'choose', supplier: 'Mid (test)' })).rejects.toThrow(
+      /product documents/,
+    );
     const j = (await act('u-proc-store1', 'jacket', { serial: 'BV-T-0002', maker: 'Maker (test)', model: 'IIIA' })) as ArmsPolicyRec;
     await act('u-proc-store1', 'jacketInspect', { id: j.id, result: 'DIKUARANTIN', checks: { outside: true } });
-    await expect(act('u-proc-store1', 'jacketDecide', { id: j.id, decision: 'reuse', reason: 'Looks fine' })).rejects.toThrow(/other than the inspector/);
+    await expect(act('u-proc-store1', 'jacketDecide', { id: j.id, decision: 'reuse', reason: 'Looks fine' })).rejects.toThrow(
+      /other than the inspector/,
+    );
     await act('u-proc-store2', 'jacketDecide', { id: j.id, decision: 'maker_repair', reason: 'Panel cover torn; maker repairs' });
   });
 });
@@ -230,11 +417,18 @@ describe('Part R arms policies: the arms wall', () => {
 describe('Part R arms policies: dealer trade stock stays off (R28-R32)', () => {
   async function ceoOn(svc: PrimaService, ds: Dataset) {
     const dl = ds.dealerLicences[0];
-    Object.assign(dl, { status: 'approved', reference: 'DL/T/1', expiresOn: '2026-12-31', placeOfBusiness: 'Premises (test)', docId: 'sha-t' });
+    Object.assign(dl, {
+      status: 'approved',
+      reference: 'DL/T/1',
+      expiresOn: '2026-12-31',
+      placeOfBusiness: 'Premises (test)',
+      docId: 'sha-t',
+    });
     await svc.setArmsTrading(await svc.user('u-fauzan'), true, 'Dealer licence DL/T/1 recorded');
     return dl;
   }
-  const raiseTrade = async (svc: PrimaService, companyId: string, u: User) => svc.raiseArmsRequest(u, { companyId, kind: 'TRADE_BUY', title: 'Trade rounds (test)', note: '', calibre: '9 mm', quantity: 100 });
+  const raiseTrade = async (svc: PrimaService, companyId: string, u: User) =>
+    svc.raiseArmsRequest(u, { companyId, kind: 'TRADE_BUY', title: 'Trade rounds (test)', note: '', calibre: '9 mm', quantity: 100 });
 
   it('switch-on is refused with no licence; one company licensed does not let another trade; an expired licence stops trading', async () => {
     const { ds, svc } = fresh();
@@ -250,7 +444,13 @@ describe('Part R arms policies: dealer trade stock stays off (R28-R32)', () => {
 
   it('every trade action is refused while the switch is off, even with an approved licence', async () => {
     const { ds, svc } = fresh();
-    Object.assign(ds.dealerLicences[0], { status: 'approved', reference: 'DL/T/2', expiresOn: '2026-12-31', placeOfBusiness: 'P', docId: 'd' });
+    Object.assign(ds.dealerLicences[0], {
+      status: 'approved',
+      reference: 'DL/T/2',
+      expiresOn: '2026-12-31',
+      placeOfBusiness: 'P',
+      docId: 'd',
+    });
     await expect(raiseTrade(svc, ds.dealerLicences[0].companyId, await svc.user('u-pwvsb-arms'))).rejects.toBeInstanceOf(TradingOff);
   });
 
@@ -259,15 +459,33 @@ describe('Part R arms policies: dealer trade stock stays off (R28-R32)', () => {
     const dl = await ceoOn(svc, ds);
     const arms = await svc.user('u-pwvsb-arms');
     const r = await raiseTrade(svc, dl.companyId, arms);
-    Object.assign(ds.armsRequests.find((x) => x.id === r.id)!, { state: 'verified' });
+    Object.assign(
+      ds.armsRequests.find((x) => x.id === r.id)!,
+      { state: 'verified' },
+    );
     await expect(svc.armsRequestStep(await svc.user('u-pwvsb-arms-asst'), r.id, 'reconcile', '')).rejects.toThrow(/trade store/);
-    const v = { ...ds.vaults.find((x) => x.companyId === 'co-sasa')!, id: 'va-trade-test', companyId: dl.companyId, name: 'Dealer store (test)', state: 'ACTIVE' as const, tradeStoreApproval: null };
+    const v = {
+      ...ds.vaults.find((x) => x.companyId === 'co-sasa')!,
+      id: 'va-trade-test',
+      companyId: dl.companyId,
+      name: 'Dealer store (test)',
+      state: 'ACTIVE' as const,
+      tradeStoreApproval: null,
+    };
     ds.vaults.push(v);
-    await act('u-pwvsb-arms', 'tradeStore', { vaultId: v.id, ref: 'PDRM/STOR/1', on: TODAY, placeOfBusiness: 'Premises (test)', docs: PDF('store') });
+    await act('u-pwvsb-arms', 'tradeStore', {
+      vaultId: v.id,
+      ref: 'PDRM/STOR/1',
+      on: TODAY,
+      placeOfBusiness: 'Premises (test)',
+      docs: PDF('store'),
+    });
     await svc.armsRequestStep(await svc.user('u-pwvsb-arms-asst'), r.id, 'reconcile', '');
     const trade = ds.ammoStocks.find((s) => s.vaultId === v.id && s.ownership === 'TRADE')!;
     expect(trade.ledger).toBe(100);
     // The operational ledger for the same calibre is a separate row; guard issues look only at OPERATIONAL rows.
-    expect(ds.ammoStocks.filter((s) => s.vaultId === v.id && s.calibre === '9 mm' && s.ownership !== 'TRADE').every((s) => s.id !== trade.id)).toBe(true);
+    expect(
+      ds.ammoStocks.filter((s) => s.vaultId === v.id && s.calibre === '9 mm' && s.ownership !== 'TRADE').every((s) => s.id !== trade.id),
+    ).toBe(true);
   });
 });

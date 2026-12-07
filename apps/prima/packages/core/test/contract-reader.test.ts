@@ -80,9 +80,13 @@ describe('Reading the signed paper', () => {
     expect([val(loa, 'startOn'), val(loa, 'endOn')]).toEqual(['2027-01-01', '2028-12-31']);
     expect(val(loa, 'paymentDays')).toBe('30');
     expect(val(loa, 'noticeDays')).toBe('30');
-    const bm = readContractText('Perjanjian ini bertarikh 3 Mac 2026. Tempoh perkhidmatan: 1 April 2026 hingga 31 Mac 2028. Bayaran bulanan RM8,500.00 sebulan. 2 orang pengawal keselamatan bersenjata.');
+    const bm = readContractText(
+      'Perjanjian ini bertarikh 3 Mac 2026. Tempoh perkhidmatan: 1 April 2026 hingga 31 Mac 2028. Bayaran bulanan RM8,500.00 sebulan. 2 orang pengawal keselamatan bersenjata.',
+    );
     expect([val(bm, 'startOn'), val(bm, 'endOn'), val(bm, 'guards')]).toEqual(['2026-04-01', '2028-03-31', '2']);
-    const rate = readContractText('This agreement is subject to the Private Agencies Act 1971. Security for 24 hours. Rate: RM 9.80 per hour. Starting 1 Feb 2027 for 12 months.');
+    const rate = readContractText(
+      'This agreement is subject to the Private Agencies Act 1971. Security for 24 hours. Rate: RM 9.80 per hour. Starting 1 Feb 2027 for 12 months.',
+    );
     expect(val(rate, 'ref')).toBeUndefined();
     expect([val(rate, 'startOn'), val(rate, 'endOn'), val(rate, 'ratePerHour')]).toEqual(['2027-02-01', '2028-01-31', '9.8']);
   });
@@ -103,12 +107,16 @@ describe('Reading the signed paper', () => {
         { ...good, start: at + 1 }, // wrong place
         { ...good, quote: 'RM 99,999.00' }, // words not in the paper
         { field: 'secretField', value: 'x', quote: 'RM', start: at, end: at + 2 },
-        { field: 'startOn', value: '2026-02-30', quote: '1 December 2026', start: EN.indexOf('1 December 2026'), end: EN.indexOf('1 December 2026') + 15 },
+        {
+          field: 'startOn',
+          value: '2026-02-30',
+          quote: '1 December 2026',
+          start: EN.indexOf('1 December 2026'),
+          end: EN.indexOf('1 December 2026') + 15,
+        },
       ],
     });
-    expect(out.map((v) => [v.field, v.value, v.by])).toEqual([
-      ['monthlyFee', '28500', 'online'],
-    ]);
+    expect(out.map((v) => [v.field, v.value, v.by])).toEqual([['monthlyFee', '28500', 'online']]);
     expect(checkOnlineValues(EN, 'not json')).toEqual([]);
     expect(validValue('hoursPerDay', '25')).toBe(false);
   });
@@ -119,7 +127,14 @@ describe('Reading the paper in the app', () => {
     const ds = generateDataset({ today: TODAY, now: NOW });
     const store = new MemoryStore(ds);
     const svc = new PrimaService(store, () => NOW);
-    return { store, svc, cm: await svc.user('u-cm-sasa'), coo: await svc.user('u-coo'), om: await svc.user('u-om-klang'), cmOther: await svc.user('u-cm-arsh') };
+    return {
+      store,
+      svc,
+      cm: await svc.user('u-cm-sasa'),
+      coo: await svc.user('u-coo'),
+      om: await svc.user('u-om-klang'),
+      cmOther: await svc.user('u-cm-arsh'),
+    };
   }
 
   it('lets only the company manager read, never stores the text, and compares the price with the quotation', async () => {
@@ -135,12 +150,18 @@ describe('Reading the paper in the app', () => {
     await store.update('quotations', q.id, { companyId: 'co-sasa', monthlyTotal: 20000 });
     await store.update('salesLeads', lead.id, { quotationId: q.id });
     await store.update('clientAccounts', acct.id, { origin: { kind: 'lead', id: lead.id, ref: lead.ref } });
-    await expect(svc.readContractPaper(cmOther, { companyId: 'co-arsh', clientAccountId: acct.id, text: EN })).rejects.toThrow(/client of this company/);
+    await expect(svc.readContractPaper(cmOther, { companyId: 'co-arsh', clientAccountId: acct.id, text: EN })).rejects.toThrow(
+      /client of this company/,
+    );
 
     let sent = '';
     const r = await svc.readContractPaper(cm, { companyId: 'co-sasa', clientAccountId: acct.id, text: EN }, async (t) => {
       sent = t;
-      return { values: [{ field: 'poRef', value: 'PO-778812', quote: 'PO-778812', start: EN.indexOf('PO-778812'), end: EN.indexOf('PO-778812') + 9 }] };
+      return {
+        values: [
+          { field: 'poRef', value: 'PO-778812', quote: 'PO-778812', start: EN.indexOf('PO-778812'), end: EN.indexOf('PO-778812') + 9 },
+        ],
+      };
     });
     expect(sent).toBe(EN);
     expect(r.online).toBe('used');
@@ -166,12 +187,16 @@ describe('Reading the words in a PDF', () => {
     const { deflateSync, inflateSync } = await import('node:zlib');
     const { extractPdfText } = await import('../src');
     const inflate = async (b: Uint8Array) => new Uint8Array(inflateSync(b));
-    const page = 'BT /F1 11 Tf 72 720 Td (Contract No: SYN/CT/9) Tj 0 -14 Td [(Payment within 45) -250 (days of invoice.)] TJ T* (Ends \\(see below\\) 31 December 2028) Tj ET';
+    const page =
+      'BT /F1 11 Tf 72 720 Td (Contract No: SYN/CT/9) Tj 0 -14 Td [(Payment within 45) -250 (days of invoice.)] TJ T* (Ends \\(see below\\) 31 December 2028) Tj ET';
     const packed = deflateSync(Buffer.from(page, 'latin1'));
     const pdf = Buffer.concat([
       Buffer.from('%PDF-1.4\n1 0 obj << /Length ' + packed.length + ' /Filter /FlateDecode >>\nstream\n', 'latin1'),
       packed,
-      Buffer.from('\nendstream\nendobj\n2 0 obj << /Length 40 >>\nstream\nBT (Second page words) Tj ET\nendstream\nendobj\n3 0 obj << /Subtype /Image /Length 4 >>\nstream\nxxxx\nendstream\n%%EOF', 'latin1'),
+      Buffer.from(
+        '\nendstream\nendobj\n2 0 obj << /Length 40 >>\nstream\nBT (Second page words) Tj ET\nendstream\nendobj\n3 0 obj << /Subtype /Image /Length 4 >>\nstream\nxxxx\nendstream\n%%EOF',
+        'latin1',
+      ),
     ]);
     const text = await extractPdfText(new Uint8Array(pdf), inflate);
     expect(text).toContain('Contract No: SYN/CT/9');
@@ -183,18 +208,24 @@ describe('Reading the words in a PDF', () => {
 });
 
 describe('Reading real PDF files (synthetic papers made with LibreOffice and ReportLab)', () => {
-  it('reads the words through the fonts\' own maps and the packed streams', async () => {
+  it("reads the words through the fonts' own maps and the packed streams", async () => {
     const { readFileSync } = await import('node:fs');
     const { inflateSync } = await import('node:zlib');
     const { extractPdfText } = await import('../src');
     const inflate = async (b: Uint8Array) => new Uint8Array(inflateSync(b));
-    const en = await extractPdfText(new Uint8Array(readFileSync(new URL('./fixtures/synthetic-agreement-libreoffice.pdf', import.meta.url))), inflate);
+    const en = await extractPdfText(
+      new Uint8Array(readFileSync(new URL('./fixtures/synthetic-agreement-libreoffice.pdf', import.meta.url))),
+      inflate,
+    );
     const r = readContractText(en);
     expect(val(r, 'ref')).toBe('SYN/CT/2026/014');
     expect(val(r, 'monthlyFee')).toBe('28500');
     expect(val(r, 'endOn')).toBe('2028-11-30');
     expect(en).toContain("6 unarmed security guards on 12 hour shifts at the Client's synthetic warehouse.");
-    const bm = await extractPdfText(new Uint8Array(readFileSync(new URL('./fixtures/synthetic-loa-bm-reportlab.pdf', import.meta.url))), inflate);
+    const bm = await extractPdfText(
+      new Uint8Array(readFileSync(new URL('./fixtures/synthetic-loa-bm-reportlab.pdf', import.meta.url))),
+      inflate,
+    );
     expect(val(readContractText(bm), 'ratePerHour')).toBe('10.5');
   });
 });

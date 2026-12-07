@@ -29,30 +29,18 @@ export function osmTiles(
   boxUnits = 240,
   template = `${OSM_TILE_URL}/{z}/{x}/{y}.png`,
 ): MapTile[] {
-  if (
-    !Number.isFinite(center.lat) ||
-    !Number.isFinite(center.lng) ||
-    !(halfM > 0) ||
-    Math.abs(center.lat) > 85
-  )
-    return [];
+  if (!Number.isFinite(center.lat) || !Number.isFinite(center.lng) || !(halfM > 0) || Math.abs(center.lat) > 85) return [];
   const cos = Math.cos((center.lat * Math.PI) / 180);
   const mPerUnit = halfM / halfUnits;
   // Metres per tile pixel at zoom z: 156543.03392 * cos(lat) / 2^z. Pick z so a tile pixel is no bigger than a unit.
-  const z = Math.max(
-    0,
-    Math.min(19, Math.ceil(Math.log2((156_543.03392 * cos) / mPerUnit))),
-  );
+  const z = Math.max(0, Math.min(19, Math.ceil(Math.log2((156_543.03392 * cos) / mPerUnit))));
   const n = 2 ** z;
   const unitsPerPx = (156_543.03392 * cos) / n / mPerUnit;
   const tileUnits = 256 * unitsPerPx;
   // The site centre in world pixels at zoom z (Web Mercator).
   const latR = (center.lat * Math.PI) / 180;
   const cx = ((center.lng + 180) / 360) * 256 * n;
-  const cy =
-    ((1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2) *
-    256 *
-    n;
+  const cy = ((1 - Math.log(Math.tan(latR) + 1 / Math.cos(latR)) / Math.PI) / 2) * 256 * n;
   const halfBoxPx = boxUnits / 2 / unitsPerPx;
   const x0 = Math.floor((cx - halfBoxPx) / 256);
   const x1 = Math.floor((cx + halfBoxPx) / 256);

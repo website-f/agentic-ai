@@ -27,7 +27,20 @@ describe('Prima Home go-live (08)', () => {
     const items = goLiveItems(allGood());
     expect(items.every((i) => i.state === 'pass')).toBe(true);
     expect(items.find((i) => i.key === 'cms')!.detail).toBe('off');
-    expect(items.map((i) => i.key)).toEqual(['link', 'tie', 'keys_in', 'keys_out', 'heartbeat_in', 'heartbeat_out', 'device', 'spare', 'drill_offline_1h', 'drill_offline_24h', 'drill_spare_swap', 'cms']);
+    expect(items.map((i) => i.key)).toEqual([
+      'link',
+      'tie',
+      'keys_in',
+      'keys_out',
+      'heartbeat_in',
+      'heartbeat_out',
+      'device',
+      'spare',
+      'drill_offline_1h',
+      'drill_offline_24h',
+      'drill_spare_swap',
+      'cms',
+    ]);
   });
 
   it('fails stale heartbeats, a heartbeat for another estate, a failed send, one phone, and a failed drill', () => {
@@ -44,10 +57,25 @@ describe('Prima Home go-live (08)', () => {
   it('anything not installed or not recorded is unknown, never pass', () => {
     const f: GoLiveFacts = { ...allGood(), tie: null, state: null, phones: null, drills: null, cms: null };
     const by = Object.fromEntries(goLiveItems(f).map((i) => [i.key, i.state]));
-    for (const k of ['tie', 'heartbeat_in', 'heartbeat_out', 'device', 'spare', 'drill_offline_1h', 'drill_offline_24h', 'drill_spare_swap', 'cms']) expect(by[k], k).toBe('unknown');
+    for (const k of [
+      'tie',
+      'heartbeat_in',
+      'heartbeat_out',
+      'device',
+      'spare',
+      'drill_offline_1h',
+      'drill_offline_24h',
+      'drill_spare_swap',
+      'cms',
+    ])
+      expect(by[k], k).toBe('unknown');
     const g = allGood();
     g.drills = {};
-    expect(goLiveItems(g).filter((i) => i.state === 'unknown').map((i) => i.key)).toEqual(['drill_offline_1h', 'drill_offline_24h', 'drill_spare_swap']);
+    expect(
+      goLiveItems(g)
+        .filter((i) => i.state === 'unknown')
+        .map((i) => i.key),
+    ).toEqual(['drill_offline_1h', 'drill_offline_24h', 'drill_spare_swap']);
   });
 
   it('the OM records drills; another person cannot; the link user reads the facts and nothing is changed', async () => {
@@ -55,23 +83,65 @@ describe('Prima Home go-live (08)', () => {
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const dev = await svc.user('u-dev-sasa-001');
     const site = ds.sites.find((s) => s.id === dev.siteIds[0])!;
-    ds.grants.push({ id: 'gr-ph-gl', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic test', validFrom: TODAY, validTo: '2027-12-31' } as (typeof ds.grants)[number]);
+    ds.grants.push({
+      id: 'gr-ph-gl',
+      userId: 'u-primahome-link',
+      companyId: site.companyId,
+      scope: 'monitor',
+      basis: 'Synthetic test',
+      validFrom: TODAY,
+      validTo: '2027-12-31',
+    } as (typeof ds.grants)[number]);
     ds.primaHomeSites.push({
-      id: 'phs-GOLIVEXX', companyId: site.companyId, siteId: site.id, siteCode: site.code, siteName: site.name, estateId: 'est-gl', from: '2026-11-01', until: null, status: 'active',
-      reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om-klang', requestedAt: myt('2026-11-01', '09:00'), decidedBy: 'CM', decidedById: 'u-cm-sasa', decidedAt: myt('2026-11-01', '10:00'), decisionNote: 'ok',
-      screensOn: true, screensLog: [], endedAt: null, endedBy: null, endedById: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null,
+      id: 'phs-GOLIVEXX',
+      companyId: site.companyId,
+      siteId: site.id,
+      siteCode: site.code,
+      siteName: site.name,
+      estateId: 'est-gl',
+      from: '2026-11-01',
+      until: null,
+      status: 'active',
+      reason: 'Synthetic tie',
+      requestedBy: 'OM',
+      requestedById: 'u-om-klang',
+      requestedAt: myt('2026-11-01', '09:00'),
+      decidedBy: 'CM',
+      decidedById: 'u-cm-sasa',
+      decidedAt: myt('2026-11-01', '10:00'),
+      decisionNote: 'ok',
+      screensOn: true,
+      screensLog: [],
+      endedAt: null,
+      endedBy: null,
+      endedById: null,
+      endReason: null,
+      keyScopeRemovedAt: null,
+      keyScopeRemovedBy: null,
     } as PrimaHomeSite);
     const om = await svc.user('u-om-klang');
     const link = await svc.user('u-primahome-link');
     await expect(svc.gateDrillRecord(om, site.id, { kind: 'offline_1h', passed: true, note: 'ok' })).rejects.toThrow(/what was done/);
-    await expect(svc.gateDrillRecord(om, site.id, { kind: 'bogus' as never, passed: true, note: 'Line pulled one hour' })).rejects.toThrow(/Choose the drill/);
+    await expect(svc.gateDrillRecord(om, site.id, { kind: 'bogus' as never, passed: true, note: 'Line pulled one hour' })).rejects.toThrow(
+      /Choose the drill/,
+    );
     await svc.gateDrillRecord(om, site.id, { kind: 'offline_1h', passed: true, note: 'Line pulled one hour; 6 entries synced after' });
-    await expect(svc.gateDrillRecord(dev, site.id, { kind: 'offline_24h', passed: true, note: 'Device tries to record itself' })).rejects.toThrow();
+    await expect(
+      svc.gateDrillRecord(dev, site.id, { kind: 'offline_24h', passed: true, note: 'Device tries to record itself' }),
+    ).rejects.toThrow();
     await expect(svc.primaHomeGoLive(om, site.id, { linkOn: true, keysIn: () => true, keysOut: true })).rejects.toThrow();
     const before = JSON.stringify(ds.gateSiteSettings);
     const r = await svc.primaHomeGoLive(link, site.id, { linkOn: true, keysIn: (e) => e === 'est-gl', keysOut: false });
     const by = Object.fromEntries(r.items.map((i) => [i.key, i.state]));
-    expect(by).toMatchObject({ link: 'pass', tie: 'pass', keys_in: 'pass', keys_out: 'fail', drill_offline_1h: 'pass', drill_offline_24h: 'unknown', cms: 'pass' });
+    expect(by).toMatchObject({
+      link: 'pass',
+      tie: 'pass',
+      keys_in: 'pass',
+      keys_out: 'fail',
+      drill_offline_1h: 'pass',
+      drill_offline_24h: 'unknown',
+      cms: 'pass',
+    });
     expect(JSON.stringify(ds.gateSiteSettings)).toBe(before);
     expect(JSON.stringify(r)).not.toMatch(/secret/i);
   });

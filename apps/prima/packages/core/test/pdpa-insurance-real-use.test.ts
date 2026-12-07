@@ -8,7 +8,11 @@ const NOW = myt(TODAY, '10:30');
 let n = 0;
 function doc(): { kind: 'document'; name: string; data: string } {
   n += 1;
-  return { kind: 'document', name: `Signed form ${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 real use ${n}`).toString('base64')}` };
+  return {
+    kind: 'document',
+    name: `Signed form ${n}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 real use ${n}`).toString('base64')}`,
+  };
 }
 
 function fresh(): { ds: Dataset; svc: PrimaService; store: MemoryStore } {
@@ -46,7 +50,13 @@ describe('PDPA personal data register', () => {
     expect(mon.role).toBe('monitor');
     await expect(svc.savePdpaRegisterItem(opsdir, null, entry)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.pdpaRegisterStep(opsdir, 'pdr-seed-1', 'review', '')).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.recordPdpaConsent(opsdir, { registerId: 'pdr-seed-1', subjectName: 'X', subjectRef: 'PW-9', subjectKind: 'staff', noticeVersion: 'v1', givenOn: TODAY }, [doc()])).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.recordPdpaConsent(
+        opsdir,
+        { registerId: 'pdr-seed-1', subjectName: 'X', subjectRef: 'PW-9', subjectKind: 'staff', noticeVersion: 'v1', givenOn: TODAY },
+        [doc()],
+      ),
+    ).rejects.toBeInstanceOf(AccessDenied);
     // Seeded: one reviewed 400 days ago is due; one with no retention and no impact assessment needs work.
     const board = await svc.pdpaRegisterBoard(officer);
     expect(board.rows.find((r) => r.item.id === 'pdr-seed-3')!.state).toBe('review_due');
@@ -63,11 +73,24 @@ describe('PDPA personal data register', () => {
     const row = (await svc.pdpaRegisterBoard(officer)).rows.find((r) => r.item.id === added.id)!;
     expect(row.state).toBe('incomplete');
     await expect(svc.pdpaRegisterStep(officer, added.id, 'review', '')).rejects.toThrow(/Fix these first/);
-    await svc.savePdpaRegisterItem(officer, added.id, { ...entry, retentionDays: 30, disposal: 'Deleted after 30 days', noticeGiven: true });
+    await svc.savePdpaRegisterItem(officer, added.id, {
+      ...entry,
+      retentionDays: 30,
+      disposal: 'Deleted after 30 days',
+      noticeGiven: true,
+    });
     await svc.pdpaRegisterStep(officer, added.id, 'review', 'Checked with Operations');
     expect((await svc.pdpaRegisterBoard(officer)).rows.find((r) => r.item.id === added.id)!.state).toBe('ok');
     // Sensitive data on plain consent is refused as incomplete.
-    const face = await svc.savePdpaRegisterItem(officer, null, { ...entry, activity: 'Face at gate', sensitive: true, retentionDays: 30, disposal: 'x', noticeGiven: true, dpia: 'done' });
+    const face = await svc.savePdpaRegisterItem(officer, null, {
+      ...entry,
+      activity: 'Face at gate',
+      sensitive: true,
+      retentionDays: 30,
+      disposal: 'x',
+      noticeGiven: true,
+      dpia: 'done',
+    });
     expect((await svc.pdpaRegisterBoard(officer)).rows.find((r) => r.item.id === face.id)!.problems).toContain(
       'Sensitive data needs explicit consent or another sensitive-data ground',
     );
@@ -82,11 +105,20 @@ describe('PDPA personal data register', () => {
   it('records consent only with the signed form, never by IC number, once per person, and keeps withdrawals', async () => {
     const { svc } = fresh();
     const officer = await svc.user('u-pdpa');
-    const base = { registerId: 'pdr-seed-1', subjectName: 'Staff C (mock)', subjectRef: 'PW-0003', subjectKind: 'staff' as const, noticeVersion: 'v1 Oct 2026', givenOn: TODAY };
+    const base = {
+      registerId: 'pdr-seed-1',
+      subjectName: 'Staff C (mock)',
+      subjectRef: 'PW-0003',
+      subjectKind: 'staff' as const,
+      noticeVersion: 'v1 Oct 2026',
+      givenOn: TODAY,
+    };
     await expect(svc.recordPdpaConsent(officer, base, [])).rejects.toThrow(/signed consent form/);
     await expect(svc.recordPdpaConsent(officer, { ...base, subjectRef: '900101-14-5678' }, [doc()])).rejects.toThrow(/not the IC number/);
     await expect(svc.recordPdpaConsent(officer, { ...base, givenOn: addDays(TODAY, 1) }, [doc()])).rejects.toThrow(/not in the future/);
-    await expect(svc.recordPdpaConsent(officer, { ...base, registerId: 'pdr-seed-3', subjectKind: 'guard' }, [doc()])).rejects.toThrow(/does not rely on consent/);
+    await expect(svc.recordPdpaConsent(officer, { ...base, registerId: 'pdr-seed-3', subjectKind: 'guard' }, [doc()])).rejects.toThrow(
+      /does not rely on consent/,
+    );
     await expect(svc.recordPdpaConsent(officer, { ...base, subjectKind: 'guard' }, [doc()])).rejects.toThrow(/does not cover/);
     const c = await svc.recordPdpaConsent(officer, base, [doc()]);
     expect(c.docId).toBeTruthy();
@@ -106,14 +138,31 @@ describe('PDPA breach register', () => {
     const { svc } = fresh();
     const officer = await svc.user('u-pdpa');
     const opsdir = await svc.user('u-opsdir');
-    const b = await svc.openPdpaCase(officer, { kind: 'BREACH', companyId: 'co-sasa', title: 'Payslips emailed to the wrong staff', detail: '', affected: 3, significantHarm: false });
-    const b2 = await svc.openPdpaCase(officer, { kind: 'BREACH', companyId: 'co-sasa', title: 'Second breach the same minute', detail: '', affected: 1 });
+    const b = await svc.openPdpaCase(officer, {
+      kind: 'BREACH',
+      companyId: 'co-sasa',
+      title: 'Payslips emailed to the wrong staff',
+      detail: '',
+      affected: 3,
+      significantHarm: false,
+    });
+    const b2 = await svc.openPdpaCase(officer, {
+      kind: 'BREACH',
+      companyId: 'co-sasa',
+      title: 'Second breach the same minute',
+      detail: '',
+      affected: 1,
+    });
     expect(b2.id).not.toBe(b.id);
     expect((await svc.pdpaBoard(officer)).counts.registerIncomplete).toBe(2);
     await svc.pdpaStep(officer, b.id, 'commissioner', 'Form sent', [doc()]);
     await expect(svc.pdpaStep(officer, b.id, 'close', 'Recalled')).rejects.toThrow(/breach register details/);
     await expect(svc.pdpaBreachDetails(opsdir, b.id, { dataKinds: 'x', cause: 'yyy', remedy: '' })).rejects.toBeInstanceOf(AccessDenied);
-    await svc.pdpaBreachDetails(officer, b.id, { dataKinds: 'Names, pay', cause: 'Wrong mail merge list', remedy: 'Second person checks the list' });
+    await svc.pdpaBreachDetails(officer, b.id, {
+      dataKinds: 'Names, pay',
+      cause: 'Wrong mail merge list',
+      remedy: 'Second person checks the list',
+    });
     const closed = await svc.pdpaStep(officer, b.id, 'close', 'Recalled and deleted by the three staff');
     expect(closed.closedAt).toBe(NOW);
     expect(closed.keepUntil).toBe(addDays(TODAY, 731));
@@ -133,7 +182,9 @@ describe('Insurance policy register', () => {
     expect(unpaid.premiumPayment).toBeNull();
     await expect(svc.recordInsurancePremium(other, unpaid.id, { paidOn: TODAY, ref: 'PV-1234' })).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.recordInsurancePremium(cm, unpaid.id, { paidOn: TODAY, ref: '' })).rejects.toThrow(/payment reference/);
-    await expect(svc.recordInsurancePremium(cm, unpaid.id, { paidOn: addDays(TODAY, 2), ref: 'PV-1234' })).rejects.toThrow(/not in the future/);
+    await expect(svc.recordInsurancePremium(cm, unpaid.id, { paidOn: addDays(TODAY, 2), ref: 'PV-1234' })).rejects.toThrow(
+      /not in the future/,
+    );
     await svc.recordInsurancePremium(cm, unpaid.id, { paidOn: TODAY, ref: 'PV-1234' });
     await expect(svc.recordInsurancePremium(cm, unpaid.id, { paidOn: TODAY, ref: 'PV-9999' })).rejects.toThrow(/already recorded/);
     const row = (await svc.insurance(cm)).policies.find((r) => r.policy.id === unpaid.id)!;
@@ -147,7 +198,17 @@ describe('Insurance policy register', () => {
     const cm = await svc.user('u-cm-sasa');
     const old = ds.insurancePolicies.find((p) => p.companyId === 'co-sasa' && p.kind === 'GROUP_PERSONAL_ACCIDENT')!;
     const start = addDays(old.expiresOn, 1);
-    const input = { insurer: 'Mock Insurer', broker: null, policyNo: 'GPA-NEW-1', sumInsured: 500_000, premium: 9000, startsOn: start, expiresOn: addDays(start, 364), premiumDueOn: start, scheduleRef: 'SharePoint: Insurance/GPA 2027.pdf' };
+    const input = {
+      insurer: 'Mock Insurer',
+      broker: null,
+      policyNo: 'GPA-NEW-1',
+      sumInsured: 500_000,
+      premium: 9000,
+      startsOn: start,
+      expiresOn: addDays(start, 364),
+      premiumDueOn: start,
+      scheduleRef: 'SharePoint: Insurance/GPA 2027.pdf',
+    };
     await expect(svc.renewInsurancePolicy(cm, old.id, { ...input, expiresOn: start })).rejects.toThrow(/expire after it starts/);
     const next = await svc.renewInsurancePolicy(cm, old.id, input);
     expect(next.renewsId).toBe(old.id);
@@ -157,7 +218,9 @@ describe('Insurance policy register', () => {
     expect(stored.policyNo).toBe(old.policyNo);
     await expect(svc.renewInsurancePolicy(cm, old.id, { ...input, policyNo: 'GPA-NEW-2' })).rejects.toThrow(/already renewed/);
     // The form can no longer overwrite a closed policy year.
-    await expect(svc.saveRecord(cm, 'insurancePolicy', old.id, 'co-sasa', { ...old, expiresOn: addDays(old.expiresOn, 365) } as never)).rejects.toThrow(/kept as history/);
+    await expect(
+      svc.saveRecord(cm, 'insurancePolicy', old.id, 'co-sasa', { ...old, expiresOn: addDays(old.expiresOn, 365) } as never),
+    ).rejects.toThrow(/kept as history/);
     const view = await svc.insurance(cm);
     const oldRow = view.policies.find((r) => r.policy.id === old.id)!;
     expect(oldRow.renewedBy!.id).toBe(next.id);
@@ -172,15 +235,37 @@ describe('Insurance policy register', () => {
     const cm = await svc.user('u-cm-sasa');
     const old = ds.insurancePolicies.find((p) => p.companyId === 'co-sasa' && p.kind === 'GROUP_PERSONAL_ACCIDENT')!;
     const start = addDays(old.expiresOn, 1);
-    const next = await svc.renewInsurancePolicy(cm, old.id, { insurer: 'Mock Insurer', broker: null, policyNo: 'GPA-NEW-1', sumInsured: 500_000, premium: 9000, startsOn: start, expiresOn: addDays(start, 364), premiumDueOn: start, scheduleRef: null });
-    await expect(svc.cancelInsurancePolicy(cm, next.id, { on: addDays(TODAY, 1), reason: 'Insurer withdrew the quote' })).rejects.toThrow(/not in the future/);
+    const next = await svc.renewInsurancePolicy(cm, old.id, {
+      insurer: 'Mock Insurer',
+      broker: null,
+      policyNo: 'GPA-NEW-1',
+      sumInsured: 500_000,
+      premium: 9000,
+      startsOn: start,
+      expiresOn: addDays(start, 364),
+      premiumDueOn: start,
+      scheduleRef: null,
+    });
+    await expect(svc.cancelInsurancePolicy(cm, next.id, { on: addDays(TODAY, 1), reason: 'Insurer withdrew the quote' })).rejects.toThrow(
+      /not in the future/,
+    );
     await svc.cancelInsurancePolicy(cm, next.id, { on: TODAY, reason: 'Insurer withdrew the quote' });
     const stored = ds.insurancePolicies.find((p) => p.id === old.id)!;
     expect(stored.renewedById).toBeNull();
     const view = await svc.insurance(cm);
     expect(view.policies.find((r) => r.policy.id === old.id)!.renewedBy).toBeNull();
     // It can be renewed again with the new insurer.
-    await svc.renewInsurancePolicy(cm, old.id, { insurer: 'Second Mock Insurer', broker: null, policyNo: 'GPA-NEW-2', sumInsured: 500_000, premium: 9500, startsOn: start, expiresOn: addDays(start, 364), premiumDueOn: start, scheduleRef: null });
+    await svc.renewInsurancePolicy(cm, old.id, {
+      insurer: 'Second Mock Insurer',
+      broker: null,
+      policyNo: 'GPA-NEW-2',
+      sumInsured: 500_000,
+      premium: 9500,
+      startsOn: start,
+      expiresOn: addDays(start, 364),
+      premiumDueOn: start,
+      scheduleRef: null,
+    });
   });
 
   it('cancels with a reason and moves the policy to history', async () => {
@@ -205,7 +290,14 @@ describe('PDPA settings (Fauzan, 5 Nov 2026)', () => {
     const officer = await svc.user('u-pdpa');
     const opsdir = await svc.user('u-opsdir');
     // A breach found 80 hours ago is late for the Commissioner and shows on the CEO's Monitor.
-    await svc.openPdpaCase(officer, { kind: 'BREACH', companyId: 'co-sasa', title: 'Lost phone', detail: '', detectedAt: addMinutes(NOW, -80 * 60), affected: 4 });
+    await svc.openPdpaCase(officer, {
+      kind: 'BREACH',
+      companyId: 'co-sasa',
+      title: 'Lost phone',
+      detail: '',
+      detectedAt: addMinutes(NOW, -80 * 60),
+      affected: 4,
+    });
     expect((await svc.home(ceo)).watch!.some((i) => i.tag === 'PDPA breach')).toBe(true);
     await expect(svc.setPdpaSettings(officer, { enabled: false }, 'Testing')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setPdpaSettings(ceo, { enabled: false }, 'Testing')).rejects.toBeInstanceOf(AccessDenied);
@@ -249,7 +341,11 @@ describe('PDPA settings (Fauzan, 5 Nov 2026)', () => {
     const added = await svc.savePdpaRegisterItem(cos, null, { ...entry, retentionDays: 365, disposal: 'Shredded', noticeGiven: true });
     await svc.pdpaRegisterStep(ceo, added.id, 'review', 'Checked with the PDPA officer');
     await expect(
-      svc.recordPdpaConsent(ceo, { registerId: added.id, subjectName: 'X', subjectRef: 'PW-9', subjectKind: 'staff', noticeVersion: 'v1', givenOn: TODAY }, [doc()]),
+      svc.recordPdpaConsent(
+        ceo,
+        { registerId: added.id, subjectName: 'X', subjectRef: 'PW-9', subjectKind: 'staff', noticeVersion: 'v1', givenOn: TODAY },
+        [doc()],
+      ),
     ).rejects.toBeInstanceOf(AccessDenied);
   });
 });

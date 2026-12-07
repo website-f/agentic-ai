@@ -24,14 +24,30 @@ const cfgE: CmsEntraConfig = { tenantId: TENANT, clientId: APP, appIdUri: `api:/
 function token(claims: Record<string, unknown>, alg = 'RS256'): string {
   const now = Math.floor(T0.getTime() / 1000);
   const b = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const body = { ver: '2.0', tid: TENANT, iss: `https://login.microsoftonline.com/${TENANT}/v2.0`, aud: APP, exp: now + 3600, nbf: now - 60, amr: ['pwd', 'mfa'], oid: OID_HC, ...claims };
+  const body = {
+    ver: '2.0',
+    tid: TENANT,
+    iss: `https://login.microsoftonline.com/${TENANT}/v2.0`,
+    aud: APP,
+    exp: now + 3600,
+    nbf: now - 60,
+    amr: ['pwd', 'mfa'],
+    oid: OID_HC,
+    ...claims,
+  };
   const head = `${b({ alg, kid: 'k1', typ: 'JWT' })}.${b(body)}`;
   return `${head}.${createSign('RSA-SHA256').update(head).sign(privateKey).toString('base64url')}`;
 }
 
 function directory() {
   const d = demoDirectory(T0);
-  d.desk = d.desk!.map((s) => (s.staffName === 'Demo operator' ? { ...s, entraOid: OID_HC } : s.staffName === 'Sample Head Control B' ? { ...s, entraOid: OID_NEXT } : s));
+  d.desk = d.desk!.map((s) =>
+    s.staffName === 'Demo operator'
+      ? { ...s, entraOid: OID_HC }
+      : s.staffName === 'Sample Head Control B'
+        ? { ...s, entraOid: OID_NEXT }
+        : s,
+  );
   return d;
 }
 
@@ -62,7 +78,7 @@ describe('CMS operator Microsoft sign-in (E7)', () => {
     await assert.rejects(verifyOperatorToken(t.slice(0, -4) + 'AAAA', cfgE, keys, now), /bad signature/);
   });
 
-  it('admits only people on Prima\'s desk roster; off shift is read only; removal from the roster ends access', () => {
+  it("admits only people on Prima's desk roster; off shift is read only; removal from the roster ends access", () => {
     const d = directory();
     const now = T0.getTime();
     assert.equal(rosterAccess(OID_HC, d.desk, now, 30).canAct, true);
@@ -81,12 +97,24 @@ describe('CMS operator Microsoft sign-in (E7)', () => {
     const hub = new Hub(directory(), () => new Date(t));
     const state: AppState = { hub, lists: new GateLists(), routes: new Map() };
     const SEALED = 'sealed-key-for-tests-only-000001';
-    const cfg: ServerConfig = { operators: new Map([[SEALED, 'Break-glass operator']]), entra: cfgE, entraKeys: keys, breakGlass: false, gateway: { key: 'gw', secret: 'gw-s' }, prima: { key: 'pr', secret: 'pr-s' } };
+    const cfg: ServerConfig = {
+      operators: new Map([[SEALED, 'Break-glass operator']]),
+      entra: cfgE,
+      entraKeys: keys,
+      breakGlass: false,
+      gateway: { key: 'gw', secret: 'gw-s' },
+      prima: { key: 'pr', secret: 'pr-s' },
+    };
     const srv = createServer((req, res) => void handler(cfg, state, () => t)(req, res));
     await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     const get = (p: string, bearer: string) => fetch(base + p, { headers: { authorization: `Bearer ${bearer}` } });
-    const post = (p: string, bearer: string, body: unknown) => fetch(base + p, { method: 'POST', headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const post = (p: string, bearer: string, body: unknown) =>
+      fetch(base + p, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
     try {
       assert.equal((await get('/api/state', token({}))).status, 200);
       assert.equal((await get('/api/state', token({ oid: OID_NONE }))).status, 403);

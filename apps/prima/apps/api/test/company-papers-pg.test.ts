@@ -20,7 +20,11 @@ process.env.DATABASE_URL = URL;
 const TODAY = '2026-11-23';
 const NOW = myt(TODAY, '10:00');
 let n = 0;
-const doc = () => ({ kind: 'document' as const, name: `Paper ${++n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 synthetic paper ${n}`).toString('base64')}` });
+const doc = () => ({
+  kind: 'document' as const,
+  name: `Paper ${++n}.pdf`,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 synthetic paper ${n}`).toString('base64')}`,
+});
 
 describe('Company paper library (PostgreSQL)', () => {
   let db: Db;
@@ -45,7 +49,10 @@ describe('Company paper library (PostgreSQL)', () => {
   it('says the library is not installed until the module is run', async () => {
     const lib = await as('u-ae-sasa', (svc, u) => svc.companyPapers(u, 'co-sasa'));
     assert.equal(lib.installed, false);
-    await assert.rejects(as('u-ae-sasa', (svc, u) => svc.addCompanyPaper(u, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [doc()])), /not (installed|switched on)/);
+    await assert.rejects(
+      as('u-ae-sasa', (svc, u) => svc.addCompanyPaper(u, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [doc()])),
+      /not (installed|switched on)/,
+    );
     await sql(readFileSync(resolve(__dirname, '../../../../db/modules/company-papers-v1.sql'), 'utf8'));
     await db.onModuleDestroy();
     db = new Db();
@@ -58,7 +65,12 @@ describe('Company paper library (PostgreSQL)', () => {
     const row = board.rows.find((r) => r.companyId === 'co-sasa')!;
     assert.ok(row.papers, 'the board reads the library once installed');
     const own = board.staff.find((s) => s.name === row.executives[0])!.id;
-    const other = board.staff.find((s) => s.role === 'executive' && s.id !== own && !board.rows.filter((r) => r.executives.includes(s.name)).some((r) => r.companyId === 'co-sasa'))!.id;
+    const other = board.staff.find(
+      (s) =>
+        s.role === 'executive' &&
+        s.id !== own &&
+        !board.rows.filter((r) => r.executives.includes(s.name)).some((r) => r.companyId === 'co-sasa'),
+    )!.id;
     const second = await as(own, (svc, u) => svc.addCompanyPaper(u, 'co-sasa', { kind: 'BANK_STATEMENT', period: month }, [doc()]));
     const lib = await as(own, (svc, u) => svc.companyPapers(u, 'co-sasa'));
     assert.equal(lib.papers.find((p) => p.id === first.id)!.replacedBy, second.id);
@@ -69,11 +81,16 @@ describe('Company paper library (PostgreSQL)', () => {
     await assert.rejects(as('u-pwvsb-doa', (svc, u) => svc.addCompanyPaper(u, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [doc()])));
     // The app role cannot delete a paper or change a saved one.
     await assert.rejects(
-      sql(`BEGIN; SET LOCAL ROLE prima_app; SELECT set_config('app.company_ids', 'co-sasa', true); DELETE FROM prima.company_papers WHERE id = '${first.id}'; COMMIT;`),
+      sql(
+        `BEGIN; SET LOCAL ROLE prima_app; SELECT set_config('app.company_ids', 'co-sasa', true); DELETE FROM prima.company_papers WHERE id = '${first.id}'; COMMIT;`,
+      ),
       /permission denied/,
     );
     const rows = await sql(`SELECT count(*)::int AS n FROM prima.company_papers WHERE company_id = 'co-sasa'`);
     assert.equal(rows.rows[0].n, 2);
-    await assert.rejects(sql(`UPDATE prima.company_papers SET data = jsonb_set(data, '{title}', '"changed"') WHERE id = '${second.id}'`), /not changed/);
+    await assert.rejects(
+      sql(`UPDATE prima.company_papers SET data = jsonb_set(data, '{title}', '"changed"') WHERE id = '${second.id}'`),
+      /not changed/,
+    );
   });
 });

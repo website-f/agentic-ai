@@ -1,193 +1,155 @@
-import { GROUP_EMPLOYER_ID } from "./access";
-import { IT_COMPANY_ID } from "./access";
-import { hasOwnStaffRecord } from "./access";
-import { seedItems } from "./item-seed";
-import { itPurchaseRequest } from "./purchase";
-import { appendAudit } from "./audit";
-import { sha256Hex } from "./audit";
-import { DEMO_PIN_KEEPER } from "./pin";
-import { demoPin } from "./pin";
-import { demoPinSalt } from "./pin";
-import { REGIONS } from "./regions";
-import { regionOfState } from "./regions";
-import { BRANCH_CHECKS } from "./work";
-import { dueOf } from "./work";
-import { lineManagerOf } from "./work";
-import { periodOf } from "./work";
-import { playbookFor } from "./work";
-import { RULES } from "./rules";
-import { itTenderTimeline } from "./it-tender";
-import { TENDER_GUIDE_V1 } from "./tender";
-import { itemPart } from "./tender";
-import { sampleTenderReader } from "./tender";
-import { mondayOf } from "./reports";
-import { reportPeriods } from "./reports";
-import { simpleMinutesReader } from "./meetings";
-import { seedWebsites } from "./websites-seed";
-import { websiteSampleUsers } from "./websites-seed";
-import { evaluateClockIn } from "./checks";
-import { evaluateClockOut } from "./checks";
-import { slaDue } from "./checks";
-import { weekdayOf } from "./remote";
-import { CLIENT_ONBOARD_STEPS } from "./clients";
-import { CLIENT_OFFBOARD_STEPS } from "./clients";
-import { addDays } from "./time";
-import { addMinutes } from "./time";
-import { dateOf } from "./time";
-import { daysBetween } from "./time";
-import { fromMs } from "./time";
-import { myt } from "./time";
-import { toMs } from "./time";
-import { weekday } from "./time";
-import { buildStaffPayLine } from "./payroll";
-import { payFormulaLawCheck } from "./pay-formulas";
-import { standardDriverAmounts } from "./pay-formulas";
-import { standardGuardAmounts } from "./pay-formulas";
-import type { PayFormula } from "./pay-formulas";
-import type { PayFormulaUse } from "./pay-formulas";
-import { contractBilling } from "./contracts";
-import { mobilisationFor } from "./contracts";
-import { reviewsFor } from "./contracts";
-import { monthDepn } from "./assets";
-import { netBookValue } from "./assets";
-import { periodBefore } from "./assets";
-import type { WorkTask } from "./types";
-import type { BranchAction } from "./types";
-import type { BranchSettlement } from "./types";
-import type { StaffPayRun } from "./types";
-import type { ItAsset } from "./types";
-import type { ItAssetKind } from "./types";
-import type { CorpChange } from "./types";
-import type { CreditLoan } from "./types";
-import type { CreditDefault } from "./types";
-import type { GovMandate } from "./types";
-import type { LegalMatter } from "./types";
-import type { SalesLead } from "./types";
-import type { ActFinding } from "./types";
-import type { GrcObligation } from "./types";
-import type { PdpaRequest } from "./types";
-import type { PurRequest } from "./types";
-import type { PurSupplier } from "./types";
-import type { StockItem } from "./types";
-import type { ItOnboarding } from "./types";
-import type { ItPurchase } from "./types";
-import type { ItTenderTask } from "./types";
-import type { ItTicket } from "./types";
-import type { ItJob } from "./types";
-import type { ItAccount } from "./types";
-import type { AmAsset } from "./types";
-import type { AmInvoice } from "./types";
-import type { AmProperty } from "./types";
-import type { AmTenancy } from "./types";
-import type { AmUnitStatus } from "./types";
-import type { AmUnitType } from "./types";
-import type { Id } from "./types";
-import type { JaPaper } from "./types";
-import type { JaPayroll } from "./types";
-import type { JaRecord } from "./types";
-import type { CertBody } from "./types";
-import type { ProductCert } from "./types";
-import type { Meeting } from "./types";
-import type { ReportDef } from "./types";
-import type { TenderPaperKind } from "./types";
-import type { StaffClock } from "./types";
-import type { StaffClockFlag } from "./types";
-import type { Attendance } from "./types";
-import type { AuthorityGrant } from "./types";
-import type { Branch } from "./types";
-import type { Case } from "./types";
-import type { Company } from "./types";
-import type { CompanyLicence } from "./types";
-import type { Credential } from "./types";
-import type { CredentialType } from "./types";
-import type { Dataset } from "./types";
-import type { Firearm } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { Person } from "./types";
-import type { PublicHoliday } from "./types";
-import type { FwmTask } from "./types";
-import type { HostelBill } from "./types";
-import type { LeaveKind } from "./types";
-import type { LeaveRequest } from "./types";
-import type { Post } from "./types";
-import type { Quotation } from "./types";
-import type { Severity } from "./types";
-import type { Shift } from "./types";
-import type { ShiftStructure } from "./types";
-import { postShiftTimes } from "./site-hours";
-import type { Site } from "./types";
-import type { SiteRisk } from "./types";
-import type { Tender } from "./types";
-import type { User } from "./types";
-import type { RemoteDay } from "./types";
-import type { Vault } from "./types";
-import type { ArmedJob } from "./types";
-import type { SupplierItem } from "./types";
-import type { ArmsRequest } from "./types";
-import type { InsuranceKind } from "./types";
-import type { InsurancePolicy } from "./types";
-import type { PhoneCall } from "./types";
-import type { PhoneExtension } from "./types";
-import type { SiteAlarm } from "./types";
-import type { SiteSystem } from "./types";
-import { GOV_OPS_COMPANY_ID } from "./access";
-import { PRIVATE_OPS_COMPANY_ID } from "./access";
-import { seedCleaning } from "./cleaning-seed";
-import { DEMO_PIN_KEY } from "./pin";
-import { idLinker } from "./staff-history";
-import { LOGISTICS_COMPANY_ID } from "./access";
-import { readinessFingerprint } from "./cms-readiness";
-import { seedBoardRegisters } from "./board-registers-seed";
-import { seedQuality } from "./quality-seed";
-import { seedAmExtras } from "./am-extras-seed";
-import { jaHash } from "./ja-switch";
-import { jaRecordId } from "./ja-switch";
-import { jaRowKey } from "./ja-switch";
-import { jaSwitchId } from "./ja-switch";
-import type { JaHistoryRow } from "./ja-switch";
-import type { JaImportBatch } from "./ja-switch";
-import type { JaImportKind } from "./ja-switch";
-import type { JaSwitchRecord } from "./ja-switch";
-import type { FwRecruitFile } from "./types";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import { GROUP_EMPLOYER_ID } from './access';
+import { IT_COMPANY_ID } from './access';
+import { hasOwnStaffRecord } from './access';
+import { seedItems } from './item-seed';
+import { itPurchaseRequest } from './purchase';
+import { appendAudit } from './audit';
+import { sha256Hex } from './audit';
+import { DEMO_PIN_KEEPER } from './pin';
+import { demoPin } from './pin';
+import { demoPinSalt } from './pin';
+import { REGIONS } from './regions';
+import { regionOfState } from './regions';
+import { BRANCH_CHECKS } from './work';
+import { dueOf } from './work';
+import { lineManagerOf } from './work';
+import { periodOf } from './work';
+import { playbookFor } from './work';
+import { RULES } from './rules';
+import { itTenderTimeline } from './it-tender';
+import { TENDER_GUIDE_V1 } from './tender';
+import { itemPart } from './tender';
+import { sampleTenderReader } from './tender';
+import { mondayOf } from './reports';
+import { reportPeriods } from './reports';
+import { simpleMinutesReader } from './meetings';
+import { seedWebsites } from './websites-seed';
+import { websiteSampleUsers } from './websites-seed';
+import { evaluateClockIn } from './checks';
+import { evaluateClockOut } from './checks';
+import { slaDue } from './checks';
+import { weekdayOf } from './remote';
+import { CLIENT_ONBOARD_STEPS } from './clients';
+import { CLIENT_OFFBOARD_STEPS } from './clients';
+import { addDays } from './time';
+import { addMinutes } from './time';
+import { dateOf } from './time';
+import { daysBetween } from './time';
+import { fromMs } from './time';
+import { myt } from './time';
+import { toMs } from './time';
+import { weekday } from './time';
+import { buildStaffPayLine } from './payroll';
+import { payFormulaLawCheck } from './pay-formulas';
+import { standardDriverAmounts } from './pay-formulas';
+import { standardGuardAmounts } from './pay-formulas';
+import type { PayFormula } from './pay-formulas';
+import type { PayFormulaUse } from './pay-formulas';
+import { contractBilling } from './contracts';
+import { mobilisationFor } from './contracts';
+import { reviewsFor } from './contracts';
+import { monthDepn } from './assets';
+import { netBookValue } from './assets';
+import { periodBefore } from './assets';
+import type { WorkTask } from './types';
+import type { BranchAction } from './types';
+import type { BranchSettlement } from './types';
+import type { StaffPayRun } from './types';
+import type { ItAsset } from './types';
+import type { ItAssetKind } from './types';
+import type { CorpChange } from './types';
+import type { CreditLoan } from './types';
+import type { CreditDefault } from './types';
+import type { GovMandate } from './types';
+import type { LegalMatter } from './types';
+import type { SalesLead } from './types';
+import type { ActFinding } from './types';
+import type { GrcObligation } from './types';
+import type { PdpaRequest } from './types';
+import type { PurRequest } from './types';
+import type { PurSupplier } from './types';
+import type { StockItem } from './types';
+import type { ItOnboarding } from './types';
+import type { ItPurchase } from './types';
+import type { ItTenderTask } from './types';
+import type { ItTicket } from './types';
+import type { ItJob } from './types';
+import type { ItAccount } from './types';
+import type { AmAsset } from './types';
+import type { AmInvoice } from './types';
+import type { AmProperty } from './types';
+import type { AmTenancy } from './types';
+import type { AmUnitStatus } from './types';
+import type { AmUnitType } from './types';
+import type { Id } from './types';
+import type { JaPaper } from './types';
+import type { JaPayroll } from './types';
+import type { JaRecord } from './types';
+import type { CertBody } from './types';
+import type { ProductCert } from './types';
+import type { Meeting } from './types';
+import type { ReportDef } from './types';
+import type { TenderPaperKind } from './types';
+import type { StaffClock } from './types';
+import type { StaffClockFlag } from './types';
+import type { Attendance } from './types';
+import type { AuthorityGrant } from './types';
+import type { Branch } from './types';
+import type { Case } from './types';
+import type { Company } from './types';
+import type { CompanyLicence } from './types';
+import type { Credential } from './types';
+import type { CredentialType } from './types';
+import type { Dataset } from './types';
+import type { Firearm } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { Person } from './types';
+import type { PublicHoliday } from './types';
+import type { FwmTask } from './types';
+import type { HostelBill } from './types';
+import type { LeaveKind } from './types';
+import type { LeaveRequest } from './types';
+import type { Post } from './types';
+import type { Quotation } from './types';
+import type { Severity } from './types';
+import type { Shift } from './types';
+import type { ShiftStructure } from './types';
+import { postShiftTimes } from './site-hours';
+import type { Site } from './types';
+import type { SiteRisk } from './types';
+import type { Tender } from './types';
+import type { User } from './types';
+import type { RemoteDay } from './types';
+import type { Vault } from './types';
+import type { ArmedJob } from './types';
+import type { SupplierItem } from './types';
+import type { ArmsRequest } from './types';
+import type { InsuranceKind } from './types';
+import type { InsurancePolicy } from './types';
+import type { PhoneCall } from './types';
+import type { PhoneExtension } from './types';
+import type { SiteAlarm } from './types';
+import type { SiteSystem } from './types';
+import { GOV_OPS_COMPANY_ID } from './access';
+import { PRIVATE_OPS_COMPANY_ID } from './access';
+import { seedCleaning } from './cleaning-seed';
+import { DEMO_PIN_KEY } from './pin';
+import { idLinker } from './staff-history';
+import { LOGISTICS_COMPANY_ID } from './access';
+import { readinessFingerprint } from './cms-readiness';
+import { seedBoardRegisters } from './board-registers-seed';
+import { seedQuality } from './quality-seed';
+import { seedAmExtras } from './am-extras-seed';
+import { jaHash } from './ja-switch';
+import { jaRecordId } from './ja-switch';
+import { jaRowKey } from './ja-switch';
+import { jaSwitchId } from './ja-switch';
+import type { JaHistoryRow } from './ja-switch';
+import type { JaImportBatch } from './ja-switch';
+import type { JaImportKind } from './ja-switch';
+import type { JaSwitchRecord } from './ja-switch';
+import type { FwRecruitFile } from './types';
 
 // ---------- PRNG ----------
 
@@ -297,7 +259,16 @@ const MALAY_FATHER = [
   'Daud',
   'Musa',
 ];
-const CHINESE = ['Tan Wei Ming', 'Lim Chee Keong', 'Wong Kah Wai', 'Lee Boon Hock', 'Ng Siew Lan', 'Chong Yew Seng', 'Teoh Kok Leong', 'Ong Mei Ling'];
+const CHINESE = [
+  'Tan Wei Ming',
+  'Lim Chee Keong',
+  'Wong Kah Wai',
+  'Lee Boon Hock',
+  'Ng Siew Lan',
+  'Chong Yew Seng',
+  'Teoh Kok Leong',
+  'Ong Mei Ling',
+];
 const INDIAN_GIVEN = ['Ravi', 'Suresh', 'Ganesan', 'Muniandy', 'Kumar', 'Selvam', 'Rajendran', 'Saravanan', 'Devi', 'Kavitha'];
 const INDIAN_FATHER = ['Muthu', 'Krishnan', 'Subramaniam', 'Arumugam', 'Perumal', 'Ramasamy', 'Govindasamy'];
 const NEPALI_GIVEN = [
@@ -341,7 +312,13 @@ const SITE_KINDS: SiteKind[] = [
     names: ['Kilang Elektronik', 'Precision Moulding', 'Kilang Makanan', 'Gasket Industries', 'Polimer Teknik'],
     posts: ['Main gate', 'Loading bay', 'Perimeter patrol'],
   },
-  { kind: 'Warehouse', risk: 'medium', armed: false, names: ['Gudang Logistik', 'Distribution Hub', 'Cold Chain Depot'], posts: ['Gate', 'Yard patrol'] },
+  {
+    kind: 'Warehouse',
+    risk: 'medium',
+    armed: false,
+    names: ['Gudang Logistik', 'Distribution Hub', 'Cold Chain Depot'],
+    posts: ['Gate', 'Yard patrol'],
+  },
   {
     kind: 'Hospital',
     risk: 'medium',
@@ -349,9 +326,21 @@ const SITE_KINDS: SiteKind[] = [
     names: ['Pusat Perubatan', 'Specialist Medical Centre'],
     posts: ['Emergency entrance', 'Main lobby', 'Car park'],
   },
-  { kind: 'School', risk: 'low', armed: false, names: ['Sekolah Kebangsaan', 'Sekolah Menengah', 'International School'], posts: ['Main gate'] },
+  {
+    kind: 'School',
+    risk: 'low',
+    armed: false,
+    names: ['Sekolah Kebangsaan', 'Sekolah Menengah', 'International School'],
+    posts: ['Main gate'],
+  },
   { kind: 'Office tower', risk: 'low', armed: false, names: ['Menara', 'Wisma', 'Plaza'], posts: ['Lobby', 'Control room'] },
-  { kind: 'Shopping mall', risk: 'medium', armed: false, names: ['Mall', 'Pusat Beli-belah'], posts: ['Control room', 'Mall patrol', 'Loading bay'] },
+  {
+    kind: 'Shopping mall',
+    risk: 'medium',
+    armed: false,
+    names: ['Mall', 'Pusat Beli-belah'],
+    posts: ['Control room', 'Mall patrol', 'Loading bay'],
+  },
   { kind: 'Bank branch', risk: 'high', armed: true, names: ['Bank branch'], posts: ['Banking hall'] },
   { kind: 'Construction site', risk: 'medium', armed: false, names: ['Tapak Projek', 'Site Office'], posts: ['Site gate'] },
 ];
@@ -359,7 +348,13 @@ const SITE_KINDS: SiteKind[] = [
 const PILOTS = [
   { code: 'SASA', name: 'Sasa Security Services Sdn Bhd', guards: 300, sites: 70, states: ['Selangor', 'Kuala Lumpur', 'Johor'] },
   { code: 'ARSH', name: 'Arrow Shield Security Sdn Bhd', guards: 190, sites: 45, states: ['Selangor', 'Pulau Pinang', 'Perak'] },
-  { code: 'INAS', name: 'Inas Security and Consultancy Sdn Bhd', guards: 130, sites: 30, states: ['Kuala Lumpur', 'Negeri Sembilan', 'Melaka'] },
+  {
+    code: 'INAS',
+    name: 'Inas Security and Consultancy Sdn Bhd',
+    guards: 130,
+    sites: 30,
+    states: ['Kuala Lumpur', 'Negeri Sembilan', 'Melaka'],
+  },
 ];
 
 /** Shift times by structure. A: 2 x 12h, B: 3 x 8h, C: day 12h only, D: night 12h only, E: office hours. */
@@ -427,7 +422,8 @@ const PATROL_NAMES = [
  * show the warning.
  */
 function patrolOfficers(ds: Dataset, today: IsoDate): User[] {
-  const guardsAt = (siteId: string) => new Set(ds.shifts.filter((x) => x.siteId === siteId && x.date === today && x.personId).map((x) => x.personId)).size;
+  const guardsAt = (siteId: string) =>
+    new Set(ds.shifts.filter((x) => x.siteId === siteId && x.date === today && x.personId).map((x) => x.personId)).size;
   const stateOf = (s: Site) => ds.branches.find((b) => b.id === s.branchId)!.state;
   const sitesOf = (cid: string) => ds.sites.filter((s) => s.companyId === cid);
   // A Sasa officer in Kuala Lumpur also works for Inas at Inas sites there.
@@ -473,7 +469,8 @@ function patrolOfficers(ds: Dataset, today: IsoDate): User[] {
   // Give Inas sites to the shared officer until over the limit; the rest stay with the Inas officer in Kuala Lumpur.
   const kl = out.find((u) => u.homeCompanyId === 'co-sasa' && u.title.endsWith('(Kuala Lumpur)'));
   const inasKl = out.find((u) => u.homeCompanyId === 'co-inas' && u.title.endsWith('(Kuala Lumpur)'));
-  const span = (u: User) => new Set(ds.shifts.filter((x) => u.siteIds.includes(x.siteId) && x.date === today && x.personId).map((x) => x.personId)).size;
+  const span = (u: User) =>
+    new Set(ds.shifts.filter((x) => u.siteIds.includes(x.siteId) && x.date === today && x.personId).map((x) => x.personId)).size;
   let given = 0;
   for (const site of shared) {
     if (kl && (given < 2 || span(kl) <= 60)) {
@@ -589,7 +586,12 @@ const JKR_CHECKLIST = (
       'AP 1.3',
       false,
     ],
-    ['AP 1.5: semak notis pindaan', 'Staf tender rekod versi dan tarikh; semak notifikasi serta tab notis dikemaskini sebelum penghantaran.', 'AP 1.5', false],
+    [
+      'AP 1.5: semak notis pindaan',
+      'Staf tender rekod versi dan tarikh; semak notifikasi serta tab notis dikemaskini sebelum penghantaran.',
+      'AP 1.5',
+      false,
+    ],
     [
       'AP 11.2: penandatangan Surat Akuan Pembida',
       'Nama mesti tersenarai dalam Modul Pendaftaran Pembida eP. Sediakan Surat Perwakilan Kuasa bersama akuan.',
@@ -662,8 +664,18 @@ const JKR_CHECKLIST = (
       'Senarai Kewangan item 4',
       true,
     ],
-    ['F5: Tax Compliance Certificate (TCC)', 'TCC bagi syarikat pembida; semak identiti, tempoh dan kandungan sijil.', 'Senarai Kewangan item 5', true],
-    ['F6: Akuan pemerdagangan orang / buruh paksa', 'Borang PTJ. Isi maklumat sebenar dan dapatkan tandatangan yang diminta.', 'Senarai Kewangan item 6', true],
+    [
+      'F5: Tax Compliance Certificate (TCC)',
+      'TCC bagi syarikat pembida; semak identiti, tempoh dan kandungan sijil.',
+      'Senarai Kewangan item 5',
+      true,
+    ],
+    [
+      'F6: Akuan pemerdagangan orang / buruh paksa',
+      'Borang PTJ. Isi maklumat sebenar dan dapatkan tandatangan yang diminta.',
+      'Senarai Kewangan item 6',
+      true,
+    ],
     [
       'F7: Pemberitahuan pemunya benefisial [PTJ]',
       'Isi berdasarkan rekod pemunya benefisial syarikat; lengkapkan borang asal.',
@@ -696,16 +708,36 @@ const JKR_CHECKLIST = (
       true,
     ],
     ['F13: Penyata aliran tunai tiga bulan terkini', 'Borang PTJ; padankan baki dengan penyata bank.', 'Senarai Kewangan item 13', true],
-    ['F14: Aset dan liabiliti [PTJ]', 'Salin angka daripada kunci kira-kira dengan tahun dan unit RM yang betul.', 'Senarai Kewangan item 14', true],
-    ['F15: Kemudahan kredit [PTJ]', 'Isi kemudahan yang benar-benar tersedia; jangan cipta jumlah kredit.', 'Senarai Kewangan item 15', true],
-    ['F16: Laporan bank, maklumat simpanan', 'Borang PTJ dan pengesahan bank; padankan akaun serta nilai simpanan.', 'Senarai Kewangan item 16', true],
+    [
+      'F14: Aset dan liabiliti [PTJ]',
+      'Salin angka daripada kunci kira-kira dengan tahun dan unit RM yang betul.',
+      'Senarai Kewangan item 14',
+      true,
+    ],
+    [
+      'F15: Kemudahan kredit [PTJ]',
+      'Isi kemudahan yang benar-benar tersedia; jangan cipta jumlah kredit.',
+      'Senarai Kewangan item 15',
+      true,
+    ],
+    [
+      'F16: Laporan bank, maklumat simpanan',
+      'Borang PTJ dan pengesahan bank; padankan akaun serta nilai simpanan.',
+      'Senarai Kewangan item 16',
+      true,
+    ],
     [
       'Liputan siang: 1 ketua + 9 pengawal, 7 pagi-7 malam',
       'Roster, pos dan pengganti untuk 10 posisi; 10 bukan jumlah pekerja keseluruhan.',
       'Spesifikasi hlm. 1',
       false,
     ],
-    ['Liputan malam: 1 penolong ketua + 5 pengawal, 7 malam-7 pagi', 'Roster 6 posisi dan liputan cuti/ketidakhadiran.', 'Spesifikasi hlm. 1', false],
+    [
+      'Liputan malam: 1 penolong ketua + 5 pengawal, 7 malam-7 pagi',
+      'Roster 6 posisi dan liputan cuti/ketidakhadiran.',
+      'Spesifikasi hlm. 1',
+      false,
+    ],
     [
       'Dapatkan Jadual 1 hingga Jadual 8',
       'Spesifikasi merujuk jadual ini; dokumen lengkap belum tersedia dalam set papan notis.',
@@ -719,19 +751,45 @@ const JKR_CHECKLIST = (
       'Spesifikasi hlm. 2',
       false,
     ],
-    ['Peralatan dan pejabat tapak', 'Rujuk Jadual 4; Pondok Pengawal 1 anggaran 9.7 m2 termasuk air/elektrik.', 'Spesifikasi hlm. 2', false],
-    ['Asingkan folder Teknikal dan Kewangan', 'Contoh QT260000000027957/TEKNIKAL/T01_Brosur.pdf; bukan arahan nama fail rasmi.', 'AP 1.1-1.6', false],
-    ['Semak semua 5 teknikal dan 16 kewangan pada ruang eP', 'Buka setiap fail untuk semak halaman dan kebolehbacaan.', 'Senarai Teknikal/Kewangan', false],
+    [
+      'Peralatan dan pejabat tapak',
+      'Rujuk Jadual 4; Pondok Pengawal 1 anggaran 9.7 m2 termasuk air/elektrik.',
+      'Spesifikasi hlm. 2',
+      false,
+    ],
+    [
+      'Asingkan folder Teknikal dan Kewangan',
+      'Contoh QT260000000027957/TEKNIKAL/T01_Brosur.pdf; bukan arahan nama fail rasmi.',
+      'AP 1.1-1.6',
+      false,
+    ],
+    [
+      'Semak semua 5 teknikal dan 16 kewangan pada ruang eP',
+      'Buka setiap fail untuk semak halaman dan kebolehbacaan.',
+      'Senarai Teknikal/Kewangan',
+      false,
+    ],
     ['Semak anonimitas teknikal secara visual', 'Cari nama/cap/logo pembida pada semua halaman, sijil dan brosur.', 'AP 1.2', false],
-    ['Kewangan semak semua angka harga', 'Unit Hours, kuantiti, 30.5 hari, 60 bulan, fi eP dan tawaran tanpa CJCP.', 'Harga Indikatif hlm. 1', false],
+    [
+      'Kewangan semak semua angka harga',
+      'Unit Hours, kuantiti, 30.5 hari, 60 bulan, fi eP dan tawaran tanpa CJCP.',
+      'Harga Indikatif hlm. 1',
+      false,
+    ],
   ] as [string, string, string, boolean][]
 ).map(([label, detail, ref, needsDocument]) => ({ label, detail, ref, needsDocument }));
 
 /** The six questions the JKR checklist says to put to the buyer in writing before closing. */
 const JKR_QUERIES: [string, string][] = [
-  ['Mohon lampiran sebenar Jadual 1-8, khususnya Jadual 4 yang dirujuk oleh spesifikasi dan senarai teknikal.', 'Spesifikasi; Senarai Teknikal item 5'],
+  [
+    'Mohon lampiran sebenar Jadual 1-8, khususnya Jadual 4 yang dirujuk oleh spesifikasi dan senarai teknikal.',
+    'Spesifikasi; Senarai Teknikal item 5',
+  ],
   ['Mohon borang kewangan PTJ F4, F6, F7 dan F11-F16 serta lokasi sebenar muat naik.', 'Senarai Kewangan'],
-  ['Sahkan tiga bulan pengesahan bank (F1), format pengesahan, maksud jumlah yang telah dibayar (F3) dan tahun akaun beraudit.', 'Senarai Kewangan item 1-3'],
+  [
+    'Sahkan tiga bulan pengesahan bank (F1), format pengesahan, maksud jumlah yang telah dibayar (F3) dan tahun akaun beraudit.',
+    'Senarai Kewangan item 1-3',
+  ],
   ['Sahkan borang dan lokasi muat naik akuan PROTEGE serta sama ada akuan dan pelaksanaan terpakai.', 'AP 13.3, 13.4'],
   ['Sahkan cara memenuhi AP 1.2 bagi sijil persatuan, lesen KDN dan surat KDN tanpa mengubah kesahihan dokumen asal.', 'AP 1.2'],
   ['Sahkan tarikh mula/SST dan penggunaan lajur Hours/kuantiti harga sebelum harga akhir dimuktamadkan.', 'AP 9; Jadual Kekerapan'],
@@ -892,7 +950,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
     actAudits: [],
     actImprovements: [],
     amProperties: [],
-    amContractors: [], amLettings: [], amMeters: [], amBookings: [], amHarvests: [], amPmPlans: [],
+    amContractors: [],
+    amLettings: [],
+    amMeters: [],
+    amBookings: [],
+    amHarvests: [],
+    amPmPlans: [],
     vehicleRequests: [],
     staffClaims: [],
     tripApprovals: [],
@@ -900,7 +963,24 @@ export function generateDataset(opts: SeedOptions): Dataset {
     finStatus: [],
     finPayments: [],
     arishaDrafts: [],
-    itemSkus: [], physicalItems: [], itemLots: [], itemEvents: [], itemMovements: [], itemCases: [], itemCounts: [], itemSyncJobs: [], itemRequests: [], itemSettings: [], itemDocs: [], uniformRecords: [], itemLabelPrints: [], itemSqlBooks: [], itemSyncBatches: [], itemSqlSnapshots: [], itemCounters: [], itemScanDenials: [],
+    itemSkus: [],
+    physicalItems: [],
+    itemLots: [],
+    itemEvents: [],
+    itemMovements: [],
+    itemCases: [],
+    itemCounts: [],
+    itemSyncJobs: [],
+    itemRequests: [],
+    itemSettings: [],
+    itemDocs: [],
+    uniformRecords: [],
+    itemLabelPrints: [],
+    itemSqlBooks: [],
+    itemSyncBatches: [],
+    itemSqlSnapshots: [],
+    itemCounters: [],
+    itemScanDenials: [],
     itImportReviews: [],
     offlineLeases: [],
     offlineOps: [],
@@ -933,12 +1013,84 @@ export function generateDataset(opts: SeedOptions): Dataset {
     itRentalRates: [],
     itAssetInspections: [],
     itOperationalReceipts: [],
-    itCleanupNominations: [], itCleanupArchives: [], itCleanupReceipts: [], itCleanupPlanBindings: [], orgEvents: [], orgTasks: [], orgNotices: [], orgImports: [], orgImportOks: [], problemReports: [], archiveFiles: [], assistantMemory: [], accountRequests: [], receiptMarks: [], hrLists: [], cosCover: [], consentGates: [], pdpaInbox: [], pdpaPurgeOks: [], fwMoves: [], hostelNeeds: [], hostelRecs: [], stayRequests: [], ssRecs: [], itPolicyRecs: [], armsPolicyRecs: [], officeAmRecs: [], kdnRecs: [], toolboxRecs: [], inventoryRecs: [], amRentalRecs: [], groupMonthRecs: [], dutyRegisterRecs: [], clockFiles: [], clockNumbers: [], fwGapRecs: [], fwMedicalClaims: [], integrityRecs: [], orgLines: [], postChanges: [], postNotes: [], postSectors: [], postPlans: [], coachSigns: [], leadTracks: [], postHandovers: [], sharedLogins: [], sharedLoginKinds: [], requestTypeSwitches: [], orgUnits: [], attendanceImports: [], attendanceDays: [], attendanceMatches: [],
-    itMetricStreams: [], itMetricReceipts: [], itMetricTargets: [], itMetricCalendars: [],
-    cleaningSites: [], cleaningDays: [], cleaningStock: [], siteKits: [], dutyPlans: [], dutyMarks: [], guardTerms: [],
-    itPurchaseFinanceAuthorities: [], itProcurementPackets: [], itProcurementReceipts: [],
-    itRentalCorrectionRequests: [], itRentalCorrectionReviews: [], itRentalReplacements: [], itRentalReplacementPayments: [], itRentalCorrectionReceipts: [],
-    hrItRequests: [], hrItApprovals: [], hrItDelegations: [], hrItAuthorityMappings: [], hrItReceipts: [],
+    itCleanupNominations: [],
+    itCleanupArchives: [],
+    itCleanupReceipts: [],
+    itCleanupPlanBindings: [],
+    orgEvents: [],
+    orgTasks: [],
+    orgNotices: [],
+    orgImports: [],
+    orgImportOks: [],
+    problemReports: [],
+    archiveFiles: [],
+    assistantMemory: [],
+    accountRequests: [],
+    receiptMarks: [],
+    hrLists: [],
+    cosCover: [],
+    consentGates: [],
+    pdpaInbox: [],
+    pdpaPurgeOks: [],
+    fwMoves: [],
+    hostelNeeds: [],
+    hostelRecs: [],
+    stayRequests: [],
+    ssRecs: [],
+    itPolicyRecs: [],
+    armsPolicyRecs: [],
+    officeAmRecs: [],
+    kdnRecs: [],
+    toolboxRecs: [],
+    inventoryRecs: [],
+    amRentalRecs: [],
+    groupMonthRecs: [],
+    dutyRegisterRecs: [],
+    clockFiles: [],
+    clockNumbers: [],
+    fwGapRecs: [],
+    fwMedicalClaims: [],
+    integrityRecs: [],
+    orgLines: [],
+    postChanges: [],
+    postNotes: [],
+    postCustoms: [],
+    postSectors: [],
+    postPlans: [],
+    coachSigns: [],
+    leadTracks: [],
+    postHandovers: [],
+    sharedLogins: [],
+    sharedLoginKinds: [],
+    requestTypeSwitches: [],
+    orgUnits: [],
+    attendanceImports: [],
+    attendanceDays: [],
+    attendanceMatches: [],
+    itMetricStreams: [],
+    itMetricReceipts: [],
+    itMetricTargets: [],
+    itMetricCalendars: [],
+    cleaningSites: [],
+    cleaningDays: [],
+    cleaningStock: [],
+    siteKits: [],
+    dutyPlans: [],
+    dutyMarks: [],
+    guardTerms: [],
+    itPurchaseFinanceAuthorities: [],
+    itProcurementPackets: [],
+    itProcurementReceipts: [],
+    itRentalCorrectionRequests: [],
+    itRentalCorrectionReviews: [],
+    itRentalReplacements: [],
+    itRentalReplacementPayments: [],
+    itRentalCorrectionReceipts: [],
+    hrItRequests: [],
+    hrItApprovals: [],
+    hrItDelegations: [],
+    hrItAuthorityMappings: [],
+    hrItReceipts: [],
     confidentialityAcks: [],
     itAccounts: [],
     itAccessRequests: [],
@@ -1066,7 +1218,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
     });
   });
   // The three companies that will hold the arms dealer licence (Fauzan, 25 Oct 2026). Other figures are mock.
-  const DEALERS: Record<number, string> = { 4: 'Splendid Tactic Sdn Bhd', 5: 'Tiara Force Security Services Sdn Bhd', 6: 'Jaguar Force Sdn Bhd' };
+  const DEALERS: Record<number, string> = {
+    4: 'Splendid Tactic Sdn Bhd',
+    5: 'Tiara Force Security Services Sdn Bhd',
+    6: 'Jaguar Force Sdn Bhd',
+  };
   for (let n = 4; n <= 38; n++) {
     const area = rng.pick(AREAS);
     const guards = rng.int(80, 320);
@@ -1130,7 +1286,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const branch = branches[(s - 1) % branches.length];
       const area = rng.pick(areasForCompany.filter((a) => a.state === branch.state));
       // Every pilot keeps at least one armed site (its last), so arms data exists whatever the date.
-      const kind = rng.chance(0.06) || (s === p.sites && !sites.some((x) => x.armed)) ? SITE_KINDS[7] : rng.pick(SITE_KINDS.filter((k) => !k.armed));
+      const kind =
+        rng.chance(0.06) || (s === p.sites && !sites.some((x) => x.armed)) ? SITE_KINDS[7] : rng.pick(SITE_KINDS.filter((k) => !k.armed));
       const base = rng.pick(kind.names);
       const name = kind.kind === 'Bank branch' ? `Bank Mock ${area.town}` : `${base} ${area.town} ${s}`;
       const site: Site = {
@@ -1150,12 +1307,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
         patrolIntervalMin: kind.armed ? 60 : null,
         patrolIntervalNote: kind.armed ? 'Client contract: hourly rounds' : null,
         // Government clients in the mock: public schools, government clinics, public works sites and Wisma offices.
-        sector: ['Sekolah Kebangsaan', 'Sekolah Menengah', 'Pusat Perubatan', 'Tapak Projek', 'Wisma'].includes(base) ? 'government' : 'private',
+        sector: ['Sekolah Kebangsaan', 'Sekolah Menengah', 'Pusat Perubatan', 'Tapak Projek', 'Wisma'].includes(base)
+          ? 'government'
+          : 'private',
       };
       sites.push(site);
       const postCount = Math.min(kind.posts.length, kind.risk === 'low' ? 1 : rng.int(1, 2));
       for (let k = 0; k < postCount; k++) {
-        const structure: ShiftStructure = kind.kind === 'Bank branch' || kind.kind === 'School' ? 'E' : kind.kind === 'Office tower' && k > 0 ? 'C' : 'A';
+        const structure: ShiftStructure =
+          kind.kind === 'Bank branch' || kind.kind === 'School' ? 'E' : kind.kind === 'Office tower' && k > 0 ? 'C' : 'A';
         ds.posts.push({
           id: `${site.id}-p${k + 1}`,
           companyId,
@@ -1205,7 +1365,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
         staffNo: `${p.code}${String(g).padStart(4, '0')}`,
         name,
         nationality,
-        idMasked: nationality === 'MY' ? `${dob.slice(2, 4)}${dob.slice(5, 7)}${dob.slice(8, 10)}-**-***${rng.int(0, 9)}` : `PA****${rng.int(100, 999)}`,
+        idMasked:
+          nationality === 'MY'
+            ? `${dob.slice(2, 4)}${dob.slice(5, 7)}${dob.slice(8, 10)}-**-***${rng.int(0, 9)}`
+            : `PA****${rng.int(100, 999)}`,
         dob,
         phone: `01${rng.int(0, 9)}-${rng.int(100, 999)} ${rng.int(1000, 9999)}`,
         role,
@@ -1251,7 +1414,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
         const done = addDays(person.hiredOn, rng.int(5, 300));
         ds.credentials.push(cred(person, 'CSG_TRAINING', done < today ? done : addDays(today, -1), null));
       }
-      if (person.role === 'supervisor' && rng.chance(0.7)) ds.credentials.push(cred(person, 'TNG_TRAINING', addDays(today, -rng.int(60, 1500)), null));
+      if (person.role === 'supervisor' && rng.chance(0.7))
+        ds.credentials.push(cred(person, 'TNG_TRAINING', addDays(today, -rng.int(60, 1500)), null));
       if (person.nationality === 'NP') {
         ds.credentials.push(cred(person, 'PLKS_PERMIT', addDays(today, -rng.int(30, 330)), expiry(90)));
         ds.credentials.push(cred(person, 'PASSPORT', addDays(today, -rng.int(300, 2000)), expiry(180)));
@@ -1261,7 +1425,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
         const ins = ds.credentials.at(-1)!;
         ds.credentials.push({ ...ins, id: `cr-${person.id}-spikpa`, type: 'SPIKPA', number: `SPK-${person.staffNo}` });
         const plks = ds.credentials.find((c) => c.personId === person.id && c.type === 'PLKS_PERMIT')!;
-        if (person.hiredOn <= addDays(today, -3 * 365)) ds.credentials.push({ ...plks, id: `cr-${person.id}-kdn_letter`, type: 'KDN_LETTER', number: `KDN-${person.staffNo}` });
+        if (person.hiredOn <= addDays(today, -3 * 365))
+          ds.credentials.push({ ...plks, id: `cr-${person.id}-kdn_letter`, type: 'KDN_LETTER', number: `KDN-${person.staffNo}` });
       }
     }
     // Firearm permits for guards at armed sites are assigned after the roster below.
@@ -1338,7 +1503,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
     }
 
     // Firearm permits for anyone rostered at an armed site (a couple missing on purpose).
-    const armedPeople = new Set(ds.shifts.filter((s) => s.companyId === companyId && s.personId && siteById.get(s.siteId)?.armed).map((s) => s.personId!));
+    const armedPeople = new Set(
+      ds.shifts.filter((s) => s.companyId === companyId && s.personId && siteById.get(s.siteId)?.armed).map((s) => s.personId!),
+    );
     let armedIdx = 0;
     for (const pid of armedPeople) {
       armedIdx += 1;
@@ -1433,7 +1600,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
         for (const cp of cps) {
           const at = fromMs(nowMs - (3 - round) * 3_600_000 + prng.int(0, 40) * 60_000);
           if (toMs(at) < toMs(onDuty.start)) continue;
-          ds.scans.push({ id: `sc-${cp.id}-${round}`, companyId, siteId: site.id, checkpointId: cp.id, personId: onDuty.personId!, at, method: 'NFC' });
+          ds.scans.push({
+            id: `sc-${cp.id}-${round}`,
+            companyId,
+            siteId: site.id,
+            checkpointId: cp.id,
+            personId: onDuty.personId!,
+            at,
+            method: 'NFC',
+          });
         }
       }
     });
@@ -1444,7 +1619,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
         type: 'INCIDENT',
         severity: 'P2',
         title: 'Unknown person at loading bay',
-        description: 'Guard reports a man without a pass trying the loading bay door at 02:40. Left when challenged. CCTV clip requested from client.',
+        description:
+          'Guard reports a man without a pass trying the loading bay door at 02:40. Left when challenged. CCTV clip requested from client.',
       },
       {
         type: 'INCIDENT',
@@ -1493,7 +1669,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const events: Case['events'] = [{ at: opened, by: `Site device ${site.code}`, action: 'Raised' }];
       if (status !== 'open') events.push({ at: addMinutes(opened, rng.int(2, 25)), by: 'Supervisor', action: 'Acknowledged' });
       if (status === 'resolved')
-        events.push({ at: addMinutes(opened, rng.int(30, 300)), by: 'Supervisor', action: 'Resolved', note: 'Handled on site. Report sent to client.' });
+        events.push({
+          at: addMinutes(opened, rng.int(30, 300)),
+          by: 'Supervisor',
+          action: 'Resolved',
+          note: 'Handled on site. Report sent to client.',
+        });
       ds.cases.push({
         id: `cs-${ref.toLowerCase()}`,
         ref,
@@ -1525,7 +1706,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
     ARSH: { id: 'u-cm-arsh', name: 'Kenny Lau Chee Wah' },
     INAS: { id: 'u-cm-inas', name: 'Mohd Shukri bin Ahmad' },
   };
-  const TENDERS: { channel: 'GOVERNMENT' | 'PRIVATE'; title: string; buyer: string; source: string; status: Tender['status']; closeIn: [number, number] }[] = [
+  const TENDERS: {
+    channel: 'GOVERNMENT' | 'PRIVATE';
+    title: string;
+    buyer: string;
+    source: string;
+    status: Tender['status'];
+    closeIn: [number, number];
+  }[] = [
     {
       channel: 'GOVERNMENT',
       title: 'Security services for district health clinics',
@@ -1604,8 +1792,24 @@ export function generateDataset(opts: SeedOptions): Dataset {
     ds.tenders.push(...tenders);
     const ae = ADMIN_EXEC[p.code];
     const cm = MANAGER[p.code];
-    const QUOTES: { client: string; site: string; tender: number | null; status: Quotation['status']; by: typeof ae; daysAgo: number; note: string }[] = [
-      { client: 'Residensi Seri Melati JMB (mock)', site: 'Residensi Seri Melati', tender: 2, status: 'awaiting_approval', by: ae, daysAgo: 1, note: '' },
+    const QUOTES: {
+      client: string;
+      site: string;
+      tender: number | null;
+      status: Quotation['status'];
+      by: typeof ae;
+      daysAgo: number;
+      note: string;
+    }[] = [
+      {
+        client: 'Residensi Seri Melati JMB (mock)',
+        site: 'Residensi Seri Melati',
+        tender: 2,
+        status: 'awaiting_approval',
+        by: ae,
+        daysAgo: 1,
+        note: '',
+      },
       { client: 'Klinik Pergigian Aman (mock)', site: 'Main clinic', tender: null, status: 'draft', by: ae, daysAgo: 0, note: '' },
       { client: 'Logistik Pantas Sdn Bhd (mock)', site: 'Warehouse 3', tender: 3, status: 'sent', by: ae, daysAgo: 12, note: '' },
       {
@@ -1618,7 +1822,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
         note: 'Night shift rate is below our cost. Recheck with the 12-hour pattern.',
       },
       { client: 'Plaza Damai Management (mock)', site: 'Plaza Damai', tender: 5, status: 'accepted', by: ae, daysAgo: 35, note: '' },
-      { client: 'Sekolah Antarabangsa Cahaya (mock)', site: 'Campus', tender: null, status: 'awaiting_approval', by: cm, daysAgo: 2, note: '' },
+      {
+        client: 'Sekolah Antarabangsa Cahaya (mock)',
+        site: 'Campus',
+        tender: null,
+        status: 'awaiting_approval',
+        by: cm,
+        daysAgo: 2,
+        note: '',
+      },
     ];
     QUOTES.forEach((q, i) => {
       const guards = crng.int(2, 24);
@@ -1690,7 +1902,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
       });
     }
     ds.firearms.push(...firearms);
-    const permitHolders = new Set(ds.credentials.filter((c) => c.companyId === companyId && c.type === 'FIREARM_PERMIT').map((c) => c.personId));
+    const permitHolders = new Set(
+      ds.credentials.filter((c) => c.companyId === companyId && c.type === 'FIREARM_PERMIT').map((c) => c.personId),
+    );
     const armedShifts = ds.shifts
       .filter((s) => s.companyId === companyId && s.personId && permitHolders.has(s.personId) && armedSites.some((x) => x.id === s.siteId))
       .filter((s) => toMs(s.start) <= nowMsArms && toMs(s.end) > nowMsArms - 24 * 3_600_000)
@@ -1735,21 +1949,65 @@ export function generateDataset(opts: SeedOptions): Dataset {
   const jrng = new Rng(MASTER_SEED + 17);
   for (const f of ds.firearms) {
     const k = Number(f.id.slice(-2));
-    f.serviceDueOn = k % 5 === 0 ? addDays(today, -jrng.int(3, 12)) : k % 5 === 1 ? addDays(today, jrng.int(4, 25)) : addDays(today, jrng.int(60, 170));
+    f.serviceDueOn =
+      k % 5 === 0 ? addDays(today, -jrng.int(3, 12)) : k % 5 === 1 ? addDays(today, jrng.int(4, 25)) : addDays(today, jrng.int(60, 170));
   }
-  const JOBS: Record<string, { kind: ArmedJob['kind']; client: string; detail: string; from: number; hours: number; crew: number; guns: number }[]> = {
+  const JOBS: Record<
+    string,
+    { kind: ArmedJob['kind']; client: string; detail: string; from: number; hours: number; crew: number; guns: number }[]
+  > = {
     SASA: [
-      { kind: 'CIT', client: 'Bank Mock Berhad', detail: 'Route KL-3: 6 branches, Cheras to Bukit Bintang', from: -3, hours: 5, crew: 2, guns: 2 },
-      { kind: 'CIT', client: 'Bank Mock Berhad', detail: 'Route SEL-1: 5 branches, Shah Alam and Klang', from: -1, hours: 4, crew: 2, guns: 2 },
+      {
+        kind: 'CIT',
+        client: 'Bank Mock Berhad',
+        detail: 'Route KL-3: 6 branches, Cheras to Bukit Bintang',
+        from: -3,
+        hours: 5,
+        crew: 2,
+        guns: 2,
+      },
+      {
+        kind: 'CIT',
+        client: 'Bank Mock Berhad',
+        detail: 'Route SEL-1: 5 branches, Shah Alam and Klang',
+        from: -1,
+        hours: 4,
+        crew: 2,
+        guns: 2,
+      },
       { kind: 'CDM', client: 'Bank Mock Berhad', detail: '8 cash deposit machines, Petaling Jaya', from: -2, hours: 3, crew: 2, guns: 1 },
       { kind: 'CDM', client: 'Kedai Serbaneka (mock)', detail: '4 machines, Subang Jaya', from: 2, hours: 3, crew: 2, guns: 1 },
-      { kind: 'CASH_VAULT', client: 'Bank Mock Berhad', detail: 'Cash centre, Shah Alam: counting and storage shift', from: -4, hours: 10, crew: 2, guns: 2 },
-      { kind: 'BODYGUARD', client: 'Private client (mock)', detail: 'Close protection, KL city centre', from: -2, hours: 10, crew: 1, guns: 1 },
+      {
+        kind: 'CASH_VAULT',
+        client: 'Bank Mock Berhad',
+        detail: 'Cash centre, Shah Alam: counting and storage shift',
+        from: -4,
+        hours: 10,
+        crew: 2,
+        guns: 2,
+      },
+      {
+        kind: 'BODYGUARD',
+        client: 'Private client (mock)',
+        detail: 'Close protection, KL city centre',
+        from: -2,
+        hours: 10,
+        crew: 1,
+        guns: 1,
+      },
     ],
     ARSH: [
       { kind: 'CIT', client: 'Bank Utara (mock)', detail: 'Route PG-2: George Town and Butterworth', from: -2, hours: 4, crew: 2, guns: 2 },
       { kind: 'CDM', client: 'Bank Utara (mock)', detail: '6 machines, Bayan Lepas', from: 1, hours: 3, crew: 2, guns: 1 },
-      { kind: 'BODYGUARD', client: 'Visiting executive (mock)', detail: 'Close protection, Penang airport to hotel', from: 3, hours: 6, crew: 1, guns: 1 },
+      {
+        kind: 'BODYGUARD',
+        client: 'Visiting executive (mock)',
+        detail: 'Close protection, Penang airport to hotel',
+        from: 3,
+        hours: 6,
+        crew: 1,
+        guns: 1,
+      },
     ],
     INAS: [
       { kind: 'BODYGUARD', client: 'Private client (mock)', detail: 'Close protection, Seremban', from: -5, hours: 4, crew: 1, guns: 1 },
@@ -1762,7 +2020,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const vault = ds.vaults.find((v) => v.companyId === companyId);
     const armedSite = ds.sites.find((s) => s.companyId === companyId && s.armed);
     if (!vault || !armedSite) continue;
-    const holders = [...new Set(ds.credentials.filter((c) => c.companyId === companyId && c.type === 'FIREARM_PERMIT').map((c) => c.personId))];
+    const holders = [
+      ...new Set(ds.credentials.filter((c) => c.companyId === companyId && c.type === 'FIREARM_PERMIT').map((c) => c.personId)),
+    ];
     // Armed jobs draw on their own firearms in the same vault, so the site firearms stay as they are.
     const total = JOBS[p.code].reduce((n, j) => n + j.guns, 0) + 1;
     const pool: Firearm[] = Array.from({ length: total }, (_, k) => ({
@@ -1874,7 +2134,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
                 status: 'open',
               },
             ]
-          : [{ title: 'Close protection for a visiting delegation', buyer: 'Embassy (mock)', channel: 'PRIVATE', source: 'Client invitation', status: 'open' }];
+          : [
+              {
+                title: 'Close protection for a visiting delegation',
+                buyer: 'Embassy (mock)',
+                channel: 'PRIVATE',
+                source: 'Client invitation',
+                status: 'open',
+              },
+            ];
     ARMED_TENDERS.forEach((t, i) => {
       const guards = jrng.int(6, 30);
       ds.tenders.push({
@@ -1920,7 +2188,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
             naConfirmedBy: 'Company Manager',
             naConfirmedAt: at,
           }
-        : { stepId: s.id, version: 1, by: 'Admin Executive', at, note: 'Done before the protocol went into the app', proofIds: [], status: 'done' as const },
+        : {
+            stepId: s.id,
+            version: 1,
+            by: 'Admin Executive',
+            at,
+            note: 'Done before the protocol went into the app',
+            proofIds: [],
+            status: 'done' as const,
+          },
     );
   }
   // CMS command centre (Fauzan, 25 Oct 2026): every shift has 1 Head Control and 1 Monitor Officer.
@@ -1977,7 +2253,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const e = end === '07:00' ? myt(addDays(date, 1), end) : myt(date, end);
       const started = toMs(s) <= nowMsArms;
       for (const post of ['HEAD_CONTROL', 'MONITOR_OFFICER'] as const) {
-        const unfilled = (d === 0 && start === '19:00' && post === 'MONITOR_OFFICER') || (d === 2 && start === '07:00' && post === 'HEAD_CONTROL');
+        const unfilled =
+          (d === 0 && start === '19:00' && post === 'MONITOR_OFFICER') || (d === 2 && start === '07:00' && post === 'HEAD_CONTROL');
         const name = unfilled ? null : post === 'HEAD_CONTROL' ? HEADS[n % HEADS.length] : MONITORS[n % MONITORS.length];
         const noShow = d === 0 && start === '07:00' && post === 'MONITOR_OFFICER';
         const ended = toMs(e) <= nowMsArms;
@@ -1992,11 +2269,23 @@ export function generateDataset(opts: SeedOptions): Dataset {
           staffName: name,
           clockIn: name && started && !noShow ? fromMs(toMs(s) - cmrng.int(2, 12) * 60_000) : null,
           handoverAt: post === 'HEAD_CONTROL' && name && started ? fromMs(toMs(s) + cmrng.int(5, 20) * 60_000) : null,
-          handoverNote: post === 'HEAD_CONTROL' && name && started ? 'Open items handed over: arms out on post, vault watch check-ins, missed calls' : null,
+          handoverNote:
+            post === 'HEAD_CONTROL' && name && started
+              ? 'Open items handed over: arms out on post, vault watch check-ins, missed calls'
+              : null,
           // Finished seats are clocked out (the hours record), and a finished Head Control wrote the handover 30 minutes
           // before the end. Fixed offsets, so the rest of the sample data does not move.
           clockOut: name && ended && !noShow ? fromMs(toMs(e) + 6 * 60_000) : null,
-          handoverOut: hc && name && ended ? { by: name, at: fromMs(toMs(e) - 30 * 60_000), note: 'Arms out on post, vault watch check-ins, missed calls (sample)', openItems: [], via: 'prima' } : null,
+          handoverOut:
+            hc && name && ended
+              ? {
+                  by: name,
+                  at: fromMs(toMs(e) - 30 * 60_000),
+                  note: 'Arms out on post, vault watch check-ins, missed calls (sample)',
+                  openItems: [],
+                  via: 'prima',
+                }
+              : null,
         });
       }
       n++;
@@ -2031,7 +2320,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       ...over,
     });
   }
-  const onCms = (atMs: number) => ds.cmsShifts.filter((x) => x.staffName && x.clockIn && toMs(x.start) <= atMs && atMs < toMs(x.end)).map((x) => x.staffName!);
+  const onCms = (atMs: number) =>
+    ds.cmsShifts.filter((x) => x.staffName && x.clockIn && toMs(x.start) <= atMs && atMs < toMs(x.end)).map((x) => x.staffName!);
   const caller = () => `01${cmrng.int(0, 9)}-xxx ${cmrng.int(1000, 9999)}`;
   let callNo = 0;
   for (const x of ds.phoneExtensions) {
@@ -2040,7 +2330,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     for (let t = toMs(myt(today, '07:30')) + cmrng.int(0, 40) * 60_000; t < until - 10 * 60_000; t += cmrng.int(35, 110) * 60_000) {
       const fwd = x.forwardToCms ? (x.forwardAfterSec ?? 20) : null;
       const roll = cmrng.float();
-      const outcome: PhoneCall['outcome'] = fwd === null || roll < 0.7 ? 'answered' : roll < 0.93 ? 'forwarded_answered' : 'forwarded_missed';
+      const outcome: PhoneCall['outcome'] =
+        fwd === null || roll < 0.7 ? 'answered' : roll < 0.93 ? 'forwarded_answered' : 'forwarded_missed';
       const staff = onCms(t);
       const answered = outcome === 'answered' || (outcome === 'forwarded_answered' && staff.length > 0);
       ds.phoneCalls.push({
@@ -2099,8 +2390,18 @@ export function generateDataset(opts: SeedOptions): Dataset {
       status,
       cameras,
       camerasOnline:
-        status === 'online' ? cameras - (srng.chance(0.2) ? srng.int(1, 2) : 0) : status === 'not_recording' ? cameras : status === 'offline' ? 0 : null,
-      lastHeartbeatAt: !linked ? null : status === 'offline' ? fromMs(nowMsArms - srng.int(40, 300) * 60_000) : fromMs(nowMsArms - srng.int(1, 4) * 60_000),
+        status === 'online'
+          ? cameras - (srng.chance(0.2) ? srng.int(1, 2) : 0)
+          : status === 'not_recording'
+            ? cameras
+            : status === 'offline'
+              ? 0
+              : null,
+      lastHeartbeatAt: !linked
+        ? null
+        : status === 'offline'
+          ? fromMs(nowMsArms - srng.int(40, 300) * 60_000)
+          : fromMs(nowMsArms - srng.int(1, 4) * 60_000),
     });
     if (site.risk !== 'low' && srng.chance(0.6))
       ds.siteSystems.push({
@@ -2129,7 +2430,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
       25,
       { status: 'closed', verdict: 'false', note: 'Checked on camera and by the guard: monkeys on the fence' },
     ],
-    ['co-sasa', 2, 'PANIC', 'Lobby panic button', 140, { status: 'closed', verdict: 'false', note: 'Pressed by a cleaner by mistake; guard confirmed' }],
+    [
+      'co-sasa',
+      2,
+      'PANIC',
+      'Lobby panic button',
+      140,
+      { status: 'closed', verdict: 'false', note: 'Pressed by a cleaner by mistake; guard confirmed' },
+    ],
     [
       'co-inas',
       1,
@@ -2179,7 +2487,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
   // Attendance follow-ups (Shahirah, 25 Oct 2026): yesterday's absences at Sasa, one warned, one excused.
   {
     const attShift = new Set(ds.attendance.map((a) => a.shiftId));
-    const yAbsent = ds.shifts.filter((x) => x.companyId === 'co-sasa' && x.date === addDays(today, -1) && x.personId && !attShift.has(x.id)).slice(0, 2);
+    const yAbsent = ds.shifts
+      .filter((x) => x.companyId === 'co-sasa' && x.date === addDays(today, -1) && x.personId && !attShift.has(x.id))
+      .slice(0, 2);
     const fu = (
       x: (typeof ds.shifts)[number],
       kind: 'STAFF_ALERTED' | 'DISCIPLINE' | 'EXCUSED',
@@ -2210,14 +2520,29 @@ export function generateDataset(opts: SeedOptions): Dataset {
       });
     if (yAbsent[0]) {
       fu(yAbsent[0], 'STAFF_ALERTED', 22, 'Called twice, no answer; told the supervisor', 'Daniel Wong');
-      fu(yAbsent[0], 'DISCIPLINE', 8 * 60, 'Absent without notice, second time this month. Guard said phone was off.', 'Nor Azlina binti Hashim', {
-        discipline: 'WRITTEN_WARNING',
-      });
-      fu(yAbsent[0], 'EXCUSED', 8 * 60 + 5, 'Post covered by the next shift holding over; absence recorded, warning given', 'Nor Azlina binti Hashim');
+      fu(
+        yAbsent[0],
+        'DISCIPLINE',
+        8 * 60,
+        'Absent without notice, second time this month. Guard said phone was off.',
+        'Nor Azlina binti Hashim',
+        {
+          discipline: 'WRITTEN_WARNING',
+        },
+      );
+      fu(
+        yAbsent[0],
+        'EXCUSED',
+        8 * 60 + 5,
+        'Post covered by the next shift holding over; absence recorded, warning given',
+        'Nor Azlina binti Hashim',
+      );
     }
     // One Arrow Shield guard absent three working days in a row with no word: Employment Act s.15(2) for HR to check.
     const win = [-3, -2, -1].map((d) => addDays(today, d));
-    const gone = ds.people.filter((p) => p.companyId === 'co-arsh').find((p) => win.every((d) => ds.shifts.some((x) => x.personId === p.id && x.date === d)));
+    const gone = ds.people
+      .filter((p) => p.companyId === 'co-arsh')
+      .find((p) => win.every((d) => ds.shifts.some((x) => x.personId === p.id && x.date === d)));
     if (gone) {
       const ids = new Set(ds.shifts.filter((x) => x.personId === gone.id && win.includes(x.date)).map((x) => x.id));
       ds.attendance = ds.attendance.filter((x) => !x.shiftId || !ids.has(x.shiftId));
@@ -2465,7 +2790,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
   for (const v of ds.vaults) {
     const times: number[] = [];
     for (const m of ds.armsMovements.filter((x) => x.vaultId === v.id)) {
-      for (const at of [m.issuedAt, m.returnedAt]) if (at && toMs(at) >= since24 && toMs(at) <= nowMsArms) times.push(toMs(at) - krng.int(1, 3) * MIN);
+      for (const at of [m.issuedAt, m.returnedAt])
+        if (at && toMs(at) >= since24 && toMs(at) <= nowMsArms) times.push(toMs(at) - krng.int(1, 3) * MIN);
     }
     if (v.lastCountAt && toMs(v.lastCountAt) <= nowMsArms) times.push(toMs(v.lastCountAt) - 2 * MIN);
     // Opening times close together are one door event.
@@ -2474,7 +2800,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
     for (const t of times) {
       if (t - last < 5 * MIN) continue;
       last = t;
-      ds.vaultEvents.push({ id: `ve-${v.id}-${t}`, companyId: v.companyId, vaultId: v.id, at: fromMs(t), kind: 'DOOR_OPEN', by: v.custodian });
+      ds.vaultEvents.push({
+        id: `ve-${v.id}-${t}`,
+        companyId: v.companyId,
+        vaultId: v.id,
+        at: fromMs(t),
+        kind: 'DOOR_OPEN',
+        by: v.custodian,
+      });
     }
     const busy = (t: number) => times.some((x) => Math.abs(x - t) < 40 * MIN);
     const free = (from: number) => {
@@ -2484,7 +2817,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     // Sasa: the door was opened in the night with no issue, return or count recorded.
     if (v.companyId === 'co-sasa') {
       const t = free(Math.floor((nowMsArms - 4 * 3_600_000) / MIN) * MIN);
-      if (t) ds.vaultEvents.push({ id: `ve-${v.id}-${t}-x`, companyId: v.companyId, vaultId: v.id, at: fromMs(t), kind: 'DOOR_OPEN', by: null });
+      if (t)
+        ds.vaultEvents.push({ id: `ve-${v.id}-${t}-x`, companyId: v.companyId, vaultId: v.id, at: fromMs(t), kind: 'DOOR_OPEN', by: null });
     }
     // Arrow Shield: a card was refused at the vault door.
     if (v.companyId === 'co-arsh') {
@@ -2526,7 +2860,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
   // Each firearm's calibre, so rounds issued and returned move its vault's ledger (Special Ops slice 4B).
   for (const f of ds.firearms) f.calibre = CALIBRE[f.kind];
   // One Arrow Shield return came back a round short and nobody opened a case.
-  const returned = ds.armsMovements.filter((m) => m.returnedAt && toMs(m.returnedAt) <= nowMsArms).sort((a, b) => b.returnedAt!.localeCompare(a.returnedAt!));
+  const returned = ds.armsMovements
+    .filter((m) => m.returnedAt && toMs(m.returnedAt) <= nowMsArms)
+    .sort((a, b) => b.returnedAt!.localeCompare(a.returnedAt!));
   const shortReturn = returned.find((m) => m.companyId === 'co-arsh') ?? returned[0];
   if (shortReturn) shortReturn.roundsReturned = shortReturn.rounds - 1;
 
@@ -2591,7 +2927,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
   // an Arrow Shield firearm's licence was revoked 3 days ago and it has not been deposited (s.27).
   const busyIds = new Set(ds.armsMovements.filter((m) => !m.returnedAt).map((m) => m.firearmId));
   const idle = (companyId: string) =>
-    ds.firearms.find((f) => f.companyId === companyId && f.status === 'IN_VAULT' && !busyIds.has(f.id) && f.ownership !== 'TRADE' && f.licenceExpiresOn);
+    ds.firearms.find(
+      (f) => f.companyId === companyId && f.status === 'IN_VAULT' && !busyIds.has(f.id) && f.ownership !== 'TRADE' && f.licenceExpiresOn,
+    );
   const inasMissing = idle('co-inas');
   if (inasMissing) Object.assign(inasMissing, { status: 'UNVERIFIED', missingSince: myt(addDays(today, -11), '07:05') });
   const arshRevoked = idle('co-arsh');
@@ -2791,7 +3129,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
     insurer: 'Takaful Am (mock)',
     policyRef: `ARM-${krng.int(10000, 99999)}`,
     insuranceExpiresOn: addDays(today, 359),
-    setup: { policeNotice: { ref: `PDRM/SPG/NTF/${krng.int(100, 999)}`, on: addDays(today, -4) }, siteVaultId: null, siteVaultPlanned: true, approval: null },
+    setup: {
+      policeNotice: { ref: `PDRM/SPG/NTF/${krng.int(100, 999)}`, on: addDays(today, -4) },
+      siteVaultId: null,
+      siteVaultPlanned: true,
+      approval: null,
+    },
   });
   // Register book checked against the online register this morning, except Arrow Shield's armoury (30 hours ago).
   for (const v of ds.vaults) {
@@ -2823,7 +3166,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       { kind: 'FIRE_OFFICE', sum: 1_500_000, premium: irng.int(2, 6) * 1000 },
     ];
     if (nepali) kinds.push({ kind: 'FW_HOSPITALISATION', sum: 20_000, premium: nepali * 120 });
-    if (ds.firearms.some((f) => f.companyId === companyId)) kinds.push({ kind: 'ARMED_SERVICE', sum: 3_000_000, premium: irng.int(12, 30) * 1000 });
+    if (ds.firearms.some((f) => f.companyId === companyId))
+      kinds.push({ kind: 'ARMED_SERVICE', sum: 3_000_000, premium: irng.int(12, 30) * 1000 });
     if (ds.armedJobs.some((j) => j.companyId === companyId && j.kind !== 'BODYGUARD'))
       kinds.push({ kind: 'CASH_IN_TRANSIT', sum: 2_000_000, premium: irng.int(25, 60) * 1000 });
     for (const k of kinds) {
@@ -2858,7 +3202,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
         status: 'active',
         // Mock payment references, so a paid premium shows the Finance reference it needs in real use.
         premiumPayment: premiumPaidOn
-          ? { on: premiumPaidOn > today ? today : premiumPaidOn, ref: `PV-MOCK-${irng.int(1000, 9999)}`, by: 'Finance (mock)', at: `${premiumPaidOn > today ? today : premiumPaidOn}T10:00:00+08:00` }
+          ? {
+              on: premiumPaidOn > today ? today : premiumPaidOn,
+              ref: `PV-MOCK-${irng.int(1000, 9999)}`,
+              by: 'Finance (mock)',
+              at: `${premiumPaidOn > today ? today : premiumPaidOn}T10:00:00+08:00`,
+            }
           : null,
         renewsId: null,
         renewedById: null,
@@ -2878,7 +3227,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
           expiresOn: addDays(cur.startsOn, -1),
           premiumDueOn: addDays(cur.startsOn, -335),
           premiumPaidOn: addDays(cur.startsOn, -340),
-          premiumPayment: { on: addDays(cur.startsOn, -340), ref: 'PV-MOCK-PREV', by: 'Finance (mock)', at: `${addDays(cur.startsOn, -340)}T10:00:00+08:00` },
+          premiumPayment: {
+            on: addDays(cur.startsOn, -340),
+            ref: 'PV-MOCK-PREV',
+            by: 'Finance (mock)',
+            at: `${addDays(cur.startsOn, -340)}T10:00:00+08:00`,
+          },
           renewal: 'renewed',
           renewsId: null,
           renewedById: cur.id,
@@ -3032,7 +3386,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
   const pilotIds = PILOTS.map((p) => `co-${p.code.toLowerCase()}`);
   const sasaSites = ds.sites.filter((s) => s.companyId === 'co-sasa');
   const users: User[] = [
-    { id: 'u-fauzan', name: 'Fauzan', title: 'Chief Executive Officer (sees everything)', role: 'director', opsTier: 'ceo', companyIds: [], siteIds: [] },
+    {
+      id: 'u-fauzan',
+      name: 'Fauzan',
+      title: 'Chief Executive Officer (sees everything)',
+      role: 'director',
+      opsTier: 'ceo',
+      companyIds: [],
+      siteIds: [],
+    },
     {
       id: 'u-pwvsb-ops',
       name: 'PWVSB Operations',
@@ -3265,32 +3627,28 @@ export function generateDataset(opts: SeedOptions): Dataset {
       companyIds: [],
       siteIds: [],
     },
-    ...[1, 2].map(
-      (k): User => ({
-        id: `u-fin-t1-de${k}`,
-        name: `Finance Data Entry 1.${k}`,
-        title: 'Finance Data Entry Executive, Team 1',
-        role: 'pwvsb_officer',
-        department: 'finance',
-        financeTeam: 1,
-        financeRole: 'data_entry',
-        companyIds: [],
-        siteIds: [],
-      }),
-    ),
-    ...[2, 3, 4, 5, 6, 7].map(
-      (t): User => ({
-        id: `u-fin-t${t}-lead`,
-        name: `Finance Team Leader ${t}`,
-        title: `Finance Team Leader, Team ${t}`,
-        role: 'pwvsb_officer',
-        department: 'finance',
-        financeTeam: t,
-        financeRole: 'leader',
-        companyIds: [],
-        siteIds: [],
-      }),
-    ),
+    ...[1, 2].map((k): User => ({
+      id: `u-fin-t1-de${k}`,
+      name: `Finance Data Entry 1.${k}`,
+      title: 'Finance Data Entry Executive, Team 1',
+      role: 'pwvsb_officer',
+      department: 'finance',
+      financeTeam: 1,
+      financeRole: 'data_entry',
+      companyIds: [],
+      siteIds: [],
+    })),
+    ...[2, 3, 4, 5, 6, 7].map((t): User => ({
+      id: `u-fin-t${t}-lead`,
+      name: `Finance Team Leader ${t}`,
+      title: `Finance Team Leader, Team ${t}`,
+      role: 'pwvsb_officer',
+      department: 'finance',
+      financeTeam: t,
+      financeRole: 'leader',
+      companyIds: [],
+      siteIds: [],
+    })),
     // IT (Fauzan, 27 Oct 2026): 1 IT Manager, 1 IT Lead, 4 IT Executives, group staff. Mock names.
     {
       id: 'u-it-mgr',
@@ -3312,18 +3670,16 @@ export function generateDataset(opts: SeedOptions): Dataset {
       companyIds: [],
       siteIds: [],
     },
-    ...[1, 2, 3, 4].map(
-      (k): User => ({
-        id: `u-it-ex${k}`,
-        name: `IT Executive ${k} (mock)`,
-        title: 'IT Executive, Merdeka Network',
-        role: 'pwvsb_officer',
-        department: 'it',
-        itRole: 'executive',
-        companyIds: [],
-        siteIds: [],
-      }),
-    ),
+    ...[1, 2, 3, 4].map((k): User => ({
+      id: `u-it-ex${k}`,
+      name: `IT Executive ${k} (mock)`,
+      title: 'IT Executive, Merdeka Network',
+      role: 'pwvsb_officer',
+      department: 'it',
+      itRole: 'executive',
+      companyIds: [],
+      siteIds: [],
+    })),
     // Marketing (Fauzan, 22-23 Nov 2026): 1 Manager, 1 Deputy, 7 Tender Executives, group staff under the COO. They
     // prepare and lodge every tender and proposal in each company's name. Mock names.
     {
@@ -3346,18 +3702,16 @@ export function generateDataset(opts: SeedOptions): Dataset {
       companyIds: [],
       siteIds: [],
     },
-    ...[1, 2, 3, 4, 5, 6, 7].map(
-      (k): User => ({
-        id: `u-mkt-ex${k}`,
-        name: `Tender Executive ${k} (mock)`,
-        title: 'Tender Executive, Marketing',
-        role: 'pwvsb_officer',
-        department: 'marketing',
-        marketingRole: 'executive',
-        companyIds: [],
-        siteIds: [],
-      }),
-    ),
+    ...[1, 2, 3, 4, 5, 6, 7].map((k): User => ({
+      id: `u-mkt-ex${k}`,
+      name: `Tender Executive ${k} (mock)`,
+      title: 'Tender Executive, Marketing',
+      role: 'pwvsb_officer',
+      department: 'marketing',
+      marketingRole: 'executive',
+      companyIds: [],
+      siteIds: [],
+    })),
     // PWVSB credit (V8, V10): a credit officer in Finance and PWVSB's in-house legal counsel. Mock names.
     {
       id: 'u-credit',
@@ -3613,8 +3967,24 @@ export function generateDataset(opts: SeedOptions): Dataset {
       headOf: ['d_director_office'],
     },
     // Group leadership who see group data (Fauzan, 26 Oct 2026): mock names.
-    { id: 'u-chair', name: "Dato' Ismail bin Kassim", title: 'Chairman', role: 'pwvsb_officer', leadership: 'chairman', companyIds: [], siteIds: [] },
-    { id: 'u-vchair', name: 'Tan Sri Lim Boon Huat', title: 'Vice Chairman', role: 'pwvsb_officer', leadership: 'vice_chairman', companyIds: [], siteIds: [] },
+    {
+      id: 'u-chair',
+      name: "Dato' Ismail bin Kassim",
+      title: 'Chairman',
+      role: 'pwvsb_officer',
+      leadership: 'chairman',
+      companyIds: [],
+      siteIds: [],
+    },
+    {
+      id: 'u-vchair',
+      name: 'Tan Sri Lim Boon Huat',
+      title: 'Vice Chairman',
+      role: 'pwvsb_officer',
+      leadership: 'vice_chairman',
+      companyIds: [],
+      siteIds: [],
+    },
     {
       id: 'u-fd',
       name: 'Sharifah Nadia binti Syed Ali',
@@ -3996,8 +4366,24 @@ export function generateDataset(opts: SeedOptions): Dataset {
     });
     // The analytics feed and the in-house server read each company's sites and gate records only as systems.
     ds.grants.push(
-      { id: `gr-analytics-${cid}`, userId: 'u-analytics-feed', companyId: cid, scope: 'monitor', basis: 'CCTV and sensor analytics feed (system), Fauzan 6 Nov 2026', validFrom: grantFrom, validTo: grantTo },
-      { id: `gr-inhouse-${cid}`, userId: 'u-inhouse-server', companyId: cid, scope: 'monitor', basis: 'In-house records server (system), Fauzan 6 Nov 2026', validFrom: grantFrom, validTo: grantTo },
+      {
+        id: `gr-analytics-${cid}`,
+        userId: 'u-analytics-feed',
+        companyId: cid,
+        scope: 'monitor',
+        basis: 'CCTV and sensor analytics feed (system), Fauzan 6 Nov 2026',
+        validFrom: grantFrom,
+        validTo: grantTo,
+      },
+      {
+        id: `gr-inhouse-${cid}`,
+        userId: 'u-inhouse-server',
+        companyId: cid,
+        scope: 'monitor',
+        basis: 'In-house records server (system), Fauzan 6 Nov 2026',
+        validFrom: grantFrom,
+        validTo: grantTo,
+      },
       // Prima Home asks before opening a gate; each company's signed consent decides (gate-open.ts, Fauzan 4 Dec 2026).
     );
     ds.grants.push({
@@ -4065,7 +4451,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#5b6b78"/><rect y="40" width="480" height="200" fill="#7d8e99"/><text x="240" y="150" font-family="sans-serif" font-size="22" fill="#fff" text-anchor="middle">${what}</text><rect y="262" width="480" height="58" fill="#000" fill-opacity=".6"/><text x="10" y="284" font-family="monospace" font-size="13" fill="#fff">${site.code} ${t.slice(0, 10)} ${t.slice(11, 19)} MYT</text><text x="10" y="306" font-family="monospace" font-size="13" fill="#fff">${lat.toFixed(5)}, ${lng.toFixed(5)} ±8 m · Prima Secure</text></svg>`;
       return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
     };
-    const photo = (site: (typeof ds.sites)[number], at: number, by: string, what: string, link: { caseId?: string; visitId?: string }, away = 0) => {
+    const photo = (
+      site: (typeof ds.sites)[number],
+      at: number,
+      by: string,
+      what: string,
+      link: { caseId?: string; visitId?: string },
+      away = 0,
+    ) => {
       const lat = site.lat + 0.0001 + away;
       const lng = site.lng - 0.0001;
       const image = picture(site, at, lat, lng, what);
@@ -4144,7 +4537,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const inc = ds.cases
       .filter((c) => c.companyId === 'co-sasa' && c.siteId && c.type === 'INCIDENT' && c.status !== 'closed')
       .sort((a, b) => b.openedAt.localeCompare(a.openedAt))[0];
-    if (inc) photo(ds.sites.find((s) => s.id === inc.siteId)!, toMs(inc.openedAt) + 3 * 60_000, inc.reportedBy, 'Damage at the scene', { caseId: inc.id });
+    if (inc)
+      photo(
+        ds.sites.find((s) => s.id === inc.siteId)!,
+        toMs(inc.openedAt) + 3 * 60_000,
+        inc.reportedBy,
+        'Damage at the scene',
+        { caseId: inc.id },
+      );
 
     // Escalation ladder (Fauzan, 25 Oct 2026): officer stationed at the site (some sites only), patrolling officer,
     // Operations Manager, Regional OM, then the OGM (government site) or Operations Director (private site).
@@ -4173,9 +4573,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
     };
     const chainOf = (c: (typeof ds.cases)[number]) => {
       const stationed = ds.users.some((u) => u.role === 'supervisor' && !u.opsTier && u.siteIds.includes(c.siteId!));
-      return (stationed ? ['OFFICER', 'PATROL', 'OM', 'ROM', 'HEAD'] : ['PATROL', 'OM', 'ROM', 'HEAD']) as ('OFFICER' | 'PATROL' | 'OM' | 'ROM' | 'HEAD')[];
+      return (stationed ? ['OFFICER', 'PATROL', 'OM', 'ROM', 'HEAD'] : ['PATROL', 'OM', 'ROM', 'HEAD']) as (
+        'OFFICER' | 'PATROL' | 'OM' | 'ROM' | 'HEAD'
+      )[];
     };
-    const openSite = ds.cases.filter((c) => c.siteId && c.status !== 'closed' && c.status !== 'resolved').sort((a, b) => a.openedAt.localeCompare(b.openedAt));
+    const openSite = ds.cases
+      .filter((c) => c.siteId && c.status !== 'closed' && c.status !== 'resolved')
+      .sort((a, b) => a.openedAt.localeCompare(b.openedAt));
     for (const c of ds.cases.filter((x) => x.siteId)) {
       const done = c.status === 'resolved' || c.status === 'closed';
       c.level = done ? 'DONE' : chainOf(c)[0];
@@ -4221,7 +4625,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
     };
     // Every open case reported by a person came with a photo (rule CASE-PROOF); an SOS is sent at once without one.
     for (const c of openSite.filter((x) => x.type !== 'SOS' && !ds.evidencePhotos.some((p) => p.caseId === x.id))) {
-      photo(ds.sites.find((x) => x.id === c.siteId)!, toMs(c.openedAt) + 60_000, c.reportedBy, c.title, { caseId: c.id });
+      photo(
+        ds.sites.find((x) => x.id === c.siteId)!,
+        toMs(c.openedAt) + 60_000,
+        c.reportedBy,
+        c.title,
+        { caseId: c.id },
+      );
     }
     const sasaOpen = openSite.filter((c) => c.companyId === 'co-sasa');
     if (sasaOpen[0]) climb(sasaOpen[0], ['verified'], 20);
@@ -4244,7 +4654,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const pilotIds = PILOTS.map((p) => `co-${p.code.toLowerCase()}`);
     // Mock basic pay until payroll rules and payslips arrive (minimum wage RM1,700).
     for (const p of ds.people) {
-      p.basicPay = p.role === 'supervisor' ? 100 * lrng.int(26, 32) : p.role === 'patrol_officer' ? 100 * lrng.int(30, 34) : 50 * lrng.int(34, 46);
+      p.basicPay =
+        p.role === 'supervisor' ? 100 * lrng.int(26, 32) : p.role === 'patrol_officer' ? 100 * lrng.int(30, 34) : 50 * lrng.int(34, 46);
     }
     // Office staff of each pilot company: 1 manager and 3 admin executives (V7), with leave like everyone else.
     const OFFICE = [
@@ -4253,7 +4664,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
       ['Admin Executive', 3000],
       ['Admin Executive', 2900],
     ] as const;
-    const OFFICE_NAMES = ['Noraini binti Kassim', 'Tan Mei Ling', 'Priya a/p Raman', 'Hidayah binti Salleh', 'Lim Siew Yen', 'Azura binti Hamid'];
+    const OFFICE_NAMES = [
+      'Noraini binti Kassim',
+      'Tan Mei Ling',
+      'Priya a/p Raman',
+      'Hidayah binti Salleh',
+      'Lim Siew Yen',
+      'Azura binti Hamid',
+    ];
     let on = 0;
     for (const cid of pilotIds) {
       const branch = ds.branches.find((b) => b.companyId === cid)!;
@@ -4323,7 +4741,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       if (u.opsTier === 'ceo' || u.leadership === 'chairman' || u.leadership === 'vice_chairman') continue;
       sn += 1;
       const dob = addDays(today, -srng.int(28, 58) * 365);
-      const senior = u.opsTier === 'coo' || !!u.leadership || ['regional', 'ogm', 'ops_director'].includes(u.opsTier ?? '') || u.fwmRole === 'manager';
+      const senior =
+        u.opsTier === 'coo' || !!u.leadership || ['regional', 'ogm', 'ops_director'].includes(u.opsTier ?? '') || u.fwmRole === 'manager';
       ds.people.push({
         id: `pr-pwvsb-${String(sn).padStart(3, '0')}`,
         companyId: GROUP_EMPLOYER_ID,
@@ -4359,7 +4778,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
       if (p) p.companyId = LOGISTICS_COMPANY_ID;
     }
     // The Operations Director's private-sector team is employed by Sasa Team Sdn Bhd (Fauzan, 2 Nov 2026).
-    for (const u of ds.users.filter((x) => x.personId && (x.opsTier === 'ops_director' || (x.department === 'operations' && x.opsSector === 'private')))) {
+    for (const u of ds.users.filter(
+      (x) => x.personId && (x.opsTier === 'ops_director' || (x.department === 'operations' && x.opsSector === 'private')),
+    )) {
       const p = ds.people.find((x) => x.id === u.personId);
       if (p) p.companyId = PRIVATE_OPS_COMPANY_ID;
     }
@@ -4455,7 +4876,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
         const d2 = addDays(start, lrng.int(0, span));
         leave(p, 'SICK', d2, lrng.int(1, 3), 'approved', 'Fever, clinic MC', toMs(myt(d2, '08:00')), true, approver);
         // The illness and clinic as written on the MC (Shahirah, 26 Oct 2026), picked without touching the random stream.
-        const ILL = ['Acute febrile illness', 'Upper respiratory tract infection', 'Acute gastroenteritis', 'Migraine', 'Lower back pain', 'Conjunctivitis'];
+        const ILL = [
+          'Acute febrile illness',
+          'Upper respiratory tract infection',
+          'Acute gastroenteritis',
+          'Migraine',
+          'Lower back pain',
+          'Conjunctivitis',
+        ];
         const CLINIC = ['Klinik Kesihatan Klang', 'Klinik Mediviron', 'Poliklinik Komuniti', 'Klinik Panel Sasa'];
         Object.assign(ds.leaveRequests[ds.leaveRequests.length - 1], { illness: ILL[n % ILL.length], clinic: CLINIC[n % CLINIC.length] });
       }
@@ -4472,10 +4900,22 @@ export function generateDataset(opts: SeedOptions): Dataset {
     while (!isWorkDay(prevWork)) prevWork = addDays(prevWork, -1);
     leave(sasaGuards[8], 'EMERGENCY', addDays(today, 1), 1, 'pending', 'Child in hospital', toMs(myt(prevWork, '00:30')), false, null);
     const absent = ds.shifts.find(
-      (sh) => sh.companyId === 'co-sasa' && sh.personId && sh.date === addDays(today, -1) && !ds.attendance.some((a) => a.shiftId === sh.id),
+      (sh) =>
+        sh.companyId === 'co-sasa' && sh.personId && sh.date === addDays(today, -1) && !ds.attendance.some((a) => a.shiftId === sh.id),
     );
     const absentee = absent ? ds.people.find((x) => x.id === absent.personId) : undefined;
-    if (absentee) leave(absentee, 'ABSENCE_REASON', absent!.date, 1, 'pending', 'Food poisoning, went to the clinic', nowMs - 3 * 3_600_000, true, null);
+    if (absentee)
+      leave(
+        absentee,
+        'ABSENCE_REASON',
+        absent!.date,
+        1,
+        'pending',
+        'Food poisoning, went to the clinic',
+        nowMs - 3 * 3_600_000,
+        true,
+        null,
+      );
     // Hiring papers on file (Shahirah, 26 Oct 2026): complete for the test guard, partly for a sample, missing for the rest
     // (the checklist is new, so most files are still to be scanned in).
     const paperDoc = (p: Person, kind: string, at: number) => {
@@ -4494,7 +4934,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
         sha256,
         data,
         caption:
-          kind === 'Agreement' ? 'Employment agreement, signed' : kind === 'Stamped' ? 'Employment agreement, stamped (stamp duty)' : 'KDN vetting certificate',
+          kind === 'Agreement'
+            ? 'Employment agreement, signed'
+            : kind === 'Stamped'
+              ? 'Employment agreement, stamped (stamp duty)'
+              : 'KDN vetting certificate',
         uploadedBy: 'Nor Azlina binti Hashim',
         receivedAt: fromMs(at),
       });
@@ -4513,7 +4957,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
       .forEach((x, i) =>
         fileHiring(
           x,
-          i % 3 === 0 ? ['AGREEMENT'] : x.role === 'office' ? ['AGREEMENT', 'AGREEMENT_STAMPED'] : ['AGREEMENT', 'AGREEMENT_STAMPED', 'VETTING_CERT'],
+          i % 3 === 0
+            ? ['AGREEMENT']
+            : x.role === 'office'
+              ? ['AGREEMENT', 'AGREEMENT_STAMPED']
+              : ['AGREEMENT', 'AGREEMENT_STAMPED', 'VETTING_CERT'],
         ),
       );
     // A hospital stay with its claim papers half collected, on the test guard's own file.
@@ -4543,7 +4991,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       };
     }
     const sasaOffice = ds.people.find((x) => x.id === 'pr-sasa-o2');
-    if (sasaOffice) leave(sasaOffice, 'ANNUAL', addDays(today, 10), 2, 'pending', 'School holidays with family', nowMs - 1 * 3_600_000, false, null);
+    if (sasaOffice)
+      leave(sasaOffice, 'ANNUAL', addDays(today, 10), 2, 'pending', 'School holidays with family', nowMs - 1 * 3_600_000, false, null);
   }
 
   // Reports to the Director Office (Fauzan, 25 Oct 2026). Proposed list until the Director Office sets its own. The
@@ -4552,7 +5001,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
     ds.reportDefs.push(...PLACEHOLDER_REPORTS, ...DEPARTMENT_MONTHLY_REPORTS);
     const rrng = new Rng(MASTER_SEED + 131);
     const nowMs = toMs(now);
-    const managers: Record<string, string> = { 'co-sasa': 'Nor Azlina binti Hashim', 'co-arsh': 'Kenny Lau Chee Wah', 'co-inas': 'Mohd Shukri bin Ahmad' };
+    const managers: Record<string, string> = {
+      'co-sasa': 'Nor Azlina binti Hashim',
+      'co-arsh': 'Kenny Lau Chee Wah',
+      'co-inas': 'Mohd Shukri bin Ahmad',
+    };
     const deptBy: Record<string, string> = {
       hr: 'PWVSB HR',
       arms_control: 'Zulkifli bin Hamzah',
@@ -4641,7 +5094,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
         attendees: ['Fauzan', 'Rosnah binti Abdullah', 'Ahmad Faisal bin Yusof', 'Nurul Huda binti Ismail', 'Aisyah binti Rahman'],
         agenda: '1. Actions from last week\n2. Tenders closing this month\n3. Monthly reports\n4. Collections and overdue clients',
         prep: [...RULES.meetingPrep.value.common, ...RULES.meetingPrep.value.byKind.management].map((label, i) =>
-          i < 3 ? { label, done: true, by: 'Nurul Huda binti Ismail', at: at(addDays(monday, 4), '11:00') } : { label, done: false, by: null, at: null },
+          i < 3
+            ? { label, done: true, by: 'Nurul Huda binti Ismail', at: at(addDays(monday, 4), '11:00') }
+            : { label, done: false, by: null, at: null },
         ),
         status: 'scheduled',
         minutes: null,
@@ -4787,7 +5242,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
         note: 'Checked against the arahan; added the tender box rule.',
         reader: sampleTenderReader.name,
       };
-      const steps = [...TENDER_GUIDE_V1.filter((x) => !x.auto).map((x) => ({ id: x.id, label: x.label, needsDocument: x.needsDocument })), ...worked.checklist];
+      const steps = [
+        ...TENDER_GUIDE_V1.filter((x) => !x.auto).map((x) => ({ id: x.id, label: x.label, needsDocument: x.needsDocument })),
+        ...worked.checklist,
+      ];
       worked.protocolDone = steps.map((x, i) => {
         const at = t0 + (i + 2) * 600_000;
         if (x.id === 'g02_07')
@@ -4834,7 +5292,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
           ...(part === 'TEKNIKAL' ? { confirmedBy: ae, confirmedAt: fromMs(at + 300_000) } : {}),
         };
       });
-      worked.decision = { choice: 'TERUSKAN', reason: 'Layak; MOF dan KDN sah hingga tarikh tutup', by: 'Nor Azlina binti Hashim', at: fromMs(t0 + 1_800_000) };
+      worked.decision = {
+        choice: 'TERUSKAN',
+        reason: 'Layak; MOF dan KDN sah hingga tarikh tutup',
+        by: 'Nor Azlina binti Hashim',
+        at: fromMs(t0 + 1_800_000),
+      };
       worked.verifications = [
         {
           level: 'PREPARER',
@@ -4855,7 +5318,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const fresh = gov.find((t) => t.status === 'open' && t.closesOn > today);
     if (fresh) {
       const t0 = nowMs - 26 * 3_600_000;
-      fresh.papers = [{ docId: doc(fresh, 'Arahan kepada petender.pdf', ae, t0), kind: 'ARAHAN', name: 'Arahan kepada petender.pdf', by: ae, at: fromMs(t0) }];
+      fresh.papers = [
+        {
+          docId: doc(fresh, 'Arahan kepada petender.pdf', ae, t0),
+          kind: 'ARAHAN',
+          name: 'Arahan kepada petender.pdf',
+          by: ae,
+          at: fromMs(t0),
+        },
+      ];
     }
     // The real JKR tender from the Director Office's checklist V2.0 (11 Oct 2026), with Sasa as the test bidder.
     // The JKR officer's name and contact in the PDF are left out of the app.
@@ -4945,7 +5416,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         ['KEWANGAN', 'S4 Senarai Semak Kewangan.pdf'],
         ['KEWANGAN', 'S5 Sampel Surat Akuan Pembida.pdf'],
         ['HARGA', 'S6 Harga Indikatif Jabatan.pdf'],
-      ].map(([kind, name], i) => ({ docId: doc(jkr, name, doa, t0 + i * 60_000), kind: kind as TenderPaperKind, name, by: doa, at: fromMs(t0 + i * 60_000) }));
+      ].map(([kind, name], i) => ({
+        docId: doc(jkr, name, doa, t0 + i * 60_000),
+        kind: kind as TenderPaperKind,
+        name,
+        by: doa,
+        at: fromMs(t0 + i * 60_000),
+      }));
       const at = fromMs(t0 + 2 * 3_600_000);
       jkr.protocolDone = [
         {
@@ -4959,7 +5436,16 @@ export function generateDataset(opts: SeedOptions): Dataset {
           ref: 'S1-S6',
         },
         { stepId: 'g02_03', version: 1, by: ae, at, note: 'Kod 220801 sah', proofIds: [], status: 'done', ref: 'Notis S1' },
-        { stepId: 'g02_05', version: 1, by: ae, at, note: 'Terbuka, semua negeri; tiada sekatan', proofIds: [], status: 'done', ref: 'Notis S1' },
+        {
+          stepId: 'g02_05',
+          version: 1,
+          by: ae,
+          at,
+          note: 'Terbuka, semua negeri; tiada sekatan',
+          proofIds: [],
+          status: 'done',
+          ref: 'Notis S1',
+        },
         {
           stepId: 'g02_07',
           version: 1,
@@ -5008,7 +5494,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
     });
     // gapFrom: minutes before now when the phone stopped reporting.
     // P93: trip: out of the office from one minute of the day to another, this many metres away (only once it is over).
-    const clockIn = (userId: string, startMin: number, opts: { away?: number; gapFrom?: number; out?: number; trip?: { from: number; to: number; m: number } } = {}) => {
+    const clockIn = (
+      userId: string,
+      startMin: number,
+      opts: { away?: number; gapFrom?: number; out?: number; trip?: { from: number; to: number; m: number } } = {},
+    ) => {
       const u = ds.users.find((x) => x.id === userId);
       if (!u) return;
       const start = toMs(myt(today, '00:00')) + startMin * 60_000;
@@ -5024,7 +5514,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       for (let t = start + 10 * 60_000; t <= end; t += 10 * 60_000) {
         if (opts.gapFrom !== undefined && t >= nowMs - opts.gapFrom * 60_000) break;
         const dayMin = (t - toMs(myt(today, '00:00'))) / 60_000;
-        const tripOn = !!opts.trip && toMs(myt(today, '00:00')) + opts.trip.to * 60_000 <= nowMs && dayMin >= opts.trip.from && dayMin < opts.trip.to;
+        const tripOn =
+          !!opts.trip && toMs(myt(today, '00:00')) + opts.trip.to * 60_000 <= nowMs && dayMin >= opts.trip.from && dayMin < opts.trip.to;
         const tripLat = tripOn ? opts.trip!.m / 111_000 : 0;
         ds.locationPings.push({
           id: `lp-${u.id}-${t}`,
@@ -5049,7 +5540,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
         userName: u.name,
         companyId,
         in: inShot,
-        out: opts.out && toMs(myt(today, '00:00')) + opts.out * 60_000 <= nowMs ? shot(b.lat, b.lng, end, { distanceM: u.base ? 10 : null }) : null,
+        out:
+          opts.out && toMs(myt(today, '00:00')) + opts.out * 60_000 <= nowMs
+            ? shot(b.lat, b.lng, end, { distanceM: u.base ? 10 : null })
+            : null,
         flags,
         lastPingAt: last ? fromMs(last) : inShot.receivedAt,
         pings: n,
@@ -5113,7 +5607,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const nrng = new Rng(MASTER_SEED + 137);
     for (const p of ds.people.filter((x) => x.role === 'office')) {
       p.epfNo ??= String(nrng.int(10000000, 99999999));
-      p.socsoNo ??= p.nationality === 'MY' ? `${p.idMasked.replace(/\D/g, '').slice(0, 6)}${nrng.int(100000, 999999)}` : `F${nrng.int(10000000, 99999999)}`;
+      p.socsoNo ??=
+        p.nationality === 'MY'
+          ? `${p.idMasked.replace(/\D/g, '').slice(0, 6)}${nrng.int(100000, 999999)}`
+          : `F${nrng.int(10000000, 99999999)}`;
       p.taxNo ??= `IG${nrng.int(10000000000, 99999999999)}`;
     }
   }
@@ -5125,7 +5622,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const pilot = new Set(['co-sasa', 'co-arsh', 'co-inas']);
     let optedOut = false;
     for (const p of ds.people.filter((x) => pilot.has(x.companyId))) {
-      p.socsoNo = p.nationality === 'MY' ? `${p.idMasked.replace(/\D/g, '').slice(0, 6)}${srng.int(100000, 999999)}` : `F${srng.int(10000000, 99999999)}`;
+      p.socsoNo =
+        p.nationality === 'MY'
+          ? `${p.idMasked.replace(/\D/g, '').slice(0, 6)}${srng.int(100000, 999999)}`
+          : `F${srng.int(10000000, 99999999)}`;
       if (p.nationality === 'MY') {
         p.lindungOptOut = !optedOut && p.companyId === 'co-sasa' && p.role === 'guard' && srng.chance(0.3);
         if (p.lindungOptOut) optedOut = true;
@@ -5267,7 +5767,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     // Mock LINDUNG 24 Jam case: a road accident on a rest day; the worker applied online and PERKESO asked the company
     // to confirm employment (5 Nov 2026).
     const lindungGuard = ds.people.find(
-      (p) => p.companyId === 'co-sasa' && p.nationality === 'MY' && p.role === 'guard' && p.lindungOptOut === false && p.id !== sasaGuard?.id,
+      (p) =>
+        p.companyId === 'co-sasa' && p.nationality === 'MY' && p.role === 'guard' && p.lindungOptOut === false && p.id !== sasaGuard?.id,
     );
     if (lindungGuard) {
       const incident = nowMs - 4 * 86_400_000 - 9 * 3_600_000;
@@ -5320,7 +5821,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
         incidentAt: fromMs(incident),
         toldAt: fromMs(incident + 3_600_000),
         place: 'Jalan Templer, on the way to the site',
-        description: 'Motorcycle skidded on the direct route from the hostel to the site before the morning shift. Grazes and a wrist injury.',
+        description:
+          'Motorcycle skidded on the direct route from the hostel to the site before the morning shift. Grazes and a wrist injury.',
         witnesses: '',
         caseId: null,
         openedBy: by,
@@ -5339,7 +5841,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
     }
     // Mock death claim of a foreign worker: dependants in Nepal, embassy told, one funeral payment recorded, the
     // overseas payment route not yet confirmed with PERKESO (5 Nov 2026). All names are made up.
-    const npDeceased = ds.people.find((p) => p.companyId === 'co-arsh' && p.nationality === 'NP' && p.role === 'guard' && p.id !== arshGuard?.id);
+    const npDeceased = ds.people.find(
+      (p) => p.companyId === 'co-arsh' && p.nationality === 'NP' && p.role === 'guard' && p.id !== arshGuard?.id,
+    );
     if (npDeceased) {
       const incident = nowMs - 12 * 86_400_000;
       const by = 'Siti Hajar binti Rosli';
@@ -5348,7 +5852,21 @@ export function generateDataset(opts: SeedOptions): Dataset {
         const data = 'data:application/pdf;base64,' + btoa(`%PDF-1.1 ${npDeceased.staffNo} ${name} (test)`);
         const sha256 = sha256Hex(data);
         const docId = `doc-${sha256.slice(0, 16)}`;
-        ds.evidenceDocs.push({ id: docId, companyId: npDeceased.companyId, caseId: null, followUpId: null, socsoId: id, name, mime: 'application/pdf', bytes: data.length, sha256, data, caption: name, uploadedBy: by, receivedAt: fromMs(at) });
+        ds.evidenceDocs.push({
+          id: docId,
+          companyId: npDeceased.companyId,
+          caseId: null,
+          followUpId: null,
+          socsoId: id,
+          name,
+          mime: 'application/pdf',
+          bytes: data.length,
+          sha256,
+          data,
+          caption: name,
+          uploadedBy: by,
+          receivedAt: fromMs(at),
+        });
         return docId;
       };
       const t = (days: number) => fromMs(incident + days * 86_400_000);
@@ -5433,7 +5951,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
           why: 'Died on duty (test)',
           assessedBy: by,
           assessedAt: fromMs(incident + 3 * 3_600_000),
-          immediate: { at: fromMs(incident + 4 * 3_600_000), means: 'Phone', office: 'DOSH state office (test)', ref: 'Duty officer (test)', by },
+          immediate: {
+            at: fromMs(incident + 4 * 3_600_000),
+            means: 'Phone',
+            office: 'DOSH state office (test)',
+            ref: 'Duty officer (test)',
+            by,
+          },
           form: null,
           clientToldAt: fromMs(incident + 3 * 3_600_000),
           history: [{ at: fromMs(incident + 3 * 3_600_000), by, what: 'DOSH notice assessed: Death' }],
@@ -5518,14 +6042,27 @@ export function generateDataset(opts: SeedOptions): Dataset {
     };
     if (a)
       ds.fwmTasks.push(
-        task(a, 1, 'FOMEMA', 'Bring the guard for the FOMEMA medical before the PLKS renewal', 'FOMEMA panel clinic, Klang', addDays(today, 5), false),
+        task(
+          a,
+          1,
+          'FOMEMA',
+          'Bring the guard for the FOMEMA medical before the PLKS renewal',
+          'FOMEMA panel clinic, Klang',
+          addDays(today, 5),
+          false,
+        ),
       );
-    if (b) ds.fwmTasks.push(task(b, 2, 'TNG', 'Release the guard for the 2-day TNG training', 'PWVSB training room, Shah Alam', addDays(today, -1), true));
+    if (b)
+      ds.fwmTasks.push(
+        task(b, 2, 'TNG', 'Release the guard for the 2-day TNG training', 'PWVSB training room, Shah Alam', addDays(today, -1), true),
+      );
   }
 
   // ----- Hostel, bills and utility excess (Fauzan, 26 Oct 2026; mock) -----
   {
-    const residents = ds.people.filter((p) => p.companyId === 'co-sasa' && p.nationality === 'NP' && p.role === 'guard' && p.status === 'active').slice(0, 8);
+    const residents = ds.people
+      .filter((p) => p.companyId === 'co-sasa' && p.nationality === 'NP' && p.role === 'guard' && p.status === 'active')
+      .slice(0, 8);
     if (residents.length) {
       const nowMs = toMs(now);
       const month = (k: number) => addDays(`${today.slice(0, 7)}-15`, -30 * k).slice(0, 7);
@@ -5541,7 +6078,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
       ds.hostels.push(hostel);
       const since = `${month(4)}-01`;
       for (const p of residents)
-        ds.hostelStays.push({ id: `hst-${p.id}`, companyId: 'co-sasa', hostelId: hostel.id, personId: p.id, personName: p.name, from: since, to: null });
+        ds.hostelStays.push({
+          id: `hst-${p.id}`,
+          companyId: 'co-sasa',
+          hostelId: hostel.id,
+          personId: p.id,
+          personName: p.name,
+          from: since,
+          to: null,
+        });
       const docOf = (billId: string, name: string, at: number) => {
         const data = 'data:application/pdf;base64,' + btoa(`%PDF-1.1 ${billId} ${name} (test)`);
         const sha256 = sha256Hex(data);
@@ -5563,7 +6108,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
         });
         return id;
       };
-      const step = (userId: string, by: string, daysAgo: number, note = '') => ({ userId, by, at: fromMs(nowMs - daysAgo * 86_400_000), note });
+      const step = (userId: string, by: string, daysAgo: number, note = '') => ({
+        userId,
+        by,
+        at: fromMs(nowMs - daysAgo * 86_400_000),
+        note,
+      });
       const full = (status: HostelBill['status'], daysAgo: number) => {
         const order: HostelBill['status'][] = ['requested', 'fwm_checked', 'sector_approved', 'coo_approved', 'paid'];
         const n = order.indexOf(status);
@@ -5679,11 +6229,19 @@ export function generateDataset(opts: SeedOptions): Dataset {
         kind: 'BREACH',
         companyId: 'co-sasa',
         title: 'Guard roster with IC numbers sent to the wrong WhatsApp group',
-        detail: 'A site roster listing 14 guards with IC numbers was posted to a client group chat by mistake. The message was deleted after 20 minutes.',
+        detail:
+          'A site roster listing 14 guards with IC numbers was posted to a client group chat by mistake. The message was deleted after 20 minutes.',
         openedBy: 'Siti Mariam binti Osman',
         openedAt: at(50),
         status: 'open',
-        steps: [{ at: at(49), by: 'Siti Mariam binti Osman', what: 'Contained: message deleted, group admin asked to clear copies.', docId: null }],
+        steps: [
+          {
+            at: at(49),
+            by: 'Siti Mariam binti Osman',
+            what: 'Contained: message deleted, group admin asked to clear copies.',
+            docId: null,
+          },
+        ],
         breach: { detectedAt: at(52), affected: 14, significantHarm: true, commissionerAt: null, subjectsAt: null, contained: true },
       },
       {
@@ -5696,7 +6254,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         openedAt: at(72),
         status: 'open',
         steps: [{ at: at(70), by: 'Siti Mariam binti Osman', what: 'Advised the client on notices, retention and access.', docId: null }],
-        consent: { client: 'Mock client (Arrow Shield site)', product: 'Body cameras', advisedAt: at(70), decision: 'pending', decidedAt: null },
+        consent: {
+          client: 'Mock client (Arrow Shield site)',
+          product: 'Body cameras',
+          advisedAt: at(70),
+          decision: 'pending',
+          decidedAt: null,
+        },
       },
       {
         id: 'pdpa-seed-social-1',
@@ -5786,7 +6350,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const prev = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
     const pilotSites = ds.sites.filter((x) => ['co-sasa', 'co-arsh', 'co-inas'].includes(x.companyId));
     const byClient = new Map<string, typeof pilotSites>();
-    for (const site of pilotSites) byClient.set(`${site.companyId}|${site.client}`, [...(byClient.get(`${site.companyId}|${site.client}`) ?? []), site]);
+    for (const site of pilotSites)
+      byClient.set(`${site.companyId}|${site.client}`, [...(byClient.get(`${site.companyId}|${site.client}`) ?? []), site]);
     const pic = 'Operations Manager (mock)';
     [...byClient.entries()].forEach(([key, sites], i) => {
       const [companyId, name] = key.split('|');
@@ -5810,10 +6375,18 @@ export function generateDataset(opts: SeedOptions): Dataset {
         contractEndsOn: addDays(today, ((i * 37) % 400) - 20),
         onboarding: steps,
         offboarding: offboarding
-          ? CLIENT_OFFBOARD_STEPS.map(([k, label], j) => ({ key: k, label, doneAt: j === 0 ? ago(5) : null, by: j === 0 ? pic : null, note: '', docId: null }))
+          ? CLIENT_OFFBOARD_STEPS.map(([k, label], j) => ({
+              key: k,
+              label,
+              doneAt: j === 0 ? ago(5) : null,
+              by: j === 0 ? pic : null,
+              note: '',
+              docId: null,
+            }))
           : null,
         offboardReason: offboarding ? 'Client did not renew; moved to an in-house team' : null,
-        contacts: i % 4 === 0 ? [] : [{ at: ago((i * 7) % 45), by: pic, kind: 'visit' as const, note: 'Routine visit with the client PIC' }],
+        contacts:
+          i % 4 === 0 ? [] : [{ at: ago((i * 7) % 45), by: pic, kind: 'visit' as const, note: 'Routine visit with the client PIC' }],
         reports: onboarding || i % 6 === 1 ? [] : [{ period: prev, at: ago(Number(today.slice(8, 10)) + 2), by: pic, docId: null }],
         ratings:
           i % 5 === 2
@@ -5860,31 +6433,105 @@ export function generateDataset(opts: SeedOptions): Dataset {
     {
       const POS = ['Facility Manager', 'Building Manager', 'Admin Manager', 'Estate Manager'];
       ds.clientAccounts.forEach((a, i) => {
-        const slug = a.name.toLowerCase().replace(/\(mock\)/, '').replace(/[^a-z0-9]+/g, '').slice(0, 12) || 'client';
+        const slug =
+          a.name
+            .toLowerCase()
+            .replace(/\(mock\)/, '')
+            .replace(/[^a-z0-9]+/g, '')
+            .slice(0, 12) || 'client';
         a.origin = { kind: 'direct', id: null, ref: null };
-        a.owner = i % 6 === 5 ? null : { name: 'Operations Manager (mock)', userId: null, since: dateOf(ago(300)), by: 'Operations Director (mock)' };
+        a.owner =
+          i % 6 === 5
+            ? null
+            : { name: 'Operations Manager (mock)', userId: null, since: dateOf(ago(300)), by: 'Operations Director (mock)' };
         a.people =
           i % 9 === 4
             ? []
             : [
-                { id: `cp-${a.id}-1`, name: `Contact ${i + 1}A (mock)`, position: POS[i % POS.length], role: 'site' as const, phone: `03-0000 ${String(1000 + i).slice(-4)}`, email: `pic@${slug}.example`, main: i % 7 !== 3, addedBy: pic, addedAt: ago(390), removedAt: null, removedBy: null },
-                { id: `cp-${a.id}-2`, name: `Contact ${i + 1}B (mock)`, position: 'Accounts Executive', role: 'finance' as const, phone: '', email: `accounts@${slug}.example`, main: false, addedBy: 'Admin executive (mock)', addedAt: ago(380), removedAt: null, removedBy: null },
+                {
+                  id: `cp-${a.id}-1`,
+                  name: `Contact ${i + 1}A (mock)`,
+                  position: POS[i % POS.length],
+                  role: 'site' as const,
+                  phone: `03-0000 ${String(1000 + i).slice(-4)}`,
+                  email: `pic@${slug}.example`,
+                  main: i % 7 !== 3,
+                  addedBy: pic,
+                  addedAt: ago(390),
+                  removedAt: null,
+                  removedBy: null,
+                },
+                {
+                  id: `cp-${a.id}-2`,
+                  name: `Contact ${i + 1}B (mock)`,
+                  position: 'Accounts Executive',
+                  role: 'finance' as const,
+                  phone: '',
+                  email: `accounts@${slug}.example`,
+                  main: false,
+                  addedBy: 'Admin executive (mock)',
+                  addedAt: ago(380),
+                  removedAt: null,
+                  removedBy: null,
+                },
               ];
         a.requests =
           i % 5 === 1
-            ? [{ id: `cq-${a.id}-1`, kind: 'more_guards' as const, what: 'One more guard at the loading bay at night', from: `Contact ${i + 1}A (mock)`, at: ago(20), by: pic, neededBy: null, status: 'open' as const, closedAt: null, closedBy: null, outcome: null, variationRef: null }]
+            ? [
+                {
+                  id: `cq-${a.id}-1`,
+                  kind: 'more_guards' as const,
+                  what: 'One more guard at the loading bay at night',
+                  from: `Contact ${i + 1}A (mock)`,
+                  at: ago(20),
+                  by: pic,
+                  neededBy: null,
+                  status: 'open' as const,
+                  closedAt: null,
+                  closedBy: null,
+                  outcome: null,
+                  variationRef: null,
+                },
+              ]
             : i % 5 === 3
-              ? [{ id: `cq-${a.id}-1`, kind: 'temporary' as const, what: 'Two guards for the year-end event', from: `Contact ${i + 1}A (mock)`, at: ago(4), by: pic, neededBy: addDays(today, 20), status: 'open' as const, closedAt: null, closedBy: null, outcome: null, variationRef: null }]
+              ? [
+                  {
+                    id: `cq-${a.id}-1`,
+                    kind: 'temporary' as const,
+                    what: 'Two guards for the year-end event',
+                    from: `Contact ${i + 1}A (mock)`,
+                    at: ago(4),
+                    by: pic,
+                    neededBy: addDays(today, 20),
+                    status: 'open' as const,
+                    closedAt: null,
+                    closedBy: null,
+                    outcome: null,
+                    variationRef: null,
+                  },
+                ]
               : [];
         a.renewals = [];
         a.renewal = null;
         // A renewal decided and offered for some clients whose contract ends soon.
-        if (a.stage === 'active' && a.contractEndsOn && a.contractEndsOn >= today && daysBetween(today, a.contractEndsOn) <= 90 && i % 3 === 0)
+        if (
+          a.stage === 'active' &&
+          a.contractEndsOn &&
+          a.contractEndsOn >= today &&
+          daysBetween(today, a.contractEndsOn) <= 90 &&
+          i % 3 === 0
+        )
           a.renewal = {
             id: `rn-${a.id}`,
             endsOn: a.contractEndsOn,
             openedAt: ago(15),
-            decision: { choice: 'renew_new_price', pricePct: 5, reason: 'Minimum wage rise; client rated us 4 of 5', by: 'Company manager (mock)', at: ago(15) },
+            decision: {
+              choice: 'renew_new_price',
+              pricePct: 5,
+              reason: 'Minimum wage rise; client rated us 4 of 5',
+              by: 'Company manager (mock)',
+              at: ago(15),
+            },
             proposal: i % 2 === 0 ? { at: ago(8), by: 'Admin executive (mock)', docId: 'seed-renewal-offer' } : null,
             answer: null,
             closedAt: null,
@@ -5985,7 +6632,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
         changes: [],
         cancelled: null,
         agenda: RULES.opsMeeting.value.agenda.join('\n'),
-        prep: [...RULES.meetingPrep.value.common, ...RULES.meetingPrep.value.byKind.operations].map((label) => ({ label, done: false, by: null, at: null })),
+        prep: [...RULES.meetingPrep.value.common, ...RULES.meetingPrep.value.byKind.operations].map((label) => ({
+          label,
+          done: false,
+          by: null,
+          at: null,
+        })),
         status: 'scheduled',
         minutes: null,
         summary: null,
@@ -6033,7 +6685,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
   // ----- Products sold or rented to clients (Fauzan, 26 Oct 2026; mock): one ready, one renewing, two blocked -----
   {
     const by = 'Siti Mariam binti Osman';
-    const cert = (id: string, body: CertBody, scheme: string, status: ProductCert['status'], expiresIn: number | null, procedure: string): ProductCert => ({
+    const cert = (
+      id: string,
+      body: CertBody,
+      scheme: string,
+      status: ProductCert['status'],
+      expiresIn: number | null,
+      procedure: string,
+    ): ProductCert => ({
       id,
       body,
       scheme,
@@ -6142,7 +6801,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         renewals: { ROAD_TAX: addDays(today, 10), INSURANCE: addDays(today, 10), PUSPAKOM: addDays(today, 120) },
         odometerKm: 84_200,
         service: { dueOn: addDays(today, 40), dueKm: 90_000, lastOn: addDays(today, -140) },
-        payment: { lender: 'Mock Bank', monthly: 1450, dayOfMonth: Number(addDays(today, 3).slice(8, 10)), endsOn: addDays(today, 700), paidPeriods: [] },
+        payment: {
+          lender: 'Mock Bank',
+          monthly: 1450,
+          dayOfMonth: Number(addDays(today, 3).slice(8, 10)),
+          endsOn: addDays(today, 700),
+          paidPeriods: [],
+        },
         tracker: { id: 'TRK-0001', lastSeen: ago(4) },
         dashcam: { id: 'CAM-0001', lastSeen: null },
         healthMonitor: true,
@@ -6150,8 +6815,36 @@ export function generateDataset(opts: SeedOptions): Dataset {
         fuelType: 'DIESEL',
         tankLitres: 80,
         cards: [
-          { id: 'vc-veh-sasa-1-1', kind: 'SUBSIDY', issuer: 'Mock diesel subsidy fleet card', last4: '4401', fuel: 'DIESEL', monthlyLimitRm: null, monthlyQuotaLitres: 300, holder: 'Driver on duty', since: addDays(today, -90), endedOn: null, changes: [{ at: ago(90 * 1440), by: 'Zulkifli bin Yusof', what: `Added from ${addDays(today, -90)}`, reason: 'Mock card for testing' }] },
-          { id: 'vc-veh-sasa-1-2', kind: 'FUEL', issuer: 'Mock fuel card', last4: '7720', fuel: 'DIESEL', monthlyLimitRm: 800, monthlyQuotaLitres: null, holder: 'Transport office', since: addDays(today, -90), endedOn: null, changes: [{ at: ago(90 * 1440), by: 'Zulkifli bin Yusof', what: `Added from ${addDays(today, -90)}`, reason: 'Mock card for testing' }] },
+          {
+            id: 'vc-veh-sasa-1-1',
+            kind: 'SUBSIDY',
+            issuer: 'Mock diesel subsidy fleet card',
+            last4: '4401',
+            fuel: 'DIESEL',
+            monthlyLimitRm: null,
+            monthlyQuotaLitres: 300,
+            holder: 'Driver on duty',
+            since: addDays(today, -90),
+            endedOn: null,
+            changes: [
+              { at: ago(90 * 1440), by: 'Zulkifli bin Yusof', what: `Added from ${addDays(today, -90)}`, reason: 'Mock card for testing' },
+            ],
+          },
+          {
+            id: 'vc-veh-sasa-1-2',
+            kind: 'FUEL',
+            issuer: 'Mock fuel card',
+            last4: '7720',
+            fuel: 'DIESEL',
+            monthlyLimitRm: 800,
+            monthlyQuotaLitres: null,
+            holder: 'Transport office',
+            since: addDays(today, -90),
+            endedOn: null,
+            changes: [
+              { at: ago(90 * 1440), by: 'Zulkifli bin Yusof', what: `Added from ${addDays(today, -90)}`, reason: 'Mock card for testing' },
+            ],
+          },
         ],
         fuel: [
           [21, 83_000, 40, 'SUBSIDY_CARD', 'vc-veh-sasa-1-1', []],
@@ -6223,7 +6916,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
         dashcam: null,
         healthMonitor: false,
         out: { requestId: null, driver: 'Director Office despatch', driverUserId: null, at: ago(120), km: 41_000 },
-        log: [{ at: ago(120), by: 'Zulkifli bin Yusof', what: 'Out to Director Office despatch at 41000 km (bank documents)', docId: null }],
+        log: [
+          { at: ago(120), by: 'Zulkifli bin Yusof', what: 'Out to Director Office despatch at 41000 km (bank documents)', docId: null },
+        ],
       },
     );
     ds.vehicleRequests.push({
@@ -6404,7 +7099,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
                 hostel: `Hostel ${companyId.slice(3).toUpperCase()} ${(j % 3) + 1}`,
                 papers: papers.map((paper, k) => {
                   const expiresOn = due(k);
-                  return { paper, expiresOn, renewalSubmittedOn: j % 4 === 0 && expiresOn < addDays(today, 60) ? addDays(today, -10) : null };
+                  return {
+                    paper,
+                    expiresOn,
+                    renewalSubmittedOn: j % 4 === 0 && expiresOn < addDays(today, 60) ? addDays(today, -10) : null,
+                  };
                 }),
               },
             }),
@@ -6462,7 +7161,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const at = (h: number) => fromMs(toMs(now) - h * 3_600_000);
     const people = new Map(ds.people.filter((p) => p.companyId === companyId).map((p) => [p.id, p]));
     const siteCode = new Map(ds.sites.filter((x) => x.companyId === companyId).map((x) => [x.id, x.code]));
-    const batch = (kind: JaImportKind, rows: JaHistoryRow[], h: number, approved: boolean, extra: Partial<JaImportBatch> = {}): JaImportBatch => ({
+    const batch = (
+      kind: JaImportKind,
+      rows: JaHistoryRow[],
+      h: number,
+      approved: boolean,
+      extra: Partial<JaImportBatch> = {},
+    ): JaImportBatch => ({
       id: `jaimport-seed-${companyId}-${kind}`,
       companyId,
       kind,
@@ -6477,12 +7182,22 @@ export function generateDataset(opts: SeedOptions): Dataset {
       unknownStaff: [],
       rows: approved ? [] : rows,
       staged: { by: 'ACT Auditor, Team 1 (mock)', byId: 'u-act-aud1', at: at(h) },
-      decision: approved ? { decision: 'approved', by: 'ACT Director (mock)', byId: 'u-audit', at: at(h - 1), note: 'Totals checked against the JA screen.' } : null,
+      decision: approved
+        ? { decision: 'approved', by: 'ACT Director (mock)', byId: 'u-audit', at: at(h - 1), note: 'Totals checked against the JA screen.' }
+        : null,
       written: approved ? rows.length : 0,
       ...extra,
     });
     const keep = (b: JaImportBatch, rows: JaHistoryRow[]) => {
-      ds.jaRecords.push({ id: `ja:import:${b.id}`, companyId, dataset: 'import', externalId: b.id, sourceUpdatedAt: b.staged.at, receivedAt: b.staged.at, jaImport: b });
+      ds.jaRecords.push({
+        id: `ja:import:${b.id}`,
+        companyId,
+        dataset: 'import',
+        externalId: b.id,
+        sourceUpdatedAt: b.staged.at,
+        receivedAt: b.staged.at,
+        jaImport: b,
+      });
       if (b.decision)
         for (const r of rows)
           ds.jaRecords.push({
@@ -6505,7 +7220,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
       if (!p || date < from || date > to) continue;
       const hours = Math.round(((toMs(a.clockOut) - toMs(a.clockIn)) / 3_600_000) * 100) / 100;
       const old = att.get(`${p.staffNo}:${date}`);
-      att.set(`${p.staffNo}:${date}`, { kind: 'attendance', staffNo: p.staffNo, date, status: 'present', hours: old?.hours != null ? Math.round((old.hours + hours) * 100) / 100 : hours, siteCode: siteCode.get(a.siteId) ?? null });
+      att.set(`${p.staffNo}:${date}`, {
+        kind: 'attendance',
+        staffNo: p.staffNo,
+        date,
+        status: 'present',
+        hours: old?.hours != null ? Math.round((old.hours + hours) * 100) / 100 : hours,
+        siteCode: siteCode.get(a.siteId) ?? null,
+      });
     }
     const attRows = [...att.values()].sort((a, b) => a.date.localeCompare(b.date) || a.staffNo.localeCompare(b.staffNo));
     if (attRows.length > 3) {
@@ -6516,7 +7238,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const attBatch = batch('attendance', attRows, 30, true);
     keep(attBatch, attRows);
     // Incidents: Prima's incident and SOS cases, five minutes apart in JA, one severity different and one only in JA.
-    const cases = ds.cases.filter((c) => c.companyId === companyId && (c.type === 'INCIDENT' || c.type === 'SOS') && dateOf(c.openedAt) >= from && dateOf(c.openedAt) <= to);
+    const cases = ds.cases.filter(
+      (c) =>
+        c.companyId === companyId && (c.type === 'INCIDENT' || c.type === 'SOS') && dateOf(c.openedAt) >= from && dateOf(c.openedAt) <= to,
+    );
     const incRows: JaHistoryRow[] = cases.map((c, i) => ({
       kind: 'incidents',
       externalId: `JA-INC-${4100 + i}`,
@@ -6528,37 +7253,98 @@ export function generateDataset(opts: SeedOptions): Dataset {
       summary: c.title,
     }));
     const firstSite = [...siteCode.values()][0] ?? null;
-    incRows.push({ kind: 'incidents', externalId: 'JA-INC-4199', occurredAt: myt(addDays(today, -3), '02:40'), siteCode: firstSite, category: 'Trespass', severity: 'P3', status: 'closed', summary: 'Person at the back fence, left when challenged.' });
+    incRows.push({
+      kind: 'incidents',
+      externalId: 'JA-INC-4199',
+      occurredAt: myt(addDays(today, -3), '02:40'),
+      siteCode: firstSite,
+      category: 'Trespass',
+      severity: 'P3',
+      status: 'closed',
+      summary: 'Person at the back fence, left when challenged.',
+    });
     const incBatch = batch('incidents', incRows, 28, true);
     keep(incBatch, incRows);
     const runRec = (area: 'attendance' | 'incidents', explanations: JaSwitchRecord['explanations']): JaSwitchRecord => ({
       companyId,
       area,
       state: 'side_by_side',
-      run: { from, to: addDays(from, RULES.jaSwitch.value.sideBySideDays - 1), by: 'Ahmad Faisal bin Zainal', byId: 'u-coo', at: at(24 * 6 + 2), note: 'Sasa pilot, JA stays the real system.' },
+      run: {
+        from,
+        to: addDays(from, RULES.jaSwitch.value.sideBySideDays - 1),
+        by: 'Ahmad Faisal bin Zainal',
+        byId: 'u-coo',
+        at: at(24 * 6 + 2),
+        note: 'Sasa pilot, JA stays the real system.',
+      },
       explanations,
       check: null,
       switched: null,
-      history: [{ at: at(24 * 6 + 2), by: 'Ahmad Faisal bin Zainal', byId: 'u-coo', action: 'start', note: 'Sasa pilot, JA stays the real system.' }],
+      history: [
+        {
+          at: at(24 * 6 + 2),
+          by: 'Ahmad Faisal bin Zainal',
+          byId: 'u-coo',
+          action: 'start',
+          note: 'Sasa pilot, JA stays the real system.',
+        },
+      ],
     });
     for (const [area, explanations] of [
       ['incidents', []],
       [
         'attendance',
         attRows.length > 1
-          ? [{ key: `attendance:${attRows[0].kind === 'attendance' ? attRows[0].staffNo : ''}:${attRows[0].kind === 'attendance' ? attRows[0].date : ''}`, kind: 'explained' as const, note: 'Guard stayed one more hour for the handover; JA counted it, Prima did not.', by: 'Ahmad Faisal bin Zainal', byId: 'u-coo', at: at(20) }]
+          ? [
+              {
+                key: `attendance:${attRows[0].kind === 'attendance' ? attRows[0].staffNo : ''}:${attRows[0].kind === 'attendance' ? attRows[0].date : ''}`,
+                kind: 'explained' as const,
+                note: 'Guard stayed one more hour for the handover; JA counted it, Prima did not.',
+                by: 'Ahmad Faisal bin Zainal',
+                byId: 'u-coo',
+                at: at(20),
+              },
+            ]
           : [],
       ],
     ] as const) {
       const rec = runRec(area, [...explanations]);
-      ds.jaRecords.push({ id: jaSwitchId(companyId, area), companyId, dataset: 'switch', externalId: area, sourceUpdatedAt: rec.run!.at, receivedAt: rec.run!.at, jaSwitch: rec });
+      ds.jaRecords.push({
+        id: jaSwitchId(companyId, area),
+        companyId,
+        dataset: 'switch',
+        externalId: area,
+        sourceUpdatedAt: rec.run!.at,
+        receivedAt: rec.run!.at,
+        jaSwitch: rec,
+      });
     }
     // A guard records file waiting for the second person.
     const guards: JaHistoryRow[] = [...people.values()]
       .filter((p) => p.role === 'guard')
       .slice(0, 6)
-      .map((p) => ({ kind: 'guards', staffNo: p.staffNo, name: p.name, nationality: p.nationality === 'MY' ? 'Malaysia' : 'Nepal', status: 'active', joinedOn: p.hiredOn, leftOn: null, siteCode: null, rank: 'Guard' }));
-    guards.push({ kind: 'guards', staffNo: 'JA-ONLY-01', name: 'Guard only in JA (mock)', nationality: 'Malaysia', status: 'left', joinedOn: addDays(today, -900), leftOn: addDays(today, -200), siteCode: null, rank: 'Guard' });
+      .map((p) => ({
+        kind: 'guards',
+        staffNo: p.staffNo,
+        name: p.name,
+        nationality: p.nationality === 'MY' ? 'Malaysia' : 'Nepal',
+        status: 'active',
+        joinedOn: p.hiredOn,
+        leftOn: null,
+        siteCode: null,
+        rank: 'Guard',
+      }));
+    guards.push({
+      kind: 'guards',
+      staffNo: 'JA-ONLY-01',
+      name: 'Guard only in JA (mock)',
+      nationality: 'Malaysia',
+      status: 'left',
+      joinedOn: addDays(today, -900),
+      leftOn: addDays(today, -200),
+      siteCode: null,
+      rank: 'Guard',
+    });
     keep(
       batch('guards', guards, 3, false, {
         from: addDays(today, -365),
@@ -6597,7 +7383,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
     ];
     const tenantsPerson = ['Encik Ahmad', 'Puan Siti', 'Mr Tan', 'Ms Priya', 'Encik Razak', 'Puan Noraini', 'Mr Lim', 'Encik Faizal'];
     // The group office and each state branch (cawangan negeri) rent a commercial unit, billed like any tenant.
-    const internalTenants = ['PWVSB group office', ...[...new Set(ds.branches.map((b) => b.state))].map((st) => `State branch office, ${st}`)];
+    const internalTenants = [
+      'PWVSB group office',
+      ...[...new Set(ds.branches.map((b) => b.state))].map((st) => `State branch office, ${st}`),
+    ];
     let n = 0;
     const internalLeft = [...internalTenants];
     for (const [type, count, label, lo, hi] of types) {
@@ -6607,7 +7396,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
         const asking = Math.round(r.int(lo, hi) / 50) * 50;
         const roll = r.float();
         const internal = type === 'COMMERCIAL' && internalLeft.length > 0 && i % 9 === 0;
-        const status: AmUnitStatus = internal ? 'let' : roll < 0.84 ? 'let' : roll < 0.94 ? 'vacant' : roll < 0.98 ? 'maintenance' : 'reserved';
+        const status: AmUnitStatus = internal
+          ? 'let'
+          : roll < 0.84
+            ? 'let'
+            : roll < 0.94
+              ? 'vacant'
+              : roll < 0.98
+                ? 'maintenance'
+                : 'reserved';
         let tenancy: AmTenancy | null = null;
         if (status === 'let') {
           const tenant = internal
@@ -6709,7 +7506,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
           },
         ];
       });
-      const late = ds.amUnits.filter((u) => u.tenancy && !u.tenancy.internal && u.tenancy.invoices.some((i) => i.paid < i.amount && i.period < thisMonth));
+      const late = ds.amUnits.filter(
+        (u) => u.tenancy && !u.tenancy.internal && u.tenancy.invoices.some((i) => i.paid < i.amount && i.period < thisMonth),
+      );
       late.slice(0, 3).forEach((u, j) => {
         const by = 'Nadia binti Rahim';
         const at = (d: number) => `${addDays(today, -d)}T10:00:00+08:00`;
@@ -6774,7 +7573,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
       ['ORCHARD', 'Rambutan orchard, Perak (mock)', 'Kuala Kangsar', 'Perak', '6 hectares'],
       ['ORCHARD', 'Pineapple farm, Johor (mock)', 'Pontian', 'Johor', '15 hectares, MD2'],
       ['ORCHARD', 'Dokong orchard, Kelantan (mock)', 'Tanah Merah', 'Kelantan', '5 hectares'],
-      ['TRAINING', 'Group Training Centre (mock)', 'Seremban', 'Negeri Sembilan', 'Classrooms for 120, hostel for 60, firing range for CSG and armed training'],
+      [
+        'TRAINING',
+        'Group Training Centre (mock)',
+        'Seremban',
+        'Negeri Sembilan',
+        'Classrooms for 120, hostel for 60, firing range for CSG and armed training',
+      ],
     ];
     props.forEach(([kind, name, town, state, detail], j) => {
       const licences =
@@ -6795,7 +7600,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         const period = monthsBack(today, k);
         const season = kind === 'ORCHARD' && [5, 6, 7, 11, 0].includes(Number(period.slice(5, 7)) % 12);
         const income =
-          kind === 'RESORT' ? r.int(140, 320) * 1000 : kind === 'ORCHARD' ? (season ? r.int(30, 140) * 1000 : r.int(0, 8) * 1000) : r.int(25, 60) * 1000;
+          kind === 'RESORT'
+            ? r.int(140, 320) * 1000
+            : kind === 'ORCHARD'
+              ? season
+                ? r.int(30, 140) * 1000
+                : r.int(0, 8) * 1000
+              : r.int(25, 60) * 1000;
         months.push({
           period,
           income,
@@ -6834,12 +7645,19 @@ export function generateDataset(opts: SeedOptions): Dataset {
         dueOn: addDays(raisedOn, r.pick([7, 14, 21, 30])),
         status,
         cost: status === 'done' ? r.int(2, 60) * 50 : null,
-        contractor: r.chance(0.7) ? r.pick(['Kontraktor Bina Jaya (mock)', 'Servis Elektrik Maju (mock)', 'Paip & Air Sdn Bhd (mock)']) : null,
+        contractor: r.chance(0.7)
+          ? r.pick(['Kontraktor Bina Jaya (mock)', 'Servis Elektrik Maju (mock)', 'Paip & Air Sdn Bhd (mock)'])
+          : null,
         doneOn: status === 'done' ? addDays(raisedOn, r.int(1, 10)) : null,
       });
     }
     // Movable (non-electronic) assets: furniture, fittings and renovations in group, branch and company offices.
-    const places = ['PWVSB group office', ...internalTenants.slice(1), ...ds.companies.slice(0, 10).map((c) => `${c.name} office`), ...props.map((p) => p[1])];
+    const places = [
+      'PWVSB group office',
+      ...internalTenants.slice(1),
+      ...ds.companies.slice(0, 10).map((c) => `${c.name} office`),
+      ...props.map((p) => p[1]),
+    ];
     const items: [AmAsset['category'], string, number][] = [
       ['FURNITURE', 'Office desk', 650],
       ['FURNITURE', 'Office chair', 280],
@@ -6879,8 +7697,26 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const on = addDays(today, -(40 + i * 30));
       a.lifeReviews =
         i === 0
-          ? [{ on, decision: 'rehab', note: 'Re-upholstered and new castors (mock)', cost: 180, by: 'Rosli bin Daud', nextReviewOn: addDays(on, 365) }]
-          : [{ on, decision: 'keep', note: 'Still sound, light wear (mock)', cost: null, by: 'Rosli bin Daud', nextReviewOn: addDays(on, 365) }];
+          ? [
+              {
+                on,
+                decision: 'rehab',
+                note: 'Re-upholstered and new castors (mock)',
+                cost: 180,
+                by: 'Rosli bin Daud',
+                nextReviewOn: addDays(on, 365),
+              },
+            ]
+          : [
+              {
+                on,
+                decision: 'keep',
+                note: 'Still sound, light wear (mock)',
+                cost: null,
+                by: 'Rosli bin Daud',
+                nextReviewOn: addDays(on, 365),
+              },
+            ];
     });
   }
 
@@ -6909,7 +7745,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         a.disposal = {
           ...base,
           decision: { by: 'Sharifah Nadia binti Syed Ali', at: askedAt, approve: true, note: '' },
-          done: { on, proceeds: base.estProceeds, party: 'Second-hand furniture dealer (mock)', proofRef: `RCPT-${i} (mock)`, by: 'Asset executive (mock)' },
+          done: {
+            on,
+            proceeds: base.estProceeds,
+            party: 'Second-hand furniture dealer (mock)',
+            proofRef: `RCPT-${i} (mock)`,
+            by: 'Asset executive (mock)',
+          },
           sqlRef: i % 3 ? `JV-D-${i} (mock)` : null,
         };
       }
@@ -6918,7 +7760,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     for (const [k, ownerEntity] of owners.entries()) {
       for (const back of k === 0 ? [2, 1, 0] : [2, 1]) {
         const p = periodBefore(period, back);
-        const amount = Math.round(ds.amAssets.filter((a) => a.ownerEntity === ownerEntity).reduce((n, a) => n + monthDepn(a, p), 0) * 100) / 100;
+        const amount =
+          Math.round(ds.amAssets.filter((a) => a.ownerEntity === ownerEntity).reduce((n, a) => n + monthDepn(a, p), 0) * 100) / 100;
         ds.amDepnPostings.push({
           id: `depn-${k}-${p}`,
           ownerEntity,
@@ -6940,7 +7783,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const staff = ds.people.filter((p) => p.role === 'office');
     staff.forEach((p, k) => {
       // LINDUNG 24 Jam choice for Malaysian staff: most stay in, some opted out, one not recorded yet so HR sees the flag.
-      if (p.nationality === 'MY') p.lindungOptOut = p.id === 'pr-sasa-o3' ? undefined : p.id === 'pr-sasa-o2' || p.id === 'pr-arsh-o3' || k % 4 === 1;
+      if (p.nationality === 'MY')
+        p.lindungOptOut = p.id === 'pr-sasa-o3' ? undefined : p.id === 'pr-sasa-o2' || p.id === 'pr-arsh-o3' || k % 4 === 1;
       // One admin executive has no salary account yet, so HR sees the warning.
       p.bank = p.id === 'pr-inas-o4' ? null : { bank: BANKS[k % BANKS.length], accountMasked: `****${String(r.int(1000, 9999))}` };
       const pay = p.basicPay ?? 0;
@@ -7003,7 +7847,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
       });
     });
     // This month: PWVSB waits for the Chief of Staff, Sasa for the COO, Arrow Shield for Finance, Inas is a draft.
-    const plan: Record<string, StaffPayRun['stage']> = { pwvsb: 'submitted', 'co-sasa': 'approved', 'co-arsh': 'coo_approved', 'co-inas': 'draft' };
+    const plan: Record<string, StaffPayRun['stage']> = {
+      pwvsb: 'submitted',
+      'co-sasa': 'approved',
+      'co-arsh': 'coo_approved',
+      'co-inas': 'draft',
+    };
     for (const cid of employers) {
       const stage = plan[cid] ?? 'draft';
       const lines = build(cid, period);
@@ -7049,7 +7898,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
       return dt.toISOString().slice(0, 10);
     };
     const companies = [...ds.companies].sort((a, b) => a.code.localeCompare(b.code));
-    const entities: { id: string; guards: number }[] = [{ id: GROUP_EMPLOYER_ID, guards: 0 }, ...companies.map((c) => ({ id: c.id, guards: c.guardCount }))];
+    const entities: { id: string; guards: number }[] = [
+      { id: GROUP_EMPLOYER_ID, guards: 0 },
+      ...companies.map((c) => ({ id: c.id, guards: c.guardCount })),
+    ];
     const BANKS = ['Maybank', 'CIMB Bank', 'Public Bank', 'RHB Bank', 'Bank Islam'];
     const staffPaid = new Set(ds.staffPayRuns.filter((x) => x.period === prevP && x.stage === 'paid').map((x) => x.companyId));
     entities.forEach((e, k) => {
@@ -7060,7 +7912,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       let fy = `${y}-${fyEnd}`;
       if (fy >= today) fy = `${y - 1}-${fyEnd}`;
       const roll = r.float();
-      const sqlLastAt = roll < 0.05 ? null : roll < 0.13 ? fromMs(nowMs - r.int(50, 120) * 3_600_000) : fromMs(nowMs - r.int(1, 30) * 3_600_000);
+      const sqlLastAt =
+        roll < 0.05 ? null : roll < 0.13 ? fromMs(nowMs - r.int(50, 120) * 3_600_000) : fromMs(nowMs - r.int(1, 30) * 3_600_000);
       const closeRoll = r.float();
       const closedTo = closeRoll < 0.02 ? null : closeRoll < 0.1 ? twoBack : lastEnd;
       const banks = Array.from({ length: e.id === GROUP_EMPLOYER_ID ? 4 : r.int(2, 3) }, (_, b) => {
@@ -7106,7 +7959,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
                 : 0,
       }));
       const step = (st: 'todo' | 'prepared' | 'reviewed' | 'sent', daysAgo: number) =>
-        st === 'todo' ? { status: st, by: null, at: null } : { status: st, by: `Finance Team ${team}`, at: fromMs(nowMs - daysAgo * 86_400_000) };
+        st === 'todo'
+          ? { status: st, by: null, at: null }
+          : { status: st, by: `Finance Team ${team}`, at: fromMs(nowMs - daysAgo * 86_400_000) };
       const auditDue = addMonths(fy, 4);
       const auditPast = auditDue < today;
       const auditItems = [
@@ -7124,8 +7979,18 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const formC = addMonths(fy, 7);
       const cp204 = `${today.slice(0, 7)}-15`;
       const taxItems = [
-        { id: 'tax-formc', label: `Form C for the year to ${fy}`, dueOn: formC, st: formC < today ? (r.chance(0.96) ? 'sent' : 'reviewed') : 'prepared' },
-        { id: 'tax-cp204', label: `CP204 instalment ${today.slice(0, 7)}`, dueOn: cp204, st: cp204 < today ? (r.chance(0.96) ? 'sent' : 'todo') : 'todo' },
+        {
+          id: 'tax-formc',
+          label: `Form C for the year to ${fy}`,
+          dueOn: formC,
+          st: formC < today ? (r.chance(0.96) ? 'sent' : 'reviewed') : 'prepared',
+        },
+        {
+          id: 'tax-cp204',
+          label: `CP204 instalment ${today.slice(0, 7)}`,
+          dueOn: cp204,
+          st: cp204 < today ? (r.chance(0.96) ? 'sent' : 'todo') : 'todo',
+        },
         { id: 'tax-ea', label: `EA forms to staff for ${y}`, dueOn: `${y + 1}-02-28`, st: 'todo' },
         { id: 'tax-forme', label: `Form E for ${y}`, dueOn: `${y + 1}-03-31`, st: 'todo' },
       ].map(({ st, ...i }) => ({ ...i, ...step(st as 'todo' | 'prepared' | 'reviewed' | 'sent', r.int(3, 40)) }));
@@ -7212,7 +8077,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
         ['KWSP (mock)', 'statutory', 'KWSP (mock)', 'Maybank'],
         ['Jabatan Kastam Diraja Malaysia (mock)', 'tax', 'RMCD (mock)', 'Bank Islam'],
       ];
-      const payeeFor = (f: (typeof t1)[number], name: string) => `payee-${f.companyId}-${String(PAYEES.findIndex((x) => x[0] === name) + 1).padStart(3, '0')}`;
+      const payeeFor = (f: (typeof t1)[number], name: string) =>
+        `payee-${f.companyId}-${String(PAYEES.findIndex((x) => x[0] === name) + 1).padStart(3, '0')}`;
       t1.forEach((f) => {
         f.payees = PAYEES.map(([name, kind, regNo, bank], j) => {
           const changed = j === 1;
@@ -7225,14 +8091,33 @@ export function generateDataset(opts: SeedOptions): Dataset {
             accountLast4: String(1000 + j * 1111).slice(-4),
             accountName: name.replace(' (mock)', '').toUpperCase(),
             status: changed ? ('pending' as const) : ('verified' as const),
-            entered: { ...(changed ? DEP : LEAD), at: at(changed ? 3 : 900), comment: changed ? 'Letter from supplier dated today asks to change account (mock)' : 'Supplier registration form (mock)' },
+            entered: {
+              ...(changed ? DEP : LEAD),
+              at: at(changed ? 3 : 900),
+              comment: changed ? 'Letter from supplier dated today asks to change account (mock)' : 'Supplier registration form (mock)',
+            },
             verified: changed
               ? null
-              : { ...DEP, at: at(890), comment: 'Confirmed by phone.', method: 'callback' as const, contact: 'Accounts clerk (mock)', numberSource: 'Number on the signed supply contract (mock)' },
-            history: changed ? [{ bank: 'Maybank', accountLast4: '0001', accountName: 'UNIFORM MAJU SDN BHD', until: at(3), by: DEP.by }] : [],
+              : {
+                  ...DEP,
+                  at: at(890),
+                  comment: 'Confirmed by phone.',
+                  method: 'callback' as const,
+                  contact: 'Accounts clerk (mock)',
+                  numberSource: 'Number on the signed supply contract (mock)',
+                },
+            history: changed
+              ? [{ bank: 'Maybank', accountLast4: '0001', accountName: 'UNIFORM MAJU SDN BHD', until: at(3), by: DEP.by }]
+              : [],
           };
         });
-        f.sst = { registered: f.companyId !== 'pwvsb', sstNo: f.companyId !== 'pwvsb' ? `W10-1808-3100${String(t1.indexOf(f)).padStart(4, '0')} (mock)` : null, cycleStartMonth: 1, last12Months: null, returns: [] };
+        f.sst = {
+          registered: f.companyId !== 'pwvsb',
+          sstNo: f.companyId !== 'pwvsb' ? `W10-1808-3100${String(t1.indexOf(f)).padStart(4, '0')} (mock)` : null,
+          cycleStartMonth: 1,
+          last12Months: null,
+          returns: [],
+        };
         // e-Invoice (1 Nov 2026): in scope through the group (a related company has revenue of RM3 million or more).
         f.einvoice = {
           setup: {
@@ -7261,7 +8146,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
             detail: 'Site management changed in June; the new managing agent pays, the old one refuses the invoice (mock).',
             status: 'open',
             opened: { ...DE, at: at(24 * 40), comment: '' },
-            log: [{ kind: 'call', text: 'Called the new managing agent; they need the invoice in their name (mock).', ...DEP, at: at(24 * 35) }],
+            log: [
+              { kind: 'call', text: 'Called the new managing agent; they need the invoice in their name (mock).', ...DEP, at: at(24 * 35) },
+            ],
             nextOn: inv(20),
             reissue: null,
             provision: null,
@@ -7279,7 +8166,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
             detail: 'Government site: payment voucher still being processed by the department (mock).',
             status: 'open',
             opened: { ...DE, at: at(24 * 120), comment: '' },
-            log: [{ kind: 'call', text: 'Department finance says the voucher is with the state treasury (mock).', ...DEP, at: at(24 * 12) }],
+            log: [
+              { kind: 'call', text: 'Department finance says the voucher is with the state treasury (mock).', ...DEP, at: at(24 * 12) },
+            ],
             nextOn: addDays(today, 18),
             reissue: null,
             provision: null,
@@ -7312,7 +8201,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
       {
         const f = t1.find((x) => x.companyId !== GROUP_EMPLOYER_ID) ?? t1[0];
         const first = `${addMonths(today, -2).slice(0, 7)}`;
-        const reg = (n: number, x: Partial<NonNullable<typeof f.regular>[number]> & Pick<NonNullable<typeof f.regular>[number], 'kind' | 'name' | 'payeeId' | 'reference'>) => ({
+        const reg = (
+          n: number,
+          x: Partial<NonNullable<typeof f.regular>[number]> &
+            Pick<NonNullable<typeof f.regular>[number], 'kind' | 'name' | 'payeeId' | 'reference'>,
+        ) => ({
           id: `reg-${f.companyId}-${String(n).padStart(3, '0')}`,
           companyId: f.companyId,
           payee: f.payees!.find((p) => p.id === x.payeeId)!.name,
@@ -7337,11 +8230,55 @@ export function generateDataset(opts: SeedOptions): Dataset {
         });
         const pid = (name: string) => payeeFor(f, name);
         f.regular = [
-          reg(1, { kind: 'hire_purchase', name: 'Patrol van hire purchase (mock)', payeeId: pid('Kenderaan Ronda Sdn Bhd (mock)'), reference: 'HP-778812 (mock)', method: 'direct_debit', dueDay: 5, firstDue: `${first}-05`, lastDue: addDays(today, 365 * 3), amount: 2_150, financed: { principal: 98_000, instalments: 48, security: 'Van VEX 1234 (mock)' }, subject: 'transport' }),
-          reg(2, { kind: 'bill', name: 'Office electricity (mock)', payeeId: pid('Tenaga Nasional Berhad (mock)'), reference: 'TNB 2200-1234 (mock)', dueDay: 20, firstDue: `${first}-20` }),
-          reg(3, { kind: 'statutory', body: 'EPF', name: 'EPF contributions (mock)', payeeId: pid('KWSP (mock)'), reference: 'Employer no 12345678 (mock)' }),
-          reg(4, { kind: 'statutory', body: 'LHDN PCB', name: 'PCB (monthly tax deductions) (mock)', payeeId: pid('Lembaga Hasil Dalam Negeri (mock)'), reference: 'E 1234567-08 (mock)' }),
-          reg(5, { kind: 'loan', name: 'Office building loan (mock)', payeeId: pid('Syarikat Bekalan Pejabat (mock)'), reference: 'TL-55021 (mock)', method: 'direct_debit', dueDay: 1, firstDue: `${first}-01`, lastDue: addDays(today, 365 * 15), amount: 8_900, financed: { principal: 1_200_000, instalments: 240, security: 'Office lot, Shah Alam (mock)' }, status: 'pending', checked: null }),
+          reg(1, {
+            kind: 'hire_purchase',
+            name: 'Patrol van hire purchase (mock)',
+            payeeId: pid('Kenderaan Ronda Sdn Bhd (mock)'),
+            reference: 'HP-778812 (mock)',
+            method: 'direct_debit',
+            dueDay: 5,
+            firstDue: `${first}-05`,
+            lastDue: addDays(today, 365 * 3),
+            amount: 2_150,
+            financed: { principal: 98_000, instalments: 48, security: 'Van VEX 1234 (mock)' },
+            subject: 'transport',
+          }),
+          reg(2, {
+            kind: 'bill',
+            name: 'Office electricity (mock)',
+            payeeId: pid('Tenaga Nasional Berhad (mock)'),
+            reference: 'TNB 2200-1234 (mock)',
+            dueDay: 20,
+            firstDue: `${first}-20`,
+          }),
+          reg(3, {
+            kind: 'statutory',
+            body: 'EPF',
+            name: 'EPF contributions (mock)',
+            payeeId: pid('KWSP (mock)'),
+            reference: 'Employer no 12345678 (mock)',
+          }),
+          reg(4, {
+            kind: 'statutory',
+            body: 'LHDN PCB',
+            name: 'PCB (monthly tax deductions) (mock)',
+            payeeId: pid('Lembaga Hasil Dalam Negeri (mock)'),
+            reference: 'E 1234567-08 (mock)',
+          }),
+          reg(5, {
+            kind: 'loan',
+            name: 'Office building loan (mock)',
+            payeeId: pid('Syarikat Bekalan Pejabat (mock)'),
+            reference: 'TL-55021 (mock)',
+            method: 'direct_debit',
+            dueDay: 1,
+            firstDue: `${first}-01`,
+            lastDue: addDays(today, 365 * 15),
+            amount: 8_900,
+            financed: { principal: 1_200_000, instalments: 240, security: 'Office lot, Shah Alam (mock)' },
+            status: 'pending',
+            checked: null,
+          }),
         ];
         f.guarantees = [
           {
@@ -7371,7 +8308,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
       t1.forEach((f, i) => {
         const o = i * 10;
         f.payments = [
-          mk(f, o + 1, 'Syarikat Bekalan Pejabat (mock)', 'supplier', 'Office supplies, October', 4_820.5, [{ step: 'prepared', who: DE, h: 5, comment: '' }]),
+          mk(f, o + 1, 'Syarikat Bekalan Pejabat (mock)', 'supplier', 'Office supplies, October', 4_820.5, [
+            { step: 'prepared', who: DE, h: 5, comment: '' },
+          ]),
           mk(f, o + 2, 'Uniform Maju Sdn Bhd (mock)', 'supplier', 'Guard uniforms, batch 3', 18_400, [
             { step: 'prepared', who: DE, h: 30, comment: '' },
             { step: 'reviewed', who: DEP, h: 20, comment: 'Matches the PO and the delivery order.' },
@@ -7500,7 +8439,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         rtoCert: { by: 'Company Manager (mock)', at: `${addDays(startOn, -1)}T17:00:00+08:00`, note: 'All critical items done.' },
         reviews,
         history: [
-          { at: `${addDays(startOn, -14)}T09:00:00+08:00`, by: 'Company Manager (mock)', from: null, to: 'awarded', note: 'Contract signed' },
+          {
+            at: `${addDays(startOn, -14)}T09:00:00+08:00`,
+            by: 'Company Manager (mock)',
+            from: null,
+            to: 'awarded',
+            note: 'Contract signed',
+          },
           { at: `${startOn}T07:00:00+08:00`, by: 'Company Manager (mock)', from: 'ready', to: 'active', note: '' },
         ],
       });
@@ -7511,7 +8456,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const mk = (k: number, name: string, startIn: number, state: 'awarded' | 'mobilising', armed: boolean) => {
         const startOn = addDays(today, startIn);
         const mob = mobilisationFor(startOn, armed).map((i, j) =>
-          state === 'mobilising' && i.dueOn < today && j !== 3 ? { ...i, status: 'done' as const, by: 'Admin executive (mock)', at: at(2), note: '' } : i,
+          state === 'mobilising' && i.dueOn < today && j !== 3
+            ? { ...i, status: 'done' as const, by: 'Admin executive (mock)', at: at(2), note: '' }
+            : i,
         );
         const ref = `${code}/CT/N${k}`;
         ds.contracts.push({
@@ -7546,8 +8493,16 @@ export function generateDataset(opts: SeedOptions): Dataset {
           rtoCert: null,
           reviews: reviewsFor(startOn),
           history: [
-            { at: at(10), by: 'Company Manager (mock)', from: null, to: 'awarded', note: k === 1 ? 'Letter of award received' : 'Contract signed' },
-            ...(state === 'mobilising' ? [{ at: at(9), by: 'Company Manager (mock)', from: 'awarded' as const, to: 'mobilising' as const, note: '' }] : []),
+            {
+              at: at(10),
+              by: 'Company Manager (mock)',
+              from: null,
+              to: 'awarded',
+              note: k === 1 ? 'Letter of award received' : 'Contract signed',
+            },
+            ...(state === 'mobilising'
+              ? [{ at: at(9), by: 'Company Manager (mock)', from: 'awarded' as const, to: 'mobilising' as const, note: '' }]
+              : []),
           ],
         });
       };
@@ -7567,7 +8522,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
     };
     const prevP = back(1);
     const TERMS: Record<string, { pct?: number | null; salary?: number }> = { A: { pct: 8 }, B: { salary: 7500 }, C: { pct: 55 } };
-    const MANAGERS = ['Branch Manager Selangor (mock)', 'Branch Manager KL (mock)', 'Branch Manager South (mock)', 'Branch Manager North (mock)'];
+    const MANAGERS = [
+      'Branch Manager Selangor (mock)',
+      'Branch Manager KL (mock)',
+      'Branch Manager South (mock)',
+      'Branch Manager North (mock)',
+    ];
     const KINDS: [BranchAction['kind'], BranchAction['control'], string, number | null][] = [
       ['expense', 'M', 'Paid for guard post repairs', 850],
       ['roster', 'M', 'Swapped two guards between night shifts', null],
@@ -7679,7 +8639,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
           serial: `SN${(100000 + n * 37).toString(36).toUpperCase()}`,
           ownerId,
           assignedTo:
-            status === 'in_use' ? (['PHONE', 'TABLET', 'CCTV', 'NETWORK'].includes(kind) ? `Site ${(n % 40) + 1} (mock)` : `Staff member ${n} (mock)`) : null,
+            status === 'in_use'
+              ? ['PHONE', 'TABLET', 'CCTV', 'NETWORK'].includes(kind)
+                ? `Site ${(n % 40) + 1} (mock)`
+                : `Staff member ${n} (mock)`
+              : null,
           location: status === 'in_use' ? (ownerId === GROUP_EMPLOYER_ID ? 'PWVSB office' : 'Company office or site') : 'IT store, PWVSB',
           boughtOn: addDays(today, -boughtDays),
           warrantyTo: addDays(today, -boughtDays + (kind === 'LAPTOP' ? 1095 : 365)),
@@ -7695,7 +8659,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
           nextServiceOn: scheduled ? addDays(today, r.int(-20, 180)) : null,
           disposal:
             status === 'disposal_pending'
-              ? { reason: 'Beyond economic repair (mock)', askedBy: 'IT Lead (mock)', askedAt: ago(r.int(24, 300)), doneBy: null, doneAt: null }
+              ? {
+                  reason: 'Beyond economic repair (mock)',
+                  askedBy: 'IT Lead (mock)',
+                  askedAt: ago(r.int(24, 300)),
+                  doneBy: null,
+                  doneAt: null,
+                }
               : null,
         });
       }
@@ -7761,7 +8731,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
         status: st,
         firstResponseAt: st === 'open' ? null : fromMs(toMs(ago(ageH)) + (i % 4 === 0 ? 90 : 10) * 60_000),
         resolvedAt: st === 'resolved' ? fromMs(toMs(ago(ageH)) + (i % 5 === 0 ? sla + 2 : Math.max(1, sla / 3)) * 3_600_000) : null,
-        resolution: st === 'resolved' ? (category === 'M365' ? 'Walked through it with the staff member' : 'Fixed and tested with the staff member') : '',
+        resolution:
+          st === 'resolved'
+            ? category === 'M365'
+              ? 'Walked through it with the staff member'
+              : 'Fixed and tested with the staff member'
+            : '',
         confirmedAt: st === 'resolved' && i % 3 !== 0 ? ago(Math.max(0, ageH - 6)) : null,
         reopened: i === 15 || i === 3 ? 1 : 0,
       });
@@ -7851,10 +8826,38 @@ export function generateDataset(opts: SeedOptions): Dataset {
         ],
         'co-arsh',
       ],
-      ['procurement', 'u-it-ex3', 'IT Executive 3 (mock)', 'Printer for the Inas office', [['PRINTER', 'HP LaserJet MFP 4103', 1, 2_150]], 'co-inas'],
-      ['procurement', 'u-it-ex4', 'IT Executive 4 (mock)', 'Spare site phones', [['PHONE', 'Samsung Galaxy A35', 6, 1_299]], GROUP_EMPLOYER_ID],
-      ['received', 'u-it-ex1', 'IT Executive 1 (mock)', 'Network switch for PWVSB office', [['NETWORK', 'TP-Link 24-port switch', 1, 980]], GROUP_EMPLOYER_ID],
-      ['rejected', 'u-it-ex2', 'IT Executive 2 (mock)', 'Gaming monitor (mock)', [['OTHER', '32-inch monitor', 1, 2_400]], GROUP_EMPLOYER_ID],
+      [
+        'procurement',
+        'u-it-ex3',
+        'IT Executive 3 (mock)',
+        'Printer for the Inas office',
+        [['PRINTER', 'HP LaserJet MFP 4103', 1, 2_150]],
+        'co-inas',
+      ],
+      [
+        'procurement',
+        'u-it-ex4',
+        'IT Executive 4 (mock)',
+        'Spare site phones',
+        [['PHONE', 'Samsung Galaxy A35', 6, 1_299]],
+        GROUP_EMPLOYER_ID,
+      ],
+      [
+        'received',
+        'u-it-ex1',
+        'IT Executive 1 (mock)',
+        'Network switch for PWVSB office',
+        [['NETWORK', 'TP-Link 24-port switch', 1, 980]],
+        GROUP_EMPLOYER_ID,
+      ],
+      [
+        'rejected',
+        'u-it-ex2',
+        'IT Executive 2 (mock)',
+        'Gaming monitor (mock)',
+        [['OTHER', '32-inch monitor', 1, 2_400]],
+        GROUP_EMPLOYER_ID,
+      ],
     ];
     P.forEach(([status, byId, by, reason, lines, ownerId], i) => {
       const items = lines.map(([kind, description, qty, unitPrice]) => ({ kind, description, qty, unitPrice }));
@@ -7902,7 +8905,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
     };
     // A tiny picture stands in for a screenshot or a signed form.
     const PIC = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
-    const proof = (name: string, by: string, at: string) => [{ name, mime: 'image/png' as const, bytes: 70, sha256: sha256Hex(`${PIC}${name}`), data: PIC, by, at }];
+    const proof = (name: string, by: string, at: string) => [
+      { name, mime: 'image/png' as const, bytes: 70, sha256: sha256Hex(`${PIC}${name}`), data: PIC, by, at },
+    ];
     const J: [ItJob['kind'], string, ItJob['priority'], boolean, string, string, number, number, ItJob['status'], string, number?][] = [
       // kind, title, priority, technical, doer, giver, given hours ago, due in days, status, proof name, returns
       ['install', 'Set up the CCTV recorder at the Arrow Shield office', 'P2', true, 'u-it-ex2', 'u-it-mgr', 200, -9, 'doing', ''],
@@ -7910,13 +8915,92 @@ export function generateDataset(opts: SeedOptions): Dataset {
       ['training', 'Microsoft 365 training for the new HR executives', 'P3', false, 'u-it-ex3', 'u-it-mgr', 120, -2, 'todo', ''],
       ['task', 'Replace the toner and test the Inas office printer', 'P3', false, 'u-it-ex4', 'u-it-lead', 30, 2, 'todo', ''],
       ['access', 'Set up Teams phones for the CMS room', 'P2', true, 'u-it-ex1', 'u-it-lead', 60, 5, 'doing', ''],
-      ['install', 'Install the new network switch at PWVSB office', 'P2', true, 'u-it-ex4', 'u-it-mgr', 96, 1, 'submitted', 'Switch rack photo and port test.png'],
-      ['task', 'Back up the Finance shared drive and test a restore', 'P1', true, 'u-it-ex3', 'u-it-mgr', 72, 0, 'checked', 'Restore test screenshot.png'],
-      ['training', 'Outlook and OneDrive training for the Sasa admin team', 'P3', false, 'u-it-ex2', 'u-it-mgr', 150, -1, 'submitted', 'Attendance sheet signed.png'],
-      ['check', 'Check the 6 site tablets returned from Sasa', 'P3', false, 'u-it-ex1', 'u-it-lead', 80, 3, 'returned', 'Tablet check list.png', 1],
-      ['task', 'Renew the antivirus licences for 120 PCs', 'P2', false, 'u-it-lead', 'u-it-mgr', 400, -3, 'accepted', 'Licence certificate.png'],
-      ['training', 'Teams meetings training for company managers', 'P3', false, 'u-it-ex4', 'u-it-mgr', 500, -5, 'accepted', 'Attendance sheet.png'],
-      ['install', 'Wi-Fi access point for the training centre', 'P2', true, 'u-it-ex2', 'u-it-lead', 360, -12, 'accepted', 'Speed test result.png', 1],
+      [
+        'install',
+        'Install the new network switch at PWVSB office',
+        'P2',
+        true,
+        'u-it-ex4',
+        'u-it-mgr',
+        96,
+        1,
+        'submitted',
+        'Switch rack photo and port test.png',
+      ],
+      [
+        'task',
+        'Back up the Finance shared drive and test a restore',
+        'P1',
+        true,
+        'u-it-ex3',
+        'u-it-mgr',
+        72,
+        0,
+        'checked',
+        'Restore test screenshot.png',
+      ],
+      [
+        'training',
+        'Outlook and OneDrive training for the Sasa admin team',
+        'P3',
+        false,
+        'u-it-ex2',
+        'u-it-mgr',
+        150,
+        -1,
+        'submitted',
+        'Attendance sheet signed.png',
+      ],
+      [
+        'check',
+        'Check the 6 site tablets returned from Sasa',
+        'P3',
+        false,
+        'u-it-ex1',
+        'u-it-lead',
+        80,
+        3,
+        'returned',
+        'Tablet check list.png',
+        1,
+      ],
+      [
+        'task',
+        'Renew the antivirus licences for 120 PCs',
+        'P2',
+        false,
+        'u-it-lead',
+        'u-it-mgr',
+        400,
+        -3,
+        'accepted',
+        'Licence certificate.png',
+      ],
+      [
+        'training',
+        'Teams meetings training for company managers',
+        'P3',
+        false,
+        'u-it-ex4',
+        'u-it-mgr',
+        500,
+        -5,
+        'accepted',
+        'Attendance sheet.png',
+      ],
+      [
+        'install',
+        'Wi-Fi access point for the training centre',
+        'P2',
+        true,
+        'u-it-ex2',
+        'u-it-lead',
+        360,
+        -12,
+        'accepted',
+        'Speed test result.png',
+        1,
+      ],
     ];
     J.forEach(([kind, title, priority, technical, doer, giver, givenH, due, status, proofName, returns = 0], i) => {
       const at = ago(givenH);
@@ -7925,14 +9009,24 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const subAt = status === 'accepted' && i === 11 ? fromMs(toMs(`${day(due + 2)}T10:00:00+08:00`)) : submittedAt;
       const log: ItJob['log'] = [];
       if (status !== 'todo') log.push({ at: ago(givenH - 4), by: NAME[doer], byId: doer, what: 'start', note: '' });
-      if (kind === 'install' && status === 'doing') log.push({ at: ago(48), by: NAME[doer], byId: doer, what: 'note', note: 'Waiting for the 4TB drive from Procurement' });
+      if (kind === 'install' && status === 'doing')
+        log.push({ at: ago(48), by: NAME[doer], byId: doer, what: 'note', note: 'Waiting for the 4TB drive from Procurement' });
       if (returns) {
         log.push({ at: ago(givenH / 2), by: NAME[doer], byId: doer, what: 'submit', note: 'Done (1 proof file)' });
-        log.push({ at: ago(givenH / 2 - 3), by: 'IT Manager (mock)', byId: 'u-it-mgr', what: 'return', note: 'Only 4 of the 6 tablets are on the list' });
+        log.push({
+          at: ago(givenH / 2 - 3),
+          by: 'IT Manager (mock)',
+          byId: 'u-it-mgr',
+          what: 'return',
+          note: 'Only 4 of the 6 tablets are on the list',
+        });
       }
-      if (subAt && status !== 'returned') log.push({ at: subAt, by: NAME[doer], byId: doer, what: 'submit', note: 'Done and tested (1 proof file)' });
-      if (status === 'checked' || (status === 'accepted' && technical)) log.push({ at: ago(Math.max(1, givenH / 3 - 2)), by: 'IT Lead (mock)', byId: 'u-it-lead', what: 'check', note: 'Checked on site' });
-      if (status === 'accepted') log.push({ at: ago(Math.max(1, givenH / 4)), by: 'IT Manager (mock)', byId: 'u-it-mgr', what: 'accept', note: '' });
+      if (subAt && status !== 'returned')
+        log.push({ at: subAt, by: NAME[doer], byId: doer, what: 'submit', note: 'Done and tested (1 proof file)' });
+      if (status === 'checked' || (status === 'accepted' && technical))
+        log.push({ at: ago(Math.max(1, givenH / 3 - 2)), by: 'IT Lead (mock)', byId: 'u-it-lead', what: 'check', note: 'Checked on site' });
+      if (status === 'accepted')
+        log.push({ at: ago(Math.max(1, givenH / 4)), by: 'IT Manager (mock)', byId: 'u-it-mgr', what: 'accept', note: '' });
       ds.itJobs.push({
         id: `itj-${i + 1}`,
         ref: `ITJ-${String(i + 1).padStart(4, '0')}`,
@@ -7958,15 +9052,61 @@ export function generateDataset(opts: SeedOptions): Dataset {
       });
     });
 
-    const op = (id: string, level: 'operator' | 'admin' = 'operator') => ({ userId: id, name: NAME[id], level, since: day(-200), grantedBy: 'Fauzan' });
+    const op = (id: string, level: 'operator' | 'admin' = 'operator') => ({
+      userId: id,
+      name: NAME[id],
+      level,
+      since: day(-200),
+      grantedBy: 'Fauzan',
+    });
     const A: [ItAccount['kind'], string, string, boolean | null, ReturnType<typeof op>[], number | null, string][] = [
-      ['m365', 'Microsoft 365 tenant (group)', 'CEO safe, sealed envelope with recovery codes', true, [op('u-it-lead', 'admin'), op('u-it-ex1'), op('u-it-ex2'), op('u-it-ex3'), op('u-it-ex4')], 40, ''],
+      [
+        'm365',
+        'Microsoft 365 tenant (group)',
+        'CEO safe, sealed envelope with recovery codes',
+        true,
+        [op('u-it-lead', 'admin'), op('u-it-ex1'), op('u-it-ex2'), op('u-it-ex3'), op('u-it-ex4')],
+        40,
+        '',
+      ],
       ['azure', 'Azure subscription (Malaysia West)', 'CEO safe', true, [op('u-it-lead', 'admin')], 20, 'Prima will run here'],
-      ['registrar', 'Domain registrar account (Exabytes)', 'CEO safe', true, [op('u-it-lead'), op('u-it-ex1')], 120, 'Every .com.my domain of the group'],
-      ['dns', 'Cloudflare account (DNS and hosting)', 'CEO safe', false, [op('u-it-lead', 'admin'), op('u-it-ex3')], 60, 'Turn on two-step sign-in'],
+      [
+        'registrar',
+        'Domain registrar account (Exabytes)',
+        'CEO safe',
+        true,
+        [op('u-it-lead'), op('u-it-ex1')],
+        120,
+        'Every .com.my domain of the group',
+      ],
+      [
+        'dns',
+        'Cloudflare account (DNS and hosting)',
+        'CEO safe',
+        false,
+        [op('u-it-lead', 'admin'), op('u-it-ex3')],
+        60,
+        'Turn on two-step sign-in',
+      ],
       ['github', 'GitHub organisation (websites and Prima)', 'CEO phone and safe', true, [op('u-it-lead', 'admin')], 10, ''],
-      ['sql_account', 'SQL Account (system administrator)', 'CEO safe', null, [op('u-it-lead')], null, 'Finance uses it every day; IT only supports'],
-      ['network', 'Office firewall and Wi-Fi (PWVSB HQ)', 'IT store, sealed', false, [op('u-it-lead', 'admin'), op('u-it-ex4')], 200, 'Owner sign-in still with the installer'],
+      [
+        'sql_account',
+        'SQL Account (system administrator)',
+        'CEO safe',
+        null,
+        [op('u-it-lead')],
+        null,
+        'Finance uses it every day; IT only supports',
+      ],
+      [
+        'network',
+        'Office firewall and Wi-Fi (PWVSB HQ)',
+        'IT store, sealed',
+        false,
+        [op('u-it-lead', 'admin'), op('u-it-ex4')],
+        200,
+        'Owner sign-in still with the installer',
+      ],
       ['cctv', 'CCTV recorders (offices)', 'CEO safe', false, [op('u-it-ex2'), op('u-it-ex4')], 150, ''],
       ['prima', 'Prima Secure App (system administrator)', 'CEO', true, [op('u-it-lead')], 5, 'Pilot'],
     ];
@@ -8042,7 +9182,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
           invoiceRef: `MN-INV-${last.replace('-', '')}-${cid.replace('co-', '').toUpperCase()}`,
           issuedBy: 'Finance Director (mock)',
           issuedAt: myt(`${last}-28`, '10:00'),
-          paid: cid === 'co-inas' ? null : { by: 'Finance Director (mock)', at: myt(`${today.slice(0, 7)}-05`, '15:00'), ref: `TRF-${last.replace('-', '')}-${cid.slice(-4).toUpperCase()}` },
+          paid:
+            cid === 'co-inas'
+              ? null
+              : {
+                  by: 'Finance Director (mock)',
+                  at: myt(`${today.slice(0, 7)}-05`, '15:00'),
+                  ref: `TRF-${last.replace('-', '')}-${cid.slice(-4).toUpperCase()}`,
+                },
         });
       }
     }
@@ -8051,22 +9198,149 @@ export function generateDataset(opts: SeedOptions): Dataset {
     // the group company, holds none. Mock records below; Arrow Shield is shown as still to check.
     const mof = (who: string) => proof(`MOF certificate ${who} (mock).png`, NAME['u-it-mgr'], ago(30));
     ds.itCodeHolders.push(
-      { id: 'itch-sasa', companyId: 'co-sasa', codes: [{ code: '210101', label: 'ICT hardware (mock)' }, { code: '210102', label: 'ICT software (mock)' }, { code: '210104', label: 'ICT network and CCTV (mock)' }], expiresOn: day(320), certNo: 'MOF-357-0001 (mock)', proof: mof('Sasa'), checkedBy: NAME['u-it-mgr'], checkedAt: ago(30), note: '' },
-      { id: 'itch-inas', companyId: 'co-inas', codes: [{ code: '210102', label: 'ICT software (mock)' }, { code: '210103', label: 'ICT services and maintenance (mock)' }], expiresOn: day(24), certNo: 'MOF-357-0002 (mock)', proof: mof('Inas'), checkedBy: NAME['u-it-mgr'], checkedAt: ago(28), note: '' },
-      { id: 'itch-04', companyId: 'co-04', codes: [{ code: '210101', label: 'ICT hardware (mock)' }], expiresOn: day(-12), certNo: 'MOF-357-0003 (mock)', proof: mof('co-04'), checkedBy: NAME['u-it-mgr'], checkedAt: ago(26), note: '' },
-      { id: 'itch-06', companyId: 'co-06', codes: [], expiresOn: null, certNo: '', proof: mof('co-06'), checkedBy: NAME['u-it-mgr'], checkedAt: ago(25), note: 'Security and cleaning codes only' },
+      {
+        id: 'itch-sasa',
+        companyId: 'co-sasa',
+        codes: [
+          { code: '210101', label: 'ICT hardware (mock)' },
+          { code: '210102', label: 'ICT software (mock)' },
+          { code: '210104', label: 'ICT network and CCTV (mock)' },
+        ],
+        expiresOn: day(320),
+        certNo: 'MOF-357-0001 (mock)',
+        proof: mof('Sasa'),
+        checkedBy: NAME['u-it-mgr'],
+        checkedAt: ago(30),
+        note: '',
+      },
+      {
+        id: 'itch-inas',
+        companyId: 'co-inas',
+        codes: [
+          { code: '210102', label: 'ICT software (mock)' },
+          { code: '210103', label: 'ICT services and maintenance (mock)' },
+        ],
+        expiresOn: day(24),
+        certNo: 'MOF-357-0002 (mock)',
+        proof: mof('Inas'),
+        checkedBy: NAME['u-it-mgr'],
+        checkedAt: ago(28),
+        note: '',
+      },
+      {
+        id: 'itch-04',
+        companyId: 'co-04',
+        codes: [{ code: '210101', label: 'ICT hardware (mock)' }],
+        expiresOn: day(-12),
+        certNo: 'MOF-357-0003 (mock)',
+        proof: mof('co-04'),
+        checkedBy: NAME['u-it-mgr'],
+        checkedAt: ago(26),
+        note: '',
+      },
+      {
+        id: 'itch-06',
+        companyId: 'co-06',
+        codes: [],
+        expiresOn: null,
+        certNo: '',
+        proof: mof('co-06'),
+        checkedBy: NAME['u-it-mgr'],
+        checkedAt: ago(25),
+        note: 'Security and cleaning codes only',
+      },
     );
 
     // IT tenders from eP in every stage, each step done in a set number of minutes against its target.
-    const TT: [NonNullable<ItTenderTask['kind']>, Id, string, string, string[], number, number, Record<string, number>, ItTenderTask['stage']][] = [
+    const TT: [
+      NonNullable<ItTenderTask['kind']>,
+      Id,
+      string,
+      string,
+      string[],
+      number,
+      number,
+      Record<string, number>,
+      ItTenderTask['stage'],
+    ][] = [
       // kind, company, title, buyer, codes, found hours ago, closes in days, done steps with time taken as a share of the target, stage
-      ['tender', 'co-sasa', 'Supply and install CCTV at 12 district offices (mock eP)', 'Jabatan Kerja Raya (mock)', ['210104'], 3, 18, { found: 0.8, go: 1.2 }, 'preparing'],
-      ['quotation', 'co-sasa', 'Supply of 40 laptops and Microsoft 365 set-up (mock eP)', 'Pejabat Daerah Petaling (mock)', ['210101'], 30, 6, { found: 1, go: 1, download: 0.6, askdocs: 1, read: 1.5 }, 'preparing'],
-      ['tender', 'co-sasa', 'Network upgrade for a state hospital (mock eP)', 'Kementerian Kesihatan (mock)', ['210101', '210104'], 120, 9, { found: 1, go: 0.7, download: 1, askdocs: 1, read: 0.9, briefing: 0, draft: 1.1, check: 0.8, gotdocs: 0.6, price: 1 }, 'preparing'],
-      ['quotation', 'co-inas', 'Maintenance of attendance software, 12 months (mock eP)', 'Majlis Perbandaran Kajang (mock)', ['210103'], 60, 3, { found: 1, go: 1, download: 1, askdocs: 1, read: 0.8, draft: 0.9, check: 1, gotdocs: 0.5, price: 1, leaders: 0.5, handover: 1 }, 'handed_over'],
-      ['tender', 'co-sasa', 'Guard tour and visitor system for a university (mock eP)', 'Universiti awam (mock)', ['210102'], 400, -8, { found: 1, go: 1, download: 1, askdocs: 1, read: 1, draft: 0.8, check: 1, gotdocs: 0.7, price: 1, leaders: 0.7, handover: 1, submit: 1, confirm: 0.5 }, 'submitted'],
+      [
+        'tender',
+        'co-sasa',
+        'Supply and install CCTV at 12 district offices (mock eP)',
+        'Jabatan Kerja Raya (mock)',
+        ['210104'],
+        3,
+        18,
+        { found: 0.8, go: 1.2 },
+        'preparing',
+      ],
+      [
+        'quotation',
+        'co-sasa',
+        'Supply of 40 laptops and Microsoft 365 set-up (mock eP)',
+        'Pejabat Daerah Petaling (mock)',
+        ['210101'],
+        30,
+        6,
+        { found: 1, go: 1, download: 0.6, askdocs: 1, read: 1.5 },
+        'preparing',
+      ],
+      [
+        'tender',
+        'co-sasa',
+        'Network upgrade for a state hospital (mock eP)',
+        'Kementerian Kesihatan (mock)',
+        ['210101', '210104'],
+        120,
+        9,
+        { found: 1, go: 0.7, download: 1, askdocs: 1, read: 0.9, briefing: 0, draft: 1.1, check: 0.8, gotdocs: 0.6, price: 1 },
+        'preparing',
+      ],
+      [
+        'quotation',
+        'co-inas',
+        'Maintenance of attendance software, 12 months (mock eP)',
+        'Majlis Perbandaran Kajang (mock)',
+        ['210103'],
+        60,
+        3,
+        { found: 1, go: 1, download: 1, askdocs: 1, read: 0.8, draft: 0.9, check: 1, gotdocs: 0.5, price: 1, leaders: 0.5, handover: 1 },
+        'handed_over',
+      ],
+      [
+        'tender',
+        'co-sasa',
+        'Guard tour and visitor system for a university (mock eP)',
+        'Universiti awam (mock)',
+        ['210102'],
+        400,
+        -8,
+        {
+          found: 1,
+          go: 1,
+          download: 1,
+          askdocs: 1,
+          read: 1,
+          draft: 0.8,
+          check: 1,
+          gotdocs: 0.7,
+          price: 1,
+          leaders: 0.7,
+          handover: 1,
+          submit: 1,
+          confirm: 0.5,
+        },
+        'submitted',
+      ],
     ];
-    const ITEMS = ['Technical proposal', 'Hardware and software list', 'Compliance table against the specification', 'Price schedule (IT part)', 'Company IT experience and staff CVs'];
+    const ITEMS = [
+      'Technical proposal',
+      'Hardware and software list',
+      'Compliance table against the specification',
+      'Price schedule (IT part)',
+      'Company IT experience and staff CVs',
+    ];
     const DOCS = ['MOF certificate (IT codes)', 'SSM company profile', 'Latest audited accounts', 'Bank statement (3 months)'];
     TT.forEach(([kind, companyId, title, buyer, codes, foundH, closeIn, done, stage], i) => {
       const closesOn = day(closeIn);
@@ -8080,7 +9354,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
         const at = fromMs(toMs(startAt) + Math.round((s.minutes ?? 24 * 60) * share * 60_000));
         if (at > now) continue;
         s.doneAt = at;
-        s.by = s.owner === 'manager' ? NAME['u-it-mgr'] : s.owner === 'lead' ? NAME['u-it-lead'] : s.owner === 'leader' ? (ds.users.find((u) => u.opsTier === 'coo')?.name ?? 'COO') : NAME['u-it-ex1'];
+        s.by =
+          s.owner === 'manager'
+            ? NAME['u-it-mgr']
+            : s.owner === 'lead'
+              ? NAME['u-it-lead']
+              : s.owner === 'leader'
+                ? (ds.users.find((u) => u.opsTier === 'coo')?.name ?? 'COO')
+                : NAME['u-it-ex1'];
         if (s.key === 'briefing') s.note = 'Attended by IT Executive 1 (mock)';
         if (s.key === 'handover') s.note = 'Company admin executive (mock)';
         if (s.key === 'submit') s.note = 'slip eP-slip.png';
@@ -8138,7 +9419,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const QUOTERS = ['Supplier A Sdn Bhd (mock)', 'Supplier B Enterprise (mock)', 'Supplier C Trading (mock)'];
     const coo = ds.users.find((u) => u.opsTier === 'coo');
     const ceo = ds.users.find((u) => u.opsTier === 'ceo');
-    const PILOT: Record<string, ItPurchase['status']> = { 'itp-2': 'quoting', 'itp-3': 'coo', 'itp-4': 'ceo', 'itp-5': 'finance', 'itp-6': 'received' };
+    const PILOT: Record<string, ItPurchase['status']> = {
+      'itp-2': 'quoting',
+      'itp-3': 'coo',
+      'itp-4': 'ceo',
+      'itp-5': 'finance',
+      'itp-6': 'received',
+    };
     for (const p of ds.itPurchases) {
       p.purRequestId = null;
       const st = PILOT[p.id];
@@ -8149,14 +9436,57 @@ export function generateDataset(opts: SeedOptions): Dataset {
       p.status = st;
       p.managerStep = { by: NAME['u-it-mgr'], at: h(3), note: '' };
       const nQuotes = st === 'quoting' ? 2 : 3;
-      p.quotes = QUOTERS.slice(0, nQuotes).map((supplier, k) => ({ supplier, amount: Math.round(p.total * [1, 1.06, 1.11][k]), ref: `Q-${p.ref}-${k + 1}`, proof: proof(`Quotation ${supplier}.png`, by, h(20 + k)), by, at: h(20 + k) }));
-      p.online = st === 'quoting' ? [] : [{ source: 'Shopee Mall (mock)', amount: Math.round(p.total * 0.97), ref: 'https://example.invalid/listing', proof: proof('Online price screenshot.png', by, h(24)), by, at: h(24) }];
+      p.quotes = QUOTERS.slice(0, nQuotes).map((supplier, k) => ({
+        supplier,
+        amount: Math.round(p.total * [1, 1.06, 1.11][k]),
+        ref: `Q-${p.ref}-${k + 1}`,
+        proof: proof(`Quotation ${supplier}.png`, by, h(20 + k)),
+        by,
+        at: h(20 + k),
+      }));
+      p.online =
+        st === 'quoting'
+          ? []
+          : [
+              {
+                source: 'Shopee Mall (mock)',
+                amount: Math.round(p.total * 0.97),
+                ref: 'https://example.invalid/listing',
+                proof: proof('Online price screenshot.png', by, h(24)),
+                by,
+                at: h(24),
+              },
+            ];
       p.chosen = st === 'quoting' ? null : { index: 0, reason: '' };
-      const teams = (who: string, at: string) => ({ by: who, at, note: '', via: 'teams' as const, teamsRef: `Teams Approvals: ${p.ref}`, recordedBy: by, proof: proof('Teams approval.png', by, at), decision: 'approve' as const });
+      const teams = (who: string, at: string) => ({
+        by: who,
+        at,
+        note: '',
+        via: 'teams' as const,
+        teamsRef: `Teams Approvals: ${p.ref}`,
+        recordedBy: by,
+        proof: proof('Teams approval.png', by, at),
+        decision: 'approve' as const,
+      });
       p.cooStep = ['ceo', 'finance', 'received'].includes(st) ? teams(coo?.name ?? 'COO', h(30)) : null;
-      p.ceoStep = ['finance', 'received'].includes(st) ? { by: ceo?.name ?? 'CEO', at: h(34), note: '', via: 'prima', decision: 'approve' } : null;
-      p.finance = st === 'finance' ? { sentBy: by, sentAt: h(35), ref: `Teams Approvals: ${p.ref}`, paidRef: null, paidOn: null, recordedBy: null } : st === 'received' ? { sentBy: by, sentAt: h(35), ref: `Teams Approvals: ${p.ref}`, paidRef: 'PV-2026-1031 (mock)', paidOn: h(48).slice(0, 10), recordedBy: by } : null;
-      p.delivery = st === 'received' ? { ref: 'DO-55102 (mock)', proof: proof('Signed delivery order.png', by, h(72)), by, at: h(72) } : null;
+      p.ceoStep = ['finance', 'received'].includes(st)
+        ? { by: ceo?.name ?? 'CEO', at: h(34), note: '', via: 'prima', decision: 'approve' }
+        : null;
+      p.finance =
+        st === 'finance'
+          ? { sentBy: by, sentAt: h(35), ref: `Teams Approvals: ${p.ref}`, paidRef: null, paidOn: null, recordedBy: null }
+          : st === 'received'
+            ? {
+                sentBy: by,
+                sentAt: h(35),
+                ref: `Teams Approvals: ${p.ref}`,
+                paidRef: 'PV-2026-1031 (mock)',
+                paidOn: h(48).slice(0, 10),
+                recordedBy: by,
+              }
+            : null;
+      p.delivery =
+        st === 'received' ? { ref: 'DO-55102 (mock)', proof: proof('Signed delivery order.png', by, h(72)), by, at: h(72) } : null;
     }
 
     // Pilot: staff outside IT are not on the system yet, so IT logs what they asked and how they reached IT.
@@ -8168,7 +9498,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       }
       t.raisedFor = t.raisedBy;
       t.channel = CH[k % CH.length];
-      if (t.confirmedAt) t.confirmedVia = `${t.channel === 'phone' ? 'Phone call' : t.channel === 'email' ? 'Email reply' : 'Teams chat'}, recorded by ${NAME['u-it-lead']}`;
+      if (t.confirmedAt)
+        t.confirmedVia = `${t.channel === 'phone' ? 'Phone call' : t.channel === 'email' ? 'Email reply' : 'Teams chat'}, recorded by ${NAME['u-it-lead']}`;
     });
   }
 
@@ -8248,7 +9579,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
                   : 'open'
               : 'open';
         const lodgedOn =
-          status === 'lodged' || status === 'acknowledged' ? (daysLeft < 0 ? addDays(dueOn, -r.int(1, 10)) : addDays(today, -r.int(1, 5))) : null;
+          status === 'lodged' || status === 'acknowledged'
+            ? daysLeft < 0
+              ? addDays(dueOn, -r.int(1, 10))
+              : addDays(today, -r.int(1, 5))
+            : null;
         ds.corpFilings.push({
           id: `cf-${c.id}-${kind === 'ANNUAL_RETURN' ? 'ar' : 'fs'}-${dueOn.slice(0, 4)}`,
           companyId: c.id,
@@ -8268,7 +9603,11 @@ export function generateDataset(opts: SeedOptions): Dataset {
             : null,
           receipt:
             status === 'acknowledged'
-              ? { by: `${c.code} admin (mock)`, at: `${addDays(lodgedOn!, 3)}T10:00:00+08:00`, ref: `SSM-RCPT-${c.code}-${dueOn.slice(0, 4)}` }
+              ? {
+                  by: `${c.code} admin (mock)`,
+                  at: `${addDays(lodgedOn!, 3)}T10:00:00+08:00`,
+                  ref: `SSM-RCPT-${c.code}-${dueOn.slice(0, 4)}`,
+                }
               : null,
           changeId: null,
         });
@@ -8349,7 +9688,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
     const mkLoan = (
       k: number,
       companyId: Id,
-      o: Partial<CreditLoan> & { principal: number; ratePct: number; secured: boolean; termMonths: number; startDaysAgo: number; paidUpTo: number },
+      o: Partial<CreditLoan> & {
+        principal: number;
+        ratePct: number;
+        secured: boolean;
+        termMonths: number;
+        startDaysAgo: number;
+        paidUpTo: number;
+      },
     ): CreditLoan => {
       const startOn = addDays(today, -o.startDaysAgo);
       const total = o.principal * (1 + (o.ratePct / 100) * (o.termMonths / 12));
@@ -8431,7 +9777,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
         charge: { createdOn: addDays(today, -24), lodgedOn: null, ssmRef: null },
       }),
       // Settled.
-      mkLoan(3, 'co-sasa', { principal: 120_000, ratePct: 7, secured: true, termMonths: 12, startDaysAgo: 420, paidUpTo: 12, status: 'settled' }),
+      mkLoan(3, 'co-sasa', {
+        principal: 120_000,
+        ratePct: 7,
+        secured: true,
+        termMonths: 12,
+        startDaysAgo: 420,
+        paidUpTo: 12,
+        status: 'settled',
+      }),
     ];
     ds.creditLoans.push(...loans);
     // Other group companies with loans, to show the group total.
@@ -8440,7 +9794,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
       .slice(0, 5)
       .forEach((c, i) =>
         ds.creditLoans.push(
-          mkLoan(1, c.id, { principal: 150_000 + i * 50_000, ratePct: 8 + i, secured: true, termMonths: 36, startDaysAgo: 200 + i * 30, paidUpTo: 6 + i }),
+          mkLoan(1, c.id, {
+            principal: 150_000 + i * 50_000,
+            ratePct: 8 + i,
+            secured: true,
+            termMonths: 36,
+            startDaysAgo: 200 + i * 30,
+            paidUpTo: 6 + i,
+          }),
         ),
       );
     const arsh = loans[1];
@@ -8556,12 +9917,44 @@ export function generateDataset(opts: SeedOptions): Dataset {
       charge: 'sale',
       salePrice: null,
     });
-    ds.stockItems.push(part(1, 'Epaulette (pair)', null, 40), part(2, 'Badge', null, 60), part(3, 'Belt', null, 25), part(4, 'Safety shoes', '8', 12), part(5, 'Cap', 'M', 30));
+    ds.stockItems.push(
+      part(1, 'Epaulette (pair)', null, 40),
+      part(2, 'Badge', null, 60),
+      part(3, 'Belt', null, 25),
+      part(4, 'Safety shoes', '8', 12),
+      part(5, 'Cap', 'M', 30),
+    );
     // SQL Account's multi-UOM (Fauzan, 2 Dec 2026, the Stock Qty Balance report): synthetic items counted in a base unit
     // with a bigger unit and its rate, so the report shows its Qty, UOM, x Rate and SQty columns in the test version.
     ds.stockItems.push(
-      { id: `stk-${GOV_OPS_COMPANY_ID}-uom-1`, companyId: GOV_OPS_COMPANY_ID, sku: 'GW-EQ-BATON', name: 'Batton Light', kind: 'EQUIPMENT', size: null, onHand: 72, reorderAt: 12, uom: 'UNIT', multiUom: 'BULK', multiRate: 12 },
-      { id: `stk-${GOV_OPS_COMPANY_ID}-uom-2`, companyId: GOV_OPS_COMPANY_ID, sku: 'GW-CL-GLOVE', name: 'Sarung Tangan Getah', kind: 'CLEANING', size: null, onHand: 30, reorderAt: 12, consumable: true, uom: 'PSG', multiUom: 'DZN', multiRate: 12, brand: 'TEMPATAN' },
+      {
+        id: `stk-${GOV_OPS_COMPANY_ID}-uom-1`,
+        companyId: GOV_OPS_COMPANY_ID,
+        sku: 'GW-EQ-BATON',
+        name: 'Batton Light',
+        kind: 'EQUIPMENT',
+        size: null,
+        onHand: 72,
+        reorderAt: 12,
+        uom: 'UNIT',
+        multiUom: 'BULK',
+        multiRate: 12,
+      },
+      {
+        id: `stk-${GOV_OPS_COMPANY_ID}-uom-2`,
+        companyId: GOV_OPS_COMPANY_ID,
+        sku: 'GW-CL-GLOVE',
+        name: 'Sarung Tangan Getah',
+        kind: 'CLEANING',
+        size: null,
+        onHand: 30,
+        reorderAt: 12,
+        consumable: true,
+        uom: 'PSG',
+        multiUom: 'DZN',
+        multiRate: 12,
+        brand: 'TEMPATAN',
+      },
     );
     ds.stockItems.push({
       id: `stk-${GOV_OPS_COMPANY_ID}-set-1`,
@@ -8620,15 +10013,26 @@ export function generateDataset(opts: SeedOptions): Dataset {
         sup(2, 'Uniform Pro Supplies Sdn Bhd (mock)'),
         sup(3, 'Komunikasi Radio Teknik Sdn Bhd (mock)'),
         companyId === 'co-sasa'
-          ? sup(4, 'Kemas Laundry Services (mock)', { reviewedOn: addDays(today, -400), coiDeclaredOn: addDays(today, -400), abcAckOn: addDays(today, -400) })
+          ? sup(4, 'Kemas Laundry Services (mock)', {
+              reviewedOn: addDays(today, -400),
+              coiDeclaredOn: addDays(today, -400),
+              abcAckOn: addDays(today, -400),
+            })
           : companyId === 'co-arsh'
-            ? sup(4, 'Cepat Supply Trading (mock)', { blocked: { by: fd[1], at: ago(30), note: 'Bank account changed by email without a bank letter (mock)' } })
-            : sup(4, 'Baru Uniform House (mock)', { bank: { name: 'RHB', account: '2140098812345', verifiedBy: null, verifiedOn: null }, reviewedOn: null }),
+            ? sup(4, 'Cepat Supply Trading (mock)', {
+                blocked: { by: fd[1], at: ago(30), note: 'Bank account changed by email without a bank letter (mock)' },
+              })
+            : sup(4, 'Baru Uniform House (mock)', {
+                bank: { name: 'RHB', account: '2140098812345', verifiedBy: null, verifiedOn: null },
+                reviewedOn: null,
+              }),
       ];
       ds.purSuppliers.push(...suppliers);
       const st = (who2: readonly [string, string], d: number, note = '') => ({ by: who2[1], byId: who2[0], at: ago(d), note });
       let n = 0;
-      const mk = (o: Partial<PurRequest> & { title: string; category: PurRequest['category']; lines: PurRequest['lines']; daysAgo: number }): PurRequest => {
+      const mk = (
+        o: Partial<PurRequest> & { title: string; category: PurRequest['category']; lines: PurRequest['lines']; daysAgo: number },
+      ): PurRequest => {
         n += 1;
         const total = Math.round(o.lines.reduce((x, l) => x + l.qty * l.unitPrice, 0) * 100) / 100;
         const { daysAgo, ...rest } = o;
@@ -8669,14 +10073,22 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const reqs: PurRequest[] = [];
       if (companyId === 'co-sasa') {
         reqs.push(
-          mk({ title: 'Uniform restock for new Shah Alam sites', category: 'UNIFORM', lines: [shirtL, trousers], daysAgo: 2, quotes: [q(1, 8900, 1)] }),
+          mk({
+            title: 'Uniform restock for new Shah Alam sites',
+            category: 'UNIFORM',
+            lines: [shirtL, trousers],
+            daysAgo: 2,
+            quotes: [q(1, 8900, 1)],
+          }),
           mk({
             title: 'Raincoats for monsoon season',
             category: 'UNIFORM',
             lines: [{ item: 'Raincoat', stockItemId: `stk-${companyId}-8`, qty: 80, unitPrice: 32 }],
             daysAgo: 4,
             quotes: [q(1, 2480, 3), q(2, 2600, 3)],
-            online: [{ source: 'Shopee (mock)', ref: 'listing 88123 (mock)', amount: 2390, by: 'Procurement Executive (mock)', at: ago(2) }],
+            online: [
+              { source: 'Shopee (mock)', ref: 'listing 88123 (mock)', amount: 2390, by: 'Procurement Executive (mock)', at: ago(2) },
+            ],
           }),
           mk({
             title: 'Safety boots for all Klang guards',
@@ -8685,7 +10097,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
             daysAgo: 9,
             quotes: [q(1, 14400, 8), q(2, 13950, 8), q(3, 15200, 7)],
             chosenSupplierId: `sup-${companyId}-2`,
-            online: [{ source: 'Lazada (mock)', ref: 'listing 55102 (mock)', amount: 14240, by: 'Procurement Executive (mock)', at: ago(8) }],
+            online: [
+              { source: 'Lazada (mock)', ref: 'listing 55102 (mock)', amount: 14240, by: 'Procurement Executive (mock)', at: ago(8) },
+            ],
             tiers: ['coo', 'ceo'],
             approvals: [{ by: 'Ahmad Faisal bin Zainal', byId: 'u-coo', at: ago(6), note: '', tier: 'coo' }],
             status: 'awaiting_approval',
@@ -8742,7 +10156,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
             lines: [torches],
             daysAgo: 3,
             quotes: [q(3, 1900, 2), q(1, 1960, 2), q(2, 2050, 2)],
-            online: [{ source: 'Shopee (mock)', ref: 'listing 77410 (mock)', amount: 1820, by: 'Procurement Executive (mock)', at: ago(2) }],
+            online: [
+              { source: 'Shopee (mock)', ref: 'listing 77410 (mock)', amount: 1820, by: 'Procurement Executive (mock)', at: ago(2) },
+            ],
             chosenSupplierId: `sup-${companyId}-3`,
             tiers: ['coo', 'ceo'],
             status: 'awaiting_approval',
@@ -8852,7 +10268,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
         name,
         ssmNo: `2019010${44100 + k}`,
         categories: ['IT', 'DEVICE'],
-        bank: { name: ['Maybank', 'CIMB', 'Public Bank'][k], account: String(7_100_200_300 + k * 1111), verifiedBy: 'Finance Director (mock)', verifiedOn: addDays(today, -150) },
+        bank: {
+          name: ['Maybank', 'CIMB', 'Public Bank'][k],
+          account: String(7_100_200_300 + k * 1111),
+          verifiedBy: 'Finance Director (mock)',
+          verifiedOn: addDays(today, -150),
+        },
         coiDeclaredOn: addDays(today, -150),
         abcAckOn: addDays(today, -150),
         reviewedOn: addDays(today, -150),
@@ -8904,8 +10325,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
         addedBy: cos.by,
         addedById: cos.byId,
         at: ago(signedDaysAgo),
-        companyConfirm: confirmed ? { by: 'Company board (mock)', byId: 'board', at: ago(signedDaysAgo - 3), resolutionRef: `BR/${tag}/2025/0${k}` } : null,
-        legalVerify: verified ? { ...legal, at: ago(signedDaysAgo - 5), note: 'Signed and stamped copy matches the register (mock)' } : null,
+        companyConfirm: confirmed
+          ? { by: 'Company board (mock)', byId: 'board', at: ago(signedDaysAgo - 3), resolutionRef: `BR/${tag}/2025/0${k}` }
+          : null,
+        legalVerify: verified
+          ? { ...legal, at: ago(signedDaysAgo - 5), note: 'Signed and stamped copy matches the register (mock)' }
+          : null,
         terminated: null,
         ...rest,
       };
@@ -8928,7 +10353,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
       .filter((c) => !['co-sasa', 'co-arsh', 'co-inas'].includes(c.id))
       .slice(0, 8)
       .forEach((c, i) =>
-        ds.govMandates.push(mk(c.id, 1, { validToDays: i === 0 ? -15 : 200 + i * 60, signedDaysAgo: 400 + i * 20, confirmed: true, verified: i !== 3 })),
+        ds.govMandates.push(
+          mk(c.id, 1, { validToDays: i === 0 ? -15 : 200 + i * 60, signedDaysAgo: 400 + i * 20, confirmed: true, verified: i !== 3 }),
+        ),
       );
   }
 
@@ -9058,7 +10485,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         on: addDays(today, -60),
         cash: false,
         needsDecision: true,
-        decision: { by: 'Aisyah binti Rahman', byId: 'u-cos', at: ago(58), outcome: 'refused', note: 'No gifts to public officials, even small ones (mock)' },
+        decision: {
+          by: 'Aisyah binti Rahman',
+          byId: 'u-cos',
+          at: ago(58),
+          outcome: 'refused',
+          note: 'No gifts to public officials, even small ones (mock)',
+        },
         at: ago(59),
       },
     );
@@ -9295,7 +10728,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
     );
     // The seeded open breach gets its register details; the 72-hour clock is still running on it.
     const b = ds.pdpaCases.find((c) => c.id === 'pdpa-seed-breach-1');
-    if (b?.breach) Object.assign(b.breach, { dataKinds: 'Names and IC numbers', cause: 'Roster posted to the wrong WhatsApp group', remedy: '' });
+    if (b?.breach)
+      Object.assign(b.breach, { dataKinds: 'Names and IC numbers', cause: 'Roster posted to the wrong WhatsApp group', remedy: '' });
   }
 
   // Continuity: the systems and their three copies. Prima is not hosted yet, so every entry is test data.
@@ -9414,10 +10848,20 @@ export function generateDataset(opts: SeedOptions): Dataset {
         auditorFirm: p.auditor,
         fee: 18000 + i * 1500,
         planningOn: planned ? addDays(fyEnd, 20) : null,
-        pbc: PBC.map((item, k) => ({ item, dueOn: addDays(fyEnd, 40 + k * 7), receivedOn: signed ? addDays(fyEnd, 45 + k * 7) : handed(k) })),
+        pbc: PBC.map((item, k) => ({
+          item,
+          dueOn: addDays(fyEnd, 40 + k * 7),
+          receivedOn: signed ? addDays(fyEnd, 45 + k * 7) : handed(k),
+        })),
         adjustments:
           age > 100
-            ? [{ desc: 'Accrual for October guard overtime (mock)', amount: 42000 + i * 1000, agreedBy: signed || i !== 2 ? 'Company manager (mock)' : null }]
+            ? [
+                {
+                  desc: 'Accrual for October guard overtime (mock)',
+                  amount: 42000 + i * 1000,
+                  agreedBy: signed || i !== 2 ? 'Company manager (mock)' : null,
+                },
+              ]
             : [],
         signed: signed
           ? {
@@ -9565,7 +11009,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         sector: 'INDUSTRIAL',
         stage: 'surveyed',
         research: research({ ssmCheckedOn: addDays(today, -12), at: at(12) }),
-        survey: { on: addDays(today, -5), by: 'Operations Manager (mock)', guardsNeeded: 8, hoursPerDay: 12, note: 'Main gate and loading bay' },
+        survey: {
+          on: addDays(today, -5),
+          by: 'Operations Manager (mock)',
+          guardsNeeded: 8,
+          hoursPerDay: 12,
+          note: 'Main gate and loading bay',
+        },
         guardsEst: 8,
         estMonthly: 25600,
         createdAt: at(14),
@@ -9661,7 +11111,13 @@ export function generateDataset(opts: SeedOptions): Dataset {
         status: 'closed',
         raisedAt: at(60),
         dueOn: addDays(today, -1),
-        plan: { rootCause: 'No reminder', solution: 'Prima reminder at month 9', targetOn: addDays(today, -20), by: 'Mohd Shukri bin Ahmad', at: at(50) },
+        plan: {
+          rootCause: 'No reminder',
+          solution: 'Prima reminder at month 9',
+          targetOn: addDays(today, -20),
+          by: 'Mohd Shukri bin Ahmad',
+          at: at(50),
+        },
         fix: { proof: 'All 4 guards booked for CSG (mock)', by: 'Mohd Shukri bin Ahmad', at: at(30) },
         checks: [{ ok: true, note: 'Bookings seen with the training provider (mock)', by: 'ACT Auditor, Team 2 (mock)', at: at(28) }],
       }),
@@ -9790,7 +11246,18 @@ export function generateDataset(opts: SeedOptions): Dataset {
       [`${y}-09-16`, 'Malaysia Day', 'MALAYSIA_DAY'],
     ];
     for (const [date, name, compulsory] of fixed)
-      ds.publicHolidays.push({ id: `ph-${date}`, date, name, states: null, compulsory, addedBy: 'Prima (mock)', addedById: 'mock', addedAt: `${y - 1}-12-01T09:00:00+08:00`, note: 'Fixed by the Act (mock list)', removed: null });
+      ds.publicHolidays.push({
+        id: `ph-${date}`,
+        date,
+        name,
+        states: null,
+        compulsory,
+        addedBy: 'Prima (mock)',
+        addedById: 'mock',
+        addedAt: `${y - 1}-12-01T09:00:00+08:00`,
+        note: 'Fixed by the Act (mock list)',
+        removed: null,
+      });
   }
   // Allowance list (Fauzan, 3 Nov 2026; synthetic). The ticks here are test entries only: HR sets the real list and
   // confirms each tick against the law. Existing staff allowances carry no type, so payroll figures do not change.
@@ -9962,7 +11429,9 @@ export function generateDataset(opts: SeedOptions): Dataset {
                 ]
               : [],
           report:
-            noReport || k % 2 === 1 ? null : { at: at(date, '17:10'), summary: 'Keyed in the invoice batch and part of the reconciliation.', blockers: '' },
+            noReport || k % 2 === 1
+              ? null
+              : { at: at(date, '17:10'), summary: 'Keyed in the invoice batch and part of the reconciliation.', blockers: '' },
           review:
             k > 1 && !noReport && k % 2 === 0
               ? {
@@ -9972,7 +11441,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
                   note: k === 4 ? 'Only part of the reconciliation: what held it up?' : '',
                 }
               : null,
-          start: k === 2 ? { at: at(date, '09:06'), distanceM: 4200, atPlace: false } : { at: at(date, '09:06'), distanceM: 60, atPlace: true },
+          start:
+            k === 2 ? { at: at(date, '09:06'), distanceM: 4200, atPlace: false } : { at: at(date, '09:06'), distanceM: 60, atPlace: true },
         });
       });
       if (weekdayOf(today) <= 5) {
@@ -10099,7 +11569,14 @@ export function generateDataset(opts: SeedOptions): Dataset {
       const joined = hired(u);
       if (pb.items.length === 0 || !mgr || !joined || addDays(joined, 90) > today || u.id === 'u-fin-t1-de1') continue;
       if (u.id !== 'u-it-ex1' && u.id !== 'u-fin-t1-de2' && r() < 0.2) continue;
-      ds.playbookSignoffs.push({ id: `pbs-${u.id}`, userId: u.id, companyId: companyOf(u), key: pb.key, by: mgr.name, at: myt(addDays(joined, 95), '10:00') });
+      ds.playbookSignoffs.push({
+        id: `pbs-${u.id}`,
+        userId: u.id,
+        companyId: companyOf(u),
+        key: pb.key,
+        by: mgr.name,
+        at: myt(addDays(joined, 95), '10:00'),
+      });
     }
 
     // Four weeks of playbook duties, done with proof (or not) by profile.
@@ -10122,7 +11599,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
         if (!past(dueAt) && period !== periodOf(item.every, today)) return;
         const x = r();
         const done = past(dueAt) ? (x < onTime ? 'on_time' : x < onTime + (1 - onTime) * 0.7 ? 'late' : 'missed') : 'open';
-        const doneAt = done === 'on_time' ? toMs(dueAt) - Math.round(20 + r() * 240) * 60_000 : done === 'late' ? toMs(dueAt) + Math.round(60 + r() * 900) * 60_000 : null;
+        const doneAt =
+          done === 'on_time'
+            ? toMs(dueAt) - Math.round(20 + r() * 240) * 60_000
+            : done === 'late'
+              ? toMs(dueAt) + Math.round(60 + r() * 900) * 60_000
+              : null;
         const hasDone = doneAt !== null && doneAt <= nowMs;
         const reviewed = hasDone && doneAt! < nowMs - 86_400_000 * (0.5 + r());
         const returned = reviewed && p === 'poor' && r() < 0.15;
@@ -10142,19 +11624,41 @@ export function generateDataset(opts: SeedOptions): Dataset {
           dueAt: returned ? fromMs(doneAt! + 2 * 86_400_000) : dueAt,
           priority: 'normal',
           status: returned ? 'returned' : !hasDone ? 'open' : reviewed ? 'accepted' : 'done',
-          evidence: hasDone && !returned ? { at: fromMs(doneAt!), note: `Done: ${item.doneMeans.split(',')[0].toLowerCase()}`, ref: `REF-${1000 + ds.workTasks.length}` } : null,
+          evidence:
+            hasDone && !returned
+              ? {
+                  at: fromMs(doneAt!),
+                  note: `Done: ${item.doneMeans.split(',')[0].toLowerCase()}`,
+                  ref: `REF-${1000 + ds.workTasks.length}`,
+                }
+              : null,
           late: null,
-          review: reviewed && mgr
-            ? { by: mgr.name, at: fromMs(Math.min(nowMs, doneAt! + 18 * 3_600_000)), verdict: returned ? 'returned' : 'accepted', note: returned ? 'Not to the standard: check the figures and send again.' : '' }
-            : null,
-          planner: { planId: RULES.plannerPreferred.value.planId, taskId: `mock-planner-${id}`, state: 'synced', syncedAt: fromMs(nowMs - 3_600_000), plannerChangedAt: null, error: '' },
+          review:
+            reviewed && mgr
+              ? {
+                  by: mgr.name,
+                  at: fromMs(Math.min(nowMs, doneAt! + 18 * 3_600_000)),
+                  verdict: returned ? 'returned' : 'accepted',
+                  note: returned ? 'Not to the standard: check the figures and send again.' : '',
+                }
+              : null,
+          planner: {
+            planId: RULES.plannerPreferred.value.planId,
+            taskId: `mock-planner-${id}`,
+            state: 'synced',
+            syncedAt: fromMs(nowMs - 3_600_000),
+            plannerChangedAt: null,
+            error: '',
+          },
         });
         // A missed duty well in the past was left open only by the poor performers; others finished it late.
         if (done === 'missed' && p !== 'poor' && date < addDays(today, -3)) {
           const t = ds.workTasks[ds.workTasks.length - 1];
           t.status = 'accepted';
           t.evidence = { at: fromMs(toMs(dueAt) + 2 * 86_400_000), note: 'Done late', ref: '' };
-          t.review = mgr ? { by: mgr.name, at: fromMs(toMs(dueAt) + 3 * 86_400_000), verdict: 'accepted', note: 'Late: keep to the time next week.' } : null;
+          t.review = mgr
+            ? { by: mgr.name, at: fromMs(toMs(dueAt) + 3 * 86_400_000), verdict: 'accepted', note: 'Late: keep to the time next week.' }
+            : null;
         }
       };
       for (const item of pb.items) {
@@ -10172,7 +11676,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
           const wk = addDays(thisWeek, -7 * k);
           const n = Math.ceil(mz.perWeek * factor * (0.9 + r() * 0.2));
           for (let i = 0; i < n; i++) {
-            const at = myt(addDays(wk, Math.floor(r() * 5)), `${String(9 + Math.floor(r() * 8)).padStart(2, '0')}:${String(Math.floor(r() * 60)).padStart(2, '0')}`);
+            const at = myt(
+              addDays(wk, Math.floor(r() * 5)),
+              `${String(9 + Math.floor(r() * 8)).padStart(2, '0')}:${String(Math.floor(r() * 60)).padStart(2, '0')}`,
+            );
             const pre = mz.prefixes[0];
             audits.push({ at, actor: u.name, companyId: companyOf(u), action: pre.endsWith('.') ? `${pre}record` : `${pre}_update` });
           }
@@ -10180,7 +11687,12 @@ export function generateDataset(opts: SeedOptions): Dataset {
     }
     audits.sort((a, b) => a.at.localeCompare(b.at));
     for (const a of audits)
-      appendAudit(ds.audit, { ...a, entity: 'mock', entityId: `mock-${toMs(a.at)}`, summary: `${a.actor} recorded work (mock, for the role measures)` });
+      appendAudit(ds.audit, {
+        ...a,
+        entity: 'mock',
+        entityId: `mock-${toMs(a.at)}`,
+        summary: `${a.actor} recorded work (mock, for the role measures)`,
+      });
 
     // Manager tasks with a definition of done, one asked-for extension, one returned.
     const user = (id: string) => ds.users.find((x) => x.id === id)!;
@@ -10208,20 +11720,69 @@ export function generateDataset(opts: SeedOptions): Dataset {
         evidence: null,
         late: null,
         review: null,
-        planner: { planId: RULES.plannerPreferred.value.planId, taskId: null, state: 'pending', syncedAt: null, plannerChangedAt: null, error: '' },
+        planner: {
+          planId: RULES.plannerPreferred.value.planId,
+          taskId: null,
+          state: 'pending',
+          syncedAt: null,
+          plannerChangedAt: null,
+          error: '',
+        },
         ...extra,
       });
     };
-    assign('u-it-lead', 'u-it-ex1', 'Prepare the IT tender spec for Inas', 'Spec sheet with 3 supplier options and prices, saved in the Inas tender record.', myt(addDays(today, 1), '17:00'));
-    assign('u-cos', 'u-pwvsb-doa', 'Draft the Q4 board meeting pack', 'Agenda, last minutes and 6 papers in one file, sent to the Chief of Staff for checking.', myt(addDays(today, 2), '12:00'));
-    assign('u-fin-t1-lead', 'u-fin-t1-de2', 'Redo the September bank reconciliation for Team 1', 'Reconciliation agreed to the bank statement, unmatched items listed with reasons.', fromMs(nowMs - 86_400_000), {
-      createdAt: fromMs(nowMs - 6 * 86_400_000),
-    });
-    assign('u-fin-t1-lead', 'u-fin-t1-de1', 'Key in the Arrow Shield October supplier invoices', 'All 46 invoices keyed in, with the SQL Account numbers written on the batch sheet.', myt(addDays(today, 3), '17:00'), {
-      late: { at: fromMs(nowMs - 86_400_000), reason: 'Supplier sent 12 invoices late; waiting for the originals.', newDueAt: myt(addDays(today, 4), '17:00') },
-    });
-    assign('u-cm-sasa', 'u-bm-sasa-3', 'Survey the new client site at Pasir Gudang', 'Site survey form with posts, hours and photos, sent to the company manager for the quotation.', myt(addDays(today, 3), '17:00'));
-    assign('u-cm-arsh', 'u-bm-arsh-2', 'Chase the two unpaid Penang invoices', 'Client reply recorded on each invoice, with a promised date.', fromMs(nowMs - 2 * 86_400_000));
+    assign(
+      'u-it-lead',
+      'u-it-ex1',
+      'Prepare the IT tender spec for Inas',
+      'Spec sheet with 3 supplier options and prices, saved in the Inas tender record.',
+      myt(addDays(today, 1), '17:00'),
+    );
+    assign(
+      'u-cos',
+      'u-pwvsb-doa',
+      'Draft the Q4 board meeting pack',
+      'Agenda, last minutes and 6 papers in one file, sent to the Chief of Staff for checking.',
+      myt(addDays(today, 2), '12:00'),
+    );
+    assign(
+      'u-fin-t1-lead',
+      'u-fin-t1-de2',
+      'Redo the September bank reconciliation for Team 1',
+      'Reconciliation agreed to the bank statement, unmatched items listed with reasons.',
+      fromMs(nowMs - 86_400_000),
+      {
+        createdAt: fromMs(nowMs - 6 * 86_400_000),
+      },
+    );
+    assign(
+      'u-fin-t1-lead',
+      'u-fin-t1-de1',
+      'Key in the Arrow Shield October supplier invoices',
+      'All 46 invoices keyed in, with the SQL Account numbers written on the batch sheet.',
+      myt(addDays(today, 3), '17:00'),
+      {
+        late: {
+          at: fromMs(nowMs - 86_400_000),
+          reason: 'Supplier sent 12 invoices late; waiting for the originals.',
+          newDueAt: myt(addDays(today, 4), '17:00'),
+        },
+      },
+    );
+    assign(
+      'u-cm-sasa',
+      'u-bm-sasa-3',
+      'Survey the new client site at Pasir Gudang',
+      'Site survey form with posts, hours and photos, sent to the company manager for the quotation.',
+      myt(addDays(today, 3), '17:00'),
+    );
+    assign(
+      'u-cm-arsh',
+      'u-bm-arsh-2',
+      'Chase the two unpaid Penang invoices',
+      'Client reply recorded on each invoice, with a promised date.',
+      fromMs(nowMs - 2 * 86_400_000),
+    );
 
     // Morning check-ins today: most by 10:00, a few late, some not yet.
     if (weekdayOf(today) <= 5)
@@ -10229,7 +11790,10 @@ export function generateDataset(opts: SeedOptions): Dataset {
         if (u.role === 'supervisor' || u.opsTier === 'patrol' || playbookFor(u).items.length === 0) continue;
         const p = profile.get(u.id)!;
         if (u.id === 'u-fin-t1-de2' || (p === 'poor' && r() < 0.6) || r() < 0.1) continue;
-        const at = myt(today, p === 'average' && r() < 0.3 ? '10:20' : `0${8 + Math.floor(r() * 2)}:${String(10 + Math.floor(r() * 49)).padStart(2, '0')}`);
+        const at = myt(
+          today,
+          p === 'average' && r() < 0.3 ? '10:20' : `0${8 + Math.floor(r() * 2)}:${String(10 + Math.floor(r() * 49)).padStart(2, '0')}`,
+        );
         if (!past(at)) continue;
         const open = ds.workTasks.filter((t) => t.userId === u.id && (t.status === 'open' || t.status === 'returned')).slice(0, 3);
         ds.workCheckIns.push({
@@ -10268,8 +11832,16 @@ export function generateDataset(opts: SeedOptions): Dataset {
       });
     };
     help('u-fin-t1-de1', 45, 'I cannot find the October bank statement for Team 1 in the shared folder. Who has it?', null);
-    help('u-it-ex2', 26 * 60, 'The new laptop image fails at the M365 step. Is there a newer image?', { by: user('u-it-lead').name, mins: 12, text: 'Use image v3 in the IT share; v2 is retired.' });
-    help('u-bm-sasa-3', 5 * 24 * 60, 'Client at Kulai wants an extra guard from Monday. Can I promise it?', { by: user('u-cm-sasa').name, mins: 50, text: 'Yes for 2 weeks; send me the request in writing for the contract change.' });
+    help('u-it-ex2', 26 * 60, 'The new laptop image fails at the M365 step. Is there a newer image?', {
+      by: user('u-it-lead').name,
+      mins: 12,
+      text: 'Use image v3 in the IT share; v2 is retired.',
+    });
+    help('u-bm-sasa-3', 5 * 24 * 60, 'Client at Kulai wants an extra guard from Monday. Can I promise it?', {
+      by: user('u-cm-sasa').name,
+      mins: 50,
+      text: 'Yes for 2 weeks; send me the request in writing for the contract change.',
+    });
 
     // One-to-ones: most this week, some overdue, a few never.
     for (const u of staff) {
@@ -10298,7 +11870,8 @@ export function generateDataset(opts: SeedOptions): Dataset {
       return { sha256: sha256Hex(`branch-proof-${at}`), capturedAt: at, receivedAt: at, lat, lng };
     };
     const om = (state: string) => ds.users.find((u) => u.opsTier === 'om' && (u.areaStates ?? []).includes(state)) ?? null;
-    const rom = (state: string) => ds.users.find((u) => u.opsTier === 'regional' && (u.regionIds ?? []).some((x) => regionOfState(state)?.id === x)) ?? null;
+    const rom = (state: string) =>
+      ds.users.find((u) => u.opsTier === 'regional' && (u.regionIds ?? []).some((x) => regionOfState(state)?.id === x)) ?? null;
     const act = ds.users.find((u) => u.id === 'u-act-aud1')!;
     const cms = ds.users.find((u) => u.department === 'cms')!;
     for (const b of ds.branches) {
@@ -10310,7 +11883,17 @@ export function generateDataset(opts: SeedOptions): Dataset {
           const ok = r() > (weak ? 0.25 : 0.06);
           return { key: it.key, label: it.label, ok, note: ok ? '' : 'Raised with the client; follow-up booked.' };
         });
-        ds.branchChecks.push({ id: `bc-${b.id}-${kind}-${period}`, branchId: b.id, companyId: b.companyId, kind, period, by: bm.name, at, items, proof: proof(at, b) });
+        ds.branchChecks.push({
+          id: `bc-${b.id}-${kind}-${period}`,
+          branchId: b.id,
+          companyId: b.companyId,
+          kind,
+          period,
+          by: bm.name,
+          at,
+          items,
+          proof: proof(at, b),
+        });
       };
       for (const dd of [...weekdays.slice(0, 10)].reverse()) {
         const x = r();
@@ -10346,9 +11929,23 @@ export function generateDataset(opts: SeedOptions): Dataset {
         visit('om', o, 4 + Math.floor(r() * 5), 'ok', 'Visited 3 sites with the branch manager; posts covered, log books up to date.');
         if (r() < 0.7) visit('om', o, 18 + Math.floor(r() * 8), 'ok', 'Checked the branch office files and two sites.');
       }
-      if (r() < 0.8 || weak) visit('rom', rom(b.state), 6 + Math.floor(r() * 20), weak ? 'issues' : 'ok', weak ? 'Daily checklists late; two sites without a supervisor at night.' : 'Branch in order.');
+      if (r() < 0.8 || weak)
+        visit(
+          'rom',
+          rom(b.state),
+          6 + Math.floor(r() * 20),
+          weak ? 'issues' : 'ok',
+          weak ? 'Daily checklists late; two sites without a supervisor at night.' : 'Branch in order.',
+        );
       if (r() < 0.4) visit('act', act, 30 + Math.floor(r() * 60), 'ok', 'Unannounced audit: cash book, attendance and armoury checked.');
-      if (r() < 0.6 || weak) visit('spot', cms, 2 + Math.floor(r() * 20), weak ? 'issues' : 'ok', weak ? 'Video call at 02:10: guard at Bayan Lepas not at post.' : 'Video call: guards at post, uniform in order.');
+      if (r() < 0.6 || weak)
+        visit(
+          'spot',
+          cms,
+          2 + Math.floor(r() * 20),
+          weak ? 'issues' : 'ok',
+          weak ? 'Video call at 02:10: guard at Bayan Lepas not at post.' : 'Video call: guards at post, uniform in order.',
+        );
     }
   }
 
@@ -10359,7 +11956,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
     // never starts in a past month).
     const month = addDays(`${today.slice(0, 7)}-01`, -1).slice(0, 7);
     const at = myt(addDays(today, -3), '10:00');
-    const by = { preparedBy: 'ACT Lead (mock)', preparedById: 'u-audit', preparedAt: at, decidedBy: 'ACT Lead (mock)', decidedById: 'u-audit', decidedAt: at, decisionNote: null };
+    const by = {
+      preparedBy: 'ACT Lead (mock)',
+      preparedById: 'u-audit',
+      preparedAt: at,
+      decidedBy: 'ACT Lead (mock)',
+      decidedById: 'u-audit',
+      decidedAt: at,
+      decisionNote: null,
+    };
     const f = (code: string, kind: PayFormula['kind'], name: string, amounts: PayFormula['amounts']): PayFormula => ({
       id: `pf-${code.toLowerCase()}-v1`,
       code,
@@ -10380,14 +11985,36 @@ export function generateDataset(opts: SeedOptions): Dataset {
       f('DRV-OT', 'driver_ot', 'Driver overtime', standardDriverAmounts()),
       f('STAFF-OT', 'staff_ot', 'Staff overtime', standardDriverAmounts()),
     );
-    const use = (id: string, kind: PayFormula['kind'], scope: PayFormulaUse['scope'], scopeId: string | null, formulaCode: string, reason: string): PayFormulaUse => ({
-      id, kind, scope, scopeId, formulaCode, effectiveFrom: month, reason, setBy: 'ACT Lead (mock)', setById: 'u-audit', setAt: at, endedBy: null,
+    const use = (
+      id: string,
+      kind: PayFormula['kind'],
+      scope: PayFormulaUse['scope'],
+      scopeId: string | null,
+      formulaCode: string,
+      reason: string,
+    ): PayFormulaUse => ({
+      id,
+      kind,
+      scope,
+      scopeId,
+      formulaCode,
+      effectiveFrom: month,
+      reason,
+      setBy: 'ACT Lead (mock)',
+      setById: 'u-audit',
+      setAt: at,
+      endedBy: null,
     });
-    ds.payFormulaUses.push(use('pfu-group-guard', 'guard_shift', 'group', null, 'STD-12H-R2', 'Group default: 12-hour shift with 2 hours rest.'));
+    ds.payFormulaUses.push(
+      use('pfu-group-guard', 'guard_shift', 'group', null, 'STD-12H-R2', 'Group default: 12-hour shift with 2 hours rest.'),
+    );
     ds.payFormulaUses.push(use('pfu-group-driver', 'driver_ot', 'group', null, 'DRV-OT', 'Group default for drivers.'));
     ds.payFormulaUses.push(use('pfu-group-staff', 'staff_ot', 'group', null, 'STAFF-OT', 'Group default overtime for all other staff.'));
     const site = ds.sites.find((s) => s.companyId === 'co-sasa');
-    if (site) ds.payFormulaUses.push(use('pfu-site-example', 'guard_shift', 'site', site.id, 'STD-12H-R3', 'Example: this site gives 3 hours rest with a relief guard.'));
+    if (site)
+      ds.payFormulaUses.push(
+        use('pfu-site-example', 'guard_shift', 'site', site.id, 'STD-12H-R3', 'Example: this site gives 3 hours rest with a relief guard.'),
+      );
     // B1b (14 Nov 2026): hours paid must match hours worked, so a site whose posts all run 8-hour or office-hours shifts
     // uses a formula of that shift length (test amounts). A site with mixed shift lengths keeps the group formula and
     // its lines are held until ACT sets the right formula, as they would be in real use.
@@ -10399,7 +12026,17 @@ export function generateDataset(opts: SeedOptions): Dataset {
       if (st.id === site?.id) continue;
       const kinds = new Set(ds.posts.filter((p) => p.siteId === st.id).map((p) => p.shiftStructure));
       const code = kinds.size === 1 ? ({ B: 'STD-8H', E: 'STD-9H-R1' } as Record<string, string>)[[...kinds][0]] : undefined;
-      if (code) ds.payFormulaUses.push(use(`pfu-site-${st.id}`, 'guard_shift', 'site', st.id, code, `This site's posts all run ${code === 'STD-8H' ? '8-hour' : 'office-hours'} shifts.`));
+      if (code)
+        ds.payFormulaUses.push(
+          use(
+            `pfu-site-${st.id}`,
+            'guard_shift',
+            'site',
+            st.id,
+            code,
+            `This site's posts all run ${code === 'STD-8H' ? '8-hour' : 'office-hours'} shifts.`,
+          ),
+        );
     }
   }
   // Guard and officer salary accounts for the guard pay run (Fauzan, 5 Nov 2026), masked test numbers on their own
@@ -10428,12 +12065,16 @@ export function generateDataset(opts: SeedOptions): Dataset {
               recordedBy: 'HR officer (mock)',
               recordedById: 'u-pwvsb-hr',
               recordedAt: myt(addDays(today, -59), '10:00'),
-              approved: { by: 'COO (mock)', byId: 'u-coo', at: myt(addDays(today, -58), '10:00'), note: 'Letter stamped and checked (test data).' },
+              approved: {
+                by: 'COO (mock)',
+                byId: 'u-coo',
+                at: myt(addDays(today, -58), '10:00'),
+                note: 'Letter stamped and checked (test data).',
+              },
             },
           };
       });
   }
-
 
   // Site man-hours (Fauzan, 6 Nov 2026): two Sasa sites with a new guard on on-the-job training alongside the rostered
   // guards (hours with no shift), one of them already approved by the Operations Director. Test data only.
@@ -10594,12 +12235,32 @@ export function generateDataset(opts: SeedOptions): Dataset {
         ['VBA3311', 'Reported by client: banned after theft (sample)', 'watch'],
       ];
       vehicles.forEach(([plate, label, status], i) =>
-        ds.siteVehicles.push({ id: `veh-${site.id}-${i + 1}`, companyId: site.companyId, siteId: site.id, plate, label, status, source: i === 1 ? 'vehicle_system_mock' : 'company' }),
+        ds.siteVehicles.push({
+          id: `veh-${site.id}-${i + 1}`,
+          companyId: site.companyId,
+          siteId: site.id,
+          plate,
+          label,
+          status,
+          source: i === 1 ? 'vehicle_system_mock' : 'company',
+        }),
       );
       const g = ds.people.find((p) => p.companyId === site.companyId && p.status === 'active' && p.staffNo && p.role === 'guard');
       if (g) {
         const line = (mins: number, kind: 'handover' | 'routine', text: string, n: number) =>
-          ds.postLogs.push({ id: `pl-${site.id}-seed-${n}`, companyId: site.companyId, siteId: site.id, at: fromMs(toMs(now) - mins * 60_000), personId: g.id, staffNo: g.staffNo!, name: g.name, kind, text, correctsId: null, photoIds: [] });
+          ds.postLogs.push({
+            id: `pl-${site.id}-seed-${n}`,
+            companyId: site.companyId,
+            siteId: site.id,
+            at: fromMs(toMs(now) - mins * 60_000),
+            personId: g.id,
+            staffNo: g.staffNo!,
+            name: g.name,
+            kind,
+            text,
+            correctsId: null,
+            photoIds: [],
+          });
         line(150, 'handover', 'Took over from night shift. Keys 14 of 14, radio OK, nothing outstanding.', 1);
         line(60, 'routine', 'Round of the car park and rear fence done, all clear.', 2);
         ds.gateEntries.push({
@@ -10616,7 +12277,16 @@ export function generateDataset(opts: SeedOptions): Dataset {
           // A sample has no sealed full ID, so it carries the warning a real entry would show.
           sealed: null,
           inhouse: { status: 'nothing_sealed', at: null },
-          visitor: { name: 'Contractor (sample)', idKind: 'mykad', idLast4: '5521', idRead: 'scan', company: 'Sample Aircond Services', host: 'Facility office', purpose: 'Aircond servicing, level 2', faceCheck: 'match' },
+          visitor: {
+            name: 'Contractor (sample)',
+            idKind: 'mykad',
+            idLast4: '5521',
+            idRead: 'scan',
+            company: 'Sample Aircond Services',
+            host: 'Facility office',
+            purpose: 'Aircond servicing, level 2',
+            faceCheck: 'match',
+          },
           vehicle: { plate: 'BKL8820', plateRead: 'scan', listed: 'allowed' },
           photoIds: [],
           inBy: { personId: g.id, staffNo: g.staffNo!, name: g.name },
@@ -10637,12 +12307,27 @@ export function generateDataset(opts: SeedOptions): Dataset {
           clientContact: 'Facility manager (sample)',
           answers: {
             'risk.history': { answer: 'Two cable thefts at the back fence in August, at night (sample).', concern: 'high' },
-            'systems.physical': { answer: 'Rear fence low near the generator; two lights out at the car park (sample).', concern: 'medium' },
-            'guarding.supervision': { answer: 'Client wants an officer check every day and a patrolling officer visit weekly.', concern: 'low' },
+            'systems.physical': {
+              answer: 'Rear fence low near the generator; two lights out at the car park (sample).',
+              concern: 'medium',
+            },
+            'guarding.supervision': {
+              answer: 'Client wants an officer check every day and a patrolling officer visit weekly.',
+              concern: 'low',
+            },
           },
-          agreed: 'Fence round every night with photo, CCTV check each morning, officer daily check, patrolling officer weekly visit (sample).',
+          agreed:
+            'Fence round every night with photo, CCTV check each morning, officer daily check, patrolling officer weekly visit (sample).',
         });
-        const t = (n: number, title: string, forRole: 'guard' | 'officer' | 'patrol_officer', days: number[], byTime: string | null, proof: 'none' | 'photo', needTopic: string) =>
+        const t = (
+          n: number,
+          title: string,
+          forRole: 'guard' | 'officer' | 'patrol_officer',
+          days: number[],
+          byTime: string | null,
+          proof: 'none' | 'photo',
+          needTopic: string,
+        ) =>
           ds.siteTasks.push({
             id: `task-${site.id}-seed-${n}`,
             ref: `${site.code}-T${String(n).padStart(3, '0')}`,
@@ -10667,7 +12352,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
         t(1, 'Check the CCTV screen: all cameras showing and recording', 'guard', all, '09:00', 'photo', 'systems.cctv');
         t(2, 'Walk the rear fence line and photograph any damage', 'guard', all, '22:00', 'photo', 'risk.history');
         t(3, 'Officer site check: guards awake, in uniform, post log written', 'officer', all, null, 'photo', 'guarding.supervision');
-        t(4, 'Patrolling officer visit: check the post, the guards and the post log', 'patrol_officer', [weekday(today)], null, 'photo', 'guarding.supervision');
+        t(
+          4,
+          'Patrolling officer visit: check the post, the guards and the post log',
+          'patrol_officer',
+          [weekday(today)],
+          null,
+          'photo',
+          'guarding.supervision',
+        );
       }
     }
     if (other)
@@ -10721,7 +12414,15 @@ export function generateDataset(opts: SeedOptions): Dataset {
       basicPay: 3200,
       jobTitle: 'Admin Executive',
     });
-    ds.users.push({ id, name, title: `Admin Executive, ${co?.name ?? companyId}`, role: 'admin_exec', companyIds: [companyId], siteIds: [], personId });
+    ds.users.push({
+      id,
+      name,
+      title: `Admin Executive, ${co?.name ?? companyId}`,
+      role: 'admin_exec',
+      companyIds: [companyId],
+      siteIds: [],
+      personId,
+    });
   });
   // Cleaning at two government schools (Fauzan, 4 Nov 2026), synthetic only.
   seedCleaning(ds, today, now);
@@ -10742,8 +12443,23 @@ export function generateDataset(opts: SeedOptions): Dataset {
         openedBy: 'Admin Executive (mock)',
         openedById: 'u-ae-mock',
         at,
-        checks: kinds.map((kind) => ({ kind, status: 'clear' as const, ref: `DD-${kind.toUpperCase()} (mock)`, note: '', by: 'Admin Executive (mock)', byId: 'u-ae-mock', at })),
-        decision: { result: 'accepted', note: 'All checks clear (mock).', conditions: '', by: 'Company Manager (mock)', byId: 'u-cm-sasa', at },
+        checks: kinds.map((kind) => ({
+          kind,
+          status: 'clear' as const,
+          ref: `DD-${kind.toUpperCase()} (mock)`,
+          note: '',
+          by: 'Admin Executive (mock)',
+          byId: 'u-ae-mock',
+          at,
+        })),
+        decision: {
+          result: 'accepted',
+          note: 'All checks clear (mock).',
+          conditions: '',
+          by: 'Company Manager (mock)',
+          byId: 'u-cm-sasa',
+          at,
+        },
         reviewDueOn: addDays(opts.today, 325),
         past: [],
       };
@@ -10751,14 +12467,28 @@ export function generateDataset(opts: SeedOptions): Dataset {
       if (site) {
         site.instructions = {
           version: 1,
-          general: 'Control the main gate and the loading bay. Patrol the perimeter every hour and scan each tag. Keep the key log and the visitor book (mock).',
-          posts: ds.posts.filter((p) => p.siteId === site.id).map((p) => ({ postId: p.id, postName: p.name, duties: 'Check every vehicle, visitor pass and delivery note at this post. Do not leave the post without relief (mock).' })),
+          general:
+            'Control the main gate and the loading bay. Patrol the perimeter every hour and scan each tag. Keep the key log and the visitor book (mock).',
+          posts: ds.posts
+            .filter((p) => p.siteId === site.id)
+            .map((p) => ({
+              postId: p.id,
+              postName: p.name,
+              duties: 'Check every vehicle, visitor pass and delivery note at this post. Do not leave the post without relief (mock).',
+            })),
           emergency: 'Police 999 · Bomba 994 · Hospital 999 · Client duty manager 03-0000 0000 · CMS control room 03-0000 0001 (mock)',
           reporting: 'Report to the site officer. Any incident goes into the app within 15 minutes, with a photo (mock).',
           by: 'Operations Manager (mock)',
           byId: 'u-om-klang',
           at,
-          clientSigned: { name: 'Encik Pengurus Fasiliti (mock)', role: 'Facility manager', on: addDays(opts.today, -38), ref: 'Site file AI-1 (mock)', by: 'Operations Manager (mock)', at },
+          clientSigned: {
+            name: 'Encik Pengurus Fasiliti (mock)',
+            role: 'Facility manager',
+            on: addDays(opts.today, -38),
+            ref: 'Site file AI-1 (mock)',
+            by: 'Operations Manager (mock)',
+            at,
+          },
           history: [],
         };
       }
@@ -10783,11 +12513,42 @@ export function generateDataset(opts: SeedOptions): Dataset {
         rates: { HOUSE: 350 },
         setBy: 'Asset Director (mock)',
         setAt: now,
-        policy: { sstRegistered: false, motacNo: '', motacExpiresOn: null, checkInTime: '15:00', checkOutTime: '12:00', freeCancelDays: 7, lateCancelKeepPct: 50, noShowKeepPct: 100, setBy: 'Asset Director (mock)', setAt: now },
+        policy: {
+          sstRegistered: false,
+          motacNo: '',
+          motacExpiresOn: null,
+          checkInTime: '15:00',
+          checkOutTime: '12:00',
+          freeCancelDays: 7,
+          lateCancelKeepPct: 50,
+          noShowKeepPct: 100,
+          setBy: 'Asset Director (mock)',
+          setAt: now,
+        },
         house: {
-          use: 'SHORT_STAY', beds: 6, maxGuests: 6, keys: 2, keyMethod: 'KEY', hk: 'clean', hkBy: 'Resort Executive (mock)', hkById: 'u-asset-rx1', hkAt: now, safetyDefect: null,
-          platforms: ['Airbnb'], airbnb: { listed: true, listing: 'Teluk Cempedak family house (mock)', cancelPolicy: 'MODERATE' }, depositPct: 50, damageDeposit: null,
-          rules: ['Approved purpose only', 'Keep the house clean', 'No illegal activity', 'No changes without written approval', 'Report damage at once', 'Return the keys at the end', 'Never more guests than allowed'],
+          use: 'SHORT_STAY',
+          beds: 6,
+          maxGuests: 6,
+          keys: 2,
+          keyMethod: 'KEY',
+          hk: 'clean',
+          hkBy: 'Resort Executive (mock)',
+          hkById: 'u-asset-rx1',
+          hkAt: now,
+          safetyDefect: null,
+          platforms: ['Airbnb'],
+          airbnb: { listed: true, listing: 'Teluk Cempedak family house (mock)', cancelPolicy: 'MODERATE' },
+          depositPct: 50,
+          damageDeposit: null,
+          rules: [
+            'Approved purpose only',
+            'Keep the house clean',
+            'No illegal activity',
+            'No changes without written approval',
+            'Report damage at once',
+            'Return the keys at the end',
+            'Never more guests than allowed',
+          ],
           licence: null,
           inventory: [
             { item: 'TV', qty: 1, room: 'Living room', value: 1200, condition: 'good' },
@@ -10797,11 +12558,24 @@ export function generateDataset(opts: SeedOptions): Dataset {
             { item: 'Mattress', qty: 6, room: 'Bedrooms', value: 300, condition: 'good' },
             { item: 'Plates', qty: 12, room: 'Kitchen', value: 8, condition: 'good' },
           ],
-          lastDeepCleanOn: addDays(today, -40), staysSinceDeepClean: 4, lastFullCountOn: addDays(today, -40), setBy: 'Asset Director (mock)', setAt: now,
+          lastDeepCleanOn: addDays(today, -40),
+          staysSinceDeepClean: 4,
+          lastFullCountOn: addDays(today, -40),
+          setBy: 'Asset Director (mock)',
+          setAt: now,
         },
       },
     },
-    { id: 'am-p-hs2', kind: 'HOMESTAY', name: 'Homestay Bentong (mock)', town: 'Bentong', state: 'Pahang', detail: 'Two-bedroom house, 4 beds', licences: [], months: [] },
+    {
+      id: 'am-p-hs2',
+      kind: 'HOMESTAY',
+      name: 'Homestay Bentong (mock)',
+      town: 'Bentong',
+      state: 'Pahang',
+      detail: 'Two-bedroom house, 4 beds',
+      licences: [],
+      months: [],
+    },
   );
   // Test PINs are kept only as hashes, as real ones are (pin.ts); testers work them out from the staff number.
   seedBoardRegisters(ds, today);
@@ -10865,7 +12639,14 @@ function seedCompanyPapers(ds: Dataset, today: IsoDate, now: IsoDateTime): void 
   };
   const year = Number(today.slice(0, 4));
   const latestAccounts = Number(today.slice(5, 7)) >= 7 ? year - 1 : year - 2;
-  const add = (companyId: string, kind: import('./company-papers').CompanyPaperKind, title: string, period: string | null, issuedOn: IsoDate | null, expiresOn: IsoDate | null) => {
+  const add = (
+    companyId: string,
+    kind: import('./company-papers').CompanyPaperKind,
+    title: string,
+    period: string | null,
+    issuedOn: IsoDate | null,
+    expiresOn: IsoDate | null,
+  ) => {
     const id = `pap-${companyId.slice(3)}-${kind.toLowerCase()}${period ? `-${period}` : ''}`;
     const data = `data:application/pdf;base64,${btoa(`%PDF-1.4 synthetic ${id}`)}`;
     const sha256 = sha256Hex(data);
@@ -10885,7 +12666,21 @@ function seedCompanyPapers(ds: Dataset, today: IsoDate, now: IsoDateTime): void 
       receivedAt: now,
     };
     ds.evidenceDocs.push(doc as (typeof ds.evidenceDocs)[number]);
-    ds.companyPapers.push({ id, companyId, kind, title, period, issuedOn, expiresOn, docIds: [doc.id], note: 'Made-up paper for testing.', by: 'Admin Executive (mock)', byId: 'u-system', at: now, replacedBy: null });
+    ds.companyPapers.push({
+      id,
+      companyId,
+      kind,
+      title,
+      period,
+      issuedOn,
+      expiresOn,
+      docIds: [doc.id],
+      note: 'Made-up paper for testing.',
+      by: 'Admin Executive (mock)',
+      byId: 'u-system',
+      at: now,
+      replacedBy: null,
+    });
   };
   for (const c of ['co-sasa', 'co-arsh']) {
     add(c, 'SSM_FORMS', 'SSM Section 14, 58 and 78', null, '2019-03-04', null);
@@ -10905,7 +12700,8 @@ function seedGroupHistory(ds: Dataset, now: IsoDateTime): void {
   const selangor = new Set(ds.branches.filter((b) => b.companyId === 'co-sasa' && b.state === 'Selangor').map((b) => b.id));
   // A guard with no CSG on this record, so the earlier certificate is worth carrying over.
   const hasCsg = new Set(ds.credentials.filter((c) => c.type === 'CSG_TRAINING').map((c) => c.personId));
-  const pick = (p: Person) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active' && p.nationality === 'MY' && selangor.has(p.branchId);
+  const pick = (p: Person) =>
+    p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active' && p.nationality === 'MY' && selangor.has(p.branchId);
   const g = ds.people.find((p) => pick(p) && !hasCsg.has(p.id)) ?? ds.people.find(pick);
   const arshBranch = ds.branches.find((b) => b.companyId === 'co-arsh');
   if (!g || !arshBranch) return;
@@ -10924,17 +12720,55 @@ function seedGroupHistory(ds: Dataset, now: IsoDateTime): void {
     status: 'left',
     hiredOn: '2018-02-01',
     faceEnrolledOn: null,
-    leaving: { kind: 'terminated', noticeOn: null, lastDayOn: '2022-06-30', reason: 'Absent five days without leave; inquiry held (mock)', by: 'HR (mock)', at: myt('2022-06-30', '17:00') },
+    leaving: {
+      kind: 'terminated',
+      noticeOn: null,
+      lastDayOn: '2022-06-30',
+      reason: 'Absent five days without leave; inquiry held (mock)',
+      by: 'HR (mock)',
+      at: myt('2022-06-30', '17:00'),
+    },
   };
   ds.people.push(old);
-  ds.credentials.push({ id: 'cred-hist-arsh-1-csg', companyId: 'co-arsh', personId: old.id, type: 'CSG_TRAINING', number: 'CSG-MOCK-1801', issuedOn: '2018-08-20', expiresOn: null });
+  ds.credentials.push({
+    id: 'cred-hist-arsh-1-csg',
+    companyId: 'co-arsh',
+    personId: old.id,
+    type: 'CSG_TRAINING',
+    number: 'CSG-MOCK-1801',
+    issuedOn: '2018-08-20',
+    expiresOn: null,
+  });
   const link = idLinker(DEMO_PIN_KEY);
   const key = link.key(idFull, 'MY');
   const gid = 'gp-mock-history-1';
   for (const p of [old, g]) {
-    ds.personLinks.push({ id: p.id, personId: p.id, companyId: p.companyId, groupPersonId: gid, idKey: key, method: 'id_match', foreign: false, guard: true, linkedAt: now, linkedBy: 'HR (mock)', linkedById: 'u-pwvsb-hr', note: null });
+    ds.personLinks.push({
+      id: p.id,
+      personId: p.id,
+      companyId: p.companyId,
+      groupPersonId: gid,
+      idKey: key,
+      method: 'id_match',
+      foreign: false,
+      guard: true,
+      linkedAt: now,
+      linkedBy: 'HR (mock)',
+      linkedById: 'u-pwvsb-hr',
+      note: null,
+    });
   }
-  const employments = [old, g].map((p) => ({ personId: p.id, companyId: p.companyId, role: p.role, jobTitle: null, staffNo: p.staffNo, from: p.hiredOn, to: p.leaving?.lastDayOn ?? null, status: p.status, source: 'prima' as const }));
+  const employments = [old, g].map((p) => ({
+    personId: p.id,
+    companyId: p.companyId,
+    role: p.role,
+    jobTitle: null,
+    staffNo: p.staffNo,
+    from: p.hiredOn,
+    to: p.leaving?.lastDayOn ?? null,
+    status: p.status,
+    source: 'prima' as const,
+  }));
   ds.groupPeople.push({
     id: gid,
     foreign: false,
@@ -10947,7 +12781,6 @@ function seedGroupHistory(ds: Dataset, now: IsoDateTime): void {
     updatedAt: now,
   });
 }
-
 
 /**
  * Mock CMS site readiness (Fauzan, 5 Nov 2026: "Try it with mock data"), so every stage can be tried. Brands are made-up
@@ -11002,10 +12835,20 @@ function seedCmsReadiness(ds: Dataset, now: IsoDateTime): void {
     if (sites.length < 5) continue;
     const [a, b, c, d, e] = sites;
     const cctv = (s: Site, n: number, extra: Partial<Dev> = {}) =>
-      dev(s.id, n, cm, { kind: 'CCTV_RECORDER', brand: 'Brand A (mock)', model: 'NVR-16', linkMethod: 'ONVIF Profile S', linkConfirmed: 'yes', ...extra });
+      dev(s.id, n, cm, {
+        kind: 'CCTV_RECORDER',
+        brand: 'Brand A (mock)',
+        model: 'NVR-16',
+        linkMethod: 'ONVIF Profile S',
+        linkConfirmed: 'yes',
+        ...extra,
+      });
     // In progress: devices listed, vendor answer and most preparations not known yet.
     a.cmsReadiness = {
-      devices: [cctv(a, 1, { linkMethod: '', linkConfirmed: 'unknown' }), dev(a.id, 2, cm, { kind: 'ALARM_PANEL', brand: 'Brand B (mock)', clientChoiceRef: '' })],
+      devices: [
+        cctv(a, 1, { linkMethod: '', linkConfirmed: 'unknown' }),
+        dev(a.id, 2, cm, { kind: 'ALARM_PANEL', brand: 'Brand B (mock)', clientChoiceRef: '' }),
+      ],
       answers: { survey: ans(cm, '', 'Survey report SR-02 (mock)') },
       check: null,
       returned: null,
@@ -11014,7 +12857,13 @@ function seedCmsReadiness(ds: Dataset, now: IsoDateTime): void {
     b.cmsReadiness = {
       devices: [
         cctv(b, 1),
-        dev(b.id, 2, cm, { kind: 'BARRIER_GATE', brand: 'Brand C (mock)', linkMethod: 'None offered', linkConfirmed: 'no', note: 'Vendor has no open interface; ask for a gateway (mock)' }),
+        dev(b.id, 2, cm, {
+          kind: 'BARRIER_GATE',
+          brand: 'Brand C (mock)',
+          linkMethod: 'None offered',
+          linkConfirmed: 'no',
+          note: 'Vendor has no open interface; ask for a gateway (mock)',
+        }),
         dev(b.id, 3, cm, { kind: 'ANPR_CAMERA', brand: 'Brand D (mock)', linkMethod: 'HTTP push', linkConfirmed: 'yes' }),
       ],
       answers: { ...allYes(cm), power: { ...ans(cm, 'No UPS for the gate controller yet (mock)'), value: 'no' } },
@@ -11022,18 +12871,43 @@ function seedCmsReadiness(ds: Dataset, now: IsoDateTime): void {
       returned: null,
     };
     // Waiting for the Arms Control check.
-    c.cmsReadiness = { devices: [cctv(c, 1), dev(c.id, 2, cm, { kind: 'PANIC_BUTTON', brand: 'Brand B (mock)', count: 3, linkMethod: 'Through the alarm receiver', linkConfirmed: 'yes' })], answers: allYes(cm), check: null, returned: null };
+    c.cmsReadiness = {
+      devices: [
+        cctv(c, 1),
+        dev(c.id, 2, cm, {
+          kind: 'PANIC_BUTTON',
+          brand: 'Brand B (mock)',
+          count: 3,
+          linkMethod: 'Through the alarm receiver',
+          linkConfirmed: 'yes',
+        }),
+      ],
+      answers: allYes(cm),
+      check: null,
+      returned: null,
+    };
     // Ready to connect: checked by the Arms Control assistant (who recorded nothing). Not connected.
     const dReady: R = { devices: [cctv(d, 1, { brand: 'Brand E (mock)', count: 2 })], answers: allYes(cm), check: null, returned: null };
-    dReady.check = { fingerprint: readinessFingerprint(dReady), by: user('u-pwvsb-arms-asst').name, byId: 'u-pwvsb-arms-asst', at: at(120), note: 'Checked survey, client letter and vendor answer (mock)' };
+    dReady.check = {
+      fingerprint: readinessFingerprint(dReady),
+      by: user('u-pwvsb-arms-asst').name,
+      byId: 'u-pwvsb-arms-asst',
+      at: at(120),
+      note: 'Checked survey, client letter and vendor answer (mock)',
+    };
     d.cmsReadiness = dReady;
     // Returned by Arms Control with what to fix.
     const eBack: R = { devices: [cctv(e, 1, { clientChoiceRef: 'Verbal (mock)' })], answers: allYes(cm), check: null, returned: null };
-    eBack.returned = { fingerprint: readinessFingerprint(eBack), by: user('u-pwvsb-arms-asst').name, byId: 'u-pwvsb-arms-asst', at: at(90), note: 'The brand choice must be in writing, not verbal. Get the client email (mock)' };
+    eBack.returned = {
+      fingerprint: readinessFingerprint(eBack),
+      by: user('u-pwvsb-arms-asst').name,
+      byId: 'u-pwvsb-arms-asst',
+      at: at(90),
+      note: 'The brand choice must be in writing, not verbal. Get the client email (mock)',
+    };
     e.cmsReadiness = eBack;
   }
 }
-
 
 /**
  * Mock recruitment files for the FWM recruitment steps screen (Fauzan, 6 Nov 2026), added by the browser demo only.
@@ -11065,8 +12939,25 @@ export function demoFwRecruitFiles(today: IsoDate, now: IsoDateTime): FwRecruitF
       agency: 'UAT Recruiting Agency (mock)',
       plannedTravelOn: addDays(today, 30),
       steps: {
-        AGENCY_LICENCE: { step: 'AGENCY_LICENCE', on: addDays(today, -6), passed: true, licenceNo: 'UAT-LIC-001', licenceExpiresOn: addDays(today, 200), note, docIds: [], ...by },
-        INTERVIEW: { step: 'INTERVIEW', on: addDays(today, -3), passed: true, interviewer: 'Hairul Nizam bin Saad', note, docIds: [], ...by },
+        AGENCY_LICENCE: {
+          step: 'AGENCY_LICENCE',
+          on: addDays(today, -6),
+          passed: true,
+          licenceNo: 'UAT-LIC-001',
+          licenceExpiresOn: addDays(today, 200),
+          note,
+          docIds: [],
+          ...by,
+        },
+        INTERVIEW: {
+          step: 'INTERVIEW',
+          on: addDays(today, -3),
+          passed: true,
+          interviewer: 'Hairul Nizam bin Saad',
+          note,
+          docIds: [],
+          ...by,
+        },
       },
       status: 'open',
     },
@@ -11078,9 +12969,26 @@ export function demoFwRecruitFiles(today: IsoDate, now: IsoDateTime): FwRecruitF
       agency: 'UAT Recruiting Agency (mock)',
       plannedTravelOn: addDays(today, 10),
       steps: {
-        AGENCY_LICENCE: { step: 'AGENCY_LICENCE', on: addDays(today, -20), passed: true, licenceNo: 'UAT-LIC-001', licenceExpiresOn: addDays(today, 200), note, docIds: [], ...by },
+        AGENCY_LICENCE: {
+          step: 'AGENCY_LICENCE',
+          on: addDays(today, -20),
+          passed: true,
+          licenceNo: 'UAT-LIC-001',
+          licenceExpiresOn: addDays(today, 200),
+          note,
+          docIds: [],
+          ...by,
+        },
         EMBASSY: { step: 'EMBASSY', on: addDays(today, -12), passed: true, reference: 'UAT-EMB-0002', note, docIds: [], ...by },
-        INTERVIEW: { step: 'INTERVIEW', on: addDays(today, -18), passed: true, interviewer: 'Hairul Nizam bin Saad', note, docIds: [], ...by },
+        INTERVIEW: {
+          step: 'INTERVIEW',
+          on: addDays(today, -18),
+          passed: true,
+          interviewer: 'Hairul Nizam bin Saad',
+          note,
+          docIds: [],
+          ...by,
+        },
         AGE: { step: 'AGE', on: addDays(today, -18), passed: true, dob: '1998-04-15', age: 28, note, docIds: [], ...by },
         CONTRACT: { step: 'CONTRACT', on: addDays(today, -5), passed: true, languages: ['en', 'ms', 'ne'], note, docIds: [], ...by },
       },
@@ -11088,4 +12996,3 @@ export function demoFwRecruitFiles(today: IsoDate, now: IsoDateTime): FwRecruitF
     },
   ];
 }
-

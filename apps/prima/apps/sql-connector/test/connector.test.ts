@@ -7,13 +7,34 @@ import { Connector, primaHeaders, type Task } from '../src/connector';
 import { SqlAccountApi, readDoc, toSql, type BookConfig, type PvPayload } from '../src/sql-account';
 import { signV4 } from '../src/sigv4';
 
-const PV: PvPayload = { docType: 'GL_PV', date: '2026-11-30', payee: 'SYARIKAT BEKALAN PEJABAT', payeeCode: '400-S001', bankCode: '310-000', amount: 250.5, description: 'Synthetic supplies', bankRef: 'M2U-1', ourRef: 'PRIMA-pay-1-r1' };
+const PV: PvPayload = {
+  docType: 'GL_PV',
+  date: '2026-11-30',
+  payee: 'SYARIKAT BEKALAN PEJABAT',
+  payeeCode: '400-S001',
+  bankCode: '310-000',
+  amount: 250.5,
+  description: 'Synthetic supplies',
+  bankRef: 'M2U-1',
+  ourRef: 'PRIMA-pay-1-r1',
+};
 
 describe('AWS Signature Version 4', () => {
   it('matches the published AWS test vector (get-vanilla)', () => {
-    const h = signV4({ method: 'GET', url: 'https://example.amazonaws.com/', accessKey: 'AKIDEXAMPLE', secretKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', region: 'us-east-1', service: 'service', now: new Date('2015-08-30T12:36:00Z') });
+    const h = signV4({
+      method: 'GET',
+      url: 'https://example.amazonaws.com/',
+      accessKey: 'AKIDEXAMPLE',
+      secretKey: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
+      region: 'us-east-1',
+      service: 'service',
+      now: new Date('2015-08-30T12:36:00Z'),
+    });
     assert.equal(h['x-amz-date'], '20150830T123600Z');
-    assert.equal(h.authorization, 'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31');
+    assert.equal(
+      h.authorization,
+      'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, SignedHeaders=host;x-amz-date, Signature=5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31',
+    );
   });
 });
 
@@ -23,14 +44,29 @@ describe('SQL Account documents', () => {
     assert.equal(doc.docref1, 'PRIMA-pay-1-r1');
     assert.equal(doc.docamt, 250.5);
     assert.deepEqual((doc.sdsdocdetail as { code: string }[])[0].code, '400-S001');
-    assert.deepEqual(readDoc({ data: [{ DOCNO: 'PV-9', DOCKEY: 9, DOCDATE: '2026-11-30', DOCAMT: '250.50', PAYMENTMETHOD: '310-000', DOCREF1: 'PRIMA-pay-1-r1', sdsDocDetail: [{ CODE: '400-S001' }] }] }), {
-      docNo: 'PV-9',
-      docKey: '9',
-      date: '2026-11-30',
-      amount: 250.5,
-      codes: ['310-000', '400-S001'],
-      ourRef: 'PRIMA-pay-1-r1',
-    });
+    assert.deepEqual(
+      readDoc({
+        data: [
+          {
+            DOCNO: 'PV-9',
+            DOCKEY: 9,
+            DOCDATE: '2026-11-30',
+            DOCAMT: '250.50',
+            PAYMENTMETHOD: '310-000',
+            DOCREF1: 'PRIMA-pay-1-r1',
+            sdsDocDetail: [{ CODE: '400-S001' }],
+          },
+        ],
+      }),
+      {
+        docNo: 'PV-9',
+        docKey: '9',
+        date: '2026-11-30',
+        amount: 250.5,
+        codes: ['310-000', '400-S001'],
+        ourRef: 'PRIMA-pay-1-r1',
+      },
+    );
     assert.equal(readDoc({ data: [] }), null);
   });
 });
@@ -48,16 +84,24 @@ describe('the connector against a fake SQL Account on this machine', () => {
         seen.push({ method: req.method!, url: req.url!, auth: String(req.headers.authorization ?? ''), body });
         if (mode === 'hang') return; // never answers
         res.setHeader('content-type', 'application/json');
-        const pv = (no: string, ref: string) => ({ docno: no, dockey: no.replace(/\D/g, ''), docdate: '2026-11-30', docamt: 250.5, docref1: ref });
+        const pv = (no: string, ref: string) => ({
+          docno: no,
+          dockey: no.replace(/\D/g, ''),
+          docdate: '2026-11-30',
+          docamt: 250.5,
+          docref1: ref,
+        });
         if (req.method === 'GET') {
           const u = req.url!;
           // A filter SQL Account ignores: the whole list comes back, none of it ours.
-          if (u.includes('PRIMA-ignored')) return res.end(JSON.stringify({ data: [pv('PV-1', 'OTHER-1'), pv('PV-2', ''), pv('PV-3', 'PRIMA-pay-9-r1')] }));
+          if (u.includes('PRIMA-ignored'))
+            return res.end(JSON.stringify({ data: [pv('PV-1', 'OTHER-1'), pv('PV-2', ''), pv('PV-3', 'PRIMA-pay-9-r1')] }));
           if (u.includes('PRIMA-two')) return res.end(JSON.stringify({ data: [pv('PV-5', 'PRIMA-two'), pv('PV-6', 'PRIMA-two')] }));
           return res.end(JSON.stringify({ data: u.includes('PRIMA-none') ? [] : [pv('PV-7', 'PRIMA-pay-1-r1')] }));
         }
-        if (mode === 'reject') return (res.statusCode = 400), res.end(JSON.stringify({ message: 'Code 400-S001 not found' }));
-        if (mode === 'closed') return (res.statusCode = 400), res.end(JSON.stringify({ message: 'Transaction date is in a closed period' }));
+        if (mode === 'reject') return ((res.statusCode = 400), res.end(JSON.stringify({ message: 'Code 400-S001 not found' })));
+        if (mode === 'closed')
+          return ((res.statusCode = 400), res.end(JSON.stringify({ message: 'Transaction date is in a closed period' })));
         res.end(JSON.stringify({ docno: 'PV-7', dockey: 7 }));
       });
     });
@@ -68,7 +112,14 @@ describe('the connector against a fake SQL Account on this machine', () => {
     server.closeAllConnections();
     server.close();
   });
-  const book = (p = port, timeoutSeconds = 5): BookConfig => ({ url: `http://127.0.0.1:${p}`, accessKey: 'AKID-SYN', secretKey: 'secret-syn', region: 'test-region', service: 'test-service', timeoutSeconds });
+  const book = (p = port, timeoutSeconds = 5): BookConfig => ({
+    url: `http://127.0.0.1:${p}`,
+    accessKey: 'AKID-SYN',
+    secretKey: 'secret-syn',
+    region: 'test-region',
+    service: 'test-service',
+    timeoutSeconds,
+  });
 
   it('posts a signed document and returns its number; refusals and closed periods are told apart', async () => {
     mode = 'ok';
@@ -76,13 +127,19 @@ describe('the connector against a fake SQL Account on this machine', () => {
     assert.deepEqual(await api.post(PV), { ok: true, docNo: 'PV-7', docKey: '7' });
     const last = seen[seen.length - 1];
     assert.equal(last.url, '/paymentvoucher');
-    assert.match(last.auth, /^AWS4-HMAC-SHA256 Credential=AKID-SYN\/\d{8}\/test-region\/test-service\/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=[0-9a-f]{64}$/);
+    assert.match(
+      last.auth,
+      /^AWS4-HMAC-SHA256 Credential=AKID-SYN\/\d{8}\/test-region\/test-service\/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=[0-9a-f]{64}$/,
+    );
     mode = 'reject';
     assert.deepEqual(await api.post(PV), { ok: false, error: 'rejected', message: 'Code 400-S001 not found' });
     mode = 'closed';
     assert.equal(((await api.post(PV)) as { error: string }).error, 'closed_period');
     mode = 'ok';
-    assert.deepEqual((await api.findByRef('GL_PV', 'PRIMA-pay-1-r1')).map((d) => d.docNo), ['PV-7']);
+    assert.deepEqual(
+      (await api.findByRef('GL_PV', 'PRIMA-pay-1-r1')).map((d) => d.docNo),
+      ['PV-7'],
+    );
     assert.deepEqual(await api.findByRef('GL_PV', 'PRIMA-none'), []);
     assert.equal((await api.fetchDoc('GL_PV', 'PV-7'))!.amount, 250.5);
     assert.equal(seen[seen.length - 1].url, '/paymentvoucher/*?docno=PV-7');
@@ -94,7 +151,10 @@ describe('the connector against a fake SQL Account on this machine', () => {
     // The answer held three documents, none with our reference: nothing is ours.
     assert.deepEqual(await api.findByRef('GL_PV', 'PRIMA-ignored'), []);
     // Two documents carry our reference: both go back, so Prima sends the job to Finance.
-    assert.deepEqual((await api.findByRef('GL_PV', 'PRIMA-two')).map((d) => d.docNo), ['PV-5', 'PV-6']);
+    assert.deepEqual(
+      (await api.findByRef('GL_PV', 'PRIMA-two')).map((d) => d.docNo),
+      ['PV-5', 'PV-6'],
+    );
     // A read-back by number returns only that exact number.
     assert.equal(await api.fetchDoc('GL_PV', 'PV-8'), null);
   });
@@ -127,7 +187,10 @@ describe('the connector against a fake SQL Account on this machine', () => {
       reports.push(JSON.parse(body));
       return new Response('{}');
     }) as typeof fetch;
-    const c = new Connector({ primaUrl: 'https://prima.example.test', primaKey: 'k', primaSecret: 'prima-secret', books: { 'BOOK-A': book() } }, fakePrima);
+    const c = new Connector(
+      { primaUrl: 'https://prima.example.test', primaKey: 'k', primaSecret: 'prima-secret', books: { 'BOOK-A': book() } },
+      fakePrima,
+    );
     const r = await c.runOnce();
     assert.deepEqual(r, { tasks: 4, reported: 4, off: undefined, errors: [] });
     assert.deepEqual(reports[0], { jobId: 'job-1', kind: 'post', ok: true, docNo: 'PV-7', docKey: '7' });

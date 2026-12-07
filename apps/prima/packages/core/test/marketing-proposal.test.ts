@@ -10,8 +10,21 @@ TENDER_RULES.tenderCompanyOnly.value.on = false;
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
 let n = 0;
-const proof = () => ({ kind: 'document' as const, name: `Proposal file ${++n}.pdf`, data: 'data:application/pdf;base64,' + btoa(`%PDF-1.4 synthetic proposal ${n}\n%%EOF`) });
-const input = { companyId: 'co-sasa', client: 'Test Mall Sdn Bhd (mock)', title: 'Guarding for a shopping mall (mock)', scope: '6 day posts, 4 night posts, 12-hour shifts', contact: 'Facilities manager (mock)', sendBy: addDays(TODAY, 7), guards: 14, sites: 1 };
+const proof = () => ({
+  kind: 'document' as const,
+  name: `Proposal file ${++n}.pdf`,
+  data: 'data:application/pdf;base64,' + btoa(`%PDF-1.4 synthetic proposal ${n}\n%%EOF`),
+});
+const input = {
+  companyId: 'co-sasa',
+  client: 'Test Mall Sdn Bhd (mock)',
+  title: 'Guarding for a shopping mall (mock)',
+  scope: '6 day posts, 4 night posts, 12-hour shifts',
+  contact: 'Facilities manager (mock)',
+  sendBy: addDays(TODAY, 7),
+  guards: 14,
+  sites: 1,
+};
 
 describe('Marketing proposal (AH8)', () => {
   it('is started only by covering Marketing staff after the desk starts, and runs to "sent" without tender papers', async () => {
@@ -27,7 +40,8 @@ describe('Marketing proposal (AH8)', () => {
 
     await expect(svc.startProposal(own, input)).rejects.toThrow(/has not started/);
     await svc.startMarketingDesk(await svc.user('u-fauzan'), TODAY, 'Marketing does all from today');
-    for (const u of [other, cm, ae, await svc.user('u-pwvsb-doa')]) await expect(svc.startProposal(u, input)).rejects.toBeInstanceOf(AccessDenied);
+    for (const u of [other, cm, ae, await svc.user('u-pwvsb-doa')])
+      await expect(svc.startProposal(u, input)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.startProposal(own, { ...input, client: '' })).rejects.toThrow(/client/);
     await expect(svc.startProposal(own, { ...input, sendBy: addDays(TODAY, -1) })).rejects.toThrow(/past/);
     await expect(svc.startProposal(own, { ...input, guards: 1.5 })).rejects.toThrow(/whole numbers/);

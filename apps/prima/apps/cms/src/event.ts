@@ -75,7 +75,9 @@ export function newId(): string {
   return randomUUID();
 }
 
-export function makeEvent(e: Omit<CmsEvent, 'severity' | 'receivedAt' | 'occurredAt'> & { occurredAt?: string; receivedAt?: string }): CmsEvent {
+export function makeEvent(
+  e: Omit<CmsEvent, 'severity' | 'receivedAt' | 'occurredAt'> & { occurredAt?: string; receivedAt?: string },
+): CmsEvent {
   const receivedAt = e.receivedAt ?? new Date().toISOString();
   return { ...e, severity: severityOf(e.kind), receivedAt, occurredAt: e.occurredAt ?? receivedAt };
 }
@@ -88,9 +90,12 @@ export function problems(e: unknown): string[] {
   for (const f of ['id', 'companyId', 'siteId', 'deviceId', 'source', 'summary'] as const)
     if (typeof x[f] !== 'string' || !(x[f] as string).trim()) out.push(`${f} missing`);
   if (!isEventKind(x.kind)) out.push('kind not known');
-  for (const f of ['occurredAt', 'receivedAt'] as const) if (typeof x[f] !== 'string' || Number.isNaN(Date.parse(x[f] as string))) out.push(`${f} not a time`);
+  for (const f of ['occurredAt', 'receivedAt'] as const)
+    if (typeof x[f] !== 'string' || Number.isNaN(Date.parse(x[f] as string))) out.push(`${f} not a time`);
   if (!x.detail || typeof x.detail !== 'object' || Array.isArray(x.detail)) out.push('detail missing');
-  else for (const [k, v] of Object.entries(x.detail)) if (v !== null && !['string', 'number', 'boolean'].includes(typeof v)) out.push(`detail.${k} not a plain value`);
+  else
+    for (const [k, v] of Object.entries(x.detail))
+      if (v !== null && !['string', 'number', 'boolean'].includes(typeof v)) out.push(`detail.${k} not a plain value`);
   if (x.clipUrl !== undefined && (typeof x.clipUrl !== 'string' || !/^https:\/\//.test(x.clipUrl))) out.push('clipUrl must be https');
   return out;
 }
@@ -114,7 +119,13 @@ function same(a: string, b: string): boolean {
   return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest());
 }
 
-export function verify(headers: Record<string, unknown>, body: string | Buffer, key: string | undefined, secret: string | undefined, now = Date.now()): boolean {
+export function verify(
+  headers: Record<string, unknown>,
+  body: string | Buffer,
+  key: string | undefined,
+  secret: string | undefined,
+  now = Date.now(),
+): boolean {
   if (!key || !secret) return false;
   const got = String(headers['x-api-key'] ?? '');
   const ts = String(headers['x-timestamp'] ?? '');

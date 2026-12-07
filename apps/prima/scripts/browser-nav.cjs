@@ -55,7 +55,10 @@ async function openScreen(page, name, { settle = 300 } = {}) {
 async function menuOffers(page, name) {
   const found = Boolean(await findScreen(page, name));
   const scrim = page.locator('.scrim');
-  if (await scrim.isVisible().catch(() => false)) { await scrim.click({ position: { x: 5, y: 5 } }); await page.waitForTimeout(200); }
+  if (await scrim.isVisible().catch(() => false)) {
+    await scrim.click({ position: { x: 5, y: 5 } });
+    await page.waitForTimeout(200);
+  }
   return found;
 }
 

@@ -67,12 +67,28 @@ export function RecordButton({
         {primary && !id && <PlusIcon size={16} weight="bold" aria-hidden="true" />}
         {label ?? (id ? 'Edit' : 'Add')}
       </button>
-      {open && <RecordDrawer kind={kind} id={id} companyId={companyId} prefill={prefill} onClose={() => setOpen(false)} onSaved={onSaved} />}
+      {open && (
+        <RecordDrawer kind={kind} id={id} companyId={companyId} prefill={prefill} onClose={() => setOpen(false)} onSaved={onSaved} />
+      )}
     </>
   );
 }
 
-export function RecordDrawer({ kind, id, companyId: given, prefill, onClose, onSaved }: { kind: RecordKind; id: string | null; companyId: string | null; prefill?: RecordValues; onClose: () => void; onSaved?: (saved: unknown) => void }) {
+export function RecordDrawer({
+  kind,
+  id,
+  companyId: given,
+  prefill,
+  onClose,
+  onSaved,
+}: {
+  kind: RecordKind;
+  id: string | null;
+  companyId: string | null;
+  prefill?: RecordValues;
+  onClose: () => void;
+  onSaved?: (saved: unknown) => void;
+}) {
   const [companyId, setCompanyId] = useState(given);
   const [form, setForm] = useState<RecordFormData | null>(null);
   const [loadError, setLoadError] = useState<Error | null>(null);
@@ -99,12 +115,35 @@ export function RecordDrawer({ kind, id, companyId: given, prefill, onClose, onS
           </Select>
         </label>
       )}
-      {form && !form.chooseCompany && <RecordFields form={prefill ? { ...form, values: { ...form.values, ...prefill } } : form} kind={kind} id={id} onDone={onClose} onSaved={onSaved} prefilled={!!prefill} />}
+      {form && !form.chooseCompany && (
+        <RecordFields
+          form={prefill ? { ...form, values: { ...form.values, ...prefill } } : form}
+          kind={kind}
+          id={id}
+          onDone={onClose}
+          onSaved={onSaved}
+          prefilled={!!prefill}
+        />
+      )}
     </Drawer>
   );
 }
 
-function RecordFields({ form, kind, id, onDone, onSaved, prefilled = false }: { form: RecordFormData; kind: RecordKind; id: string | null; onDone: () => void; onSaved?: (saved: unknown) => void; prefilled?: boolean }) {
+function RecordFields({
+  form,
+  kind,
+  id,
+  onDone,
+  onSaved,
+  prefilled = false,
+}: {
+  form: RecordFormData;
+  kind: RecordKind;
+  id: string | null;
+  onDone: () => void;
+  onSaved?: (saved: unknown) => void;
+  prefilled?: boolean;
+}) {
   const act = useAction();
   const [values, setValues] = useState<RecordValues>(form.values);
   // Finance's credit warning before a new post (suggestion 4): the reason to add it anyway is asked only when Prima warns.
@@ -147,7 +186,12 @@ function RecordFields({ form, kind, id, onDone, onSaved, prefilled = false }: { 
             <label key={f.key} className="field">
               {label}
               {f.type === 'select' || f.type === 'ref' ? (
-                <Select className="select" aria-label={f.label} value={v == null ? '' : String(v)} onChange={(e) => set(f.key, e.target.value || null)}>
+                <Select
+                  className="select"
+                  aria-label={f.label}
+                  value={v == null ? '' : String(v)}
+                  onChange={(e) => set(f.key, e.target.value || null)}
+                >
                   {(!f.required || v == null) && <option value="">{f.required ? 'Choose…' : 'None'}</option>}
                   {opts.map(([k, l]) => (
                     <option key={k} value={k}>
@@ -156,7 +200,13 @@ function RecordFields({ form, kind, id, onDone, onSaved, prefilled = false }: { 
                   ))}
                 </Select>
               ) : f.type === 'textarea' ? (
-                <textarea className="input" rows={3} aria-label={f.label} value={v == null ? '' : String(v)} onChange={(e) => set(f.key, e.target.value)} />
+                <textarea
+                  className="input"
+                  rows={3}
+                  aria-label={f.label}
+                  value={v == null ? '' : String(v)}
+                  onChange={(e) => set(f.key, e.target.value)}
+                />
               ) : (
                 <input
                   className="input"
@@ -184,7 +234,10 @@ function RecordFields({ form, kind, id, onDone, onSaved, prefilled = false }: { 
           disabled={act.busy}
           onClick={() =>
             act
-              .run(() => api.saveRecord(kind, id, form.companyId, creditReason ? { ...values, creditReason } : values), (id || kind === 'company') && !creating ? 'Saved.' : `${form.spec.label} added.`)
+              .run(
+                () => api.saveRecord(kind, id, form.companyId, creditReason ? { ...values, creditReason } : values),
+                (id || kind === 'company') && !creating ? 'Saved.' : `${form.spec.label} added.`,
+              )
               .then((x) => {
                 if (x) {
                   onSaved?.(x);

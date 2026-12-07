@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, enrolSitePhone, generateDataset, myt, openSitePhoneSession, parseDeviceCode, randomCode, type User } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  enrolSitePhone,
+  generateDataset,
+  myt,
+  openSitePhoneSession,
+  parseDeviceCode,
+  randomCode,
+  type User,
+} from '../src';
 
 // Site phone sign-in by a Prima device code (Fauzan, 30 Nov 2026; rule SITE-DEVICE-LINK). Synthetic data only.
 const today = '2026-11-30';

@@ -34,7 +34,8 @@ describe('Teams approvals reader schedule', () => {
     const seen: { url: string; method: string }[] = [];
     const http = (async (url: string, init?: RequestInit) => {
       seen.push({ url, method: init?.method ?? 'GET' });
-      if (url.includes('login.microsoftonline.com')) return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 });
+      if (url.includes('login.microsoftonline.com'))
+        return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 });
       return new Response(JSON.stringify({ value: [] }), { status: 200 });
     }) as typeof fetch;
     const get = graphReader(teamsReaderConfig(full)!, http, () => 0);
@@ -42,6 +43,10 @@ describe('Teams approvals reader schedule', () => {
     await get('/sites/site-1/lists/results-1/items');
     await assert.rejects(get('https://evil.example/x'));
     assert.equal(seen.filter((s) => s.url.includes('login.microsoftonline.com')).length, 1);
-    assert.ok(seen.filter((s) => !s.url.includes('login')).every((s) => s.method === 'GET' && s.url.startsWith('https://graph.microsoft.com/v1.0/')));
+    assert.ok(
+      seen
+        .filter((s) => !s.url.includes('login'))
+        .every((s) => s.method === 'GET' && s.url.startsWith('https://graph.microsoft.com/v1.0/')),
+    );
   });
 });

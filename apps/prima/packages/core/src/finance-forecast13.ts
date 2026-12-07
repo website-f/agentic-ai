@@ -1,26 +1,25 @@
-import { AccessDenied } from "./access";
-import { finCashNeed } from "./finance";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinActor } from "./finance";
-import { finDailyCashWithdrawn } from "./finance-daily-cash";
-import { finRegularDues } from "./finance-regular";
-import { finRegularExpected } from "./finance-regular";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { StaffPayRun } from "./types";
-import type { User } from "./types";
-
+import { AccessDenied } from './access';
+import { finCashNeed } from './finance';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinActor } from './finance';
+import { finDailyCashWithdrawn } from './finance-daily-cash';
+import { finRegularDues } from './finance-regular';
+import { finRegularExpected } from './finance-regular';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { StaffPayRun } from './types';
+import type { User } from './types';
 
 const R = () => RULES.financeForecast13.value;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -82,7 +81,14 @@ function payrollItems(runs: StaffPayRun[], from: IsoDate, to: IsoDate, today: Is
     if (run?.paid) continue;
     if (on < from && !run) continue;
     const amount = run ? round2(run.lines.reduce((n, l) => n + l.net, 0)) : net;
-    out.push({ on: on < today ? today : on, amount, label: `Staff payroll ${period} (net pay)`, source: 'payroll', estimate: !run, overdue: on < today });
+    out.push({
+      on: on < today ? today : on,
+      amount,
+      label: `Staff payroll ${period} (net pay)`,
+      source: 'payroll',
+      estimate: !run,
+      overdue: on < today,
+    });
   }
   return out;
 }
@@ -113,7 +119,9 @@ export function finCash13Items(f: FinStatus, runs: StaffPayRun[], today: IsoDate
     for (const d of dues) {
       const exp = finRegularExpected(r, d);
       if (exp != null) lastKnown = exp;
-      const done = d.debited || (d.paymentId && ((f.payments ?? []).find((p) => p.id === d.paymentId)?.status === 'released' || counted.has(d.paymentId)));
+      const done =
+        d.debited ||
+        (d.paymentId && ((f.payments ?? []).find((p) => p.id === d.paymentId)?.status === 'released' || counted.has(d.paymentId)));
       if (done || d.dueOn < addDays(today, -R().regularLookBackDays)) continue;
       const amount = exp ?? lastKnown;
       if (amount == null) continue;
@@ -264,7 +272,8 @@ export function finCash13Action(ctx: FinCash13Ctx, f: FinStatus, runs: StaffPayR
     };
   }
   if (action === 'review') {
-    if (!ctx.reviewer) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO reviews the forecast)');
+    if (!ctx.reviewer)
+      throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO reviews the forecast)');
     const c = requireComment(input.comment, 'review the forecast');
     const v = finCash13(f, runs, ctx.today, ctx.payDay);
     const r = { ...ctx.sign(c), lowest: v.lowest, firstShortWeek: v.firstShort?.week ?? null };

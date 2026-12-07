@@ -90,11 +90,20 @@ export function ClaimsView() {
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="claims" />;
   const waiting =
-    data.queue.filter((r) => r.canCos || r.canHr || r.canCoo || r.canPay || r.canHead).length + data.tripQueue.filter((t) => t.status === 'pending').length;
+    data.queue.filter((r) => r.canCos || r.canHr || r.canCoo || r.canPay || r.canHead).length +
+    data.tripQueue.filter((t) => t.status === 'pending').length;
   const hasQueue = !!data.role || data.queue.length > 0;
   const has = (t: ClaimTab) => (t === 'mine' ? data.canClaim : t === 'queue' ? hasQueue : t === 'enter' ? data.enterFor.length > 0 : true);
   const view: ClaimTab =
-    tab && has(tab) ? tab : data.role ? (data.role === 'cos' && data.missingRates.length ? 'rates' : 'queue') : data.toVerify ? 'queue' : 'mine';
+    tab && has(tab)
+      ? tab
+      : data.role
+        ? data.role === 'cos' && data.missingRates.length
+          ? 'rates'
+          : 'queue'
+        : data.toVerify
+          ? 'queue'
+          : 'mine';
   return (
     <div className="page lv-page">
       <PageHead
@@ -104,8 +113,8 @@ export function ClaimsView() {
       >
         {data.canSetRates && data.missingRates.length > 0 && (
           <div className="notice" data-tone="warn" role="status">
-            Publish the {data.thisMonth} mileage rates: {data.missingRates.map((v) => VEHICLE_LABEL[v]).join(', ')} still missing. Staff cannot claim travel
-            this month until they are published.
+            Publish the {data.thisMonth} mileage rates: {data.missingRates.map((v) => VEHICLE_LABEL[v]).join(', ')} still missing. Staff
+            cannot claim travel this month until they are published.
           </div>
         )}
         {data.canSetRates && data.carriedRates.length > 0 && (
@@ -116,8 +125,20 @@ export function ClaimsView() {
       </PageHead>
       {data.limits && (
         <Stats>
-          <Stat label="Medical and dental left" value={rm(data.limits.medicalLeft)} note="From HR's claim clauses" icon={<FirstAidKitIcon />} tone="info" />
-          <Stat label="Optical left" value={rm(data.limits.opticalLeft)} note="From HR's claim clauses" icon={<EyeglassesIcon />} tone="info" />
+          <Stat
+            label="Medical and dental left"
+            value={rm(data.limits.medicalLeft)}
+            note="From HR's claim clauses"
+            icon={<FirstAidKitIcon />}
+            tone="info"
+          />
+          <Stat
+            label="Optical left"
+            value={rm(data.limits.opticalLeft)}
+            note="From HR's claim clauses"
+            icon={<EyeglassesIcon />}
+            tone="info"
+          />
           {hasQueue && (
             <Stat
               label="Waiting for you"
@@ -138,7 +159,13 @@ export function ClaimsView() {
         )}
         {hasQueue && (
           <button role="tab" aria-selected={view === 'queue'} onClick={() => setTab('queue')}>
-            {data.role === 'cos' ? 'For the Chief of Staff' : data.role === 'coo' ? 'For the COO' : data.role ? 'All claims' : 'To verify as company head'}
+            {data.role === 'cos'
+              ? 'For the Chief of Staff'
+              : data.role === 'coo'
+                ? 'For the COO'
+                : data.role
+                  ? 'All claims'
+                  : 'To verify as company head'}
             {waiting > 0 && <span className="tab-count">{waiting}</span>}
           </button>
         )}
@@ -207,11 +234,14 @@ function Mine({ data }: { data: StaffClaims }) {
             columns={claimColumns<Claim>((c) => c, true)}
             rowDetail={(c) => (
               <ClaimDetail c={c} self>
-                {(c.changed && (c.status === 'returned' || c.status === 'withdrawn')) || ['submitted', 'cos_approved', 'hr_checked'].includes(c.status) ? (
+                {(c.changed && (c.status === 'returned' || c.status === 'withdrawn')) ||
+                ['submitted', 'cos_approved', 'hr_checked'].includes(c.status) ? (
                   <>
                     {c.changed && (c.status === 'returned' || c.status === 'withdrawn') && (
                       <div className="muted small">
-                        {c.status === 'returned' ? `Sent back by ${c.changed.by}: ${c.changed.note}. The receipts are back in your wallet; claim again with them.` : `Withdrawn: ${c.changed.note}`}
+                        {c.status === 'returned'
+                          ? `Sent back by ${c.changed.by}: ${c.changed.note}. The receipts are back in your wallet; claim again with them.`
+                          : `Withdrawn: ${c.changed.note}`}
                       </div>
                     )}
                     {['submitted', 'cos_approved', 'hr_checked'].includes(c.status) && <ClaimChange id={c.id} action="withdraw" />}
@@ -246,12 +276,25 @@ function tripChip(t: Trip) {
 }
 
 /** The three fields of a trip asked before it is made; used by the staff member and by HR entering for them. */
-function TripFields({ form, setForm }: { form: { date: string; destination: string; purpose: string }; setForm: (f: { date: string; destination: string; purpose: string }) => void }) {
+function TripFields({
+  form,
+  setForm,
+}: {
+  form: { date: string; destination: string; purpose: string };
+  setForm: (f: { date: string; destination: string; purpose: string }) => void;
+}) {
   return (
     <>
       <label className="field">
         <span className="label">Trip date</span>
-        <input className="input" type="date" aria-label="Trip date" min={today()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+        <input
+          className="input"
+          type="date"
+          aria-label="Trip date"
+          min={today()}
+          value={form.date}
+          onChange={(e) => setForm({ ...form, date: e.target.value })}
+        />
       </label>
       <label className="field">
         <span className="label">Where to</span>
@@ -265,7 +308,13 @@ function TripFields({ form, setForm }: { form: { date: string; destination: stri
       </label>
       <label className="field lv-full">
         <span className="label">Why</span>
-        <input className="input" aria-label="Why" placeholder="Why" value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} />
+        <input
+          className="input"
+          aria-label="Why"
+          placeholder="Why"
+          value={form.purpose}
+          onChange={(e) => setForm({ ...form, purpose: e.target.value })}
+        />
       </label>
     </>
   );
@@ -280,7 +329,11 @@ function Trips({ data }: { data: StaffClaims }) {
   });
   const act = useAction();
   return (
-    <Card title="Trips to approve before you go" sub="Ask the Chief of Staff before the trip. A travel claim for an approved trip goes straight to HR." flush>
+    <Card
+      title="Trips to approve before you go"
+      sub="Ask the Chief of Staff before the trip. A travel claim for an approved trip goes straight to HR."
+      flush
+    >
       <div className="lv-pad">
         <div className="lv-form">
           <TripFields form={form} setForm={setForm} />
@@ -336,17 +389,26 @@ function MyTrip({ t }: { t: Trip }) {
       </div>
       {tripChip(t)}
       {can && (
-        <button className="btn btn-ghost btn-sm" onClick={() => setOpen(!open)}>
+        <button data-no-confirm className="btn btn-ghost btn-sm" onClick={() => setOpen(!open)}>
           {t.status === 'pending' ? 'Withdraw' : 'Cancel trip'}
         </button>
       )}
       {open && (
         <div className="lv-decide" style={{ width: '100%' }}>
           <Named label={`Why, for the trip to ${t.destination}`}>
-            <input className="input" aria-label={`Why, for the trip to ${t.destination}`} value={why} onChange={(e) => setWhy(e.target.value)} />
+            <input
+              className="input"
+              aria-label={`Why, for the trip to ${t.destination}`}
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+            />
           </Named>
           <div className="lv-decide-btns">
-            <button className="btn btn-sm" disabled={act.busy || why.trim().length < 3} onClick={() => act.run(() => api.callOffTrip(t.id, why), t.status === 'pending' ? 'Trip withdrawn.' : 'Trip cancelled.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || why.trim().length < 3}
+              onClick={() => act.run(() => api.callOffTrip(t.id, why), t.status === 'pending' ? 'Trip withdrawn.' : 'Trip cancelled.')}
+            >
               Confirm
             </button>
           </div>
@@ -394,10 +456,22 @@ function Inbox({ data }: { data: StaffClaims }) {
             searchText={(t) => t.purpose}
             filters={[{ id: 'show', label: 'Show', value: tripShow, options: SHOW_OPTIONS }]}
             columns={[
-              { id: 'name', label: 'Name', value: (t) => t.personName, render: (t) => <Person name={t.personName} size={32} />, phone: 'title' },
+              {
+                id: 'name',
+                label: 'Name',
+                value: (t) => t.personName,
+                render: (t) => <Person name={t.personName} size={32} />,
+                phone: 'title',
+              },
               { id: 'trip', label: 'Trip to', value: (t) => t.destination },
               { id: 'date', label: 'Date', value: (t) => t.date, sort: 'date' },
-              { id: 'status', label: 'Status', value: (t) => (t.claimId ? 'Claimed' : t.status), translate: true, render: (t) => tripChip(t) },
+              {
+                id: 'status',
+                label: 'Status',
+                value: (t) => (t.claimId ? 'Claimed' : t.status),
+                translate: true,
+                render: (t) => tripChip(t),
+              },
             ]}
             rowDetail={(t) => <TripLine t={t} />}
           />
@@ -425,8 +499,16 @@ function Inbox({ data }: { data: StaffClaims }) {
           columns={claimColumns<QueueRow>((r) => r.claim, false)}
           rowDetail={(r) => (
             <ClaimDetail c={r.claim}>
-              {r.itPoNote && r.claim.status !== 'rejected' && r.claim.status !== 'approved' && <p className="notice" data-tone="crit"><span>{r.itPoNote}: this IT claim cannot be approved; it can only be rejected.</span></p>}
-              {(r as { softwareNote?: string | null }).softwareNote && r.claim.status !== 'rejected' && r.claim.status !== 'approved' && <p className="notice" data-tone="warn"><span>{(r as { softwareNote?: string | null }).softwareNote}</span></p>}
+              {r.itPoNote && r.claim.status !== 'rejected' && r.claim.status !== 'approved' && (
+                <p className="notice" data-tone="crit">
+                  <span>{r.itPoNote}: this IT claim cannot be approved; it can only be rejected.</span>
+                </p>
+              )}
+              {(r as { softwareNote?: string | null }).softwareNote && r.claim.status !== 'rejected' && r.claim.status !== 'approved' && (
+                <p className="notice" data-tone="warn">
+                  <span>{(r as { softwareNote?: string | null }).softwareNote}</span>
+                </p>
+              )}
               <ReceiptChecks checks={r.receiptChecks} />
               {r.canHead && <HeadVerify r={r} />}
               {(r.canCos || r.canHr || r.canCoo) && <Decide r={r} />}
@@ -470,7 +552,13 @@ function claimColumns<R>(get: (r: R) => Claim, self: boolean): DtColumn<R>[] {
           </span>
         ),
       }
-    : { id: 'name', label: 'Name', value: (r) => get(r).personName, phone: 'title', render: (r) => <Person name={get(r).personName} sub={KIND_LABEL[get(r).kind]} size={32} /> };
+    : {
+        id: 'name',
+        label: 'Name',
+        value: (r) => get(r).personName,
+        phone: 'title',
+        render: (r) => <Person name={get(r).personName} sub={KIND_LABEL[get(r).kind]} size={32} />,
+      };
   return [
     who,
     { id: 'date', label: 'Date', value: (r) => get(r).date, sort: 'date' },
@@ -506,7 +594,15 @@ function TripLine({ t }: { t: Trip }) {
       {t.status === 'pending' && (
         <div className="lv-req-act">
           <div className="lv-decide">
-            <Named label="Note"><input className="input" aria-label="Note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Note">
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder="Comment (needed to approve or reject)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
             <div className="lv-decide-btns">
               <button
                 className="btn btn-sm btn-decide-no"
@@ -515,7 +611,11 @@ function TripLine({ t }: { t: Trip }) {
               >
                 Reject
               </button>
-              <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideTrip(t.id, true, note), 'Trip approved.')}>
+              <button
+                className="btn btn-primary btn-sm btn-decide-yes"
+                disabled={act.busy || !note.trim()}
+                onClick={() => act.run(() => api.decideTrip(t.id, true, note), 'Trip approved.')}
+              >
                 Approve
               </button>
             </div>
@@ -543,9 +643,20 @@ function claimSteps(c: Claim): { label: string; state: StepState; note?: string 
   type Rec = { by: string; at: string } | null | undefined;
   const raw: { label: string; group: number; rec: Rec; done: boolean; waitNote?: string }[] = [];
   if (c.travel?.cosReasons.length) raw.push({ label: 'Chief of Staff', group: 1, rec: c.cosApproval, done: !!c.cosApproval });
-  raw.push({ label: 'HR checks', group: 2, rec: c.hrDecision, done: !!c.hrDecision || c.status === 'hr_checked' || c.status === 'approved' });
+  raw.push({
+    label: 'HR checks',
+    group: 2,
+    rec: c.hrDecision,
+    done: !!c.hrDecision || c.status === 'hr_checked' || c.status === 'approved',
+  });
   if (c.headIds?.length)
-    raw.push({ label: 'Company head', group: 2, rec: c.headCheck, done: !!c.headCheck, waitNote: c.headNames?.length ? c.headNames.join(' or ') : undefined });
+    raw.push({
+      label: 'Company head',
+      group: 2,
+      rec: c.headCheck,
+      done: !!c.headCheck,
+      waitNote: c.headNames?.length ? c.headNames.join(' or ') : undefined,
+    });
   raw.push({ label: 'COO approves', group: 3, rec: c.cooDecision, done: c.status === 'approved' });
   raw.push({ label: 'Finance pays', group: 4, rec: c.paid, done: !!c.paid });
   const sent = { label: 'Sent', state: 'done' as StepState, note: dateLabel(c.createdAt.slice(0, 10)) };
@@ -555,13 +666,20 @@ function claimSteps(c: Claim): { label: string; state: StepState; note?: string 
     raw.forEach((s, i) => {
       if (s.rec && (stop < 0 || s.rec.at > raw[stop].rec!.at)) stop = i;
     });
-    return [sent, ...raw.map((s, i) => ({ label: s.label, state: (i === stop ? 'stopped' : s.rec ? 'done' : 'todo') as StepState, note: s.rec?.by }))];
+    return [
+      sent,
+      ...raw.map((s, i) => ({ label: s.label, state: (i === stop ? 'stopped' : s.rec ? 'done' : 'todo') as StepState, note: s.rec?.by })),
+    ];
   }
   return [
     sent,
     ...raw.map((s) => {
       const open = raw.filter((o) => o.group < s.group).every((o) => o.done);
-      return { label: s.label, state: (s.done ? 'done' : open ? 'now' : 'todo') as StepState, note: s.rec?.by ?? (!s.done && open ? s.waitNote : undefined) };
+      return {
+        label: s.label,
+        state: (s.done ? 'done' : open ? 'now' : 'todo') as StepState,
+        note: s.rec?.by ?? (!s.done && open ? s.waitNote : undefined),
+      };
     }),
   ];
 }
@@ -569,7 +687,12 @@ function claimSteps(c: Claim): { label: string; state: StepState; note?: string 
 /** P107: what a claim row opens to: notes, the trip, the steps, the trail and the decision this person can make. */
 function ClaimDetail({ c, children, self }: { c: Claim; children?: ReactNode; self?: boolean }) {
   const t = c.travel;
-  const meta = [c.note, c.enteredBy ? `entered by HR (${c.enteredBy.by})` : '', c.paid ? `paid by ${c.paid.by}, ${c.paid.ref}` : '', c.kind === 'IT_EQUIPMENT' ? `IT purchase ${c.itPurchaseRef ?? 'none'}` : ''].filter(Boolean);
+  const meta = [
+    c.note,
+    c.enteredBy ? `entered by HR (${c.enteredBy.by})` : '',
+    c.paid ? `paid by ${c.paid.by}, ${c.paid.ref}` : '',
+    c.kind === 'IT_EQUIPMENT' ? `IT purchase ${c.itPurchaseRef ?? 'none'}` : '',
+  ].filter(Boolean);
   const trail = [
     c.cosApproval?.note ? `Chief of Staff: ${c.cosApproval.by}, ${c.cosApproval.note}` : '',
     c.headCheck?.note ? `Company head: ${c.headCheck.by}, ${c.headCheck.note}` : '',
@@ -579,7 +702,10 @@ function ClaimDetail({ c, children, self }: { c: Claim; children?: ReactNode; se
     ? [
         ['Trip', `${t.destination} (${t.preApproved ? 'pre-approved' : 'not pre-approved'})`],
         ['Vehicle', `${VEHICLE_LABEL[t.vehicle]} · ${t.kmClaimed} km claimed`],
-        ['Mileage', self ? rm(t.mileage) : `System ${t.kmSystem === null ? 'unknown' : `${t.kmSystem} km`} × ${rm(t.perKm)} = ${rm(t.mileage)}`],
+        [
+          'Mileage',
+          self ? rm(t.mileage) : `System ${t.kmSystem === null ? 'unknown' : `${t.kmSystem} km`} × ${rm(t.perKm)} = ${rm(t.mileage)}`,
+        ],
         ...(t.toll ? [['Toll', rm(t.toll)] as [ReactNode, ReactNode]] : []),
         ...(t.parking ? [['Parking', rm(t.parking)] as [ReactNode, ReactNode]] : []),
         ...(t.overnightNights ? [['Overnight', `${t.overnightNights} night(s), hotel ${rm(t.hotel)}`] as [ReactNode, ReactNode]] : []),
@@ -688,7 +814,17 @@ function EnterFor({ data }: { data: StaffClaims }) {
   );
 }
 
-function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims; onDone: () => void; forPersonId?: string; fromWallet?: FromWallet | null }) {
+function NewClaim({
+  data,
+  onDone,
+  forPersonId,
+  fromWallet,
+}: {
+  data: StaffClaims;
+  onDone: () => void;
+  forPersonId?: string;
+  fromWallet?: FromWallet | null;
+}) {
   const [kind, setKind] = useState<StaffClaimKind>(fromWallet?.kind ?? 'MEDICAL');
   const [date, setDate] = useState(fromWallet?.date ?? today());
   const [amount, setAmount] = useState(fromWallet && fromWallet.kind !== 'TRAVEL' ? fromWallet.amount : 0);
@@ -734,7 +870,9 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
   const usable = forPersonId ? [] : data.myTrips.filter((t) => t.status === 'approved' && !t.claimId && t.date <= today());
   const receiptsNeeded = (!travel || trip.toll + trip.parking + trip.hotel > 0) && !walletIds.length;
   const num = (v: string) => Math.max(0, Number(v) || 0);
-  const input: StaffClaimInput = travel ? { kind, date, note, travel: trip, forPersonId, walletIds } : { kind, date, amount, note, forPersonId, walletIds, ...(kind === 'IT_EQUIPMENT' ? { itPurchaseRef: itRef || null } : {}) };
+  const input: StaffClaimInput = travel
+    ? { kind, date, note, travel: trip, forPersonId, walletIds }
+    : { kind, date, amount, note, forPersonId, walletIds, ...(kind === 'IT_EQUIPMENT' ? { itPurchaseRef: itRef || null } : {}) };
   return (
     <div className="lv-formbox" ref={box}>
       <h3 className="lv-formbox-title">New claim</h3>
@@ -751,7 +889,15 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
         </label>
         <label className="field">
           <span className="label">{travel ? 'Trip date' : 'Receipt date'}</span>
-          <input className="input" type="date" aria-label="Date" value={date} min={earliest} max={today()} onChange={(e) => setDate(e.target.value)} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Date"
+            value={date}
+            min={earliest}
+            max={today()}
+            onChange={(e) => setDate(e.target.value)}
+          />
         </label>
         {!travel && (
           <label className="field">
@@ -774,8 +920,17 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
         {kind === 'IT_EQUIPMENT' && (
           <label className="field lv-full">
             <span className="label">IT purchase reference</span>
-            <input className="input" aria-label="IT purchase reference" placeholder="IT purchase reference (from IT)" value={itRef} onChange={(e) => setItRef(e.target.value)} />
-            <span className="lv-hint">IT equipment and software, cables and mice included, are paid back only against an IT purchase the CEO approved (circular MN/CIR/IT/003/2026). Without one the claim cannot be approved.</span>
+            <input
+              className="input"
+              aria-label="IT purchase reference"
+              placeholder="IT purchase reference (from IT)"
+              value={itRef}
+              onChange={(e) => setItRef(e.target.value)}
+            />
+            <span className="lv-hint">
+              IT equipment and software, cables and mice included, are paid back only against an IT purchase the CEO approved (circular
+              MN/CIR/IT/003/2026). Without one the claim cannot be approved.
+            </span>
           </label>
         )}
         {travel && (
@@ -816,7 +971,12 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
             </label>
             <label className="field">
               <span className="label">Vehicle</span>
-              <Select className="select" aria-label="Vehicle" value={trip.vehicle} onChange={(e) => setTrip({ ...trip, vehicle: e.target.value as ClaimVehicle })}>
+              <Select
+                className="select"
+                aria-label="Vehicle"
+                value={trip.vehicle}
+                onChange={(e) => setTrip({ ...trip, vehicle: e.target.value as ClaimVehicle })}
+              >
                 {Object.entries(VEHICLE_LABEL).map(([k, l]) => (
                   <option key={k} value={k}>
                     {l}
@@ -892,8 +1052,9 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
               </label>
             )}
             <p className="lv-hint lv-full">
-              Food: RM25 when over 90 km one way, or RM50 a night when you stay overnight. The app checks the km against your location while clocked in; more
-              than 10% apart, or a trip not approved before it was made, goes to the Chief of Staff. Toll, parking and hotel need their receipts.
+              Food: RM25 when over 90 km one way, or RM50 a night when you stay overnight. The app checks the km against your location while
+              clocked in; more than 10% apart, or a trip not approved before it was made, goes to the Chief of Staff. Toll, parking and
+              hotel need their receipts.
             </p>
           </>
         )}
@@ -919,7 +1080,9 @@ function NewClaim({ data, onDone, forPersonId, fromWallet }: { data: StaffClaims
             className="btn btn-primary"
             disabled={
               act.busy ||
-              (travel ? !trip.destination.trim() || !trip.kmClaimed || (receiptsNeeded && !proof.length) : !amount || (!proof.length && !walletIds.length))
+              (travel
+                ? !trip.destination.trim() || !trip.kmClaimed || (receiptsNeeded && !proof.length)
+                : !amount || (!proof.length && !walletIds.length))
             }
             onClick={async () => {
               if (await act.run(() => api.submitStaffClaim(input, proof), 'Claim sent.')) onDone();
@@ -941,7 +1104,7 @@ function ClaimChange({ id, action }: { id: string; action: 'return' | 'withdraw'
   if (!open)
     return (
       <div>
-        <button className="btn btn-sm" onClick={() => setOpen(true)}>
+        <button data-no-confirm className="btn btn-sm" onClick={() => setOpen(true)}>
           {action === 'return' ? 'Send back to fix' : 'Withdraw'}
         </button>
       </div>
@@ -949,14 +1112,27 @@ function ClaimChange({ id, action }: { id: string; action: 'return' | 'withdraw'
   return (
     <>
       <Named label={action === 'return' ? 'What to fix' : 'Reason'}>
-        <input className="input" aria-label={action === 'return' ? 'What to fix' : 'Reason to withdraw'} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input
+          className="input"
+          aria-label={action === 'return' ? 'What to fix' : 'Reason to withdraw'}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </Named>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
         <button
+          data-step="final"
           className="btn btn-sm"
           disabled={act.busy || note.trim().length < 3}
-          onClick={() => act.run(() => api.changeStaffClaim(id, action, note), action === 'return' ? 'Sent back. The receipts are back in the staff wallet.' : 'Withdrawn. The receipts are back in your wallet.')}
+          onClick={() =>
+            act.run(
+              () => api.changeStaffClaim(id, action, note),
+              action === 'return'
+                ? 'Sent back. The receipts are back in the staff wallet.'
+                : 'Withdrawn. The receipts are back in your wallet.',
+            )
+          }
         >
           {action === 'return' ? 'Send back' : 'Withdraw claim'}
         </button>
@@ -975,7 +1151,15 @@ function Decide({ r }: { r: QueueRow }) {
   return (
     <>
       <div className="lv-decide">
-        <Named label="Decision note"><input className="input" aria-label="Decision note" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+        <Named label="Decision note">
+          <input
+            className="input"
+            aria-label="Decision note"
+            placeholder="Comment (needed to approve or reject)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
         <div className="lv-decide-btns">
           <button
             className="btn btn-sm btn-decide-no"
@@ -987,7 +1171,9 @@ function Decide({ r }: { r: QueueRow }) {
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !note.trim()}
-            onClick={() => act.run(() => api.decideStaffClaim(r.claim.id, by, true, note), by === 'hr' ? 'Checked, sent to the COO.' : 'Approved.')}
+            onClick={() =>
+              act.run(() => api.decideStaffClaim(r.claim.id, by, true, note), by === 'hr' ? 'Checked, sent to the COO.' : 'Approved.')
+            }
           >
             {by === 'hr' ? 'Checked, to COO' : 'Approve'}
           </button>
@@ -1006,7 +1192,15 @@ function HeadVerify({ r }: { r: QueueRow }) {
     <>
       <p className="lv-hint">You are this staff member's company head. Check it is a real expense on a day you know of.</p>
       <div className="lv-decide">
-        <Named label="Verification comment"><input className="input" aria-label="Verification comment" placeholder="Comment (required)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+        <Named label="Verification comment">
+          <input
+            className="input"
+            aria-label="Verification comment"
+            placeholder="Comment (required)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
         <div className="lv-decide-btns">
           <button
             className="btn btn-sm btn-decide-no"
@@ -1036,7 +1230,9 @@ function Pay({ r }: { r: QueueRow }) {
   return (
     <>
       <div className="lv-decide">
-        <Named label="Payment reference"><input className="input" aria-label="Payment reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+        <Named label="Payment reference">
+          <input className="input" aria-label="Payment reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+        </Named>
         <div className="lv-decide-btns">
           <button
             className="btn btn-primary btn-sm"
@@ -1059,7 +1255,10 @@ function Rates({ data }: { data: StaffClaims }) {
   return (
     <div className="lv-rates">
       {data.canSetRates && (
-        <Card title={`Publish for ${data.thisMonth}`} sub="The Chief of Staff sets and publishes the approved rate per km for each vehicle every month.">
+        <Card
+          title={`Publish for ${data.thisMonth}`}
+          sub="The Chief of Staff sets and publishes the approved rate per km for each vehicle every month."
+        >
           <div className="lv-form">
             <label className="field">
               <span className="label">Vehicle</span>
@@ -1099,7 +1298,11 @@ function Rates({ data }: { data: StaffClaims }) {
       )}
       <Card
         title="Mileage rates"
-        sub={data.canSetRates ? 'Published rates, newest first.' : 'The Chief of Staff sets and publishes the approved rate per km for each vehicle every month.'}
+        sub={
+          data.canSetRates
+            ? 'Published rates, newest first.'
+            : 'The Chief of Staff sets and publishes the approved rate per km for each vehicle every month.'
+        }
         flush
       >
         {data.rates.length === 0 ? (
@@ -1266,7 +1469,9 @@ function Wallet({ onClaim }: { onClaim: (w: FromWallet) => void }) {
                 const d = new Date(Date.now() + 8 * 3_600_000 - testReceipts * 86_400_000).toISOString().slice(0, 10);
                 const dmy = `${d.slice(8, 10)}-${d.slice(5, 7)}-${d.slice(0, 4)}`;
                 const name =
-                  testReceipts % 2 ? `Klinik Sejahtera ${dmy} RM${(40 + testReceipts * 5).toFixed(2)}.jpg` : `PLUS Toll ${dmy} RM${(7.4).toFixed(2)}.jpg`;
+                  testReceipts % 2
+                    ? `Klinik Sejahtera ${dmy} RM${(40 + testReceipts * 5).toFixed(2)}.jpg`
+                    : `PLUS Toll ${dmy} RM${(7.4).toFixed(2)}.jpg`;
                 void act.run(
                   () =>
                     api.addReceipts([
@@ -1324,7 +1529,9 @@ function Wallet({ onClaim }: { onClaim: (w: FromWallet) => void }) {
                   {r.confirmed ? `${dateLabel(r.confirmed.date)} · ${rm(r.confirmed.amount)}` : r.name} · claim {r.claimId}
                 </div>
               </div>
-              <Chip tone={r.claimStatus === 'rejected' ? 'crit' : r.claimStatus === 'approved' ? 'ok' : 'warn'}>{r.claimStatus ?? 'claimed'}</Chip>
+              <Chip tone={r.claimStatus === 'rejected' ? 'crit' : r.claimStatus === 'approved' ? 'ok' : 'warn'}>
+                {r.claimStatus ?? 'claimed'}
+              </Chip>
             </div>
           ))}
         </div>
@@ -1336,7 +1543,11 @@ function Wallet({ onClaim }: { onClaim: (w: FromWallet) => void }) {
 function readChip(r: Receipt) {
   if (r.confirmed) return <Chip tone="ok">Checked by you</Chip>;
   if (r.readState === 'read')
-    return <Chip tone="neutral">{r.read?.by === 'phone' ? 'Read on your phone' : r.read?.by === 'test' ? 'Read (test)' : 'Read from the text'}, check it</Chip>;
+    return (
+      <Chip tone="neutral">
+        {r.read?.by === 'phone' ? 'Read on your phone' : r.read?.by === 'test' ? 'Read (test)' : 'Read from the text'}, check it
+      </Chip>
+    );
   if (r.readState === 'failed') return <Chip tone="warn">Could not read, type it</Chip>;
   if (r.readState === 'waiting') return <Chip tone="neutral">Reading…</Chip>;
   return <Chip tone="neutral">Type the figures</Chip>;
@@ -1355,7 +1566,13 @@ function ReceiptLine({ r, kinds, onClaim }: { r: Receipt; kinds: string[]; onCla
   const act = useAction();
   const c = r.confirmed;
   const changed = !c || c.date !== form.date || c.amount !== form.amount || c.merchant !== form.merchant || c.kind !== form.kind;
-  const claimKind: StaffClaimKind | null = c ? (CLAIM_KINDS.includes(c.kind) ? (c.kind as StaffClaimKind) : c.kind === 'OTHER' ? null : 'TRAVEL') : null;
+  const claimKind: StaffClaimKind | null = c
+    ? CLAIM_KINDS.includes(c.kind)
+      ? (c.kind as StaffClaimKind)
+      : c.kind === 'OTHER'
+        ? null
+        : 'TRAVEL'
+    : null;
   return (
     <div className="lv-receipt">
       <div className="lv-receipt-head">
@@ -1381,7 +1598,14 @@ function ReceiptLine({ r, kinds, onClaim }: { r: Receipt; kinds: string[]; onCla
       <div className="lv-fields">
         <label className="field">
           <span className="label">Date</span>
-          <input className="input" type="date" aria-label="Receipt date" max={today()} value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Receipt date"
+            max={today()}
+            value={form.date}
+            onChange={(e) => setForm({ ...form, date: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Total (RM)</span>
@@ -1413,7 +1637,12 @@ function ReceiptLine({ r, kinds, onClaim }: { r: Receipt; kinds: string[]; onCla
         </label>
         <label className="field">
           <span className="label">What it is for</span>
-          <Select className="select" aria-label="What it is for" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+          <Select
+            className="select"
+            aria-label="What it is for"
+            value={form.kind}
+            onChange={(e) => setForm({ ...form, kind: e.target.value })}
+          >
             <option value="">What is it for…</option>
             {kinds.map((k) => (
               <option key={k} value={k}>
@@ -1431,14 +1660,20 @@ function ReceiptLine({ r, kinds, onClaim }: { r: Receipt; kinds: string[]; onCla
           </button>
         ) : (
           <div className="lv-remove">
-            <Named label="Why remove"><input
-              className="input"
-              aria-label="Why remove"
-              placeholder="Why (for example: blurry, took again)"
-              value={why}
-              onChange={(e) => setWhy(e.target.value)}
-            /></Named>
-            <button className="btn btn-sm btn-danger" disabled={act.busy} onClick={() => act.run(() => api.receiptAction(r.id, 'remove', { why }), 'Removed.')}>
+            <Named label="Why remove">
+              <input
+                className="input"
+                aria-label="Why remove"
+                placeholder="Why (for example: blurry, took again)"
+                value={why}
+                onChange={(e) => setWhy(e.target.value)}
+              />
+            </Named>
+            <button
+              className="btn btn-sm btn-danger"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.receiptAction(r.id, 'remove', { why }), 'Removed.')}
+            >
               Remove it
             </button>
           </div>

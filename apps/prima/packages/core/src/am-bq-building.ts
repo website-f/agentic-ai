@@ -1,5 +1,4 @@
-import type { AmBqSection } from "./types";
-
+import type { AmBqSection } from './types';
 
 export interface BuildingLine {
   section: string;
@@ -68,7 +67,7 @@ function roofLines(s: ReturnType<Sheet['section']>, r: RoofInput) {
   const plan = pl * pw;
   const cos = Math.cos(rad(p));
   const rise = (W / 2) * Math.tan(rad(p));
-  const barge = (pw / 2) / cos;
+  const barge = pw / 2 / cos;
   s.add(
     `Rasuk bumbung dan reng keluli C-channel bergalvani lengkap dipasang, kecerunan lebih kurang ${p}° (diukur ikut keluasan pelan)`,
     'm2',
@@ -81,7 +80,12 @@ function roofLines(s: ReturnType<Sheet['section']>, r: RoofInput) {
   if (e > 0) s.add('Siling bawah cucur (soffit)', 'm2', 2 * (pl + W) * e, `2 x (${f(pl)} + ${f(W)}) x ${f(e)}`);
   if (rise > 0) s.add('Dinding / panel gable kedua-dua hujung bumbung', 'm2', W * rise, `2 x (0.5 x ${f(W)} x ${f(rise)})`);
   s.add('Talang air (gutter)', 'm', 2 * pl, `2 x ${f(pl)}`);
-  s.add('Paip turun (downpipe) termasuk sambungan ke saliran', 'no', Math.max(2, Math.ceil((2 * pl) / 8)), 'Satu bagi setiap ~8m talang, sekurang-kurangnya 2');
+  s.add(
+    'Paip turun (downpipe) termasuk sambungan ke saliran',
+    'no',
+    Math.max(2, Math.ceil((2 * pl) / 8)),
+    'Satu bagi setiap ~8m talang, sekurang-kurangnya 2',
+  );
 }
 
 /** Plumbing, electrical and air-conditioning points, common to both kinds. */
@@ -94,7 +98,12 @@ function servicesLines(sheet: Sheet, x: M) {
   p.add('Mata paip buangan uPVC 50mm ke saliran', 'no', water);
   p.add('Set tandas lengkap (mangkuk tandas, sinki basuh tangan, pili, cermin)', 'set', toilets);
   p.add('Perangkap lantai (floor trap)', 'no', toilets);
-  p.add('Paip pembetungan uPVC 100mm dari tandas ke tangki septik', 'm', toilets > 0 ? 6 * toilets : 0, 'Anggaran 6m setiap tandas; sahkan di tapak');
+  p.add(
+    'Paip pembetungan uPVC 100mm dari tandas ke tangki septik',
+    'm',
+    toilets > 0 ? 6 * toilets : 0,
+    'Anggaran 6m setiap tandas; sahkan di tapak',
+  );
   p.add('Kebuk pemeriksaan (inspection chamber) 450 x 450mm', 'no', toilets > 0 ? 2 : 0);
   p.add(
     'Bekal dan pasang tangki septik siap pasang (prefab) 5 PE termasuk korekan, tapak konkrit, tambak semula, paip udara dan sambungan',
@@ -224,8 +233,18 @@ export function newBuildingDraft(x: M): BuildingDraft {
   b.add('Lantai konkrit Gred 25 tebal 100mm dengan jejaring BRC A7', 'm2', A);
 
   const c = sheet.section('STRUKTUR');
-  c.add(`Tiang konkrit bertetulang 150 x 300mm, tinggi lebih kurang ${f(H + 0.1)}m, termasuk besi dan acuan`, 'no', v(x, 'columns'), 'Ikut lukisan jurutera');
-  c.add('Rasuk keliling (ring beam) konkrit bertetulang 150 x 200mm di atas semua dinding', 'm', run, `Perimeter ${f(P)} + dinding dalam ${f(I)}`);
+  c.add(
+    `Tiang konkrit bertetulang 150 x 300mm, tinggi lebih kurang ${f(H + 0.1)}m, termasuk besi dan acuan`,
+    'no',
+    v(x, 'columns'),
+    'Ikut lukisan jurutera',
+  );
+  c.add(
+    'Rasuk keliling (ring beam) konkrit bertetulang 150 x 200mm di atas semua dinding',
+    'm',
+    run,
+    `Perimeter ${f(P)} + dinding dalam ${f(I)}`,
+  );
 
   const d = sheet.section('DINDING');
   const wall = Math.max(0, run * H - open);
@@ -259,8 +278,18 @@ export function newBuildingDraft(x: M): BuildingDraft {
   const k = sheet.section('KEMASAN & CAT');
   const rise = pitch > 0 ? (W / 2) * Math.tan(rad(pitch)) : 0;
   const outside = Math.max(0, P * H + W * rise - open);
-  k.add('Cat dinding luar (1 lapis primer + 2 lapis cat emulsi luar)', 'm2', outside, `${f(P)} x ${f(H)} + gable ${f(W * rise)} tolak bukaan`);
-  k.add('Cat dinding dalam (1 lapis primer + 2 lapis cat emulsi)', 'm2', Math.max(0, P * H + 2 * I * H - open), `${f(P)} x ${f(H)} + 2 x ${f(I)} x ${f(H)} tolak bukaan`);
+  k.add(
+    'Cat dinding luar (1 lapis primer + 2 lapis cat emulsi luar)',
+    'm2',
+    outside,
+    `${f(P)} x ${f(H)} + gable ${f(W * rise)} tolak bukaan`,
+  );
+  k.add(
+    'Cat dinding dalam (1 lapis primer + 2 lapis cat emulsi)',
+    'm2',
+    Math.max(0, P * H + 2 * I * H - open),
+    `${f(P)} x ${f(H)} + 2 x ${f(I)} x ${f(H)} tolak bukaan`,
+  );
   k.add('Cat siling', 'm2', A);
 
   const o = sheet.section('KERJA LUAR');
@@ -336,8 +365,18 @@ export function buildingWorksDraft(x: M): BuildingDraft {
       extRun * 0.6 * 0.3,
       `${f(extRun)} x 0.6 x 0.3 (anggaran, ikut lukisan jurutera)`,
     );
-    c.add(`Tiang konkrit bertetulang 150 x 300mm, tinggi lebih kurang ${f(wh + 0.1)}m, termasuk besi dan acuan`, 'no', v(x, 'extColumns'), 'Ikut lukisan jurutera');
-    c.add('Tambak dan mampat tanah untuk aras lantai (sama dengan aras lantai bangunan sedia ada)', 'm3', ext * 0.3, `${f(ext)} m² x 0.3m (anggaran; bergantung aras tapak)`);
+    c.add(
+      `Tiang konkrit bertetulang 150 x 300mm, tinggi lebih kurang ${f(wh + 0.1)}m, termasuk besi dan acuan`,
+      'no',
+      v(x, 'extColumns'),
+      'Ikut lukisan jurutera',
+    );
+    c.add(
+      'Tambak dan mampat tanah untuk aras lantai (sama dengan aras lantai bangunan sedia ada)',
+      'm3',
+      ext * 0.3,
+      `${f(ext)} m² x 0.3m (anggaran; bergantung aras tapak)`,
+    );
     c.add('Rawatan anti-anai-anai di bawah lantai', 'm2', ext, `${f(eL)} x ${f(eW)}`);
     c.add('Lapisan polietilena 1000g di bawah lantai', 'm2', ext);
     c.add('Lantai konkrit Gred 25 tebal 100mm dengan jejaring BRC A7', 'm2', ext);
@@ -349,7 +388,12 @@ export function buildingWorksDraft(x: M): BuildingDraft {
   const raisedTo = H > 0 ? ` KE ${f(H)}m` : '';
   const d = sheet.section(`MENAIKKAN DINDING & SILING${raisedTo}`);
   const raised = P * raise;
-  d.add(`Dinding bata separuh (115mm) ditambah di atas dinding sedia ada, tinggi lebih kurang ${f(raise)}m`, 'm2', raised, `(${f(L)} + ${f(W)}) x 2 x ${f(raise)}`);
+  d.add(
+    `Dinding bata separuh (115mm) ditambah di atas dinding sedia ada, tinggi lebih kurang ${f(raise)}m`,
+    'm2',
+    raised,
+    `(${f(L)} + ${f(W)}) x 2 x ${f(raise)}`,
+  );
   // Over every wall: the outside walls of the whole building, plus the old end wall that the extension makes inside.
   const ring = CP + (ext > 0 ? W : 0);
   d.add(
@@ -379,7 +423,12 @@ export function buildingWorksDraft(x: M): BuildingDraft {
   const g = sheet.section('PINTU & TINGKAP');
   g.add('Pintu 900 x 2100mm lengkap kerangka, engsel, tombol dan kunci', 'no', D);
   g.ls(floorRaise > 0, `Ubahsuai pintu sedia ada akibat lantai dinaikkan ${floorRaise}mm`);
-  g.add('Tanggal tingkap lama dan tutup bukaan dengan bata, termasuk lintel dan lepa', 'no', v(x, 'closeOpenings'), 'Sahkan bilangan di tapak');
+  g.add(
+    'Tanggal tingkap lama dan tutup bukaan dengan bata, termasuk lintel dan lepa',
+    'no',
+    v(x, 'closeOpenings'),
+    'Sahkan bilangan di tapak',
+  );
   g.add('Tingkap aluminium 2 daun 1200 x 1200mm lengkap kaca dan jeriji keselamatan', 'no', Wn);
 
   servicesLines(sheet, x);
@@ -394,14 +443,20 @@ export function buildingWorksDraft(x: M): BuildingDraft {
   k.ls(raise > 0 || ext > 0, 'Baiki retak dinding dan sambungan dinding lama dengan dinding baru');
 
   const { sections, lines } = sheet.build();
-  const parts = [ext > 0 ? `bilik tambahan ${f(eL)}m x ${f(eW)}m` : '', raise > 0 && H > 0 ? `menaikkan siling ke ${f(H)}m` : ''].filter(Boolean);
+  const parts = [ext > 0 ? `bilik tambahan ${f(eL)}m x ${f(eW)}m` : '', raise > 0 && H > 0 ? `menaikkan siling ke ${f(H)}m` : ''].filter(
+    Boolean,
+  );
   return {
     title: `Kerja ubahsuai${parts.length ? `, ${parts.join(' dan ')}` : ''}`,
     sections,
     lines,
     notes: [
       `Ukuran dari tapak: bangunan sedia ada ${f(L)}m x ${f(W)}m${H > 0 ? `; siling baru ${f(H)}m` : ''}${ext > 0 ? `; bilik tambahan ${f(eL)}m x ${f(eW)}m disambung di hujung bangunan` : ''}.`,
-      ...(pitch > 0 ? [`Bumbung baru kecerunan lebih kurang ${pitch}°, cucur ${f(e)}m, meliputi bangunan sedia ada${ext > 0 ? ' dan bilik tambahan' : ''}.`] : []),
+      ...(pitch > 0
+        ? [
+            `Bumbung baru kecerunan lebih kurang ${pitch}°, cucur ${f(e)}m, meliputi bangunan sedia ada${ext > 0 ? ' dan bilik tambahan' : ''}.`,
+          ]
+        : []),
       'Sebarang kekangan tapak (pokok, struktur bersebelahan, had ketinggian bumbung) hendaklah ditulis dalam nota ini sebelum dihantar.',
       ...COMMON_NOTES,
     ],

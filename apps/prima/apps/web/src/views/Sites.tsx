@@ -117,17 +117,38 @@ export function Sites({ openSiteId }: { openSiteId?: string }) {
         actions={<SopHelp id="ops" />}
       />
       <Stats>
-        <Stat label="Sites" value={data.length} note={`${sum('posts')} posts${armed ? `, ${armed} armed sites` : ''}`} icon={<BuildingsIcon size={16} />} tone="info" />
-        <Stat label="On duty now" value={`${sum('onDuty')} / ${sum('shiftsToday')}`} note="Guards on duty of shifts today" icon={<UserCheckIcon size={16} />} />
+        <Stat
+          label="Sites"
+          value={data.length}
+          note={`${sum('posts')} posts${armed ? `, ${armed} armed sites` : ''}`}
+          icon={<BuildingsIcon size={16} />}
+          tone="info"
+        />
+        <Stat
+          label="On duty now"
+          value={`${sum('onDuty')} / ${sum('shiftsToday')}`}
+          note="Guards on duty of shifts today"
+          icon={<UserCheckIcon size={16} />}
+        />
         <Stat
           label="Problems today"
           value={sum('problems')}
-          note={problemSites ? `At ${problemSites} site${problemSites === 1 ? '' : 's'}${show === 'problems' ? ', showing only these' : ''}` : 'No-shows, late, unfilled'}
+          note={
+            problemSites
+              ? `At ${problemSites} site${problemSites === 1 ? '' : 's'}${show === 'problems' ? ', showing only these' : ''}`
+              : 'No-shows, late, unfilled'
+          }
           tone={sum('problems') ? 'crit' : 'ok'}
           icon={<WarningIcon size={16} />}
           onClick={() => setShow(show === 'problems' ? '' : 'problems')}
         />
-        <Stat label="Open cases" value={sum('openCases')} note="At these sites" tone={sum('openCases') ? 'warn' : undefined} icon={<SirenIcon size={16} />} />
+        <Stat
+          label="Open cases"
+          value={sum('openCases')}
+          note="At these sites"
+          tone={sum('openCases') ? 'warn' : undefined}
+          icon={<SirenIcon size={16} />}
+        />
       </Stats>
 
       {/* P107: the site list as a data table; the old search and All / Needs attention / Armed buttons are its search
@@ -154,9 +175,7 @@ export function Sites({ openSiteId }: { openSiteId?: string }) {
           columns={SITE_COLUMNS}
           filters={SITE_FILTERS}
           empty={
-            <EmptyStart title="No sites yet.">
-              Add the site, then its posts and patrol checkpoints. Its roster opens from here.
-            </EmptyStart>
+            <EmptyStart title="No sites yet.">Add the site, then its posts and patrol checkpoints. Its roster opens from here.</EmptyStart>
           }
         />
       </Card>
@@ -293,7 +312,10 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
                     <div className="op-main">
                       <span className="op-title">{p.name}</span>
                       <span className="op-meta">
-                        {p.shiftStructure === 'X' ? `Own hours: ${(p.shiftsPerDay ?? 1) > 1 ? `${p.shiftsPerDay} x ` : ''}${p.shiftHours} h${p.restHours ? `, ${p.restHours} h rest` : ''}` : `Pattern ${p.shiftStructure}`} · {p.guardsPerShift} per shift
+                        {p.shiftStructure === 'X'
+                          ? `Own hours: ${(p.shiftsPerDay ?? 1) > 1 ? `${p.shiftsPerDay} x ` : ''}${p.shiftHours} h${p.restHours ? `, ${p.restHours} h rest` : ''}`
+                          : `Pattern ${p.shiftStructure}`}{' '}
+                        · {p.guardsPerShift} per shift
                       </span>
                     </div>
                     <RecordButton kind="post" id={p.id} />
@@ -404,7 +426,13 @@ function PatrolTime({
               {minutes !== 'default' && (
                 <div className="field">
                   <label htmlFor="pt-n">Client request it follows</label>
-                  <input id="pt-n" className="input" placeholder="e.g. Client email 25 Oct: hourly rounds" value={note} onChange={(e) => setNote(e.target.value)} />
+                  <input
+                    id="pt-n"
+                    className="input"
+                    placeholder="e.g. Client email 25 Oct: hourly rounds"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
                 </div>
               )}
               <div className="op-form-actions">

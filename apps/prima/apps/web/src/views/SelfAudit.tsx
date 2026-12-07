@@ -64,8 +64,9 @@ export function SelfAuditView() {
         </span>
       </div>
       <span className="muted small">
-        Every company checks itself once every {b.rule.value.selfAuditEveryMonths} months: the company office, each site, or everything at once. Reminders come {b.rule.value.selfAuditRemindDays.join(', ')} days before it is due.
-        {!b.canDo && ' The Company Manager or the company\'s admin executives do it; you can see it.'}
+        Every company checks itself once every {b.rule.value.selfAuditEveryMonths} months: the company office, each site, or everything at
+        once. Reminders come {b.rule.value.selfAuditRemindDays.join(', ')} days before it is due.
+        {!b.canDo && " The Company Manager or the company's admin executives do it; you can see it."}
       </span>
       <section className="panel">
         <div className="panel-head">
@@ -82,7 +83,11 @@ export function SelfAuditView() {
           rowTone={(r) => (STATE[r.state].tone === 'crit' ? 'crit' : r.state === 'not_done' ? 'warn' : undefined)}
           rowEnd={(r) =>
             r.siteId ? (
-              <button className="btn btn-sm btn-ghost" aria-pressed={codesFor === r.siteId} onClick={() => setCodesFor(codesFor === r.siteId ? null : r.siteId)}>
+              <button
+                className="btn btn-sm btn-ghost"
+                aria-pressed={codesFor === r.siteId}
+                onClick={() => setCodesFor(codesFor === r.siteId ? null : r.siteId)}
+              >
                 Client requirements
               </button>
             ) : null
@@ -117,7 +122,11 @@ export function SelfAuditView() {
         />
       </section>
       {openedAudit && (
-        <Drawer title={openedAudit.ref} sub={`${scopeLabel(openedAudit)} · ${openedAudit.doneOn} by ${openedAudit.by.name}`} onClose={() => setOpenAudit(null)}>
+        <Drawer
+          title={openedAudit.ref}
+          sub={`${scopeLabel(openedAudit)} · ${openedAudit.doneOn} by ${openedAudit.by.name}`}
+          onClose={() => setOpenAudit(null)}
+        >
           <AuditRow a={openedAudit} canDo={b.canDo} />
         </Drawer>
       )}
@@ -130,22 +139,62 @@ type DoneAudit = SelfAuditBoard['audits'][number];
 const stateText = (r: StatusRow) => (r.state === 'soon' ? `Due in ${r.daysLeft} days` : STATE[r.state].t);
 const STATUS_COLUMNS: DtColumn<StatusRow>[] = [
   { id: 'where', label: 'Where', value: (r) => r.label, render: (r) => <strong>{r.label}</strong>, phone: 'title' },
-  { id: 'last', label: 'Last done', value: (r) => r.lastDoneOn, sort: 'date', render: (r) => (r.lastDoneOn ? dateLabel(r.lastDoneOn) : 'No self-audit recorded') },
+  {
+    id: 'last',
+    label: 'Last done',
+    value: (r) => r.lastDoneOn,
+    sort: 'date',
+    render: (r) => (r.lastDoneOn ? dateLabel(r.lastDoneOn) : 'No self-audit recorded'),
+  },
   { id: 'due', label: 'Due', value: (r) => r.dueOn, sort: 'date' },
-  { id: 'state', label: 'Status', value: (r) => r.daysLeft, sort: 'number', search: false, render: (r) => <Chip tone={STATE[r.state].tone}>{stateText(r)}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => r.daysLeft,
+    sort: 'number',
+    search: false,
+    render: (r) => <Chip tone={STATE[r.state].tone}>{stateText(r)}</Chip>,
+  },
 ];
-const STATUS_FILTERS: DtFilter<StatusRow>[] = [{ id: 'state', label: 'Status', value: (r) => r.state, options: Object.entries(STATE).map(([value, s]) => ({ value, label: s.t })) }];
-const scopeLabel = (a: DoneAudit) => (a.scope === 'all' ? 'Company and all sites' : a.scope === 'site' ? `Site ${a.siteName}` : 'Company office');
+const STATUS_FILTERS: DtFilter<StatusRow>[] = [
+  { id: 'state', label: 'Status', value: (r) => r.state, options: Object.entries(STATE).map(([value, s]) => ({ value, label: s.t })) },
+];
+const scopeLabel = (a: DoneAudit) =>
+  a.scope === 'all' ? 'Company and all sites' : a.scope === 'site' ? `Site ${a.siteName}` : 'Company office';
 const DONE_COLUMNS: DtColumn<DoneAudit>[] = [
   { id: 'ref', label: 'Reference', value: (a) => a.ref, render: (a) => <strong>{a.ref}</strong>, phone: 'title' },
   { id: 'scope', label: 'Covers', value: (a) => scopeLabel(a), phone: 'sub' },
   { id: 'done', label: 'Done on', value: (a) => a.doneOn, sort: 'date' },
   { id: 'by', label: 'By', value: (a) => a.by.name },
-  { id: 'open', label: 'To fix', value: (a) => a.open, sort: 'number', search: false, render: (a) => (a.open ? <Chip tone="warn">{a.open} to fix</Chip> : <Chip tone="ok">Nothing open</Chip>) },
+  {
+    id: 'open',
+    label: 'To fix',
+    value: (a) => a.open,
+    sort: 'number',
+    search: false,
+    render: (a) => (a.open ? <Chip tone="warn">{a.open} to fix</Chip> : <Chip tone="ok">Nothing open</Chip>),
+  },
 ];
 const DONE_FILTERS: DtFilter<DoneAudit>[] = [
-  { id: 'scope', label: 'Covers', value: (a) => a.scope, options: [{ value: 'all', label: 'Company and all sites' }, { value: 'company', label: 'Company office' }, { value: 'site', label: 'One site' }] },
-  { id: 'open', label: 'To fix', value: (a) => (a.open ? 'open' : 'none'), options: [{ value: 'open', label: 'Something to fix' }, { value: 'none', label: 'Nothing open' }] },
+  {
+    id: 'scope',
+    label: 'Covers',
+    value: (a) => a.scope,
+    options: [
+      { value: 'all', label: 'Company and all sites' },
+      { value: 'company', label: 'Company office' },
+      { value: 'site', label: 'One site' },
+    ],
+  },
+  {
+    id: 'open',
+    label: 'To fix',
+    value: (a) => (a.open ? 'open' : 'none'),
+    options: [
+      { value: 'open', label: 'Something to fix' },
+      { value: 'none', label: 'Nothing open' },
+    ],
+  },
 ];
 
 function AuditRow({ a, canDo }: { a: SelfAuditBoard['audits'][number]; canDo: boolean }) {
@@ -159,10 +208,17 @@ function AuditRow({ a, canDo }: { a: SelfAuditBoard['audits'][number]; canDo: bo
               <span>
                 {l.text}
                 {l.note ? <span className="muted"> · {l.note}</span> : null}
-                {l.fix ? <span className="muted"> · fixed {l.fix.at.slice(0, 10)}: {l.fix.note}</span> : null}
+                {l.fix ? (
+                  <span className="muted">
+                    {' '}
+                    · fixed {l.fix.at.slice(0, 10)}: {l.fix.note}
+                  </span>
+                ) : null}
               </span>
               <span className="row" style={{ gap: 6 }}>
-                <Chip tone={l.result === 'ok' || l.fix ? 'ok' : l.result === 'na' ? 'neutral' : 'crit'}>{l.result === 'ok' ? 'OK' : l.result === 'na' ? 'N/A' : l.fix ? 'Fixed' : 'Not right'}</Chip>
+                <Chip tone={l.result === 'ok' || l.fix ? 'ok' : l.result === 'na' ? 'neutral' : 'crit'}>
+                  {l.result === 'ok' ? 'OK' : l.result === 'na' ? 'N/A' : l.fix ? 'Fixed' : 'Not right'}
+                </Chip>
                 {canDo && l.result === 'not_ok' && !l.fix && (
                   <button className="btn btn-sm" onClick={() => setFix(l.key)}>
                     Record fix
@@ -170,7 +226,14 @@ function AuditRow({ a, canDo }: { a: SelfAuditBoard['audits'][number]; canDo: bo
                 )}
               </span>
             </div>
-            {fix === l.key && <FixForm site={null} documentsOnly onSave={(note, proof) => api.fixSelfAuditLine(a.id, l.key, { note, proof })} onDone={() => setFix(null)} />}
+            {fix === l.key && (
+              <FixForm
+                site={null}
+                documentsOnly
+                onSave={(note, proof) => api.fixSelfAuditLine(a.id, l.key, { note, proof })}
+                onDone={() => setFix(null)}
+              />
+            )}
           </div>
         ))}
       </div>
@@ -186,7 +249,8 @@ function SelfAuditForm({ b, onDone }: { b: SelfAuditBoard; onDone: () => void })
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
   const answered = items.filter((it) => answers[it.key]).length;
-  const set = (k: string, v: Partial<{ result: 'ok' | 'not_ok' | 'na'; note: string }>) => setAnswers((a) => ({ ...a, [k]: { result: a[k]?.result ?? 'ok', note: a[k]?.note ?? '', ...v } }));
+  const set = (k: string, v: Partial<{ result: 'ok' | 'not_ok' | 'na'; note: string }>) =>
+    setAnswers((a) => ({ ...a, [k]: { result: a[k]?.result ?? 'ok', note: a[k]?.note ?? '', ...v } }));
   return (
     <section className="panel">
       <div className="panel-head">
@@ -232,7 +296,13 @@ function SelfAuditForm({ b, onDone }: { b: SelfAuditBoard; onDone: () => void })
               ))}
             </div>
             {answers[it.key] && answers[it.key].result !== 'ok' && (
-              <input className="input" value={answers[it.key].note} maxLength={400} placeholder={answers[it.key].result === 'na' ? 'Why it does not apply' : 'What is wrong'} onChange={(e) => set(it.key, { note: e.target.value })} />
+              <input
+                className="input"
+                value={answers[it.key].note}
+                maxLength={400}
+                placeholder={answers[it.key].result === 'na' ? 'Why it does not apply' : 'What is wrong'}
+                onChange={(e) => set(it.key, { note: e.target.value })}
+              />
             )}
           </div>
         ))}
@@ -243,7 +313,13 @@ function SelfAuditForm({ b, onDone }: { b: SelfAuditBoard; onDone: () => void })
           disabled={act.busy || answered < items.length}
           onClick={async () => {
             const lines = items.map((it) => ({ key: it.key, result: answers[it.key].result, note: answers[it.key].note }));
-            if (await act.run(() => api.saveSelfAudit(b.company.id, { scope, siteId: scope === 'site' ? siteId : null, lines, proof }), 'Self-audit saved')) onDone();
+            if (
+              await act.run(
+                () => api.saveSelfAudit(b.company.id, { scope, siteId: scope === 'site' ? siteId : null, lines, proof }),
+                'Self-audit saved',
+              )
+            )
+              onDone();
           }}
         >
           Save self-audit ({answered}/{items.length} answered)

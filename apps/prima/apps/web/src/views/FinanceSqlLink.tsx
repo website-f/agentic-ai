@@ -4,6 +4,7 @@ import { api, type FinSqlPosting } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateTimeLabel, useAction, useLoad, statusWord } from '../ui';
 import { Kpis } from '../kpis';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { rm } from '../money';
 
 /**
  * Finance > Checks > SQL Account link (Fauzan, 13 Nov 2026, Build 1). Prima posts approved, finished records into each
@@ -12,7 +13,6 @@ import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
  */
 
 type Co = Extract<FinSqlPosting, { installed: true }>['companies'][number];
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const TONE: Record<string, 'ok' | 'warn' | 'crit' | 'neutral'> = {
   posted: 'ok',
   checked_ok: 'ok',
@@ -48,7 +48,8 @@ export function SqlAccountLinkPanel({ companyId }: { companyId: string }) {
       <section className="panel">
         {head}
         <Help className="muted small" style={{ padding: '0 12px 12px' }}>
-          Not switched on yet. Prima will post approved payments and receipts into each company's own SQL Account book once it is on. Not connected.
+          Not switched on yet. Prima will post approved payments and receipts into each company's own SQL Account book once it is on. Not
+          connected.
         </Help>
       </section>
     );
@@ -63,7 +64,11 @@ export function SqlAccountLinkPanel({ companyId }: { companyId: string }) {
         SQL Account stays the books; Prima never writes its tables.
       </p>
       <ErrorNotice error={act.error} />
-      {!co && <p className="muted" style={{ padding: 12 }}>This company is not in your Finance team.</p>}
+      {!co && (
+        <p className="muted" style={{ padding: 12 }}>
+          This company is not in your Finance team.
+        </p>
+      )}
       {co && <Company co={co} lead={!!data.lead} run={run} />}
       {data.lead && (
         <div style={{ padding: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -101,10 +106,30 @@ const codeRows = (co: Co): CodeRow[] => [
     state: p.code ? (p.code.checked ? 'checked' : 'tocheck') : 'none',
     mayCheck: !!p.mayCheck,
   })),
-  ...co.customerCodes.map((c): CodeRow => ({ key: `c-${c.customer}`, kind: 'customer', id: c.customer, name: c.customer, code: c.code, state: c.checked ? 'checked' : 'tocheck', mayCheck: !!c.mayCheck })),
-  ...co.customersWithoutCode.map((name): CodeRow => ({ key: `n-${name}`, kind: 'customer', id: name, name, code: null, state: 'none', mayCheck: false })),
+  ...co.customerCodes.map((c): CodeRow => ({
+    key: `c-${c.customer}`,
+    kind: 'customer',
+    id: c.customer,
+    name: c.customer,
+    code: c.code,
+    state: c.checked ? 'checked' : 'tocheck',
+    mayCheck: !!c.mayCheck,
+  })),
+  ...co.customersWithoutCode.map((name): CodeRow => ({
+    key: `n-${name}`,
+    kind: 'customer',
+    id: name,
+    name,
+    code: null,
+    state: 'none',
+    mayCheck: false,
+  })),
 ];
-const CODE_STATE: Record<CodeRow['state'], ['ok' | 'warn' | 'neutral', string]> = { checked: ['ok', 'checked'], tocheck: ['warn', 'to check'], none: ['neutral', 'no code'] };
+const CODE_STATE: Record<CodeRow['state'], ['ok' | 'warn' | 'neutral', string]> = {
+  checked: ['ok', 'checked'],
+  tocheck: ['warn', 'to check'],
+  none: ['neutral', 'no code'],
+};
 /** P107: the codes table's columns, drawn as the old table drew them. */
 const CODE_COLUMNS: DtColumn<CodeRow>[] = [
   {
@@ -115,11 +140,30 @@ const CODE_COLUMNS: DtColumn<CodeRow>[] = [
     phone: 'title',
   },
   { id: 'code', label: 'Code', value: (r) => r.code, render: (r) => <span data-no-translate>{r.code ?? '–'}</span> },
-  { id: 'state', label: 'Status', value: (r) => CODE_STATE[r.state][1], translate: true, render: (r) => <Chip tone={CODE_STATE[r.state][0]}>{CODE_STATE[r.state][1]}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => CODE_STATE[r.state][1],
+    translate: true,
+    render: (r) => <Chip tone={CODE_STATE[r.state][0]}>{CODE_STATE[r.state][1]}</Chip>,
+  },
 ];
 const CODE_FILTERS: DtFilter<CodeRow>[] = [
-  { id: 'kind', label: 'Kind', value: (r) => r.kind, options: [{ value: 'payee', label: 'Payee' }, { value: 'customer', label: 'Customer' }] },
-  { id: 'state', label: 'Status', value: (r) => r.state, options: Object.entries(CODE_STATE).map(([value, [, label]]) => ({ value, label })) },
+  {
+    id: 'kind',
+    label: 'Kind',
+    value: (r) => r.kind,
+    options: [
+      { value: 'payee', label: 'Payee' },
+      { value: 'customer', label: 'Customer' },
+    ],
+  },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => r.state,
+    options: Object.entries(CODE_STATE).map(([value, [, label]]) => ({ value, label })),
+  },
 ];
 /** P107: the posting jobs, drawn as the old table drew them; filters by status, document and month made. */
 const JOB_COLUMNS: DtColumn<Job>[] = [
@@ -139,13 +183,23 @@ const JOB_COLUMNS: DtColumn<Job>[] = [
     phone: 'title',
   },
   { id: 'amount', label: 'Amount', value: (j) => j.payload.amount, sort: 'money', render: (j) => rm(j.payload.amount) },
-  { id: 'status', label: 'Status', value: (j) => j.statusLabel, translate: true, render: (j) => <Chip tone={TONE[j.status] ?? 'neutral'}>{j.statusLabel}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (j) => j.statusLabel,
+    translate: true,
+    render: (j) => <Chip tone={TONE[j.status] ?? 'neutral'}>{j.statusLabel}</Chip>,
+  },
   {
     id: 'why',
     label: 'Why / SQL number',
     value: (j) => (j.sqlDocNo ? `SQL Account: ${j.sqlDocNo}${j.postedAt ? ` on ${dateTimeLabel(j.postedAt)}` : ''}` : j.reasons.join(' ')),
     sort: false,
-    render: (j) => <span className="small">{j.sqlDocNo ? `SQL Account: ${j.sqlDocNo}${j.postedAt ? ` on ${dateTimeLabel(j.postedAt)}` : ''}` : j.reasons.join(' ')}</span>,
+    render: (j) => (
+      <span className="small">
+        {j.sqlDocNo ? `SQL Account: ${j.sqlDocNo}${j.postedAt ? ` on ${dateTimeLabel(j.postedAt)}` : ''}` : j.reasons.join(' ')}
+      </span>
+    ),
   },
 ];
 const JOB_FILTERS: DtFilter<Job>[] = [
@@ -154,7 +208,15 @@ const JOB_FILTERS: DtFilter<Job>[] = [
   { id: 'month', label: 'Month', value: (j) => j.createdAt.slice(0, 7) },
 ];
 
-function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch' | 'code' | 'exception' | 'paste' | 'file', input: Record<string, unknown>, msg: string) => Promise<unknown> }) {
+function Company({
+  co,
+  lead,
+  run,
+}: {
+  co: Co;
+  lead: boolean;
+  run: (kind: 'switch' | 'code' | 'exception' | 'paste' | 'file', input: Record<string, unknown>, msg: string) => Promise<unknown>;
+}) {
   const [reason, setReason] = useState('');
   const [stage, setStage] = useState<'copy' | 'live'>(co.stage);
   const [types, setTypes] = useState<Record<string, boolean>>(Object.fromEntries(co.docTypes.map((t) => [t.docType, t.on])));
@@ -174,32 +236,57 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
         <Kpi label="Differences" value={co.counts.differences} tone={co.counts.differences ? 'crit' : 'ok'} />
       </Kpis>
       <p className="small" style={{ padding: '0 12px' }}>
-        Book: <b data-no-translate>{co.book ?? 'not confirmed'}</b> ({co.stage === 'live' ? 'real book' : 'copy'}) · Posting for this company: <Chip tone={co.on ? 'ok' : 'neutral'}>{co.on ? 'on' : 'off'}</Chip> · Last post: {co.lastPostedAt ? dateTimeLabel(co.lastPostedAt) : 'none'} · Last daily
-        check: {co.lastCheckedAt ? dateTimeLabel(co.lastCheckedAt) : 'not checked yet'}
+        Book: <b data-no-translate>{co.book ?? 'not confirmed'}</b> ({co.stage === 'live' ? 'real book' : 'copy'}) · Posting for this
+        company: <Chip tone={co.on ? 'ok' : 'neutral'}>{co.on ? 'on' : 'off'}</Chip> · Last post:{' '}
+        {co.lastPostedAt ? dateTimeLabel(co.lastPostedAt) : 'none'} · Last daily check:{' '}
+        {co.lastCheckedAt ? dateTimeLabel(co.lastCheckedAt) : 'not checked yet'}
       </p>
       {lead && (
         <details style={{ padding: '0 12px' }}>
           <summary className="small">Switch posting for this company (Finance Director or CEO, with a reason)</summary>
           {co.docTypes.map((t) => (
             <label key={t.docType} className="small" style={{ display: 'block' }}>
-              <input type="checkbox" disabled={!t.built} checked={!!types[t.docType]} onChange={(e) => setTypes({ ...types, [t.docType]: e.target.checked })} /> {t.label}
+              <input
+                type="checkbox"
+                disabled={!t.built}
+                checked={!!types[t.docType]}
+                onChange={(e) => setTypes({ ...types, [t.docType]: e.target.checked })}
+              />{' '}
+              {t.label}
               {!t.built && <span className="muted"> (waits for SQL support's answer)</span>}
             </label>
           ))}
           {/* D4 (Fauzan, 23 Nov 2026): payment vouchers only, one company first, on the copy of the book first. */}
           <label className="small" style={{ display: 'block', marginTop: 6 }}>
             Post to{' '}
-            <select className="select" aria-label="Post to" value={stage} onChange={(e) => setStage(e.target.value === 'live' ? 'live' : 'copy')}>
+            <select
+              className="select"
+              aria-label="Post to"
+              value={stage}
+              onChange={(e) => setStage(e.target.value === 'live' ? 'live' : 'copy')}
+            >
               <option value="copy">The copy of the book (first)</option>
               <option value="live">The real book (after a checked voucher on the copy)</option>
             </select>
           </label>
           <input className="input" placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
-            <button className="btn" onClick={() => void run('switch', { companyId: co.companyId, on: true, stage, docTypes: types, reason }, 'Posting switched on for the ticked types.')}>
+            <button
+              className="btn"
+              onClick={() =>
+                void run(
+                  'switch',
+                  { companyId: co.companyId, on: true, stage, docTypes: types, reason },
+                  'Posting switched on for the ticked types.',
+                )
+              }
+            >
               Switch on
             </button>
-            <button className="btn" onClick={() => void run('switch', { companyId: co.companyId, on: false, docTypes: {}, reason }, 'Posting switched off.')}>
+            <button
+              className="btn"
+              onClick={() => void run('switch', { companyId: co.companyId, on: false, docTypes: {}, reason }, 'Posting switched off.')}
+            >
               Switch off
             </button>
           </div>
@@ -207,7 +294,11 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
       )}
 
       <h4 style={{ margin: '12px 12px 4px' }}>Exceptions to explain and check</h4>
-      {co.exceptions.length === 0 && <p className="muted small" style={{ padding: '0 12px' }}>None.</p>}
+      {co.exceptions.length === 0 && (
+        <p className="muted small" style={{ padding: '0 12px' }}>
+          None.
+        </p>
+      )}
       {co.exceptions.map((e) => (
         <div key={e.id} className="card" style={{ margin: '4px 12px', padding: 8 }}>
           <div className="small">
@@ -223,15 +314,37 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
               {e.explained.reversingDocNo ? ` (reversed by ${e.explained.reversingDocNo})` : ''}
             </div>
           )}
-          {e.checked && <div className="muted small">Checked by {e.checked.by}: {e.checked.comment}</div>}
+          {e.checked && (
+            <div className="muted small">
+              Checked by {e.checked.by}: {e.checked.comment}
+            </div>
+          )}
           {e.may.length > 0 && (
             <div style={{ display: 'flex', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-              {e.kind === 'reverse' && e.may.includes('explain') && <input className="input" style={{ width: 180 }} placeholder="Reversing document no." value={rev[e.id] ?? ''} onChange={(x) => setRev({ ...rev, [e.id]: x.target.value })} />}
-              <input className="input" style={{ flex: 1, minWidth: 160 }} placeholder={e.may.includes('explain') ? 'What you found or fixed' : 'How you checked it'} value={comment[e.id] ?? ''} onChange={(x) => setComment({ ...comment, [e.id]: x.target.value })} />
+              {e.kind === 'reverse' && e.may.includes('explain') && (
+                <input
+                  className="input"
+                  style={{ width: 180 }}
+                  placeholder="Reversing document no."
+                  value={rev[e.id] ?? ''}
+                  onChange={(x) => setRev({ ...rev, [e.id]: x.target.value })}
+                />
+              )}
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 160 }}
+                placeholder={e.may.includes('explain') ? 'What you found or fixed' : 'How you checked it'}
+                value={comment[e.id] ?? ''}
+                onChange={(x) => setComment({ ...comment, [e.id]: x.target.value })}
+              />
               <button
                 className="btn"
                 onClick={() =>
-                  void run('exception', { id: e.id, action: e.may[0], comment: comment[e.id] ?? '', reversingDocNo: rev[e.id] ?? '' }, e.may[0] === 'explain' ? 'Explained.' : 'Checked.')
+                  void run(
+                    'exception',
+                    { id: e.id, action: e.may[0], comment: comment[e.id] ?? '', reversingDocNo: rev[e.id] ?? '' },
+                    e.may[0] === 'explain' ? 'Explained.' : 'Checked.',
+                  )
                 }
               >
                 {e.may[0] === 'explain' ? 'Explain' : 'Check'}
@@ -253,27 +366,75 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
         rowEnd={(r) =>
           r.kind === 'payee' ? (
             r.mayCheck ? (
-              <button className="btn" onClick={() => void run('code', { companyId: co.companyId, action: 'payeeCodeCheck', payeeId: r.id, comment: 'Matches the list in SQL Account' }, 'Code checked.')}>
+              <button
+                className="btn"
+                onClick={() =>
+                  void run(
+                    'code',
+                    { companyId: co.companyId, action: 'payeeCodeCheck', payeeId: r.id, comment: 'Matches the list in SQL Account' },
+                    'Code checked.',
+                  )
+                }
+              >
                 Check
               </button>
             ) : (
               <span style={{ whiteSpace: 'nowrap' }}>
-                <input className="input" style={{ width: 110 }} placeholder="Code" value={code[r.id] ?? ''} onChange={(x) => setCode({ ...code, [r.id]: x.target.value })} />{' '}
-                <button className="btn" onClick={() => void run('code', { companyId: co.companyId, action: 'payeeCode', payeeId: r.id, code: code[r.id] ?? '' }, 'Code saved; someone else checks it.')}>
+                <input
+                  className="input"
+                  style={{ width: 110 }}
+                  placeholder="Code"
+                  value={code[r.id] ?? ''}
+                  onChange={(x) => setCode({ ...code, [r.id]: x.target.value })}
+                />{' '}
+                <button
+                  className="btn"
+                  onClick={() =>
+                    void run(
+                      'code',
+                      { companyId: co.companyId, action: 'payeeCode', payeeId: r.id, code: code[r.id] ?? '' },
+                      'Code saved; someone else checks it.',
+                    )
+                  }
+                >
                   Save
                 </button>
               </span>
             )
           ) : r.state !== 'none' ? (
             r.mayCheck && (
-              <button className="btn" onClick={() => void run('code', { companyId: co.companyId, action: 'customerCodeCheck', customer: r.id, comment: 'Matches the list in SQL Account' }, 'Code checked.')}>
+              <button
+                className="btn"
+                onClick={() =>
+                  void run(
+                    'code',
+                    { companyId: co.companyId, action: 'customerCodeCheck', customer: r.id, comment: 'Matches the list in SQL Account' },
+                    'Code checked.',
+                  )
+                }
+              >
                 Check
               </button>
             )
           ) : (
             <span style={{ whiteSpace: 'nowrap' }}>
-              <input className="input" style={{ width: 110 }} placeholder="Code" value={code[`c:${r.id}`] ?? ''} onChange={(x) => setCode({ ...code, [`c:${r.id}`]: x.target.value })} />{' '}
-              <button className="btn" onClick={() => void run('code', { companyId: co.companyId, action: 'customerCode', customer: r.id, code: code[`c:${r.id}`] ?? '' }, 'Code saved; someone else checks it.')}>
+              <input
+                className="input"
+                style={{ width: 110 }}
+                placeholder="Code"
+                value={code[`c:${r.id}`] ?? ''}
+                onChange={(x) => setCode({ ...code, [`c:${r.id}`]: x.target.value })}
+              />{' '}
+              <button
+                className="btn"
+                onClick={() =>
+                  void run(
+                    'code',
+                    { companyId: co.companyId, action: 'customerCode', customer: r.id, code: code[`c:${r.id}`] ?? '' },
+                    'Code saved; someone else checks it.',
+                  )
+                }
+              >
                 Save
               </button>
             </span>
@@ -296,8 +457,9 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
       <details style={{ padding: '12px 12px 0' }} data-sql-upload>
         <summary className="small">Upload file for SQL Account (import into the test book)</summary>
         <Help className="muted small">
-          Download the waiting documents whose codes are checked, then import the file in SQL Account (match the columns once in its import screen). Prima's reference goes in DocRef1. After the import, paste SQL Account's
-          listing below: each document carrying a Prima reference is marked posted with its number. Nothing is sent from Prima.
+          Download the waiting documents whose codes are checked, then import the file in SQL Account (match the columns once in its import
+          screen). Prima's reference goes in DocRef1. After the import, paste SQL Account's listing below: each document carrying a Prima
+          reference is marked posted with its number. Nothing is sent from Prima.
         </Help>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {(['GL_PV', 'AR_PM'] as const).map((t) => (
@@ -305,7 +467,12 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
               key={t}
               className="btn"
               onClick={async () => {
-                const r = (await run('file', { companyId: co.companyId, docType: t }, 'File made.')) as { fileName: string; csv: string; included: number; skipped: { ourRef: string; reasons: string[] }[] } | null;
+                const r = (await run('file', { companyId: co.companyId, docType: t }, 'File made.')) as {
+                  fileName: string;
+                  csv: string;
+                  included: number;
+                  skipped: { ourRef: string; reasons: string[] }[];
+                } | null;
                 if (!r) return;
                 setLeft(r.skipped);
                 if (!r.included) return;
@@ -334,9 +501,21 @@ function Company({ co, lead, run }: { co: Co; lead: boolean; run: (kind: 'switch
 
       <details style={{ padding: 12 }}>
         <summary className="small">Paste SQL Account's listing (after an upload, or when SQL Account cannot be read back)</summary>
-        <Help className="muted small">One line each: document number, date (YYYY-MM-DD), amount, reference. A line with a Prima reference marks that document posted. Prima lists documents that look like Prima postings typed by hand as well.</Help>
+        <Help className="muted small">
+          One line each: document number, date (YYYY-MM-DD), amount, reference. A line with a Prima reference marks that document posted.
+          Prima lists documents that look like Prima postings typed by hand as well.
+        </Help>
         <textarea className="input" rows={4} value={csv} onChange={(e) => setCsv(e.target.value)} />
-        <button className="btn" onClick={() => void run('paste', { companyId: co.companyId, csv }, 'Listing compared; uploaded documents with a Prima reference are marked posted.')}>
+        <button
+          className="btn"
+          onClick={() =>
+            void run(
+              'paste',
+              { companyId: co.companyId, csv },
+              'Listing compared; uploaded documents with a Prima reference are marked posted.',
+            )
+          }
+        >
           Compare
         </button>
       </details>

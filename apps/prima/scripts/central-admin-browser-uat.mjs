@@ -12,7 +12,8 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openScreen } from './browser-nav.cjs';
 
-if (process.env.CI_SYNTHETIC_BROWSER !== 'true') throw new Error('Set CI_SYNTHETIC_BROWSER=true only in a disposable browser test environment.');
+if (process.env.CI_SYNTHETIC_BROWSER !== 'true')
+  throw new Error('Set CI_SYNTHETIC_BROWSER=true only in a disposable browser test environment.');
 if (!process.env.PLAYWRIGHT_MODULE) throw new Error('Supply the pinned Playwright module path.');
 const { chromium } = await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href);
 const shots = process.env.UAT_SCREENSHOTS ? resolve(process.env.UAT_SCREENSHOTS) : null;
@@ -62,7 +63,8 @@ try {
         sessionStorage.setItem('ca-uat', '1');
       }
     });
-    const page = await context.newPage(); (await import('./phone-tabs.cjs')).default(page);
+    const page = await context.newPage();
+    (await import('./phone-tabs.cjs')).default(page);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (d) => d.accept());
@@ -264,7 +266,10 @@ try {
       await page.getByLabel('How it was checked').fill('Counsel confirmed the licence copy (mock)');
       await page.getByRole('button', { name: 'Record licence check' }).click();
       await toast('Licence check recorded.');
-      await page.getByText(/KPKT licence KPKT-UAT-1 \(mock\) valid to .*, valid on the loan date/).first().waitFor();
+      await page
+        .getByText(/KPKT licence KPKT-UAT-1 \(mock\) valid to .*, valid on the loan date/)
+        .first()
+        .waitFor();
       await shot('8-kpkt');
     });
 
@@ -272,42 +277,64 @@ try {
       await as('u-dcos');
       await open('Company secretary');
       await tab('Panel firms');
-      const first = page.locator('.item').filter({ has: page.getByRole('button', { name: 'Propose budget' }) }).first();
+      const first = page
+        .locator('.item')
+        .filter({ has: page.getByRole('button', { name: 'Propose budget' }) })
+        .first();
       await first.getByLabel('Budget amount').fill('12000');
       await first.getByLabel('Budget basis').fill('Yearly audit fee (mock)');
       await first.getByRole('button', { name: 'Propose budget' }).click();
       await toast('Budget proposed.');
-      await page.getByText(/proposed RM12000\.00 by .*, waiting for the Finance Director/).first().waitFor();
+      await page
+        .getByText(/proposed RM12000\.00 by .*, waiting for the Finance Director/)
+        .first()
+        .waitFor();
     });
 
     await step('Finance Director', `${viewport.name}: agrees the adviser budget with a reason`, async () => {
       await as('u-fd');
       await open('Company secretary');
       await tab('Panel firms');
-      const row = page.locator('.item').filter({ has: page.getByRole('button', { name: 'Agree budget' }) }).first();
+      const row = page
+        .locator('.item')
+        .filter({ has: page.getByRole('button', { name: 'Agree budget' }) })
+        .first();
       await row.getByLabel('Budget agreement note').fill('In line with last year (mock)');
       await row.getByRole('button', { name: 'Agree budget' }).click();
       await toast('Budget agreed.');
-      await page.getByText(/Budget \d{4}: RM12000\.00/).first().waitFor();
+      await page
+        .getByText(/Budget \d{4}: RM12000\.00/)
+        .first()
+        .waitFor();
       await shot('9-adviser-budget');
     });
 
     // Arisha main round 5: service confirmed with evidence by someone else, then checked, then the SQL Account entry
     // in the billed entity's books. Prima pays nothing.
-    await step('Deputy Chief of Staff', `${viewport.name}: records an adviser invoice; it waits for the service to be confirmed`, async () => {
-      await as('u-dcos');
-      await open('Company secretary');
-      await tab('Panel firms');
-      const row = page.locator('.item').filter({ has: page.getByRole('button', { name: 'Record invoice' }) }).first();
-      await row.getByLabel('Invoice number').fill(`UAT-INV-${viewport.name}`);
-      await row.getByLabel('Invoice date').fill('2026-10-30');
-      await row.getByLabel('Invoice amount').fill('500');
-      await row.getByLabel('Invoice for').fill('Interim audit (mock)');
-      await row.getByRole('button', { name: 'Record invoice' }).click();
-      await toast('Invoice recorded.');
-      await page.getByText(new RegExp(`UAT-INV-${viewport.name} .*service not confirmed yet`)).first().waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Confirm service' }).count(), 0, 'the keyer cannot confirm the service');
-    });
+    await step(
+      'Deputy Chief of Staff',
+      `${viewport.name}: records an adviser invoice; it waits for the service to be confirmed`,
+      async () => {
+        await as('u-dcos');
+        await open('Company secretary');
+        await tab('Panel firms');
+        const row = page
+          .locator('.item')
+          .filter({ has: page.getByRole('button', { name: 'Record invoice' }) })
+          .first();
+        await row.getByLabel('Invoice number').fill(`UAT-INV-${viewport.name}`);
+        await row.getByLabel('Invoice date').fill('2026-10-30');
+        await row.getByLabel('Invoice amount').fill('500');
+        await row.getByLabel('Invoice for').fill('Interim audit (mock)');
+        await row.getByRole('button', { name: 'Record invoice' }).click();
+        await toast('Invoice recorded.');
+        await page
+          .getByText(new RegExp(`UAT-INV-${viewport.name} .*service not confirmed yet`))
+          .first()
+          .waitFor();
+        assert.equal(await page.getByRole('button', { name: 'Confirm service' }).count(), 0, 'the keyer cannot confirm the service');
+      },
+    );
 
     await step('Chief of Staff', `${viewport.name}: confirms the service with evidence`, async () => {
       await as('u-cos');
@@ -330,7 +357,10 @@ try {
       await page.getByLabel(`Posted on UAT-INV-${viewport.name}`).fill('2026-11-01');
       await page.getByRole('button', { name: 'Link SQL Account entry' }).first().click();
       await toast('Linked to SQL Account.');
-      await page.getByText(new RegExp(`SQL Account PI-UAT-${viewport.name} in the books of PWVSB`)).first().waitFor();
+      await page
+        .getByText(new RegExp(`SQL Account PI-UAT-${viewport.name} in the books of PWVSB`))
+        .first()
+        .waitFor();
       await shot('9b-adviser-invoice');
     });
 

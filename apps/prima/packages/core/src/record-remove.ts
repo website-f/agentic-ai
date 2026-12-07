@@ -63,11 +63,13 @@ export function keyedInAt(kind: RecordKind, id: string): number | null {
 export function notRemovableWhy(kind: RecordKind, row: Record<string, unknown>, nowIso: string): string | null {
   const at = keyedInAt(kind, String(row.id ?? ''));
   const label = RECORD_KINDS[kind].label;
-  if (at == null) return `This ${label.toLowerCase()} was not keyed in through Key in, so it is an active record. Correct or close it on its own screen.`;
+  if (at == null)
+    return `This ${label.toLowerCase()} was not keyed in through Key in, so it is an active record. Correct or close it on its own screen.`;
   if (Date.parse(nowIso) - at > RECORD_REMOVE.freshDays * 86_400_000)
     return `This ${label.toLowerCase()} was keyed in more than ${RECORD_REMOVE.freshDays} days ago, so it is an active record. Correct or close it on its own screen.`;
   const first = FIRST_STEP[kind];
-  if (first && !first(row)) return `This ${label.toLowerCase()} has moved past its first step, so it stays on its own workflow. Correct or close it there, so the follow-ups stay visible.`;
+  if (first && !first(row))
+    return `This ${label.toLowerCase()} has moved past its first step, so it stays on its own workflow. Correct or close it there, so the follow-ups stay visible.`;
   return null;
 }
 
@@ -137,14 +139,23 @@ export class RecordRemoval {
       }
       const now = this.d.now();
       // Only fresh mistakes are offered; active records are corrected or closed on their own screens.
-      const rows = ((await this.d.store.list(spec.table as TableName, {})) as unknown as Record<string, unknown>[]).filter((r) => this.canRow(user, kind, r) && !notRemovableWhy(kind, r, now));
-      const removed = this.d.store.removedEntries ? ((await this.d.store.removedEntries(spec.table as TableName)) as unknown as Record<string, unknown>[]).filter((r) => this.canRow(user, kind, r)) : [];
+      const rows = ((await this.d.store.list(spec.table as TableName, {})) as unknown as Record<string, unknown>[]).filter(
+        (r) => this.canRow(user, kind, r) && !notRemovableWhy(kind, r, now),
+      );
+      const removed = this.d.store.removedEntries
+        ? ((await this.d.store.removedEntries(spec.table as TableName)) as unknown as Record<string, unknown>[]).filter((r) =>
+            this.canRow(user, kind, r),
+          )
+        : [];
       const byNewest = (a: Record<string, unknown>, b: Record<string, unknown>) => String(b.id).localeCompare(String(a.id));
       groups.push({
         kind,
         label: spec.label,
         why: null as string | null,
-        rows: rows.sort(byNewest).slice(0, RECORD_REMOVE.listed).map((r) => ({ id: String(r.id), label: entryLabel(kind, r), companyId: (r.companyId as string | undefined) ?? null })),
+        rows: rows
+          .sort(byNewest)
+          .slice(0, RECORD_REMOVE.listed)
+          .map((r) => ({ id: String(r.id), label: entryLabel(kind, r), companyId: (r.companyId as string | undefined) ?? null })),
         removed: removed
           .sort((a, b) => String((b.entryRemoved as EntryRemoved).at).localeCompare(String((a.entryRemoved as EntryRemoved).at)))
           .slice(0, RECORD_REMOVE.removedListed)
@@ -159,7 +170,8 @@ export class RecordRemoval {
     const kind = this.kindOk(kindIn);
     const id = clean(idIn, 120);
     const reason = clean(reasonIn, 300);
-    if (reason.length < RECORD_REMOVE.reasonMinChars) throw new BadRequest(`Say why it is taken out (at least ${RECORD_REMOVE.reasonMinChars} letters).`);
+    if (reason.length < RECORD_REMOVE.reasonMinChars)
+      throw new BadRequest(`Say why it is taken out (at least ${RECORD_REMOVE.reasonMinChars} letters).`);
     const spec = RECORD_KINDS[kind];
     const table = spec.table as TableName;
     const links = this.d.store.entryLinks;
@@ -198,7 +210,8 @@ export class RecordRemoval {
     const kind = this.kindOk(kindIn);
     const id = clean(idIn, 120);
     const reason = clean(reasonIn, 300);
-    if (reason.length < RECORD_REMOVE.reasonMinChars) throw new BadRequest(`Say why it is put back (at least ${RECORD_REMOVE.reasonMinChars} letters).`);
+    if (reason.length < RECORD_REMOVE.reasonMinChars)
+      throw new BadRequest(`Say why it is put back (at least ${RECORD_REMOVE.reasonMinChars} letters).`);
     const spec = RECORD_KINDS[kind];
     const table = spec.table as TableName;
     return this.d.store.transaction(async (tx) => {

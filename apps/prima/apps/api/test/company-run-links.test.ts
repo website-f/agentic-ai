@@ -18,6 +18,7 @@ process.env.DATABASE_URL = URL_;
 if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(new URL(URL_).hostname)) throw Error('Requires disposable localhost PostgreSQL');
 const ROOT = resolve(process.cwd(), process.cwd().endsWith('/apps/api') ? '../..' : '.');
 const MODULE = readFileSync(resolve(ROOT, 'db/modules/company-run-links-v1.sql'), 'utf8');
+const DEPUTY_MODULE = readFileSync(resolve(ROOT, 'db/modules/run-by-dcos-v1.sql'), 'utf8');
 
 async function asApp(userId: string, companyIds: string, sql: string, params: unknown[] = []) {
   const c = new Client({ connectionString: URL_ });
@@ -53,12 +54,16 @@ describe('companies run by another office, in PostgreSQL', () => {
     assert.ok(!ids.includes('co-06'));
   });
 
-  it('only the Chief of Staff or CEO sets it: a head and the Deputy are refused by the service and by the database', async () => {
-    for (const id of ['u-gm-sasa', 'u-dcos'])
-      await assert.rejects(
-        db.asUser(id, (svc, u) => svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: 'co-sasa', reason: 'Synthetic' })),
-        /Not allowed/,
-      );
+  it('only the Chief of Staff, the Deputy or the CEO sets it: a head is refused by the service, and the Deputy by the database until run-by-dcos-v1', async () => {
+    await assert.rejects(
+      db.asUser('u-gm-sasa', (svc, u) => svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: 'co-sasa', reason: 'Synthetic' })),
+      /Not allowed/,
+    );
+    // Fauzan, 7 Dec 2026: "Let cos or dcos also set this". The service lets the Deputy through; the released wall does not.
+    await assert.rejects(
+      db.asUser('u-dcos', (svc, u) => svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: 'co-sasa', reason: 'Synthetic' })),
+      /row-level security|Not allowed/,
+    );
     await assert.rejects(
       asApp('u-dcos', 'co-sasa,co-06', 'INSERT INTO prima.company_run_links (id, data) VALUES ($1, $2)', [
         'co-06',
@@ -85,7 +90,9 @@ describe('companies run by another office, in PostgreSQL', () => {
   });
 
   it('after the Chief of Staff sets it, the GM heads the run company and delegates its desks to Sasa executives behind the wall', async () => {
-    const r = await db.asUser('u-cos', (svc, u) => svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: 'co-sasa', reason: 'Synthetic board decision' }));
+    const r = await db.asUser('u-cos', (svc, u) =>
+      svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: 'co-sasa', reason: 'Synthetic board decision' }),
+    );
     assert.equal(r.company.runBy, 'co-sasa');
     const o = await db.asUser('u-gm-sasa', (svc, u) => svc.companyOffice(u, 'co-06'));
     assert.equal(o.role, 'head');
@@ -106,8 +113,42 @@ describe('companies run by another office, in PostgreSQL', () => {
   });
 
   it('ending it takes the run company off the Sasa accounts again', async () => {
-    await db.asUser('u-fauzan', (svc, u) => svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: null, reason: 'Synthetic: licence granted' }));
+    await db.asUser('u-fauzan', (svc, u) =>
+      svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: null, reason: 'Synthetic: licence granted' }),
+    );
     await assert.rejects(db.asUser('u-ae-sasa', (svc, u) => svc.companyOffice(u, 'co-06')));
+  });
+
+  it('with run-by-dcos-v1, the Deputy sets it inside their wall, and the catalogue check stays clean', async () => {
+    const su0 = new Client({ connectionString: URL_ });
+    await su0.connect();
+    try {
+      await su0.query(DEPUTY_MODULE);
+      await su0.query(DEPUTY_MODULE); // repeat-safe
+      assert.deepEqual(await companyRunLinkProblems(su0), []);
+    } finally {
+      await su0.end();
+    }
+    const r = await db.asUser('u-dcos', (svc, u) =>
+      svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: 'co-sasa', reason: 'Synthetic board decision' }),
+    );
+    assert.equal(r.company.runBy, 'co-sasa');
+    await db.asUser('u-dcos', (svc, u) => svc.setCompanyRunBy(u, 'co-06', { runByCompanyId: null, reason: 'Synthetic: ended' }));
+    // Never outside the wall set for the transaction, and a head is still refused by the database.
+    await assert.rejects(
+      asApp('u-dcos', 'co-sasa', 'INSERT INTO prima.company_run_links (id, data) VALUES ($1, $2)', [
+        'co-07',
+        { id: 'co-07', companyId: 'co-07', runByCompanyId: 'co-sasa' },
+      ]),
+      /row-level security/,
+    );
+    await assert.rejects(
+      asApp('u-gm-sasa', 'co-sasa,co-07', 'INSERT INTO prima.company_run_links (id, data) VALUES ($1, $2)', [
+        'co-07',
+        { id: 'co-07', companyId: 'co-07', runByCompanyId: 'co-sasa' },
+      ]),
+      /row-level security/,
+    );
   });
 
   it('without the module applied, sign-in and offices still work with no links, and setting one is refused', async () => {
@@ -163,7 +204,8 @@ describe('company run links module packaging (throwaway database)', () => {
       await c.query(`DROP DATABASE IF EXISTS ${DB} WITH(FORCE)`);
       if (!(await c.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [OWNER])).rowCount)
         await c.query(`CREATE ROLE ${OWNER} LOGIN CREATEDB CREATEROLE PASSWORD 'local-test-only'`);
-      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount) await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
+      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount)
+        await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
       await c.query(`CREATE DATABASE ${DB} OWNER ${OWNER}`);
     } finally {
       await c.end();
@@ -184,18 +226,24 @@ describe('company run links module packaging (throwaway database)', () => {
   });
 
   it('reports it missing, installs as a non-superuser owner, and a second run keeps rows', async () => {
-    assert.deepEqual(await owner(companyRunLinkProblems), ['Table prima.company_run_links is missing (run db/modules/company-run-links-v1.sql).']);
+    assert.deepEqual(await owner(companyRunLinkProblems), [
+      'Table prima.company_run_links is missing (run db/modules/company-run-links-v1.sql).',
+    ]);
     await owner((c) => c.query(MODULE));
     assert.deepEqual(await owner(companyRunLinkProblems), []);
     // The owner is under the forced row security like everyone else (not a setter), so the synthetic row goes in as superuser.
     await assert.rejects(
       owner((c) =>
-        c.query(`INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-z', '{"id":"co-syn-z","companyId":"co-syn-z","runByCompanyId":null}')`),
+        c.query(
+          `INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-z', '{"id":"co-syn-z","companyId":"co-syn-z","runByCompanyId":null}')`,
+        ),
       ),
       /row-level security/,
     );
     await su((c) =>
-      c.query(`INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-b', '{"id":"co-syn-b","companyId":"co-syn-b","runByCompanyId":"co-syn-a"}')`),
+      c.query(
+        `INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-b', '{"id":"co-syn-b","companyId":"co-syn-b","runByCompanyId":"co-syn-a"}')`,
+      ),
     );
     await owner((c) => c.query(MODULE));
     assert.deepEqual(await owner(companyRunLinkProblems), []);
@@ -215,13 +263,17 @@ describe('company run links module packaging (throwaway database)', () => {
   it('refuses a link to itself or with a mismatched id', async () => {
     await assert.rejects(
       su((c) =>
-        c.query(`INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-c', '{"id":"co-syn-c","companyId":"co-syn-c","runByCompanyId":"co-syn-c"}')`),
+        c.query(
+          `INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-c', '{"id":"co-syn-c","companyId":"co-syn-c","runByCompanyId":"co-syn-c"}')`,
+        ),
       ),
       /company_run_links_not_self/,
     );
     await assert.rejects(
       su((c) =>
-        c.query(`INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-d', '{"id":"co-syn-d","companyId":"co-syn-x","runByCompanyId":null}')`),
+        c.query(
+          `INSERT INTO prima.company_run_links (id, data) VALUES ('co-syn-d', '{"id":"co-syn-d","companyId":"co-syn-x","runByCompanyId":null}')`,
+        ),
       ),
       /company_run_links_id_matches/,
     );

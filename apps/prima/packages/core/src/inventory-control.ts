@@ -33,11 +33,41 @@ export interface InvRec {
   at: IsoDateTime;
   history: { at: IsoDateTime; by: string; note: string }[];
 }
-export const VARIANCE_REASONS = ['shortage', 'lost', 'damaged', 'counting_error', 'issue_not_recorded', 'receipt_not_recorded', 'other'] as const;
+export const VARIANCE_REASONS = [
+  'shortage',
+  'lost',
+  'damaged',
+  'counting_error',
+  'issue_not_recorded',
+  'receipt_not_recorded',
+  'other',
+] as const;
 export const DAMAGE_CAUSES = ['WEAR', 'ACCIDENT', 'NEGLIGENCE', 'MISUSE', 'UNKNOWN'] as const;
-export const INV_DISPOSAL_REASONS = ['damaged', 'worn_obsolete', 'unsafe', 'not_worth_repairing', 'not_needed', 'unsuitable', 'past_life', 'surplus', 'contract_ended', 'not_for_new_contract'] as const;
+export const INV_DISPOSAL_REASONS = [
+  'damaged',
+  'worn_obsolete',
+  'unsafe',
+  'not_worth_repairing',
+  'not_needed',
+  'unsuitable',
+  'past_life',
+  'surplus',
+  'contract_ended',
+  'not_for_new_contract',
+] as const;
 export const INV_DISPOSAL_OUTCOMES = ['reuse', 'repair', 'transfer', 'recycle', 'dispose', 'return_client'] as const;
-export const INV_DISPOSAL_METHODS = ['normal_waste', 'recycle', 'third_party', 'sale', 'destroy', 'return_supplier', 'e_waste', 'scheduled_waste', 'trade_in', 'other'] as const;
+export const INV_DISPOSAL_METHODS = [
+  'normal_waste',
+  'recycle',
+  'third_party',
+  'sale',
+  'destroy',
+  'return_supplier',
+  'e_waste',
+  'scheduled_waste',
+  'trade_in',
+  'other',
+] as const;
 /** Kategori Permohonan on the paper (Borang Pelupusan Barang, 2 Dec 2026). */
 export const INV_DISPOSAL_CATEGORIES = ['uniform_logo_nametag', 'security_equipment', 'device', 'cleaning_equipment', 'machine'] as const;
 export const INV_DISPOSAL_CATEGORY_LABEL: Record<(typeof INV_DISPOSAL_CATEGORIES)[number], string> = {
@@ -72,7 +102,28 @@ export const INV_DISPOSAL_METHOD_LABEL: Record<(typeof INV_DISPOSAL_METHODS)[num
   trade_in: 'Trade-in',
   other: 'Lain-lain',
 };
-type CountLine = { itemId: Id; name: string; size: string | null; system: number; moved: number; physical: number | null; variance: number | null; reason: string | null; note: string; by: string | null; decision: null | { kind: 'explained' | 'adjusted' | 'awaiting_ogm' | 'refused'; by: string; byId: Id; at: IsoDateTime; reason: string; value: number | null; cause: string | null; ogm?: { by: string; at: IsoDateTime; note: string } | null } };
+type CountLine = {
+  itemId: Id;
+  name: string;
+  size: string | null;
+  system: number;
+  moved: number;
+  physical: number | null;
+  variance: number | null;
+  reason: string | null;
+  note: string;
+  by: string | null;
+  decision: null | {
+    kind: 'explained' | 'adjusted' | 'awaiting_ogm' | 'refused';
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    reason: string;
+    value: number | null;
+    cause: string | null;
+    ogm?: { by: string; at: IsoDateTime; note: string } | null;
+  };
+};
 type DispLine = {
   n: number;
   itemId: Id | null;
@@ -114,7 +165,10 @@ function patchOf<T extends { id: unknown; companyId: unknown }>(r: T): Omit<T, '
   void _co;
   return rest;
 }
-const s = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max);
+const s = (v: unknown, max = 300) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 const int = (v: unknown, what: string, min: number, max: number) => {
   const n = Number(v);
   if (!Number.isInteger(n) || n < min || n > max) throw new BadRequest(`${what}: a whole number from ${min} to ${max}.`);
@@ -154,7 +208,8 @@ export class InventoryControlService {
     return !this.store.hasTable || (await this.store.hasTable('inventoryRecs'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Inventory control records are not switched on yet. Ask IT (module inventory-control-v1).');
+    if (!(await this.installed()))
+      throw new BadRequest('Inventory control records are not switched on yet. Ask IT (module inventory-control-v1).');
   }
   async recs(kind?: InvKind, companyIds?: Id[]): Promise<InvRec[]> {
     if (!(await this.installed())) return [];
@@ -167,7 +222,11 @@ export class InventoryControlService {
   }
   /** One history line per update (the database refuses more). */
   private async put(tx: Store, r: InvRec, user: User, note: string, status?: string) {
-    const next: InvRec = { ...r, status: status ?? r.status, history: [...r.history, { at: this.now(), by: user.name, note: note.slice(0, 300) }] };
+    const next: InvRec = {
+      ...r,
+      status: status ?? r.status,
+      history: [...r.history, { at: this.now(), by: user.name, note: note.slice(0, 300) }],
+    };
     await tx.update('inventoryRecs', r.id, patchOf(next) as never);
     return next;
   }
@@ -198,10 +257,23 @@ export class InventoryControlService {
     return !user.integration && (storeId === GOV_OPS_COMPANY_ID ? isOgm(user) : this.role(user, storeId) === 'manager');
   }
   private isWatcher(user: User) {
-    return !user.integration && (isOgm(user) || actsAsCoo(user) || user.opsTier === 'ceo' || isGroupLeader(user) || user.department === 'audit' || user.department === 'finance' || user.leadership === 'finance_director');
+    return (
+      !user.integration &&
+      (isOgm(user) ||
+        actsAsCoo(user) ||
+        user.opsTier === 'ceo' ||
+        isGroupLeader(user) ||
+        user.department === 'audit' ||
+        user.department === 'finance' ||
+        user.leadership === 'finance_director')
+    );
   }
   private isHr(user: User) {
-    return !user.integration && user.role === 'pwvsb_officer' && (user.department === 'hr' || user.leadership === 'cos' || user.leadership === 'deputy_cos');
+    return (
+      !user.integration &&
+      user.role === 'pwvsb_officer' &&
+      (user.department === 'hr' || user.leadership === 'cos' || user.leadership === 'deputy_cos')
+    );
   }
 
   // ---------- settings ----------
@@ -226,7 +298,8 @@ export class InventoryControlService {
       }
       patch.stageTargets = t;
     }
-    if (i.registerDays !== undefined) patch.registerDays = i.registerDays === null || i.registerDays === '' ? null : int(i.registerDays, 'Register days', 1, 365);
+    if (i.registerDays !== undefined)
+      patch.registerDays = i.registerDays === null || i.registerDays === '' ? null : int(i.registerDays, 'Register days', 1, 365);
     if (i.lifeKey) {
       const key = s(i.lifeKey, 60);
       const life = { ...cur.expectedLifeMonths };
@@ -240,8 +313,17 @@ export class InventoryControlService {
       await tx.lock?.('inventoryRecs', 'inv-settings');
       const row = (await tx.get('inventoryRecs', 'inv-settings')) as InvRec | undefined;
       if (row) await this.put(tx, { ...row, d: { ...row.d, ...patch } }, user, reason);
-      else await tx.insert('inventoryRecs', this.rec('settings', 'inv-settings', GOV_OPS_COMPANY_ID, 'active', patch, user, reason) as never);
-      await tx.audit({ at, actor: user.name, companyId: GOV_OPS_COMPANY_ID, action: 'inventory.settings', entity: 'inventory_rec', entityId: 'inv-settings', summary: `Inventory settings: ${Object.keys(patch).join(', ')} (${reason})` });
+      else
+        await tx.insert('inventoryRecs', this.rec('settings', 'inv-settings', GOV_OPS_COMPANY_ID, 'active', patch, user, reason) as never);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: GOV_OPS_COMPANY_ID,
+        action: 'inventory.settings',
+        entity: 'inventory_rec',
+        entityId: 'inv-settings',
+        summary: `Inventory settings: ${Object.keys(patch).join(', ')} (${reason})`,
+      });
       return this.settings();
     });
   }
@@ -261,12 +343,49 @@ export class InventoryControlService {
     if (!items.length) throw new BadRequest('No items in scope.');
     const set = await this.settings();
     const at = this.now();
-    const lines: CountLine[] = items.map((x) => ({ itemId: x.id, name: x.name, size: x.size, system: x.onHand, moved: 0, physical: null, variance: null, reason: null, note: '', by: null, decision: null }));
+    const lines: CountLine[] = items.map((x) => ({
+      itemId: x.id,
+      name: x.name,
+      size: x.size,
+      system: x.onHand,
+      moved: 0,
+      physical: null,
+      variance: null,
+      reason: null,
+      note: '',
+      by: null,
+      decision: null,
+    }));
     const id = `inv-cnt-${storeId}-${at.replace(/\D/g, '').slice(0, 14)}`;
-    const r = this.rec('count', id, storeId, 'open', { kind, category, lines, frozen: kind === 'major', windowEnd: `${this.today()}T${set.majorWindow.to}`, witness: null, finishedAt: null, moved: [] }, user, `${kind} count opened`);
+    const r = this.rec(
+      'count',
+      id,
+      storeId,
+      'open',
+      {
+        kind,
+        category,
+        lines,
+        frozen: kind === 'major',
+        windowEnd: `${this.today()}T${set.majorWindow.to}`,
+        witness: null,
+        finishedAt: null,
+        moved: [],
+      },
+      user,
+      `${kind} count opened`,
+    );
     return this.store.transaction(async (tx) => {
       await tx.insert('inventoryRecs', r as never);
-      await tx.audit({ at, actor: user.name, companyId: storeId, action: 'inventory.count.start', entity: 'inventory_rec', entityId: id, summary: `${kind === 'major' ? 'Major' : 'Monthly'} stock count of ${lines.length} items${category ? ` (${category})` : ''} opened${kind === 'major' ? '; stock in and out stopped' : ''}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: storeId,
+        action: 'inventory.count.start',
+        entity: 'inventory_rec',
+        entityId: id,
+        summary: `${kind === 'major' ? 'Major' : 'Monthly'} stock count of ${lines.length} items${category ? ` (${category})` : ''} opened${kind === 'major' ? '; stock in and out stopped' : ''}`,
+      });
       return r;
     });
   }
@@ -282,7 +401,10 @@ export class InventoryControlService {
       const physical = int(e.physical, `${l.name} counted`, 0, 10_000_000);
       const variance = physical - (l.system - l.moved);
       const reason = VARIANCE_REASONS.find((x) => x === e.reason) ?? null;
-      if (variance !== 0 && !reason) throw new BadRequest(`${l.name}: ${variance > 0 ? '+' : ''}${variance}. Pick the reason (shortage, lost, damaged, counting error, issue or receipt not recorded, other).`);
+      if (variance !== 0 && !reason)
+        throw new BadRequest(
+          `${l.name}: ${variance > 0 ? '+' : ''}${variance}. Pick the reason (shortage, lost, damaged, counting error, issue or receipt not recorded, other).`,
+        );
       if (reason === 'other' && !s(e.note)) throw new BadRequest(`${l.name}: say what "other" is.`);
       Object.assign(l, { physical, variance, reason: variance === 0 ? null : reason, note: s(e.note), by: user.name });
     }
@@ -294,23 +416,60 @@ export class InventoryControlService {
     if (r.status !== 'open') throw new BadRequest('This count is already finished.');
     const lines = r.d.lines as CountLine[];
     const missing = lines.filter((l) => l.physical === null);
-    if (missing.length) throw new BadRequest(`${missing.length} line(s) not counted yet: ${missing.slice(0, 3).map((l) => l.name).join(', ')}.`);
+    if (missing.length)
+      throw new BadRequest(
+        `${missing.length} line(s) not counted yet: ${missing
+          .slice(0, 3)
+          .map((l) => l.name)
+          .join(', ')}.`,
+      );
     const w = await this.svc.ssWitness(r.companyId, i.witness as WitnessInput, [user.personId]);
-    r.d = { ...r.d, frozen: false, witness: { name: w.name, staffNo: w.staffNo, personId: w.id }, finishedAt: this.now(), finishedBy: user.name, finishedById: user.id };
+    r.d = {
+      ...r.d,
+      frozen: false,
+      witness: { name: w.name, staffNo: w.staffNo, personId: w.id },
+      finishedAt: this.now(),
+      finishedBy: user.name,
+      finishedById: user.id,
+    };
     const vari = lines.filter((l) => (l.variance ?? 0) !== 0).length;
     return this.store.transaction(async (tx) => {
-      const next = await this.put(tx, r, user, `finished with witness ${w.staffNo}; ${vari} variance line(s)`, vari ? 'variance' : 'closed');
-      await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: 'inventory.count.finish', entity: 'inventory_rec', entityId: r.id, summary: `Stock count finished, witness ${w.name}; ${vari} variance line(s)${r.d.kind === 'major' ? '; stock in and out reopened' : ''}` });
+      const next = await this.put(
+        tx,
+        r,
+        user,
+        `finished with witness ${w.staffNo}; ${vari} variance line(s)`,
+        vari ? 'variance' : 'closed',
+      );
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: r.companyId,
+        action: 'inventory.count.finish',
+        entity: 'inventory_rec',
+        entityId: r.id,
+        summary: `Stock count finished, witness ${w.name}; ${vari} variance line(s)${r.d.kind === 'major' ? '; stock in and out reopened' : ''}`,
+      });
       return next;
     });
   }
   private async countPdf(user: User, i: Record<string, unknown>) {
     const r = (await this.store.get('inventoryRecs', s(i.id, 200))) as InvRec | undefined;
     if (!r || r.kind !== 'count') throw new NotFound('Stock count');
-    if (!this.isKeeper(user, r.companyId) && !this.isAdmin(user, r.companyId) && !this.isWatcher(user)) throw new AccessDenied('view', '(the store)');
+    if (!this.isKeeper(user, r.companyId) && !this.isAdmin(user, r.companyId) && !this.isWatcher(user))
+      throw new AccessDenied('view', '(the store)');
     const lines = r.d.lines as CountLine[];
     const w = r.d.witness as { name: string; staffNo: string } | null;
-    const out = [`BORANG KIRAAN STOK (${String(r.d.kind).toUpperCase()}) - ${r.companyId}`, `Tarikh ${r.at.slice(0, 10)} | Dibuka oleh ${r.by}${w ? ` | Saksi ${w.name} (${w.staffNo})` : ''}`, '', 'Barang | Sistem | Fizikal | Varians | Sebab | PIC', ...lines.map((l) => `${l.name}${l.size ? ` (${l.size})` : ''} | ${l.system - l.moved} | ${l.physical ?? '-'} | ${l.variance ?? '-'} | ${l.reason ?? ''} ${l.note} | ${l.by ?? ''}`)];
+    const out = [
+      `BORANG KIRAAN STOK (${String(r.d.kind).toUpperCase()}) - ${r.companyId}`,
+      `Tarikh ${r.at.slice(0, 10)} | Dibuka oleh ${r.by}${w ? ` | Saksi ${w.name} (${w.staffNo})` : ''}`,
+      '',
+      'Barang | Sistem | Fizikal | Varians | Sebab | PIC',
+      ...lines.map(
+        (l) =>
+          `${l.name}${l.size ? ` (${l.size})` : ''} | ${l.system - l.moved} | ${l.physical ?? '-'} | ${l.variance ?? '-'} | ${l.reason ?? ''} ${l.note} | ${l.by ?? ''}`,
+      ),
+    ];
     return { name: `Kiraan_stok_${r.at.slice(0, 10)}.pdf`, base64: b64(simplePdf(out)) };
   }
 
@@ -324,13 +483,32 @@ export class InventoryControlService {
     const counts = (await this.recs('count', [storeId])).filter((c) => c.status === 'open' && c.d.frozen === true);
     const c = counts.find((x) => (x.d.lines as CountLine[]).some((l) => l.itemId === itemId));
     if (!c) return;
-    const pass = (await this.recs('urgent', [storeId])).find((u) => u.status === 'open' && u.d.countId === c.id && u.d.itemId === itemId && Number(u.d.qty) >= qty);
-    if (!pass) throw new BadRequest(`Kiraan stok sedang berjalan sejak ${c.at.slice(11, 16)} (${c.at.slice(0, 10)}): stock in and out is stopped until the count is finished. The OGM may let one urgent ${what} through with a reason.`);
+    const pass = (await this.recs('urgent', [storeId])).find(
+      (u) => u.status === 'open' && u.d.countId === c.id && u.d.itemId === itemId && Number(u.d.qty) >= qty,
+    );
+    if (!pass)
+      throw new BadRequest(
+        `Kiraan stok sedang berjalan sejak ${c.at.slice(11, 16)} (${c.at.slice(0, 10)}): stock in and out is stopped until the count is finished. The OGM may let one urgent ${what} through with a reason.`,
+      );
     const sys = { by: 'Prima', name: 'Prima', id: 'prima' } as unknown as User;
     await this.store.transaction(async (tx) => {
       await this.put(tx, pass, sys, `used for ${what} of ${qty}`, 'used');
-      const lines = (c.d.lines as CountLine[]).map((l) => (l.itemId === itemId ? { ...l, moved: l.moved + qty * (what === 'receive' || what === 'return' ? -1 : 1) } : l));
-      await this.put(tx, { ...c, d: { ...c.d, lines, moved: [...((c.d.moved as unknown[]) ?? []), { itemId, qty, what, at: this.now(), passId: pass.id, reason: pass.d.reason }] } }, sys, `moved during the count: ${what} ${qty}`);
+      const lines = (c.d.lines as CountLine[]).map((l) =>
+        l.itemId === itemId ? { ...l, moved: l.moved + qty * (what === 'receive' || what === 'return' ? -1 : 1) } : l,
+      );
+      await this.put(
+        tx,
+        {
+          ...c,
+          d: {
+            ...c.d,
+            lines,
+            moved: [...((c.d.moved as unknown[]) ?? []), { itemId, qty, what, at: this.now(), passId: pass.id, reason: pass.d.reason }],
+          },
+        },
+        sys,
+        `moved during the count: ${what} ${qty}`,
+      );
     });
   }
   private async urgent(user: User, i: Record<string, unknown>) {
@@ -347,7 +525,15 @@ export class InventoryControlService {
     const r = this.rec('urgent', id, storeId, 'open', { countId: c.id, itemId, qty, reason }, user, reason);
     return this.store.transaction(async (tx) => {
       await tx.insert('inventoryRecs', r as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: storeId, action: 'inventory.count.urgent', entity: 'inventory_rec', entityId: id, summary: `Urgent move of ${qty} let through during the count: ${reason}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: storeId,
+        action: 'inventory.count.urgent',
+        entity: 'inventory_rec',
+        entityId: id,
+        summary: `Urgent move of ${qty} let through during the count: ${reason}`,
+      });
       return r;
     });
   }
@@ -355,10 +541,12 @@ export class InventoryControlService {
   // ---------- U3 variance and book correction ----------
   private async variance(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.countId, 'count');
-    if (!this.isAdmin(user, r.companyId)) throw new AccessDenied('view', '(the Procurement executive, or the company manager for a private store, decides a variance)');
+    if (!this.isAdmin(user, r.companyId))
+      throw new AccessDenied('view', '(the Procurement executive, or the company manager for a private store, decides a variance)');
     if (r.status === 'open') throw new BadRequest('Finish the count first.');
     const w = r.d.witness as { personId: Id } | null;
-    if (r.byId === user.id || r.d.finishedById === user.id || (w && user.personId === w.personId)) throw new BadRequest('The counter or the witness never decides their own variance.');
+    if (r.byId === user.id || r.d.finishedById === user.id || (w && user.personId === w.personId))
+      throw new BadRequest('The counter or the witness never decides their own variance.');
     const lines = r.d.lines as CountLine[];
     const l = lines.find((x) => x.itemId === i.itemId);
     if (!l || !l.variance) throw new BadRequest('No variance on that line.');
@@ -369,7 +557,9 @@ export class InventoryControlService {
     const at = this.now();
     if (i.action === 'explain') {
       l.decision = { kind: 'explained', by: user.name, byId: user.id, at, reason, value: null, cause };
-      return this.store.transaction(async (tx) => this.put(tx, { ...r, d: { ...r.d, lines } }, user, `${l.name}: explained, no adjustment (${reason})`, this.countStatus(lines)));
+      return this.store.transaction(async (tx) =>
+        this.put(tx, { ...r, d: { ...r.d, lines } }, user, `${l.name}: explained, no adjustment (${reason})`, this.countStatus(lines)),
+      );
     }
     if (i.action !== 'adjust') throw new BadRequest('Explain (the missing issue or receipt was recorded) or adjust the book.');
     if (i.personId) await this.checkCharge(cause, i.photo as ProofInput[] | undefined);
@@ -381,11 +571,19 @@ export class InventoryControlService {
     l.decision = { kind: needOgm ? 'awaiting_ogm' : 'adjusted', by: user.name, byId: user.id, at, reason, value, cause, ogm: null };
     return this.store.transaction(async (tx) => {
       if (!needOgm) await this.applyAdjust(tx, user, r, l, reason, i);
-      return this.put(tx, { ...r, d: { ...r.d, lines } }, user, `${l.name}: ${needOgm ? `adjust asked, RM${value} above RM${set.adjustOgmAbove}, waiting for the OGM` : 'book adjusted'} (${reason})`, this.countStatus(lines));
+      return this.put(
+        tx,
+        { ...r, d: { ...r.d, lines } },
+        user,
+        `${l.name}: ${needOgm ? `adjust asked, RM${value} above RM${set.adjustOgmAbove}, waiting for the OGM` : 'book adjusted'} (${reason})`,
+        this.countStatus(lines),
+      );
     });
   }
   private countStatus(lines: CountLine[]) {
-    return lines.every((l) => !l.variance || (l.decision && (l.decision.kind === 'explained' || l.decision.kind === 'adjusted'))) ? 'closed' : 'variance';
+    return lines.every((l) => !l.variance || (l.decision && (l.decision.kind === 'explained' || l.decision.kind === 'adjusted')))
+      ? 'closed'
+      : 'variance';
   }
   /** ONE adjustment movement on the stock card; onHand moves by the variance; Finance is told the write-off value. */
   private async applyAdjust(tx: Store, user: User, r: InvRec, l: CountLine, reason: string, i: Record<string, unknown>) {
@@ -396,11 +594,46 @@ export class InventoryControlService {
     await tx.update('stockItems', it.id, { onHand });
     const id = `inv-adj-${r.id.slice(8)}-${l.itemId}`.slice(0, 160);
     const price = priceOf(it);
-    const a = this.rec('adjust', id, r.companyId, 'done', { itemId: l.itemId, name: l.name, qty: l.variance, countId: r.id, reason, writeOff: l.variance! < 0 && price !== null ? money(-l.variance! * price) : null, financeToDecide: l.variance! < 0 }, user, reason);
+    const a = this.rec(
+      'adjust',
+      id,
+      r.companyId,
+      'done',
+      {
+        itemId: l.itemId,
+        name: l.name,
+        qty: l.variance,
+        countId: r.id,
+        reason,
+        writeOff: l.variance! < 0 && price !== null ? money(-l.variance! * price) : null,
+        financeToDecide: l.variance! < 0,
+      },
+      user,
+      reason,
+    );
     await tx.insert('inventoryRecs', a as never);
-    await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: 'inventory.adjust', entity: 'stock_item', entityId: it.id, summary: `${l.name}: book corrected by ${l.variance} after the count (${reason}); Finance to record the write-off. Never a pay deduction unless the manager finds negligence or misuse.` });
+    await tx.audit({
+      at: this.now(),
+      actor: user.name,
+      companyId: r.companyId,
+      action: 'inventory.adjust',
+      entity: 'stock_item',
+      entityId: it.id,
+      summary: `${l.name}: book corrected by ${l.variance} after the count (${reason}); Finance to record the write-off. Never a pay deduction unless the manager finds negligence or misuse.`,
+    });
     const cause = DAMAGE_CAUSES.find((x) => x === i.cause);
-    if (cause && i.personId) await this.makeCharge(tx, user, { personId: s(i.personId, 160), cause, itemName: l.name, qty: -(l.variance ?? 0), unitPrice: price, sourceKind: 'variance', sourceId: r.id, photos: i.photo as ProofInput[] | undefined, reason });
+    if (cause && i.personId)
+      await this.makeCharge(tx, user, {
+        personId: s(i.personId, 160),
+        cause,
+        itemName: l.name,
+        qty: -(l.variance ?? 0),
+        unitPrice: price,
+        sourceKind: 'variance',
+        sourceId: r.id,
+        photos: i.photo as ProofInput[] | undefined,
+        reason,
+      });
   }
   private async varianceOgm(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.countId, 'count');
@@ -415,7 +648,13 @@ export class InventoryControlService {
     l.decision = { ...l.decision, kind: ok ? 'adjusted' : 'refused', ogm: { by: user.name, at: this.now(), note } };
     return this.store.transaction(async (tx) => {
       if (ok) await this.applyAdjust(tx, user, r, l, `${l.decision!.reason}; OGM: ${note}`, {});
-      return this.put(tx, { ...r, d: { ...r.d, lines } }, user, `${l.name}: OGM ${ok ? 'approved the adjustment' : 'did not approve'} (${note})`, this.countStatus(lines));
+      return this.put(
+        tx,
+        { ...r, d: { ...r.d, lines } },
+        user,
+        `${l.name}: OGM ${ok ? 'approved the adjustment' : 'did not approve'} (${note})`,
+        this.countStatus(lines),
+      );
     });
   }
 
@@ -428,9 +667,24 @@ export class InventoryControlService {
   async checkCharge(cause: string | null | undefined, photos: ProofInput[] | undefined) {
     if (!cause) return;
     const set = await this.settings();
-    if (set.chargeCauses.includes(cause) && !(photos ?? []).length) throw new BadRequest('A charge for negligence or misuse needs a photo.');
+    if (set.chargeCauses.includes(cause) && !(photos ?? []).length)
+      throw new BadRequest('A charge for negligence or misuse needs a photo.');
   }
-  async makeCharge(tx: Store, user: User, c: { personId: Id; cause: string; itemName: string; qty: number; unitPrice: number | null; sourceKind: string; sourceId: Id; photos?: ProofInput[]; reason: string }) {
+  async makeCharge(
+    tx: Store,
+    user: User,
+    c: {
+      personId: Id;
+      cause: string;
+      itemName: string;
+      qty: number;
+      unitPrice: number | null;
+      sourceKind: string;
+      sourceId: Id;
+      photos?: ProofInput[];
+      reason: string;
+    },
+  ) {
     const set = await this.settings();
     if (!set.chargeCauses.includes(c.cause)) return null;
     const p = await tx.get('people', c.personId);
@@ -442,24 +696,92 @@ export class InventoryControlService {
     const period = nextMonth(monthOf(this.today()));
     const id = `inv-chg-${c.sourceId.slice(-20)}-${p.id}-${this.now().replace(/\D/g, '').slice(8, 16)}`.slice(0, 160);
     const guard = ['guard', 'patrol_officer', 'supervisor'].includes(p.role);
-    const r = this.rec('charge', id, p.companyId, amount === null ? 'waiting_price' : 'due', { personId: p.id, personName: p.name, staffNo: p.staffNo, itemName: c.itemName, qty: c.qty, amount, cause: c.cause, sourceKind: c.sourceKind, sourceId: c.sourceId, photoIds: ids, period, hr: null, ja: guard, legalFlag: set.legalFlag, recovered: [] }, user, c.reason);
+    const r = this.rec(
+      'charge',
+      id,
+      p.companyId,
+      amount === null ? 'waiting_price' : 'due',
+      {
+        personId: p.id,
+        personName: p.name,
+        staffNo: p.staffNo,
+        itemName: c.itemName,
+        qty: c.qty,
+        amount,
+        cause: c.cause,
+        sourceKind: c.sourceKind,
+        sourceId: c.sourceId,
+        photoIds: ids,
+        period,
+        hr: null,
+        ja: guard,
+        legalFlag: set.legalFlag,
+        recovered: [],
+      },
+      user,
+      c.reason,
+    );
     await tx.insert('inventoryRecs', r as never);
-    await tx.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'inventory.charge', entity: 'inventory_rec', entityId: id, summary: `${p.name}: ${c.cause.toLowerCase()} on ${c.itemName}, ${amount === null ? 'waits for a price' : `RM${amount.toFixed(2)} on ${period} pay`}; HR reviews. ${set.legalFlag}` });
+    await tx.audit({
+      at: this.now(),
+      actor: user.name,
+      companyId: p.companyId,
+      action: 'inventory.charge',
+      entity: 'inventory_rec',
+      entityId: id,
+      summary: `${p.name}: ${c.cause.toLowerCase()} on ${c.itemName}, ${amount === null ? 'waits for a price' : `RM${amount.toFixed(2)} on ${period} pay`}; HR reviews. ${set.legalFlag}`,
+    });
     return r;
   }
   /**
    * A guard's recovery of a client loss claim, with the guard's signed consent (3 Dec 2026). It lands on the guard's
    * charges, where HR keeps, reduces, spreads or cancels it before the pay run, as for any charge; Prima changes no pay.
    */
-  async consentCharge(tx: Store, user: User, c: { person: Person; amount: number; itemName: string; sourceKind: string; sourceId: Id; consentDocIds: Id[]; reason: string }): Promise<Id> {
+  async consentCharge(
+    tx: Store,
+    user: User,
+    c: { person: Person; amount: number; itemName: string; sourceKind: string; sourceId: Id; consentDocIds: Id[]; reason: string },
+  ): Promise<Id> {
     const set = await this.settings();
     const p = c.person;
     const period = nextMonth(monthOf(this.today()));
     const id = `inv-chg-${c.sourceId.slice(-20)}-${p.id}-${this.now().replace(/\D/g, '').slice(8, 16)}`.slice(0, 160);
     const guard = ['guard', 'patrol_officer', 'supervisor'].includes(p.role);
-    const r = this.rec('charge', id, p.companyId, 'due', { personId: p.id, personName: p.name, staffNo: p.staffNo, itemName: c.itemName, qty: 1, amount: money(c.amount), cause: 'Client loss (signed consent)', sourceKind: c.sourceKind, sourceId: c.sourceId, photoIds: c.consentDocIds, period, hr: null, ja: guard, legalFlag: set.legalFlag, recovered: [] }, user, c.reason);
+    const r = this.rec(
+      'charge',
+      id,
+      p.companyId,
+      'due',
+      {
+        personId: p.id,
+        personName: p.name,
+        staffNo: p.staffNo,
+        itemName: c.itemName,
+        qty: 1,
+        amount: money(c.amount),
+        cause: 'Client loss (signed consent)',
+        sourceKind: c.sourceKind,
+        sourceId: c.sourceId,
+        photoIds: c.consentDocIds,
+        period,
+        hr: null,
+        ja: guard,
+        legalFlag: set.legalFlag,
+        recovered: [],
+      },
+      user,
+      c.reason,
+    );
     await tx.insert('inventoryRecs', r as never);
-    await tx.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'inventory.charge', entity: 'inventory_rec', entityId: id, summary: `${p.name}: client loss recovery RM${money(c.amount).toFixed(2)} with signed consent, on ${period} pay; HR reviews.` });
+    await tx.audit({
+      at: this.now(),
+      actor: user.name,
+      companyId: p.companyId,
+      action: 'inventory.charge',
+      entity: 'inventory_rec',
+      entityId: id,
+      summary: `${p.name}: client loss recovery RM${money(c.amount).toFixed(2)} with signed consent, on ${period} pay; HR reviews.`,
+    });
     return id;
   }
   /** HR keeps, reduces, spreads or cancels a charge with a reason before that month's pay run is approved. */
@@ -476,12 +798,15 @@ export class InventoryControlService {
     if (decision === 'reduce' && !(amount! > 0 && amount! < Number(r.d.amount))) throw new BadRequest('Give the reduced amount.');
     const months = decision === 'spread' ? int(i.months, 'Months', 2, 12) : 1;
     r.d = { ...r.d, amount, hr: { decision, amount, months, note, by: user.name, at: this.now() } };
-    return this.store.transaction(async (tx) => this.put(tx, r, user, `HR ${decision}: ${note}`, decision === 'cancel' ? 'cancelled' : r.status));
+    return this.store.transaction(async (tx) =>
+      this.put(tx, r, user, `HR ${decision}: ${note}`, decision === 'cancel' ? 'cancelled' : r.status),
+    );
   }
   /** The Procurement executive enters the price for a charge that waits for one (never guessed). */
   private async chargePrice(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.id, 'charge');
-    if (!(user.department === 'procurement' && user.procRole !== 'storekeeper') && !this.isHr(user)) throw new AccessDenied('view', '(Procurement enters the price)');
+    if (!(user.department === 'procurement' && user.procRole !== 'storekeeper') && !this.isHr(user))
+      throw new AccessDenied('view', '(Procurement enters the price)');
     if (r.status !== 'waiting_price') throw new BadRequest('This charge has its price.');
     const unit = money(i.unitPrice);
     if (!(unit > 0)) throw new BadRequest('Give the unit price from the price list or a receipt.');
@@ -503,8 +828,14 @@ export class InventoryControlService {
       // Review B2: a part not recovered in its own month (the half-of-gross limit, or a run not paid) stays due under
       // its own month's id, so what was already taken of it is known; the oldest parts come first.
       const open: string[] = [];
-      for (let m = String(r.d.period); m <= period && open.length < months - done.length; m = nextMonth(m)) if (!done.includes(m)) open.push(m);
-      for (const m of open) out.push({ id: `invchg:${r.id}@${m}`, label: `Kerosakan / kehilangan barang syarikat: ${r.d.itemName}`, amount: money(Number(r.d.amount) / months) });
+      for (let m = String(r.d.period); m <= period && open.length < months - done.length; m = nextMonth(m))
+        if (!done.includes(m)) open.push(m);
+      for (const m of open)
+        out.push({
+          id: `invchg:${r.id}@${m}`,
+          label: `Kerosakan / kehilangan barang syarikat: ${r.d.itemName}`,
+          amount: money(Number(r.d.amount) / months),
+        });
     }
     return out;
   }
@@ -518,25 +849,42 @@ export class InventoryControlService {
       if (!r || r.status !== 'due' || (r.d.recovered as string[]).includes(period)) continue;
       const rec = [...(r.d.recovered as string[]), period];
       const months = (r.d.hr as { months: number } | null)?.months ?? 1;
-      await this.put(tx, { ...r, d: { ...r.d, recovered: rec } }, by, `recovered in ${period} pay`, rec.length >= months ? 'recovered' : 'due');
+      await this.put(
+        tx,
+        { ...r, d: { ...r.d, recovered: rec } },
+        by,
+        `recovered in ${period} pay`,
+        rec.length >= months ? 'recovered' : 'due',
+      );
     }
   }
 
   // ---------- U4 weekly review and the Monday opening balance ----------
   private async weekReview(user: User, i: Record<string, unknown>) {
     const storeId = s(i.storeId, 40) || GOV_OPS_COMPANY_ID;
-    if (!this.isKeeper(user, storeId) && !this.isAdmin(user, storeId) && !this.isWatcher(user)) throw new AccessDenied('view', '(the store)');
+    if (!this.isKeeper(user, storeId) && !this.isAdmin(user, storeId) && !this.isWatcher(user))
+      throw new AccessDenied('view', '(the store)');
     const from = addDays(mondayOf(this.today()), -7);
-    const [issues, prs] = await Promise.all([this.store.list('stockIssues', { companyId: [storeId] }), this.store.list('purRequests', { companyId: [storeId] })]);
+    const [issues, prs] = await Promise.all([
+      this.store.list('stockIssues', { companyId: [storeId] }),
+      this.store.list('purRequests', { companyId: [storeId] }),
+    ]);
     const list: { kind: string; ref: string; what: string }[] = [];
-    for (const x of issues) if (dateOf(x.issuedAt) >= from && !x.acknowledged && !(x.slipDocIds ?? []).length) list.push({ kind: 'issue_not_acknowledged', ref: x.id, what: `${x.qty} x ${x.itemId} to ${x.personName}` });
-    for (const p of prs) if (p.grn && dateOf(p.grn.at) >= from && !(p.grn as { doNo?: string }).doNo) list.push({ kind: 'grn_without_do', ref: p.ref, what: p.title });
+    for (const x of issues)
+      if (dateOf(x.issuedAt) >= from && !x.acknowledged && !(x.slipDocIds ?? []).length)
+        list.push({ kind: 'issue_not_acknowledged', ref: x.id, what: `${x.qty} x ${x.itemId} to ${x.personName}` });
+    for (const p of prs)
+      if (p.grn && dateOf(p.grn.at) >= from && !(p.grn as { doNo?: string }).doNo)
+        list.push({ kind: 'grn_without_do', ref: p.ref, what: p.title });
     const reqs = (await this.store.list('stockRequests', { companyId: [storeId] }).catch(() => [])) as StockRequest[];
     for (const b of reqs.filter((x) => x.kind === 'ss_bulk')) {
       const d = b.ss as { counted: unknown; ref: string; siteName: string; sentAt: string };
       if (!d.counted && dateOf(d.sentAt) >= from) list.push({ kind: 'bulk_not_counted', ref: d.ref, what: d.siteName });
     }
-    for (const c of (await this.store.list('cleaningStock', {}).catch(() => [])).filter((x) => x.requestId && !x.received && x.date >= from)) list.push({ kind: 'site_delivery_not_confirmed', ref: c.id, what: c.siteId });
+    for (const c of (await this.store.list('cleaningStock', {}).catch(() => [])).filter(
+      (x) => x.requestId && !x.received && x.date >= from,
+    ))
+      list.push({ kind: 'site_delivery_not_confirmed', ref: c.id, what: c.siteId });
     return { from, to: this.today(), rows: list };
   }
   private async weekClose(user: User, i: Record<string, unknown>) {
@@ -547,19 +895,41 @@ export class InventoryControlService {
     const id = `inv-wk-${storeId}-${monday}`;
     if (await this.store.get('inventoryRecs', id)) throw new BadRequest(`This week (from ${monday}) is already confirmed.`);
     const items = await this.store.list('stockItems', { companyId: [storeId] });
-    const balances = await Promise.all(items.map(async (it) => ({ itemId: it.id, name: it.name, closing: (await this.cardOf(it, addDays(monday, -1))).balance })));
-    const r = this.rec('weekClose', id, storeId, 'closed', { week: monday, balances }, user, `baki penutup minggu lepas = baki pembukaan minggu ${monday}`);
+    const balances = await Promise.all(
+      items.map(async (it) => ({ itemId: it.id, name: it.name, closing: (await this.cardOf(it, addDays(monday, -1))).balance })),
+    );
+    const r = this.rec(
+      'weekClose',
+      id,
+      storeId,
+      'closed',
+      { week: monday, balances },
+      user,
+      `baki penutup minggu lepas = baki pembukaan minggu ${monday}`,
+    );
     return this.store.transaction(async (tx) => {
       await tx.insert('inventoryRecs', r as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: storeId, action: 'inventory.week_close', entity: 'inventory_rec', entityId: id, summary: `Opening balance for the week of ${monday} confirmed (${balances.length} items); last week is closed` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: storeId,
+        action: 'inventory.week_close',
+        entity: 'inventory_rec',
+        entityId: id,
+        summary: `Opening balance for the week of ${monday} confirmed (${balances.length} items); last week is closed`,
+      });
       return r;
     });
   }
   /** A movement may not be dated in a week the store has closed (U4); a late entry goes in the current week with a note. */
   async assertWeekOpen(storeId: Id, on: IsoDate) {
     if (!(await this.installed())) return;
-    const closed = (await this.recs('weekClose', [storeId])).map((w) => String(w.d.week)).sort().pop();
-    if (closed && on < closed) throw new BadRequest(`The week before ${closed} is closed. Record it today with a note "lewat dari minggu ${mondayOf(on)}".`);
+    const closed = (await this.recs('weekClose', [storeId]))
+      .map((w) => String(w.d.week))
+      .sort()
+      .pop();
+    if (closed && on < closed)
+      throw new BadRequest(`The week before ${closed} is closed. Record it today with a note "lewat dari minggu ${mondayOf(on)}".`);
   }
 
   // ---------- U5 stock card ----------
@@ -585,7 +955,9 @@ export class InventoryControlService {
     // Returned site kit put back into stock by the store after a take back (3 Dec 2026).
     for (const k of kits)
       for (const r of k.records)
-        for (const l of r.sorted?.lines ?? []) if (l.stockItemId === it.id && l.toStock > 0) mv.push({ at: r.sorted!.at, kind: 'returned', qty: l.toStock, ref: r.id, note: `take back from site ${k.siteId}` });
+        for (const l of r.sorted?.lines ?? [])
+          if (l.stockItemId === it.id && l.toStock > 0)
+            mv.push({ at: r.sorted!.at, kind: 'returned', qty: l.toStock, ref: r.id, note: `take back from site ${k.siteId}` });
     for (const p of prs) {
       if (!p.grn) continue;
       p.lines.forEach((l, k) => {
@@ -598,26 +970,33 @@ export class InventoryControlService {
       if (x.itemId !== it.id) continue;
       // A piece handed out from a bulk send left the store with the bulk send.
       if (!x.id.includes('-ssb-')) mv.push({ at: x.issuedAt, kind: 'issued', qty: -x.qty, ref: x.id, note: x.personName });
-      if (x.returned && (x.returned.condition === 'good' || x.returned.condition === 'worn')) mv.push({ at: x.returned.at, kind: 'returned', qty: x.qty, ref: x.id, note: x.returned.condition });
+      if (x.returned && (x.returned.condition === 'good' || x.returned.condition === 'worn'))
+        mv.push({ at: x.returned.at, kind: 'returned', qty: x.qty, ref: x.id, note: x.returned.condition });
     }
     for (const d of deliveries) {
       if (!d.requestId) continue;
-      for (const l of d.supplies) if (l.stockItemId === it.id && l.sent) mv.push({ at: d.at, kind: 'site_delivery', qty: -l.sent, ref: d.id, note: d.siteId });
+      for (const l of d.supplies)
+        if (l.stockItemId === it.id && l.sent) mv.push({ at: d.at, kind: 'site_delivery', qty: -l.sent, ref: d.id, note: d.siteId });
     }
     for (const b of reqs.filter((x) => x.kind === 'ss_bulk')) {
       const d = b.ss as { sentAt: string; ref: string; siteName: string; lines: { stockItemId: Id; qty: number }[] };
-      for (const l of d.lines) if (l.stockItemId === it.id) mv.push({ at: d.sentAt, kind: 'site_delivery', qty: -l.qty, ref: d.ref, note: `bulk to ${d.siteName}` });
+      for (const l of d.lines)
+        if (l.stockItemId === it.id)
+          mv.push({ at: d.sentAt, kind: 'site_delivery', qty: -l.qty, ref: d.ref, note: `bulk to ${d.siteName}` });
     }
     for (const r of recs) {
-      if (r.kind === 'adjust' && r.d.itemId === it.id) mv.push({ at: r.at, kind: 'adjustment', qty: Number(r.d.qty), ref: String(r.d.countId), note: String(r.d.reason) });
+      if (r.kind === 'adjust' && r.d.itemId === it.id)
+        mv.push({ at: r.at, kind: 'adjustment', qty: Number(r.d.qty), ref: String(r.d.countId), note: String(r.d.reason) });
       if (r.kind === 'disposal')
         for (const l of r.d.lines as DispLine[]) {
           if (l.itemId !== it.id || !l.fromStore) continue;
           mv.push({ at: r.at, kind: 'awaiting_disposal', qty: -l.qty, ref: String(r.d.ref), note: 'menunggu pelupusan' });
           const back = r.history.find((h) => h.note.startsWith('reviewed'));
-          if (l.outcome && ['reuse', 'repair', 'transfer', 'return_client'].includes(l.outcome) && back) mv.push({ at: back.at, kind: 'back_to_stock', qty: l.qty, ref: String(r.d.ref), note: l.outcome });
+          if (l.outcome && ['reuse', 'repair', 'transfer', 'return_client'].includes(l.outcome) && back)
+            mv.push({ at: back.at, kind: 'back_to_stock', qty: l.qty, ref: String(r.d.ref), note: l.outcome });
         }
-      if (r.kind === 'count' && (r.d.lines as CountLine[]).some((l) => l.itemId === it.id)) mv.push({ at: r.at, kind: 'count', qty: 0, ref: r.id, note: `${r.d.kind} count` });
+      if (r.kind === 'count' && (r.d.lines as CountLine[]).some((l) => l.itemId === it.id))
+        mv.push({ at: r.at, kind: 'count', qty: 0, ref: r.id, note: `${r.d.kind} count` });
     }
     mv.sort((a, b) => a.at.localeCompare(b.at));
     const total = mv.reduce((n, m) => n + m.qty, 0);
@@ -630,7 +1009,8 @@ export class InventoryControlService {
   private async card(user: User, i: Record<string, unknown>) {
     const it = await this.store.get('stockItems', s(i.itemId, 160));
     if (!it) throw new NotFound('Store item');
-    if (!this.isKeeper(user, it.companyId) && !this.isAdmin(user, it.companyId) && !this.isWatcher(user)) throw new AccessDenied('view', '(the store)');
+    if (!this.isKeeper(user, it.companyId) && !this.isAdmin(user, it.companyId) && !this.isWatcher(user))
+      throw new AccessDenied('view', '(the store)');
     return { item: { id: it.id, name: it.name, size: it.size }, ...(await this.cardOf(it)), dataAsAt: this.now() };
   }
 
@@ -648,12 +1028,24 @@ export class InventoryControlService {
     const hist = [...(it.courseBufferHistory ?? []), { at: this.now(), by: user.name, level, reason }].slice(-50);
     return this.store.transaction(async (tx) => {
       await tx.update('stockItems', it.id, { courseBufferAt: level, courseBufferHistory: hist });
-      await tx.audit({ at: this.now(), actor: user.name, companyId: it.companyId, action: 'inventory.course_buffer', entity: 'stock_item', entityId: it.id, summary: `${it.name}${it.size ? ` (${it.size})` : ''}: CSG/TNG course buffer ${level ?? 'not set'} (${reason})` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: it.companyId,
+        action: 'inventory.course_buffer',
+        entity: 'stock_item',
+        entityId: it.id,
+        summary: `${it.name}${it.size ? ` (${it.size})` : ''}: CSG/TNG course buffer ${level ?? 'not set'} (${reason})`,
+      });
       return (await tx.get('stockItems', it.id))!;
     });
   }
   /** Weekly usage over 8 weeks x (supplier lead time + 1 week), capped at Max; a suggestion only, never automatic. */
-  private suggest(it: StockItem, issues: { itemId: Id; qty: number; issuedAt: string }[], prs: { lines: { stockItemId: Id | null }[]; po: { at: string } | null; grn: { at: string } | null }[]) {
+  private suggest(
+    it: StockItem,
+    issues: { itemId: Id; qty: number; issuedAt: string }[],
+    prs: { lines: { stockItemId: Id | null }[]; po: { at: string } | null; grn: { at: string } | null }[],
+  ) {
     return reorderSuggestion(it, issues, prs, this.today());
   }
 
@@ -672,15 +1064,25 @@ export class InventoryControlService {
     const pct = (a: number, b: number) => (b ? Math.round((a / b) * 1000) / 10 : null);
     const uniform = new Set(items.filter((x) => x.kind === 'UNIFORM').map((x) => x.id));
     const mIssues = issues.filter((x) => monthOf(x.issuedAt) === month);
-    const bulkLines = reqs.filter((x) => x.kind === 'ss_bulk' && monthOf(String((x.ss as { sentAt: string }).sentAt)) === month).flatMap((x) => (x.ss as { lines: { stockItemId: Id; qty: number; personId: Id | null; handedOut: Id | null }[] }).lines);
-    const uniOut = mIssues.filter((x) => uniform.has(x.itemId) && !x.id.includes('-ssb-')).reduce((n, x) => n + x.qty, 0) + bulkLines.filter((l) => uniform.has(l.stockItemId)).reduce((n, l) => n + l.qty, 0);
-    const uniNamed = mIssues.filter((x) => uniform.has(x.itemId) && !x.id.includes('-ssb-') && x.personId).reduce((n, x) => n + x.qty, 0) + bulkLines.filter((l) => uniform.has(l.stockItemId) && l.personId && l.handedOut).reduce((n, l) => n + l.qty, 0);
+    const bulkLines = reqs
+      .filter((x) => x.kind === 'ss_bulk' && monthOf(String((x.ss as { sentAt: string }).sentAt)) === month)
+      .flatMap((x) => (x.ss as { lines: { stockItemId: Id; qty: number; personId: Id | null; handedOut: Id | null }[] }).lines);
+    const uniOut =
+      mIssues.filter((x) => uniform.has(x.itemId) && !x.id.includes('-ssb-')).reduce((n, x) => n + x.qty, 0) +
+      bulkLines.filter((l) => uniform.has(l.stockItemId)).reduce((n, l) => n + l.qty, 0);
+    const uniNamed =
+      mIssues.filter((x) => uniform.has(x.itemId) && !x.id.includes('-ssb-') && x.personId).reduce((n, x) => n + x.qty, 0) +
+      bulkLines.filter((l) => uniform.has(l.stockItemId) && l.personId && l.handedOut).reduce((n, l) => n + l.qty, 0);
     const grns = prs.filter((p) => p.grn && monthOf(p.grn.at) === month);
     const movements = mIssues.length + grns.length;
-    const complete = mIssues.filter((x) => x.acknowledged || (x.slipDocIds ?? []).length).length + grns.filter((p) => (p.grn as { doNo?: string }).doNo).length;
+    const complete =
+      mIssues.filter((x) => x.acknowledged || (x.slipDocIds ?? []).length).length +
+      grns.filter((p) => (p.grn as { doNo?: string }).doNo).length;
     const vLines = lines.filter((l) => l.variance);
     const losses = mIssues.filter((x) => x.returned && (x.returned.condition === 'lost' || x.returned.condition === 'damaged'));
-    const investigated = vLines.filter((l) => l.decision && ['explained', 'adjusted', 'refused'].includes(l.decision.kind)).length + losses.filter((x) => x.returned?.confirmed).length;
+    const investigated =
+      vLines.filter((l) => l.decision && ['explained', 'adjusted', 'refused'].includes(l.decision.kind)).length +
+      losses.filter((x) => x.returned?.confirmed).length;
     // U8: a buffered (critical) item at zero is a critical stock-out, with the day it started and how long it lasted.
     const stockOutEvents: { itemId: Id; name: string; from: IsoDate; to: IsoDate | null; days: number }[] = [];
     for (const it of items.filter((x) => x.courseBufferAt != null)) {
@@ -689,11 +1091,13 @@ export class InventoryControlService {
       for (const r of c.rows) {
         if (r.balance === 0 && from === null) from = dateOf(r.at);
         else if (r.balance > 0 && from !== null) {
-          if (monthOf(dateOf(r.at)) >= month && monthOf(from) <= month) stockOutEvents.push({ itemId: it.id, name: it.name, from, to: dateOf(r.at), days: daysBetween(from, dateOf(r.at)) });
+          if (monthOf(dateOf(r.at)) >= month && monthOf(from) <= month)
+            stockOutEvents.push({ itemId: it.id, name: it.name, from, to: dateOf(r.at), days: daysBetween(from, dateOf(r.at)) });
           from = null;
         }
       }
-      if (from !== null && monthOf(from) <= month) stockOutEvents.push({ itemId: it.id, name: it.name, from, to: null, days: daysBetween(from, this.today()) });
+      if (from !== null && monthOf(from) <= month)
+        stockOutEvents.push({ itemId: it.id, name: it.name, from, to: null, days: daysBetween(from, this.today()) });
     }
     const stockOuts = stockOutEvents.length;
     const grnLines = grns.flatMap((p) => p.lines);
@@ -701,7 +1105,9 @@ export class InventoryControlService {
       month,
       targets: set.kpiTargets,
       accuracyPct: pct(lines.filter((l) => !l.variance).length, lines.length),
-      unauthorised: vLines.filter((l) => l.reason === 'issue_not_recorded' || (l.decision?.kind === 'adjusted' && l.reason === 'lost')).length + recs.filter((r) => r.kind === 'urgent' && !s(r.d.reason)).length,
+      unauthorised:
+        vLines.filter((l) => l.reason === 'issue_not_recorded' || (l.decision?.kind === 'adjusted' && l.reason === 'lost')).length +
+        recs.filter((r) => r.kind === 'urgent' && !s(r.d.reason)).length,
       recordedPct: pct(complete, movements),
       uniformRecordPct: pct(uniNamed, uniOut),
       countCompletionPct: counts.length ? 100 : 0,
@@ -722,7 +1128,8 @@ export class InventoryControlService {
     const month = /^\d{4}-\d{2}$/.test(String(i.month)) ? String(i.month) : monthOf(addDays(`${monthOf(this.today())}-01`, -1));
     const id = `inv-rpt-${storeId}-${month}`;
     const cur = (await this.store.get('inventoryRecs', id)) as InvRec | undefined;
-    if (cur && cur.status !== 'returned' && cur.status !== 'draft') throw new BadRequest(`The ${month} report is ${cur.status}; a later correction goes as a note on next month's report.`);
+    if (cur && cur.status !== 'returned' && cur.status !== 'draft')
+      throw new BadRequest(`The ${month} report is ${cur.status}; a later correction goes as a note on next month's report.`);
     const items = await this.store.list('stockItems', { companyId: [storeId] });
     const start = `${month}-01`;
     const end = addDays(`${nextMonth(month)}-01`, -1);
@@ -735,7 +1142,20 @@ export class InventoryControlService {
       const opening = before.length ? before.at(-1)!.balance : c.opening;
       const closing = inMonth.length ? inMonth.at(-1)!.balance : opening;
       const price = priceOf(it);
-      rows.push({ itemId: it.id, name: it.name, size: it.size, opening, received: sum('received'), issued: -sum('issued'), delivered: -sum('site_delivery'), returned: sum('returned'), adjusted: sum('adjustment'), disposed: -sum('awaiting_disposal') - sum('back_to_stock'), closing, value: price === null ? null : money(closing * price) });
+      rows.push({
+        itemId: it.id,
+        name: it.name,
+        size: it.size,
+        opening,
+        received: sum('received'),
+        issued: -sum('issued'),
+        delivered: -sum('site_delivery'),
+        returned: sum('returned'),
+        adjusted: sum('adjustment'),
+        disposed: -sum('awaiting_disposal') - sum('back_to_stock'),
+        closing,
+        value: price === null ? null : money(closing * price),
+      });
     }
     const kpi = await this.kpis(storeId, month);
     const trend = [];
@@ -746,11 +1166,29 @@ export class InventoryControlService {
     }
     const recs = await this.recs(undefined, [storeId]);
     const openItems = [
-      ...(recs.some((r) => r.kind === 'count' && monthOf(r.at) === month && r.status !== 'open') ? [] : ['No finished stock count this month']),
-      ...recs.filter((r) => r.kind === 'count' && r.status === 'variance').map((r) => `Count ${r.at.slice(0, 10)}: variance lines not decided`),
-      ...recs.filter((r) => r.kind === 'disposal' && !['selesai', 'ditolak'].includes(r.status)).map((r) => `Disposal ${r.d.ref} open (${r.status})`),
+      ...(recs.some((r) => r.kind === 'count' && monthOf(r.at) === month && r.status !== 'open')
+        ? []
+        : ['No finished stock count this month']),
+      ...recs
+        .filter((r) => r.kind === 'count' && r.status === 'variance')
+        .map((r) => `Count ${r.at.slice(0, 10)}: variance lines not decided`),
+      ...recs
+        .filter((r) => r.kind === 'disposal' && !['selesai', 'ditolak'].includes(r.status))
+        .map((r) => `Disposal ${r.d.ref} open (${r.status})`),
     ];
-    const d = { storeId, month, rows, kpi, trend, openItems, disposals: recs.filter((r) => r.kind === 'disposal' && monthOf(r.at) === month).map((r) => ({ ref: r.d.ref, status: r.status })), comments: '', actions: '', dataAsAt: this.now(), sources: kpi.sources };
+    const d = {
+      storeId,
+      month,
+      rows,
+      kpi,
+      trend,
+      openItems,
+      disposals: recs.filter((r) => r.kind === 'disposal' && monthOf(r.at) === month).map((r) => ({ ref: r.d.ref, status: r.status })),
+      comments: '',
+      actions: '',
+      dataAsAt: this.now(),
+      sources: kpi.sources,
+    };
     return this.store.transaction(async (tx) => {
       if (cur) return this.put(tx, { ...cur, d }, user, 'rebuilt', 'draft');
       const r = this.rec('report', id, storeId, 'draft', d, user, 'built');
@@ -766,7 +1204,15 @@ export class InventoryControlService {
     if (!comments) throw new BadRequest('Add your comments and actions.');
     r.d = { ...r.d, comments, actions: s(i.actions, 2000), submittedAt: this.now(), submittedById: user.id };
     // Open items are a warning, not a block (trust staff); ACT sees the list.
-    return this.store.transaction(async (tx) => this.put(tx, r, user, `submitted${(r.d.openItems as string[]).length ? ` with ${(r.d.openItems as string[]).length} open item(s)` : ''}`, 'submitted'));
+    return this.store.transaction(async (tx) =>
+      this.put(
+        tx,
+        r,
+        user,
+        `submitted${(r.d.openItems as string[]).length ? ` with ${(r.d.openItems as string[]).length} open item(s)` : ''}`,
+        'submitted',
+      ),
+    );
   }
   private async reportReview(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.id, 'report');
@@ -775,21 +1221,52 @@ export class InventoryControlService {
     if (r.d.submittedById === user.id) throw new BadRequest('Someone else reviews.');
     const note = s(i.note);
     if (i.ok !== true && !note) throw new BadRequest('Say why it is returned.');
-    return this.store.transaction(async (tx) => this.put(tx, r, user, i.ok === true ? `reviewed${note ? `: ${note}` : ''}` : `returned: ${note}`, i.ok === true ? 'reviewed' : 'returned'));
+    return this.store.transaction(async (tx) =>
+      this.put(
+        tx,
+        r,
+        user,
+        i.ok === true ? `reviewed${note ? `: ${note}` : ''}` : `returned: ${note}`,
+        i.ok === true ? 'reviewed' : 'returned',
+      ),
+    );
   }
   private async reportPdf(user: User, i: Record<string, unknown>) {
     const r = (await this.store.get('inventoryRecs', s(i.id, 200))) as InvRec | undefined;
     if (!r || r.kind !== 'report') throw new NotFound('Report');
     if (!this.isAdmin(user, r.companyId) && !this.isWatcher(user)) throw new AccessDenied('view', '(the report)');
-    const d = r.d as { month: string; rows: { name: string; opening: number; received: number; issued: number; delivered: number; returned: number; adjusted: number; disposed: number; closing: number }[]; kpi: Record<string, unknown>; openItems: string[]; comments: string; dataAsAt: string };
+    const d = r.d as {
+      month: string;
+      rows: {
+        name: string;
+        opening: number;
+        received: number;
+        issued: number;
+        delivered: number;
+        returned: number;
+        adjusted: number;
+        disposed: number;
+        closing: number;
+      }[];
+      kpi: Record<string, unknown>;
+      openItems: string[];
+      comments: string;
+      dataAsAt: string;
+    };
     const out = [
       `LAPORAN PENGURUSAN INVENTORI BULANAN - ${r.companyId} - ${d.month}`,
       `Data setakat ${d.dataAsAt.slice(0, 16).replace('T', ' ')} (stor, penghantaran tapak, pembelian, daftar barang) | Status ${r.status}`,
       '',
       'Barang | Awal | Terima | Keluar | Tapak | Pulang | Laras | Lupus | Akhir',
-      ...d.rows.map((x) => `${x.name} | ${x.opening} | ${x.received} | ${x.issued} | ${x.delivered} | ${x.returned} | ${x.adjusted} | ${x.disposed} | ${x.closing}`),
+      ...d.rows.map(
+        (x) =>
+          `${x.name} | ${x.opening} | ${x.received} | ${x.issued} | ${x.delivered} | ${x.returned} | ${x.adjusted} | ${x.disposed} | ${x.closing}`,
+      ),
       '',
-      'KPI: ' + ['accuracyPct', 'unauthorised', 'recordedPct', 'uniformRecordPct', 'countCompletionPct', 'investigatedPct', 'stockOuts'].map((k) => `${k} ${d.kpi[k] ?? 'tiada data'}`).join(' | '),
+      'KPI: ' +
+        ['accuracyPct', 'unauthorised', 'recordedPct', 'uniformRecordPct', 'countCompletionPct', 'investigatedPct', 'stockOuts']
+          .map((k) => `${k} ${d.kpi[k] ?? 'tiada data'}`)
+          .join(' | '),
       '',
       'Perkara terbuka:',
       ...d.openItems.map((x) => ` - ${x}`),
@@ -807,8 +1284,14 @@ export class InventoryControlService {
     const today = this.today();
     const site = i.siteId ? await this.store.get('sites', s(i.siteId, 160)) : null;
     if (i.siteId && !site) throw new NotFound('Site');
-    const om = site ? (isGovOm(user, today) || isPrivateOm(user, today)) && (await this.svc.cleaning.access(user, site)) === 'manage' : false;
-    if (!(site ? om : this.isKeeper(user, storeId))) throw new AccessDenied('view', site ? '(the OM covering the site asks for disposal of site items)' : '(a storekeeper asks for disposal of store items)');
+    const om = site
+      ? (isGovOm(user, today) || isPrivateOm(user, today)) && (await this.svc.cleaning.access(user, site)) === 'manage'
+      : false;
+    if (!(site ? om : this.isKeeper(user, storeId)))
+      throw new AccessDenied(
+        'view',
+        site ? '(the OM covering the site asks for disposal of site items)' : '(a storekeeper asks for disposal of store items)',
+      );
     const raw = Array.isArray(i.lines) ? (i.lines as Record<string, unknown>[]) : [];
     if (!raw.length) throw new BadRequest('Add at least one item.');
     const items = await this.store.list('stockItems', { companyId: [storeId] });
@@ -827,16 +1310,56 @@ export class InventoryControlService {
       const location = s(l.location, 120) || (site?.name ?? 'stor');
       if (!condition) throw new BadRequest(`${at}: describe the condition now.`);
       const rec = this.svc.ssProof(user, storeId, null, (l.photo as ProofInput[]) ?? [], true);
-      if ((reason === 'damaged' || reason === 'unsafe') && !rec.docs.length) throw new BadRequest(`${at}: a damaged or unsafe item needs a photo.`);
+      if ((reason === 'damaged' || reason === 'unsafe') && !rec.docs.length)
+        throw new BadRequest(`${at}: a damaged or unsafe item needs a photo.`);
       proofs.push(rec);
       const fromStore = !site && !!it;
-      lines.push({ n: k + 1, itemId: it?.id ?? null, name, qty, location, condition, reason, photoIds: rec.docs.map((d) => d.id), marked: l.marked === true || it?.kind === 'UNIFORM', electronic: l.electronic === true || it?.kind === 'DEVICE' || it?.kind === 'PATROL_DEVICE', sensitive: l.sensitive === true || it?.kind === 'DEVICE' || it?.kind === 'PATROL_DEVICE', fromStore, unitPrice: priceOf(it), outcome: null, cause: null, method: null, sale: null, contractor: null, destination: '', done: null, evidence: [] });
+      lines.push({
+        n: k + 1,
+        itemId: it?.id ?? null,
+        name,
+        qty,
+        location,
+        condition,
+        reason,
+        photoIds: rec.docs.map((d) => d.id),
+        marked: l.marked === true || it?.kind === 'UNIFORM',
+        electronic: l.electronic === true || it?.kind === 'DEVICE' || it?.kind === 'PATROL_DEVICE',
+        sensitive: l.sensitive === true || it?.kind === 'DEVICE' || it?.kind === 'PATROL_DEVICE',
+        fromStore,
+        unitPrice: priceOf(it),
+        outcome: null,
+        cause: null,
+        method: null,
+        sale: null,
+        contractor: null,
+        destination: '',
+        done: null,
+        evidence: [],
+      });
     }
     // The paper's header and category ticks (2 Dec 2026). The category follows the items when not ticked.
-    const cats = (Array.isArray(i.categories) ? (i.categories as unknown[]) : []).map(String).filter((x): x is (typeof INV_DISPOSAL_CATEGORIES)[number] => (INV_DISPOSAL_CATEGORIES as readonly string[]).includes(x));
-    const byKind: Record<string, (typeof INV_DISPOSAL_CATEGORIES)[number]> = { UNIFORM: 'uniform_logo_nametag', EQUIPMENT: 'security_equipment', DEVICE: 'device', PATROL_DEVICE: 'device', CLEANING: 'cleaning_equipment' };
-    const categories = [...new Set(cats.length ? cats : lines.map((l) => byKind[items.find((x) => x.id === l.itemId)?.kind ?? ''] ?? null).filter((x): x is (typeof INV_DISPOSAL_CATEGORIES)[number] => !!x))];
-    if (!categories.length) throw new BadRequest('Tick the category (Uniform / Logo / Nametag, security equipment, device, cleaning equipment or machine).');
+    const cats = (Array.isArray(i.categories) ? (i.categories as unknown[]) : [])
+      .map(String)
+      .filter((x): x is (typeof INV_DISPOSAL_CATEGORIES)[number] => (INV_DISPOSAL_CATEGORIES as readonly string[]).includes(x));
+    const byKind: Record<string, (typeof INV_DISPOSAL_CATEGORIES)[number]> = {
+      UNIFORM: 'uniform_logo_nametag',
+      EQUIPMENT: 'security_equipment',
+      DEVICE: 'device',
+      PATROL_DEVICE: 'device',
+      CLEANING: 'cleaning_equipment',
+    };
+    const categories = [
+      ...new Set(
+        cats.length
+          ? cats
+          : lines
+              .map((l) => byKind[items.find((x) => x.id === l.itemId)?.kind ?? ''] ?? null)
+              .filter((x): x is (typeof INV_DISPOSAL_CATEGORIES)[number] => !!x),
+      ),
+    ];
+    if (!categories.length)
+      throw new BadRequest('Tick the category (Uniform / Logo / Nametag, security equipment, device, cleaning equipment or machine).');
     const phone = s(i.phone, 30);
     const zone = s(i.zone, 80) || site?.state || '';
     const attachRef = s(i.attachRef, 80) || null;
@@ -848,7 +1371,32 @@ export class InventoryControlService {
     // Unit Pengurusan on the paper: PKK / KBK / GUARD NEPAL.
     const unit = siteContract === 'PKK_NEPAL' ? 'GUARD_NEPAL' : contract;
     for (const l of lines.filter((x) => x.fromStore)) await this.assertMovable(storeId, l.itemId!, l.qty, 'disposal');
-    const r = this.rec('disposal', id, storeId, 'semakan', { ref, storeId, siteId: site?.id ?? null, siteName: site?.name ?? null, siteCompanyId: site?.companyId ?? null, contract, unit, categories, phone, zone, attachRef, lines, requestedById: user.id, approval: null, closedAt: null, writeOff: null }, user, 'permohonan');
+    const r = this.rec(
+      'disposal',
+      id,
+      storeId,
+      'semakan',
+      {
+        ref,
+        storeId,
+        siteId: site?.id ?? null,
+        siteName: site?.name ?? null,
+        siteCompanyId: site?.companyId ?? null,
+        contract,
+        unit,
+        categories,
+        phone,
+        zone,
+        attachRef,
+        lines,
+        requestedById: user.id,
+        approval: null,
+        closedAt: null,
+        writeOff: null,
+      },
+      user,
+      'permohonan',
+    );
     return this.store.transaction(async (tx) => {
       for (const p of proofs) if (p.docs.length) await this.svc.ssSaveProof(tx, p);
       // Store lines leave usable stock at once ("menunggu pelupusan"); lines kept at review come back.
@@ -859,7 +1407,15 @@ export class InventoryControlService {
         await tx.update('stockItems', it.id, { onHand: it.onHand - l.qty });
       }
       await tx.insert('inventoryRecs', r as never);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: storeId, action: 'inventory.disposal.request', entity: 'inventory_rec', entityId: id, summary: `${ref}: disposal asked for ${lines.length} line(s)${site ? ` at ${site.name}` : ' from the store'}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: storeId,
+        action: 'inventory.disposal.request',
+        entity: 'inventory_rec',
+        entityId: id,
+        summary: `${ref}: disposal asked for ${lines.length} line(s)${site ? ` at ${site.name}` : ' from the store'}`,
+      });
       return r;
     });
   }
@@ -873,7 +1429,10 @@ export class InventoryControlService {
     for (const l of lines) {
       const g = given.get(l.n);
       const outcome = INV_DISPOSAL_OUTCOMES.find((x) => x === g?.outcome);
-      if (!outcome) throw new BadRequest(`Line ${l.n}: choose reuse, repair, transfer, recycle, dispose, or return to the client (owned by the client or the contract).`);
+      if (!outcome)
+        throw new BadRequest(
+          `Line ${l.n}: choose reuse, repair, transfer, recycle, dispose, or return to the client (owned by the client or the contract).`,
+        );
       l.outcome = outcome;
       l.cause = DAMAGE_CAUSES.find((x) => x === g?.cause) ?? null;
     }
@@ -885,14 +1444,35 @@ export class InventoryControlService {
     if (!note) throw new BadRequest('Give the review note (quantity, condition, ownership and contract checked).');
     if (i.personId) for (const l of lines) await this.checkCharge(l.cause, i.photo as ProofInput[] | undefined);
     const status = !go.length ? 'selesai' : needMgmt ? 'kelulusan' : 'kaedah';
-    r.d = { ...r.d, lines, reviewedBy: user.name, reviewedAt: this.now(), value: money(value), approval: needMgmt ? null : { by: user.name, at: this.now(), note: 'reviewer decides (routine, under the limit)', level: 'reviewer' }, closedAt: status === 'selesai' ? this.now() : null };
+    r.d = {
+      ...r.d,
+      lines,
+      reviewedBy: user.name,
+      reviewedAt: this.now(),
+      value: money(value),
+      approval: needMgmt ? null : { by: user.name, at: this.now(), note: 'reviewer decides (routine, under the limit)', level: 'reviewer' },
+      closedAt: status === 'selesai' ? this.now() : null,
+    };
     return this.store.transaction(async (tx) => {
-      for (const l of lines.filter((x) => x.fromStore && x.outcome && ['reuse', 'repair', 'transfer', 'return_client'].includes(x.outcome))) {
+      for (const l of lines.filter(
+        (x) => x.fromStore && x.outcome && ['reuse', 'repair', 'transfer', 'return_client'].includes(x.outcome),
+      )) {
         await tx.lock?.('stockItems', l.itemId!);
         const it = await tx.get('stockItems', l.itemId!);
         if (it) await tx.update('stockItems', it.id, { onHand: it.onHand + l.qty });
       }
-      for (const l of lines.filter((x) => x.cause && i.personId)) await this.makeCharge(tx, user, { personId: s(i.personId, 160), cause: l.cause!, itemName: l.name, qty: l.qty, unitPrice: l.unitPrice, sourceKind: 'disposal', sourceId: r.id, photos: i.photo as ProofInput[] | undefined, reason: note });
+      for (const l of lines.filter((x) => x.cause && i.personId))
+        await this.makeCharge(tx, user, {
+          personId: s(i.personId, 160),
+          cause: l.cause!,
+          itemName: l.name,
+          qty: l.qty,
+          unitPrice: l.unitPrice,
+          sourceKind: 'disposal',
+          sourceId: r.id,
+          photos: i.photo as ProofInput[] | undefined,
+          reason: note,
+        });
       return this.put(tx, r, user, `reviewed: ${note}`, status);
     });
   }
@@ -905,7 +1485,9 @@ export class InventoryControlService {
     if (!note) throw new BadRequest('Give the reason (this is the written approval).');
     const ok = i.ok === true;
     r.d = { ...r.d, approval: ok ? { by: user.name, at: this.now(), note, level: 'management' } : null };
-    return this.store.transaction(async (tx) => this.put(tx, r, user, `${ok ? 'approved' : 'not approved'}: ${note}`, ok ? (r.d.methodsSet ? 'pelaksanaan' : 'kaedah') : 'ditolak'));
+    return this.store.transaction(async (tx) =>
+      this.put(tx, r, user, `${ok ? 'approved' : 'not approved'}: ${note}`, ok ? (r.d.methodsSet ? 'pelaksanaan' : 'kaedah') : 'ditolak'),
+    );
   }
   private async dispMethod(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.id, 'disposal');
@@ -960,23 +1542,41 @@ export class InventoryControlService {
     if (l.done) throw new BadRequest('Already carried out.');
     const rec = this.svc.ssProof(user, r.companyId, null, (i.photos as ProofInput[]) ?? [], true);
     if (rec.docs.length < 2) throw new BadRequest('Attach the before and after photos.');
-    if (l.marked && i.marksRemoved !== true) throw new BadRequest('Tick "marks removed" (company, client, contract or site marks) and show it in the photos.');
+    if (l.marked && i.marksRemoved !== true)
+      throw new BadRequest('Tick "marks removed" (company, client, contract or site marks) and show it in the photos.');
     const wipeRef = s(i.wipeRef, 120);
-    if (l.electronic && !wipeRef) throw new BadRequest('Record the data wipe or reset (radio frequencies and programming, phone, camera, attendance machine).');
+    if (l.electronic && !wipeRef)
+      throw new BadRequest('Record the data wipe or reset (radio frequencies and programming, phone, camera, attendance machine).');
     // Saksi Pelupusan (the paper, 2 Dec 2026): two witnesses for every disposal, each a second person with their own
     // staff number and PIN, from the store's company or, for site items, the site's company.
     const given = Array.isArray(i.witnesses) ? (i.witnesses as WitnessInput[]) : [i.witness as WitnessInput, i.witness2 as WitnessInput];
-    if (!given[0]?.staffNo || !given[1]?.staffNo) throw new BadRequest('Two witnesses (Saksi 1 and Saksi 2) each enter their own staff number and PIN.');
+    if (!given[0]?.staffNo || !given[1]?.staffNo)
+      throw new BadRequest('Two witnesses (Saksi 1 and Saksi 2) each enter their own staff number and PIN.');
     const companies = [r.companyId, ...(r.d.siteCompanyId ? [String(r.d.siteCompanyId)] : [])];
     const w1 = await this.witnessFrom(companies, given[0], [user.personId]);
     const w2 = await this.witnessFrom(companies, given[1], [user.personId, w1.id]);
     const witness = `${w1.name} (${w1.staffNo}), ${w2.name} (${w2.staffNo})`;
-    const postOf = (p: Person) => ({ guard: 'Pengawal', supervisor: 'Penyelia', patrol_officer: 'Pegawai Ronda', office: 'Staf pejabat' })[p.role] ?? p.role;
+    const postOf = (p: Person) =>
+      ({ guard: 'Pengawal', supervisor: 'Penyelia', patrol_officer: 'Pegawai Ronda', office: 'Staf pejabat' })[p.role] ?? p.role;
     return this.store.transaction(async (tx) => {
       const ids = await this.svc.ssSaveProof(tx, rec);
       const at = this.now();
-      l.done = { marksRemoved: l.marked ? true : false, wipeRef, witness, photoIds: ids, by: user.name, at, witnesses: [w1, w2].map((w) => ({ name: w.name, staffNo: w.staffNo, post: postOf(w), at })) };
-      return this.put(tx, { ...r, d: { ...r.d, lines } }, user, `line ${l.n} carried out${witness ? `, witness ${witness}` : ''}`, lines.every((x) => !x.method || x.done) ? 'bukti' : 'pelaksanaan');
+      l.done = {
+        marksRemoved: l.marked ? true : false,
+        wipeRef,
+        witness,
+        photoIds: ids,
+        by: user.name,
+        at,
+        witnesses: [w1, w2].map((w) => ({ name: w.name, staffNo: w.staffNo, post: postOf(w), at })),
+      };
+      return this.put(
+        tx,
+        { ...r, d: { ...r.d, lines } },
+        user,
+        `line ${l.n} carried out${witness ? `, witness ${witness}` : ''}`,
+        lines.every((x) => !x.method || x.done) ? 'bukti' : 'pelaksanaan',
+      );
     });
   }
   /** A witness from the first of these companies that knows the staff number; the PIN and the second-person rule hold. */
@@ -1012,7 +1612,8 @@ export class InventoryControlService {
   }
   private async dispEvidence(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.id, 'disposal');
-    if (!this.isKeeper(user, r.companyId) && !this.isAdmin(user, r.companyId) && r.d.requestedById !== user.id) throw new AccessDenied('view', '(the store or the OM adds evidence)');
+    if (!this.isKeeper(user, r.companyId) && !this.isAdmin(user, r.companyId) && r.d.requestedById !== user.id)
+      throw new AccessDenied('view', '(the store or the OM adds evidence)');
     if (!['pelaksanaan', 'bukti'].includes(r.status)) throw new BadRequest(`The case is ${r.status}.`);
     const lines = r.d.lines as DispLine[];
     const l = lines.find((x) => x.n === Number(i.n));
@@ -1032,7 +1633,8 @@ export class InventoryControlService {
   private async dispClose(user: User, i: Record<string, unknown>) {
     const r = await this.load(i.id, 'disposal');
     if (!this.isAdmin(user, r.companyId)) throw new AccessDenied('view', '(the Procurement executive closes the case)');
-    if (r.status !== 'bukti') throw new BadRequest(r.status === 'selesai' ? 'Already closed.' : `The case is ${r.status}; carry out every line first.`);
+    if (r.status !== 'bukti')
+      throw new BadRequest(r.status === 'selesai' ? 'Already closed.' : `The case is ${r.status}; carry out every line first.`);
     const lines = r.d.lines as DispLine[];
     const missing: string[] = [];
     for (const l of lines.filter((x) => x.method)) {
@@ -1046,7 +1648,15 @@ export class InventoryControlService {
     r.d = { ...r.d, closedAt: this.now(), writeOff, saleToRecord: sale };
     return this.store.transaction(async (tx) => {
       const next = await this.put(tx, r, user, 'SELESAI: documents checked, records updated', 'selesai');
-      await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: 'inventory.disposal.close', entity: 'inventory_rec', entityId: r.id, summary: `${r.d.ref} closed; write-off RM${writeOff} for Finance to decide${sale ? `; sale RM${sale} for Finance to record` : ''}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: r.companyId,
+        action: 'inventory.disposal.close',
+        entity: 'inventory_rec',
+        entityId: r.id,
+        summary: `${r.d.ref} closed; write-off RM${writeOff} for Finance to decide${sale ? `; sale RM${sale} for Finance to record` : ''}`,
+      });
       return next;
     });
   }
@@ -1058,7 +1668,8 @@ export class InventoryControlService {
   private async dispPdf(user: User, i: Record<string, unknown>) {
     const r = (await this.store.get('inventoryRecs', s(i.id, 200))) as InvRec | undefined;
     if (!r || r.kind !== 'disposal') throw new NotFound('Disposal case');
-    if (!this.isKeeper(user, r.companyId) && !this.isAdmin(user, r.companyId) && !this.isWatcher(user) && r.d.requestedById !== user.id) throw new AccessDenied('view', '(the case)');
+    if (!this.isKeeper(user, r.companyId) && !this.isAdmin(user, r.companyId) && !this.isWatcher(user) && r.d.requestedById !== user.id)
+      throw new AccessDenied('view', '(the case)');
     const lines = r.d.lines as DispLine[];
     const company = await this.store.get('companies', String(r.d.siteCompanyId ?? r.companyId));
     const requester = await this.store.get('users', String(r.d.requestedById));
@@ -1077,50 +1688,101 @@ export class InventoryControlService {
         ['No. Rujukan', String(r.d.ref)],
         ['Tarikh', date(r.at)],
         ['Nama Pemohon', r.by],
-        ['Syarikat', company?.name ?? centralEmployerName(String(r.d.siteCompanyId ?? r.companyId)) ?? String(r.d.siteCompanyId ?? r.companyId)],
+        [
+          'Syarikat',
+          company?.name ?? centralEmployerName(String(r.d.siteCompanyId ?? r.companyId)) ?? String(r.d.siteCompanyId ?? r.companyId),
+        ],
         ['No. Telefon', String(r.d.phone ?? '') || (requester as { phone?: string } | undefined)?.phone || ''],
         ['Zon/Tender/Negeri', String(r.d.zone ?? '')],
         ['Unit Pengurusan', r.d.unit ? (unitLabel[String(r.d.unit)] ?? String(r.d.unit)) : 'Stor'],
         ['Sekolah/Site', String(r.d.siteName ?? 'Stor')],
       ],
       sections: [
-        { kind: 'ticks', title: '1. Kategori Permohonan', options: INV_DISPOSAL_CATEGORIES.map((k) => ({ label: INV_DISPOSAL_CATEGORY_LABEL[k], on: cats.includes(k) })) },
+        {
+          kind: 'ticks',
+          title: '1. Kategori Permohonan',
+          options: INV_DISPOSAL_CATEGORIES.map((k) => ({ label: INV_DISPOSAL_CATEGORY_LABEL[k], on: cats.includes(k) })),
+        },
         {
           kind: 'table',
           title: '2. Senarai Barang Untuk Dilupuskan',
-          cols: [{ h: 'Bil.', w: 5 }, { h: 'Item', w: 35 }, { h: 'Kuantiti (Unit)', w: 10, right: true }, { h: 'Sebab Pelupusan', w: 20 }, { h: 'Keputusan / Kaedah', w: 30 }],
+          cols: [
+            { h: 'Bil.', w: 5 },
+            { h: 'Item', w: 35 },
+            { h: 'Kuantiti (Unit)', w: 10, right: true },
+            { h: 'Sebab Pelupusan', w: 20 },
+            { h: 'Keputusan / Kaedah', w: 30 },
+          ],
           rows: lines.map((l) => [
             String(l.n),
             `${l.name}${l.condition ? ` - ${l.condition}` : ''}`,
             String(l.qty),
             INV_DISPOSAL_REASON_LABEL[l.reason as (typeof INV_DISPOSAL_REASONS)[number]] ?? l.reason,
-            [l.outcome ?? '', l.method ? (l.method === 'other' ? `Lain-lain: ${l.otherMethod ?? ''}` : INV_DISPOSAL_METHOD_LABEL[l.method]) : '', l.contractor?.doeLicence ? `lesen DOE ${l.contractor.doeLicence}` : '', l.destination ? `ke ${l.destination}` : ''].filter(Boolean).join(' · '),
+            [
+              l.outcome ?? '',
+              l.method ? (l.method === 'other' ? `Lain-lain: ${l.otherMethod ?? ''}` : INV_DISPOSAL_METHOD_LABEL[l.method]) : '',
+              l.contractor?.doeLicence ? `lesen DOE ${l.contractor.doeLicence}` : '',
+              l.destination ? `ke ${l.destination}` : '',
+            ]
+              .filter(Boolean)
+              .join(' · '),
           ]),
         },
         {
           kind: 'ticks',
           title: '3. Kaedah Pelupusan',
           options: [
-            { label: 'Uniform / Aksesori - logo & tag syarikat dipotong/dimusnahkan', on: lines.some((l) => l.marked && l.done?.marksRemoved) },
+            {
+              label: 'Uniform / Aksesori - logo & tag syarikat dipotong/dimusnahkan',
+              on: lines.some((l) => l.marked && l.done?.marksRemoved),
+            },
             { label: 'Device / Elektronik - data & frekuensi di-reset/wipe', on: lines.some((l) => l.electronic && !!l.done?.wipeRef) },
             { label: 'Kontraktor e-waste berlesen DOE', on: methods.has('e_waste') },
-            { label: 'Trade-in / dikembalikan kepada pembekal / unit pengurusan', on: methods.has('trade_in') || methods.has('return_supplier') },
-            { label: `Lain-lain${lines.find((l) => l.method === 'other')?.otherMethod ? `: ${lines.find((l) => l.method === 'other')!.otherMethod}` : ''}`, on: [...methods].some((m) => !['e_waste', 'trade_in', 'return_supplier'].includes(String(m))) },
+            {
+              label: 'Trade-in / dikembalikan kepada pembekal / unit pengurusan',
+              on: methods.has('trade_in') || methods.has('return_supplier'),
+            },
+            {
+              label: `Lain-lain${lines.find((l) => l.method === 'other')?.otherMethod ? `: ${lines.find((l) => l.method === 'other')!.otherMethod}` : ''}`,
+              on: [...methods].some((m) => !['e_waste', 'trade_in', 'return_supplier'].includes(String(m))),
+            },
           ],
         },
         {
           kind: 'table',
           title: '4. Saksi Pelupusan',
-          cols: [{ h: '', w: 12 }, { h: 'Nama', w: 38 }, { h: 'Jawatan', w: 20 }, { h: 'Tandatangan', w: 15 }, { h: 'Tarikh', w: 15 }],
-          rows: [0, 1].map((k) => [`Saksi ${k + 1}`, uniqueW[k] ? `${uniqueW[k].name} (${uniqueW[k].staffNo})` : '', uniqueW[k]?.post ?? '', uniqueW[k] ? 'PIN Prima' : '', date(uniqueW[k]?.at)]),
+          cols: [
+            { h: '', w: 12 },
+            { h: 'Nama', w: 38 },
+            { h: 'Jawatan', w: 20 },
+            { h: 'Tandatangan', w: 15 },
+            { h: 'Tarikh', w: 15 },
+          ],
+          rows: [0, 1].map((k) => [
+            `Saksi ${k + 1}`,
+            uniqueW[k] ? `${uniqueW[k].name} (${uniqueW[k].staffNo})` : '',
+            uniqueW[k]?.post ?? '',
+            uniqueW[k] ? 'PIN Prima' : '',
+            date(uniqueW[k]?.at),
+          ]),
         },
         {
           kind: 'table',
           title: '5. Kelulusan',
-          cols: [{ h: '', w: 20 }, { h: 'Nama & Jawatan', w: 50 }, { h: 'Tandatangan', w: 15 }, { h: 'Tarikh', w: 15 }],
+          cols: [
+            { h: '', w: 20 },
+            { h: 'Nama & Jawatan', w: 50 },
+            { h: 'Tandatangan', w: 15 },
+            { h: 'Tarikh', w: 15 },
+          ],
           rows: [
             ['Disediakan oleh', r.by, 'Prima', date(r.at)],
-            ['Disemak oleh', r.d.reviewedBy ? `${r.d.reviewedBy} (Eksekutif Perolehan)` : '', r.d.reviewedBy ? 'Prima' : '', date(r.d.reviewedAt)],
+            [
+              'Disemak oleh',
+              r.d.reviewedBy ? `${r.d.reviewedBy} (Eksekutif Perolehan)` : '',
+              r.d.reviewedBy ? 'Prima' : '',
+              date(r.d.reviewedAt),
+            ],
             ...(approval?.level === 'management' ? [['Diluluskan oleh', `${approval.by} (pengurusan)`, 'Prima', date(approval.at)]] : []),
           ],
         },
@@ -1145,14 +1807,17 @@ export class InventoryControlService {
    */
   async balance(user: User, i: Record<string, unknown>) {
     const storeId = s(i.storeId, 40) || GOV_OPS_COMPANY_ID;
-    if (!this.isKeeper(user, storeId) && !this.isAdmin(user, storeId) && !this.isWatcher(user) && !this.isMgmt(user, storeId)) throw new AccessDenied('view', '(the store, Procurement, the OGM, Finance and ACT)');
+    if (!this.isKeeper(user, storeId) && !this.isAdmin(user, storeId) && !this.isWatcher(user) && !this.isMgmt(user, storeId))
+      throw new AccessDenied('view', '(the store, Procurement, the OGM, Finance and ACT)');
     const today = this.today();
     const asAt = /^\d{4}-\d{2}-\d{2}$/.test(String(i.asAt ?? '')) ? String(i.asAt) : today;
     if (asAt > today) throw new BadRequest('The date cannot be after today.');
     const group = ['UNIFORM', 'EQUIPMENT', 'DEVICE', 'PATROL_DEVICE', 'CLEANING'].find((x) => x === i.group) ?? null;
     const q = s(i.q, 80).toUpperCase();
     const all = (await this.store.list('stockItems', { companyId: [storeId] })).filter((it) => !it.kitParts?.length);
-    const items = all.filter((it) => (!group || it.kind === group) && (!q || `${it.sku} ${it.name} ${it.size ?? ''}`.toUpperCase().includes(q)));
+    const items = all.filter(
+      (it) => (!group || it.kind === group) && (!q || `${it.sku} ${it.name} ${it.size ?? ''}`.toUpperCase().includes(q)),
+    );
     const data = asAt < today ? await this.cardData(storeId) : null;
     const rows = items
       .map((it) => {
@@ -1163,7 +1828,18 @@ export class InventoryControlService {
       .filter((r) => i.hideZero !== true || r.sqty !== 0)
       .sort((a, b) => a.itemCode.localeCompare(b.itemCode));
     const company = await this.store.get('companies', storeId);
-    return { storeId, companyName: company?.name ?? centralEmployerName(storeId) ?? storeId, asAt, printedAt: this.now(), user: user.name, group, q: q || null, rows, totalItems: rows.length, totalSqty: Math.round(rows.reduce((n, r) => n + r.sqty, 0) * 1000) / 1000 };
+    return {
+      storeId,
+      companyName: company?.name ?? centralEmployerName(storeId) ?? storeId,
+      asAt,
+      printedAt: this.now(),
+      user: user.name,
+      group,
+      q: q || null,
+      rows,
+      totalItems: rows.length,
+      totalSqty: Math.round(rows.reduce((n, r) => n + r.sqty, 0) * 1000) / 1000,
+    };
   }
   private async balancePdf(user: User, i: Record<string, unknown>) {
     const b = await this.balance(user, i);
@@ -1183,11 +1859,34 @@ export class InventoryControlService {
       sections: [
         {
           kind: 'table',
-          cols: [{ h: 'Item Code', w: 17 }, { h: 'Description', w: 27 }, { h: 'Qty', w: 8, right: true }, { h: 'UOM', w: 7 }, { h: 'Loose Qty', w: 9, right: true }, { h: 'x Rate', w: 8, right: true }, { h: '= SQty', w: 10, right: true }, { h: 'S.UOM', w: 8 }],
-          rows: [...b.rows.map((r) => [r.itemCode, r.description, n(r.qty), r.uom ?? '', n(r.loose), n(r.rate), n(r.sqty), r.suom]), [`Total Items: ${b.totalItems}`, '', '', '', '', '', `TOTAL ${n(b.totalSqty)}`, '']],
+          cols: [
+            { h: 'Item Code', w: 17 },
+            { h: 'Description', w: 27 },
+            { h: 'Qty', w: 8, right: true },
+            { h: 'UOM', w: 7 },
+            { h: 'Loose Qty', w: 9, right: true },
+            { h: 'x Rate', w: 8, right: true },
+            { h: '= SQty', w: 10, right: true },
+            { h: 'S.UOM', w: 8 },
+          ],
+          rows: [
+            ...b.rows.map((r) => [r.itemCode, r.description, n(r.qty), r.uom ?? '', n(r.loose), n(r.rate), n(r.sqty), r.suom]),
+            [`Total Items: ${b.totalItems}`, '', '', '', '', '', `TOTAL ${n(b.totalSqty)}`, ''],
+          ],
           bold: [b.rows.length],
         },
-        { kind: 'text', lines: [`Stock Group: ${b.group ?? 'All'}`, `Items : ${b.q ?? 'All'}`, 'Location : ----', 'Batch:', 'Group By: ItemCode', 'Sort By : ItemCode', 'Prima: the store\'s own count in Prima. SQL Account stays the book of record; differences are checked by the store and Finance.'] },
+        {
+          kind: 'text',
+          lines: [
+            `Stock Group: ${b.group ?? 'All'}`,
+            `Items : ${b.q ?? 'All'}`,
+            'Location : ----',
+            'Batch:',
+            'Group By: ItemCode',
+            'Sort By : ItemCode',
+            "Prima: the store's own count in Prima. SQL Account stays the book of record; differences are checked by the store and Finance.",
+          ],
+        },
       ],
       footer: '',
     };
@@ -1197,8 +1896,23 @@ export class InventoryControlService {
     const b = await this.balance(user, i);
     const n = (v: number | null) => (v === null ? '' : String(v));
     const x = exportXlsx(
-      [{ name: 'Stock Qty Balance', header: ['Item Code', 'Description', 'Qty', 'UOM', 'Loose Qty', 'x Rate', '= SQty', 'S.UOM'], rows: [...b.rows.map((r) => [r.itemCode, r.description, n(r.qty), r.uom ?? '', n(r.loose), n(r.rate), n(r.sqty), r.suom]), [`Total Items: ${b.totalItems}`, '', '', '', '', '', n(b.totalSqty), 'TOTAL']] }],
-      { title: `Stock Qty Balance as at ${b.asAt} (with multi-UOM) - ${b.companyName}`, by: user.name, at: b.printedAt, ref: `bal-${b.storeId}-${b.asAt}`, sensitivity: null },
+      [
+        {
+          name: 'Stock Qty Balance',
+          header: ['Item Code', 'Description', 'Qty', 'UOM', 'Loose Qty', 'x Rate', '= SQty', 'S.UOM'],
+          rows: [
+            ...b.rows.map((r) => [r.itemCode, r.description, n(r.qty), r.uom ?? '', n(r.loose), n(r.rate), n(r.sqty), r.suom]),
+            [`Total Items: ${b.totalItems}`, '', '', '', '', '', n(b.totalSqty), 'TOTAL'],
+          ],
+        },
+      ],
+      {
+        title: `Stock Qty Balance as at ${b.asAt} (with multi-UOM) - ${b.companyName}`,
+        by: user.name,
+        at: b.printedAt,
+        ref: `bal-${b.storeId}-${b.asAt}`,
+        sensitivity: null,
+      },
     );
     return { name: `Stock_Qty_Balance_${b.asAt}.xlsx`, base64: pdfBase64(x) };
   }
@@ -1215,9 +1929,15 @@ export class InventoryControlService {
       if (!p.grn) continue;
       p.lines.forEach((l, k) => {
         if (!l.stockItemId) rows.push({ ref: p.ref, line: l.item, problem: 'received but not linked to a store item or register unit' });
-        if ((p.grn!.qty[k] ?? 0) !== l.qty && !p.grn!.note) rows.push({ ref: p.ref, line: l.item, problem: `received ${p.grn!.qty[k] ?? 0} of ${l.qty} ordered, no reason` });
+        if ((p.grn!.qty[k] ?? 0) !== l.qty && !p.grn!.note)
+          rows.push({ ref: p.ref, line: l.item, problem: `received ${p.grn!.qty[k] ?? 0} of ${l.qty} ordered, no reason` });
       });
-      if (set.registerDays !== null && !p.lines.every((l) => l.stockItemId) && daysBetween(dateOf(p.grn.at), this.today()) > set.registerDays) rows.push({ ref: p.ref, line: p.title, problem: `not in the store or register after ${set.registerDays} days` });
+      if (
+        set.registerDays !== null &&
+        !p.lines.every((l) => l.stockItemId) &&
+        daysBetween(dateOf(p.grn.at), this.today()) > set.registerDays
+      )
+        rows.push({ ref: p.ref, line: p.title, problem: `not in the store or register after ${set.registerDays} days` });
     }
     return { rows, dataAsAt: this.now() };
   }
@@ -1229,21 +1949,30 @@ export class InventoryControlService {
     const admin = this.isAdmin(user, storeId);
     const mgmt = this.isMgmt(user, storeId);
     const hr = this.isHr(user);
-    if (!keeper && !admin && !mgmt && !this.isWatcher(user) && !hr) throw new AccessDenied('view', '(the store, Procurement, the OGM, Finance, ACT and HR)');
+    if (!keeper && !admin && !mgmt && !this.isWatcher(user) && !hr)
+      throw new AccessDenied('view', '(the store, Procurement, the OGM, Finance, ACT and HR)');
     const today = this.today();
     const set = await this.settings();
     const recs = await this.recs(undefined, hr && !keeper && !admin ? undefined : [storeId]);
     const items = await this.store.list('stockItems', { companyId: [storeId] });
-    const [issues, prs] = await Promise.all([this.store.list('stockIssues', { companyId: [storeId] }), this.store.list('purRequests', { companyId: [storeId] })]);
+    const [issues, prs] = await Promise.all([
+      this.store.list('stockIssues', { companyId: [storeId] }),
+      this.store.list('purRequests', { companyId: [storeId] }),
+    ]);
     const counts = recs.filter((r) => r.kind === 'count').sort((a, b) => b.at.localeCompare(a.at));
     const lastFinished = counts.find((c) => c.status !== 'open');
     const open = counts.find((c) => c.status === 'open');
     const month = monthOf(today);
-    const majorDue = set.majorMonths.includes(Number(month.slice(5))) && !counts.some((c) => c.d.kind === 'major' && monthOf(c.at) === month && c.status !== 'open');
+    const majorDue =
+      set.majorMonths.includes(Number(month.slice(5))) &&
+      !counts.some((c) => c.d.kind === 'major' && monthOf(c.at) === month && c.status !== 'open');
     // The same item short in N counts in a row.
     const repeat = items
       .filter((it) => {
-        const last = counts.filter((c) => c.status !== 'open').slice(0, set.repeatShortCounts).map((c) => (c.d.lines as CountLine[]).find((l) => l.itemId === it.id));
+        const last = counts
+          .filter((c) => c.status !== 'open')
+          .slice(0, set.repeatShortCounts)
+          .map((c) => (c.d.lines as CountLine[]).find((l) => l.itemId === it.id));
         return last.length === set.repeatShortCounts && last.every((l) => l && (l.variance ?? 0) < 0);
       })
       .map((it) => it.name);
@@ -1261,23 +1990,68 @@ export class InventoryControlService {
       storeId,
       settings: set,
       can: { count: keeper, decide: admin, mgmt, hr },
-      openCount: open ? { id: open.id, kind: open.d.kind, at: open.at, frozen: open.d.frozen, late: open.d.frozen === true && this.now() > String(open.d.windowEnd), lines: open.d.lines } : null,
+      openCount: open
+        ? {
+            id: open.id,
+            kind: open.d.kind,
+            at: open.at,
+            frozen: open.d.frozen,
+            late: open.d.frozen === true && this.now() > String(open.d.windowEnd),
+            lines: open.d.lines,
+          }
+        : null,
       countDue: !lastFinished || daysBetween(dateOf(lastFinished.at), today) >= set.countEveryDays,
       majorDue,
-      counts: counts.slice(0, 12).map((c) => ({ id: c.id, kind: c.d.kind, at: c.at, status: c.status, witness: c.d.witness, lines: (c.d.lines as CountLine[]).filter((l) => l.variance) })),
+      counts: counts.slice(0, 12).map((c) => ({
+        id: c.id,
+        kind: c.d.kind,
+        at: c.at,
+        status: c.status,
+        witness: c.d.witness,
+        lines: (c.d.lines as CountLine[]).filter((l) => l.variance),
+      })),
       urgent: recs.filter((r) => r.kind === 'urgent').slice(0, 20),
       repeatShort: repeat,
       week: { monday, confirmed: weekConfirmed, late: !weekConfirmed && today > monday },
       // U8: a buffer not reviewed within the setting's days is listed for the OGM.
       bufferStale: items
-        .filter((x) => x.courseBufferAt != null && daysBetween(dateOf((x.courseBufferHistory ?? []).at(-1)?.at ?? '2000-01-01T00:00:00Z'), today) > set.bufferReviewDays)
+        .filter(
+          (x) =>
+            x.courseBufferAt != null &&
+            daysBetween(dateOf((x.courseBufferHistory ?? []).at(-1)?.at ?? '2000-01-01T00:00:00Z'), today) > set.bufferReviewDays,
+        )
         .map((x) => ({ id: x.id, name: x.name, size: x.size, lastReview: (x.courseBufferHistory ?? []).at(-1)?.at ?? null })),
-      buffer: items.filter((x) => x.courseBufferAt != null).map((x) => ({ id: x.id, name: x.name, size: x.size, onHand: x.onHand, level: x.courseBufferAt, below: x.onHand < (x.courseBufferAt ?? 0), stockOut: x.onHand === 0, suggest: this.suggest(x, issues, prs) })),
+      buffer: items
+        .filter((x) => x.courseBufferAt != null)
+        .map((x) => ({
+          id: x.id,
+          name: x.name,
+          size: x.size,
+          onHand: x.onHand,
+          level: x.courseBufferAt,
+          below: x.onHand < (x.courseBufferAt ?? 0),
+          stockOut: x.onHand === 0,
+          suggest: this.suggest(x, issues, prs),
+        })),
       suggestions: items.map((x) => ({ id: x.id, name: x.name, s: this.suggest(x, issues, prs) })).filter((x) => x.s),
       kpi: await this.kpis(storeId, month),
-      disposals: disposals.slice(0, 100).map((r) => ({ id: r.id, ref: r.d.ref, status: r.status, siteName: r.d.siteName, contract: r.d.contract, at: r.at, daysOpen: r.status === 'selesai' ? null : workingDaysUntil(dateOf(r.at), today, holidays), late: r.status !== 'selesai' && r.status !== 'ditolak' && workingDaysUntil(dateOf(r.at), today, holidays) > set.disposalDays, lines: r.d.lines, value: r.d.value ?? null, writeOff: r.d.writeOff ?? null })),
+      disposals: disposals.slice(0, 100).map((r) => ({
+        id: r.id,
+        ref: r.d.ref,
+        status: r.status,
+        siteName: r.d.siteName,
+        contract: r.d.contract,
+        at: r.at,
+        daysOpen: r.status === 'selesai' ? null : workingDaysUntil(dateOf(r.at), today, holidays),
+        late: r.status !== 'selesai' && r.status !== 'ditolak' && workingDaysUntil(dateOf(r.at), today, holidays) > set.disposalDays,
+        lines: r.d.lines,
+        value: r.d.value ?? null,
+        writeOff: r.d.writeOff ?? null,
+      })),
       charges: recs.filter((r) => r.kind === 'charge').map((r) => ({ id: r.id, status: r.status, ...r.d, by: r.by })),
-      reports: recs.filter((r) => r.kind === 'report').map((r) => ({ id: r.id, month: r.d.month, status: r.status, openItems: r.d.openItems })),
+      reports: recs
+        .filter((r) => r.kind === 'report')
+        .map((r) => ({ id: r.id, month: r.d.month, status: r.status, openItems: r.d.openItems })),
       pastLife,
       recordsYears: set.recordsYears,
       dataAsAt: this.now(),
@@ -1285,7 +2059,20 @@ export class InventoryControlService {
   }
   private async myCharges(user: User) {
     if (!user.personId) return { rows: [] };
-    return { rows: (await this.recs('charge')).filter((r) => r.d.personId === user.personId).map((r) => ({ id: r.id, status: r.status, item: r.d.itemName, amount: r.d.amount, cause: r.d.cause, period: r.d.period, photoIds: r.d.photoIds, hr: r.d.hr })) };
+    return {
+      rows: (await this.recs('charge'))
+        .filter((r) => r.d.personId === user.personId)
+        .map((r) => ({
+          id: r.id,
+          status: r.status,
+          item: r.d.itemName,
+          amount: r.d.amount,
+          cause: r.d.cause,
+          period: r.d.period,
+          photoIds: r.d.photoIds,
+          hr: r.d.hr,
+        })),
+    };
   }
 
   async homeItems(user: User): Promise<HomeItem[]> {
@@ -1296,18 +2083,71 @@ export class InventoryControlService {
     if (!b) return [];
     const go = { view: 'purchasing' as const, companyId: GOV_OPS_COMPANY_ID };
     const out: HomeItem[] = [];
-    if (b.openCount?.late) out.push({ tone: 'crit', tag: 'Inventori', title: 'Kiraan stok besar melepasi tempoh: stok masih dibekukan', detail: b.openCount.at.slice(0, 16).replace('T', ' '), go });
+    if (b.openCount?.late)
+      out.push({
+        tone: 'crit',
+        tag: 'Inventori',
+        title: 'Kiraan stok besar melepasi tempoh: stok masih dibekukan',
+        detail: b.openCount.at.slice(0, 16).replace('T', ' '),
+        go,
+      });
     if (b.countDue && b.can.count) out.push({ tone: 'warn', tag: 'Inventori', title: 'Kiraan stok bulanan perlu dibuat', detail: '', go });
-    if (b.majorDue && (b.can.count || b.can.mgmt)) out.push({ tone: 'warn', tag: 'Inventori', title: 'Kiraan stok besar 6 bulanan (2-5 PM) belum dibuat', detail: '', go });
-    if (b.week.late && (b.can.count || b.can.mgmt)) out.push({ tone: 'warn', tag: 'Inventori', title: `Baki pembukaan minggu ${b.week.monday} belum disahkan`, detail: '', go });
+    if (b.majorDue && (b.can.count || b.can.mgmt))
+      out.push({ tone: 'warn', tag: 'Inventori', title: 'Kiraan stok besar 6 bulanan (2-5 PM) belum dibuat', detail: '', go });
+    if (b.week.late && (b.can.count || b.can.mgmt))
+      out.push({ tone: 'warn', tag: 'Inventori', title: `Baki pembukaan minggu ${b.week.monday} belum disahkan`, detail: '', go });
     const below = b.buffer.filter((x) => x.below);
-    if (below.length && (b.can.decide || b.can.mgmt)) out.push({ tone: 'crit', tag: 'Inventori', title: `${below.length} saiz uniform kursus CSG/TNG di bawah simpanan`, detail: below.slice(0, 4).map((x) => `${x.name} ${x.size ?? ''}`).join(', '), go });
-    if (b.bufferStale.length && b.can.mgmt) out.push({ tone: 'info', tag: 'Inventori', title: `${b.bufferStale.length} paras simpanan belum disemak dalam ${b.settings.bufferReviewDays} hari`, detail: b.bufferStale.slice(0, 4).map((x) => x.name).join(', '), go });
-    if (b.repeatShort.length && b.can.mgmt) out.push({ tone: 'warn', tag: 'Inventori', title: 'Isu berulang: barang kurang dalam 3 kiraan berturut-turut', detail: b.repeatShort.slice(0, 4).join(', '), go });
+    if (below.length && (b.can.decide || b.can.mgmt))
+      out.push({
+        tone: 'crit',
+        tag: 'Inventori',
+        title: `${below.length} saiz uniform kursus CSG/TNG di bawah simpanan`,
+        detail: below
+          .slice(0, 4)
+          .map((x) => `${x.name} ${x.size ?? ''}`)
+          .join(', '),
+        go,
+      });
+    if (b.bufferStale.length && b.can.mgmt)
+      out.push({
+        tone: 'info',
+        tag: 'Inventori',
+        title: `${b.bufferStale.length} paras simpanan belum disemak dalam ${b.settings.bufferReviewDays} hari`,
+        detail: b.bufferStale
+          .slice(0, 4)
+          .map((x) => x.name)
+          .join(', '),
+        go,
+      });
+    if (b.repeatShort.length && b.can.mgmt)
+      out.push({
+        tone: 'warn',
+        tag: 'Inventori',
+        title: 'Isu berulang: barang kurang dalam 3 kiraan berturut-turut',
+        detail: b.repeatShort.slice(0, 4).join(', '),
+        go,
+      });
     const late = b.disposals.filter((d) => d.late);
-    if (late.length && (b.can.decide || b.can.mgmt)) out.push({ tone: 'warn', tag: 'Inventori', title: `${late.length} kes pelupusan melebihi ${b.settings.disposalDays} hari bekerja`, detail: late.slice(0, 4).map((d) => String(d.ref)).join(', '), go });
+    if (late.length && (b.can.decide || b.can.mgmt))
+      out.push({
+        tone: 'warn',
+        tag: 'Inventori',
+        title: `${late.length} kes pelupusan melebihi ${b.settings.disposalDays} hari bekerja`,
+        detail: late
+          .slice(0, 4)
+          .map((d) => String(d.ref))
+          .join(', '),
+        go,
+      });
     const hrDue = b.charges.filter((c) => c.status === 'due' && !(c as { hr?: unknown }).hr);
-    if (hrDue.length && b.can.hr) out.push({ tone: 'warn', tag: 'Inventori', title: `${hrDue.length} caj kerosakan barang syarikat menunggu semakan HR`, detail: 'Employment Act 1955 s.24', go: { view: 'purchasing' as const, tab: 'store', companyId: GOV_OPS_COMPANY_ID } });
+    if (hrDue.length && b.can.hr)
+      out.push({
+        tone: 'warn',
+        tag: 'Inventori',
+        title: `${hrDue.length} caj kerosakan barang syarikat menunggu semakan HR`,
+        detail: 'Employment Act 1955 s.24',
+        go: { view: 'purchasing' as const, tab: 'store', companyId: GOV_OPS_COMPANY_ID },
+      });
     return out;
   }
 
@@ -1385,14 +2225,21 @@ export class InventoryControlService {
 void can;
 
 /** U8 reorder suggestion: weekly usage over 8 weeks x (supplier lead time + 1 week), capped at Max; never automatic. */
-export function reorderSuggestion(it: StockItem, issues: { itemId: Id; qty: number; issuedAt: string }[], prs: { lines: { stockItemId: Id | null }[]; po: { at: string } | null; grn: { at: string } | null }[], today: IsoDate) {
-    const from = addDays(today, -56);
-    const used = issues.filter((x) => x.itemId === it.id && dateOf(x.issuedAt) >= from).reduce((n, x) => n + x.qty, 0);
-    const weekly = used / 8;
-    const leads = prs.filter((p) => p.po && p.grn && p.lines.some((l) => l.stockItemId === it.id)).map((p) => daysBetween(dateOf(p.po!.at), dateOf(p.grn!.at)));
-    const lead = leads.length ? leads.reduce((a, b) => a + b, 0) / leads.length : null;
-    if (!weekly || lead === null) return null;
-    let q = Math.ceil(weekly * (lead / 7 + 1)) + (it.courseBufferAt ?? 0) - it.onHand;
-    if (it.maxAt != null) q = Math.min(q, it.maxAt - it.onHand);
-    return q > 0 ? { qty: q, weekly: Math.round(weekly * 10) / 10, leadDays: Math.round(lead) } : null;
-  }
+export function reorderSuggestion(
+  it: StockItem,
+  issues: { itemId: Id; qty: number; issuedAt: string }[],
+  prs: { lines: { stockItemId: Id | null }[]; po: { at: string } | null; grn: { at: string } | null }[],
+  today: IsoDate,
+) {
+  const from = addDays(today, -56);
+  const used = issues.filter((x) => x.itemId === it.id && dateOf(x.issuedAt) >= from).reduce((n, x) => n + x.qty, 0);
+  const weekly = used / 8;
+  const leads = prs
+    .filter((p) => p.po && p.grn && p.lines.some((l) => l.stockItemId === it.id))
+    .map((p) => daysBetween(dateOf(p.po!.at), dateOf(p.grn!.at)));
+  const lead = leads.length ? leads.reduce((a, b) => a + b, 0) / leads.length : null;
+  if (!weekly || lead === null) return null;
+  let q = Math.ceil(weekly * (lead / 7 + 1)) + (it.courseBufferAt ?? 0) - it.onHand;
+  if (it.maxAt != null) q = Math.min(q, it.maxAt - it.onHand);
+  return q > 0 ? { qty: q, weekly: Math.round(weekly * 10) / 10, leadDays: Math.round(lead) } : null;
+}

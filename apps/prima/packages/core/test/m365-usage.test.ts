@@ -1,10 +1,28 @@
 // Microsoft use board (rule M365-USE, Fauzan 23 Nov 2026). Synthetic people and synthetic report rows only.
 import { describe, expect, it } from 'vitest';
-import { M365_GUIDE_CARDS, USE_CHECKS, USE_STEPS, allGuideCards, guideCardProblems, guideCardsFor, buildUsage, parseReportCsv, usagePlan, usagePlanCounts, usageScore, usageSeesAll, usageSummary, usageVisible, type UsageSources, type User } from '../src';
+import {
+  M365_GUIDE_CARDS,
+  USE_CHECKS,
+  USE_STEPS,
+  allGuideCards,
+  guideCardProblems,
+  guideCardsFor,
+  buildUsage,
+  parseReportCsv,
+  usagePlan,
+  usagePlanCounts,
+  usageScore,
+  usageSeesAll,
+  usageSummary,
+  usageVisible,
+  type UsageSources,
+  type User,
+} from '../src';
 
 const TODAY = '2026-11-23';
 const oid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-const u = (id: string, over: Partial<User>): User => ({ id, name: id, title: 't', role: 'admin_exec', companyIds: [], siteIds: [], ...over }) as User;
+const u = (id: string, over: Partial<User>): User =>
+  ({ id, name: id, title: 't', role: 'admin_exec', companyIds: [], siteIds: [], ...over }) as User;
 
 const premium = u('p1', { role: 'company_manager', companyIds: ['co-a'], entraOid: oid(1) });
 const basic = u('b1', { role: 'admin_exec', companyIds: ['co-a'], entraOid: oid(2) });
@@ -26,8 +44,22 @@ const src = (over: Partial<UsageSources> = {}): UsageSources => ({
     { oid: oid(2), upn: 'b1@example.invalid', mfa: false, sspr: true },
   ],
   active: [
-    { upn: 'P1@example.invalid', products: 'MICROSOFT 365 BUSINESS PREMIUM', exchange: '2026-11-20', oneDrive: null, sharePoint: '2026-11-19', teams: '2026-11-20' },
-    { upn: 'b1@example.invalid', products: 'MICROSOFT 365 BUSINESS BASIC', exchange: '2026-09-01', oneDrive: null, sharePoint: null, teams: null },
+    {
+      upn: 'P1@example.invalid',
+      products: 'MICROSOFT 365 BUSINESS PREMIUM',
+      exchange: '2026-11-20',
+      oneDrive: null,
+      sharePoint: '2026-11-19',
+      teams: '2026-11-20',
+    },
+    {
+      upn: 'b1@example.invalid',
+      products: 'MICROSOFT 365 BUSINESS BASIC',
+      exchange: '2026-09-01',
+      oneDrive: null,
+      sharePoint: null,
+      teams: null,
+    },
   ],
   mailbox: [{ upn: 'p1@example.invalid', used: 95, prohibitSend: 100 }],
   activations: [{ upn: 'p1@example.invalid', productType: 'MICROSOFT 365 APPS FOR BUSINESS', windows: 1, mac: 0 }],
@@ -48,7 +80,19 @@ describe('Microsoft use board', () => {
     const s = buildUsage(people, src(), TODAY);
     const p = s.people.find((x) => x.userId === 'p1')!;
     expect(p.managed).toBe(true);
-    expect(p.checks).toMatchObject({ authenticator: 'ok', password_reset: 'ok', teams: 'ok', outlook: 'ok', onedrive: 'missing', sharepoint: 'ok', mailbox: 'missing', device: 'missing', desktop_office: 'ok', labels: 'unknown', my_apps: 'unknown' });
+    expect(p.checks).toMatchObject({
+      authenticator: 'ok',
+      password_reset: 'ok',
+      teams: 'ok',
+      outlook: 'ok',
+      onedrive: 'missing',
+      sharepoint: 'ok',
+      mailbox: 'missing',
+      device: 'missing',
+      desktop_office: 'ok',
+      labels: 'unknown',
+      my_apps: 'unknown',
+    });
     expect(p.idle).toBe(false);
     const b = s.people.find((x) => x.userId === 'b1')!;
     expect(b.managed).toBe(false);
@@ -69,13 +113,24 @@ describe('Microsoft use board', () => {
   });
 
   it('says when Microsoft still hides names in its reports', () => {
-    const hidden = src({ active: [{ upn: '5f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c', products: '', exchange: TODAY, oneDrive: null, sharePoint: null, teams: TODAY }] });
+    const hidden = src({
+      active: [{ upn: '5f3e2d1c0b9a8f7e6d5c4b3a2f1e0d9c', products: '', exchange: TODAY, oneDrive: null, sharePoint: null, teams: TODAY }],
+    });
     expect(buildUsage(people, hidden, TODAY).namesHidden).toBe(true);
     expect(buildUsage(people, src(), TODAY).namesHidden).toBe(false);
   });
 
   it('reads My Apps use from the sign-in log: recent is done, old or none is not yet', () => {
-    const s = buildUsage(people, src({ myApps: [{ oid: oid(1), day: '2026-11-20' }, { oid: oid(2), day: '2026-09-01' }] }), TODAY);
+    const s = buildUsage(
+      people,
+      src({
+        myApps: [
+          { oid: oid(1), day: '2026-11-20' },
+          { oid: oid(2), day: '2026-09-01' },
+        ],
+      }),
+      TODAY,
+    );
     expect(s.people.find((x) => x.userId === 'p1')!.checks.my_apps).toBe('ok');
     expect(s.people.find((x) => x.userId === 'b1')!.checks.my_apps).toBe('missing');
     expect(buildUsage(people, src({ myApps: null }), TODAY).people.find((x) => x.userId === 'p1')!.checks.my_apps).toBe('unknown');
@@ -103,14 +158,24 @@ describe('Microsoft use board', () => {
   });
 
   it('OneNote from the Microsoft 365 apps report; Loop stays Unknown until Microsoft reports it', () => {
-    const s = buildUsage(people, src({ apps: [{ upn: 'p1@example.invalid', oneNote: true }, { upn: 'b1@example.invalid', oneNote: false }] }), TODAY);
+    const s = buildUsage(
+      people,
+      src({
+        apps: [
+          { upn: 'p1@example.invalid', oneNote: true },
+          { upn: 'b1@example.invalid', oneNote: false },
+        ],
+      }),
+      TODAY,
+    );
     expect(s.people.find((x) => x.userId === 'p1')!.checks).toMatchObject({ onenote: 'ok', loop: 'unknown' });
     expect(s.people.find((x) => x.userId === 'b1')!.checks.onenote).toBe('missing');
     expect(buildUsage(people, src(), TODAY).people.find((x) => x.userId === 'p1')!.checks.onenote).toBe('unknown');
   });
 
   it('SharePoint is its own check: shared files opened or edited, from the activity report when it is read', () => {
-    const withSp = (sharePoint: UsageSources['sharePoint']) => buildUsage(people, src({ sharePoint }), TODAY).people.find((x) => x.userId === 'p1')!.checks.sharepoint;
+    const withSp = (sharePoint: UsageSources['sharePoint']) =>
+      buildUsage(people, src({ sharePoint }), TODAY).people.find((x) => x.userId === 'p1')!.checks.sharepoint;
     expect(withSp([{ upn: 'p1@example.invalid', last: '2026-11-19', viewedOrEdited: 4 }])).toBe('ok');
     expect(withSp([{ upn: 'p1@example.invalid', last: '2026-11-19', viewedOrEdited: 0 }])).toBe('missing');
     expect(withSp([{ upn: 'p1@example.invalid', last: '2026-09-01', viewedOrEdited: 9 }])).toBe('missing');
@@ -139,7 +204,15 @@ describe('Microsoft use board', () => {
   });
 
   it('scores leave Unknown out', () => {
-    expect(usageScore({ userId: 'x', linked: true, managed: false, checks: { teams: 'ok', outlook: 'missing', my_apps: 'unknown' }, idle: false })).toBe(50);
+    expect(
+      usageScore({
+        userId: 'x',
+        linked: true,
+        managed: false,
+        checks: { teams: 'ok', outlook: 'missing', my_apps: 'unknown' },
+        idle: false,
+      }),
+    ).toBe(50);
     expect(usageScore({ userId: 'x', linked: false, managed: null, checks: {}, idle: false })).toBeNull();
   });
 
@@ -170,7 +243,9 @@ describe('Microsoft use board', () => {
   });
 
   it('reads Microsoft report CSV with quotes, commas, a BOM and CRLF', () => {
-    const rows = parseReportCsv('﻿User Principal Name,Assigned Products\r\na@example.invalid,"MICROSOFT 365 BUSINESS PREMIUM+""X"", Y"\r\n\r\n');
+    const rows = parseReportCsv(
+      '﻿User Principal Name,Assigned Products\r\na@example.invalid,"MICROSOFT 365 BUSINESS PREMIUM+""X"", Y"\r\n\r\n',
+    );
     expect(rows).toEqual([{ 'User Principal Name': 'a@example.invalid', 'Assigned Products': 'MICROSOFT 365 BUSINESS PREMIUM+"X", Y' }]);
     expect(parseReportCsv('')).toEqual([]);
   });

@@ -70,7 +70,13 @@ function ActionCards({ title, items, empty, open }: { title: string; items: Home
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, FIRST);
   return (
-    <FoldSection id="home.today" className="home-section" title={title} badge={<CountChip items={items} />} summary={items.length ? <TagSummary items={items} /> : empty}>
+    <FoldSection
+      id="home.today"
+      className="home-section"
+      title={title}
+      badge={<CountChip items={items} />}
+      summary={items.length ? <TagSummary items={items} /> : empty}
+    >
       {items.length === 0 ? (
         <Card>
           <Empty title={empty} />
@@ -267,10 +273,25 @@ export function HomeView() {
       {/* P91 (Fitri, 9 Nov 2026): a long menu becomes apps: a greeting, one search, the app cards and the person's own
           screens on top; the decisions and key numbers follow. A short menu keeps the plain page title. */}
       {apps && openSpace ? (
-        <HomeLaunchpad name={myName(me)} intro={forMe(me, data.intro)} menu={menu ?? []} userId={me.user.id} waiting={waitingBySpace(data.todo)} onView={(v) => go({ view: v })} onSpace={openSpace} />
+        <HomeLaunchpad
+          name={myName(me)}
+          intro={forMe(me, data.intro)}
+          menu={menu ?? []}
+          userId={me.user.id}
+          waiting={waitingBySpace(data.todo)}
+          onView={(v) => go({ view: v })}
+          onSpace={openSpace}
+        />
       ) : (menu ?? []).length > 8 ? (
         // P129: a greeting, one search and shortcut tiles; the side menu holds every screen in Prima's sections.
-        <HomeShortcuts name={myName(me)} intro={forMe(me, data.intro)} menu={menu ?? []} main={mainMenu ?? []} userId={me.user.id} onView={(v) => go({ view: v })} />
+        <HomeShortcuts
+          name={myName(me)}
+          intro={forMe(me, data.intro)}
+          menu={menu ?? []}
+          main={mainMenu ?? []}
+          userId={me.user.id}
+          onView={(v) => go({ view: v })}
+        />
       ) : (
         <PageHead title={data.title} sub={forMe(me, data.intro)} />
       )}
@@ -292,7 +313,9 @@ export function HomeView() {
       {/* P176 (Fitri, 5 Dec 2026: "user also know what to do in prima"): how Prima works, in four lines; folds away once read. */}
       {me.user.role !== 'guard' && me.user.role !== 'site_device' && <MyOwnShortcuts />}
       {me.user.role !== 'guard' && me.user.role !== 'site_device' && <HowPrimaWorks />}
-      {data.watch && <ActionCards title={data.todoTitle ?? 'To do now'} items={data.todo} empty="Nothing needs your decision today." open={open} />}
+      {data.watch && (
+        <ActionCards title={data.todoTitle ?? 'To do now'} items={data.todo} empty="Nothing needs your decision today." open={open} />
+      )}
       <FoldSection
         id="home.numbers"
         className="home-section"
@@ -360,9 +383,24 @@ export function HomeView() {
       <ActingPanel />
       <MandatoryLeavePanel />
       {data.watch ? (
-        <GroupedList id="home.watch" title={data.watchTitle ?? 'Monitor'} items={data.watch} empty="Nothing to watch right now." open={open} groupsOpen={false} byArea />
+        <GroupedList
+          id="home.watch"
+          title={data.watchTitle ?? 'Monitor'}
+          items={data.watch}
+          empty="Nothing to watch right now."
+          open={open}
+          groupsOpen={false}
+          byArea
+        />
       ) : (
-        <GroupedList id="home.todo" title={data.todoTitle ?? 'To do now'} items={data.todo} empty="Nothing needs you right now." open={open} groupsOpen />
+        <GroupedList
+          id="home.todo"
+          title={data.todoTitle ?? 'To do now'}
+          items={data.todo}
+          empty="Nothing needs you right now."
+          open={open}
+          groupsOpen
+        />
       )}
     </div>
   );
@@ -427,7 +465,20 @@ export function groupHome(items: HomeItem[], min = 3): HomeRow[] {
 
 /** P176: where the work waits, the bar on every screen, every workflow and the staff posts; closed for good once folded. */
 /** The person's screens that keep records they can bring in from an old list, in the order teams usually start. */
-const START_LISTS: ViewName[] = ['sites', 'people', 'clients', 'contracts', 'hostels', 'fleet', 'items', 'purchasing', 'fwm', 'insurance', 'renewals', 'branches'];
+const START_LISTS: ViewName[] = [
+  'sites',
+  'people',
+  'clients',
+  'contracts',
+  'hostels',
+  'fleet',
+  'items',
+  'purchasing',
+  'fwm',
+  'insurance',
+  'renewals',
+  'branches',
+];
 
 /** P177b: what waits for this person next, three at most, one tap each. */
 function NextForYou({ items, skip, open }: { items: HomeItem[]; skip: HomeItem[]; open: (l: HomeLink) => void }) {
@@ -438,7 +489,11 @@ function NextForYou({ items, skip, open }: { items: HomeItem[]; skip: HomeItem[]
         {L('Seterusnya untuk anda', 'Next for you')} {items.length > 0 && <span className="home-cat-count num">{items.length}</span>}
       </h2>
       {next.length === 0 ? (
-        <p className="muted small">{items.length ? L('Yang penting ada di atas.', 'The urgent ones are above.') : L('Tiada apa menunggu anda sekarang.', 'Nothing waits for you right now.')}</p>
+        <p className="muted small">
+          {items.length
+            ? L('Yang penting ada di atas.', 'The urgent ones are above.')
+            : L('Tiada apa menunggu anda sekarang.', 'Nothing waits for you right now.')}
+        </p>
       ) : (
         next.map((t, i) => (
           <button key={i} type="button" className="today-item" onClick={() => open(t.go)}>
@@ -448,7 +503,9 @@ function NextForYou({ items, skip, open }: { items: HomeItem[]; skip: HomeItem[]
         ))
       )}
       {items.length > next.length + skip.length && (
-        <p className="muted small home-next-more">{L('Senarai penuh ada di bawah, dalam Untuk dibuat.', 'The full list is further down, under To do now.')}</p>
+        <p className="muted small home-next-more">
+          {L('Senarai penuh ada di bawah, dalam Untuk dibuat.', 'The full list is further down, under To do now.')}
+        </p>
       )}
     </section>
   );
@@ -458,7 +515,12 @@ function HowPrimaWorks() {
   const { go, canOpen } = useApp();
   const lists = START_LISTS.filter((v) => canOpen?.(v) && screenImportKinds(v).length > 0).slice(0, 4);
   return (
-    <FoldSection id="home.howto" className="home-section home-howto" title={L('Cara Prima berfungsi', 'How Prima works')} summary={L('Perkara untuk bermula', 'Things to start with')}>
+    <FoldSection
+      id="home.howto"
+      className="home-section home-howto"
+      title={L('Cara Prima berfungsi', 'How Prima works')}
+      summary={L('Perkara untuk bermula', 'Things to start with')}
+    >
       <ol className="howto-list">
         <li>
           <strong>{L('Kerja anda menunggu di sini.', 'Your work waits here.')}</strong>{' '}

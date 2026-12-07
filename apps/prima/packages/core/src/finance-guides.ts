@@ -1,8 +1,6 @@
-import { finActor } from "./finance";
-import { finRequestHeadFits } from "./finance-requests";
-import type { User } from "./types";
-
-
+import { finActor } from './finance';
+import { finRequestHeadFits } from './finance-requests';
+import type { User } from './types';
 
 export const FIN_GUIDES_VERSION = '2026-11-08.1';
 
@@ -118,7 +116,10 @@ export const FIN_GUIDES: FinGuide[] = [
         key: 'invoiceNo',
         label: b('Nombor invois pembekal', "Supplier's invoice number"),
         required: false,
-        format: b('Prima menolak invois yang sama dibayar dua kali, dalam mana-mana syarikat', 'Prima refuses the same invoice paid twice, in any company'),
+        format: b(
+          'Prima menolak invois yang sama dibayar dua kali, dalam mana-mana syarikat',
+          'Prima refuses the same invoice paid twice, in any company',
+        ),
         example: 'SBP-7781',
       },
       {
@@ -232,7 +233,9 @@ export const FIN_GUIDES: FinGuide[] = [
     ],
     sources: [b('Dokumen sokongan disenaraikan dalam bayaran itu.', 'The supporting documents listed on the payment.')],
     ask: [b('Penyedia bayaran (namanya dalam "Who did what").', 'The preparer (named under "Who did what").')],
-    reused: [b('Penerima, akaun dan semakan pendua sudah dibuat oleh Prima.', 'Payee, account and the duplicate check are already done by Prima.')],
+    reused: [
+      b('Penerima, akaun dan semakan pendua sudah dibuat oleh Prima.', 'Payee, account and the duplicate check are already done by Prima.'),
+    ],
     steps: [
       b(
         'Anda tidak menyemak bayaran yang anda sediakan, atau kepada penerima yang butiran banknya anda masukkan.',
@@ -263,7 +266,10 @@ export const FIN_GUIDES: FinGuide[] = [
         key: 'comment',
         label: b('Komen', 'Comment'),
         required: true,
-        format: b('Wajib; pulangan perlu sebab (sekurang-kurangnya 10 huruf)', 'Required; a return needs the reason (at least 10 characters)'),
+        format: b(
+          'Wajib; pulangan perlu sebab (sekurang-kurangnya 10 huruf)',
+          'Required; a return needs the reason (at least 10 characters)',
+        ),
         example: 'Diluluskan mengikut bajet.',
       },
     ],
@@ -304,7 +310,10 @@ export const FIN_GUIDES: FinGuide[] = [
     for: ['fin_data_entry', 'fin_deputy', 'fin_leader'],
     title: b('Rekod pelepasan bayaran', 'Record the release'),
     purpose: b('Merekod bahawa pindahan telah dibuat dalam portal bank.', 'Records that the transfer was made in the bank portal.'),
-    where: b('Finance > Payments > buka bayaran "Approved" > "Record release"', 'Finance > Payments > open an "Approved" payment > "Record release"'),
+    where: b(
+      'Finance > Payments > buka bayaran "Approved" > "Record release"',
+      'Finance > Payments > open an "Approved" payment > "Record release"',
+    ),
     fields: [
       {
         key: 'accountLast4',
@@ -337,7 +346,10 @@ export const FIN_GUIDES: FinGuide[] = [
     ],
     reused: [b('Butiran bank penerima yang disahkan; Prima membandingkannya.', "The payee's verified bank details; Prima compares them.")],
     steps: [b('Penyedia dan pelulus tidak merekod pelepasan.', 'The preparer and the approver do not record the release.')],
-    done: b('Status "Released"; Prima memadankannya dengan penyata bank kemudian.', 'Status "Released"; Prima matches it to the bank statement later.'),
+    done: b(
+      'Status "Released"; Prima memadankannya dengan penyata bank kemudian.',
+      'Status "Released"; Prima matches it to the bank statement later.',
+    ),
     recover: [b('"The approval lapsed": pulangkan untuk kelulusan baharu.', '"The approval lapsed": return it for a fresh approval.')],
     notes: [NOT_TRANSFER],
     status: 'built',
@@ -384,7 +396,13 @@ export const FIN_GUIDES: FinGuide[] = [
         format: b('10 hingga 1,000 huruf', '10 to 1,000 characters'),
         example: 'Gaji bulanan pengawal di tapak kerajaan (contoh).',
       },
-      { key: 'amount', label: b('Amaun (RM)', 'Amount (RM)'), required: true, format: b('Lebih RM0.00', 'More than RM0.00'), example: 48250 },
+      {
+        key: 'amount',
+        label: b('Amaun (RM)', 'Amount (RM)'),
+        required: true,
+        format: b('Lebih RM0.00', 'More than RM0.00'),
+        example: 48250,
+      },
       {
         key: 'calc',
         label: b('Cara amaun dikira', 'How the amount was worked out'),
@@ -408,7 +426,12 @@ export const FIN_GUIDES: FinGuide[] = [
         example: ['eksport-gaji-JA-okt (contoh).pdf'],
       },
     ],
-    sources: [b('Pengiraan gaji pengawal: eksport gaji daripada aplikasi JA Group.', 'Guard salary workings: the payroll export from the JA Group app.')],
+    sources: [
+      b(
+        'Pengiraan gaji pengawal: eksport gaji daripada aplikasi JA Group.',
+        'Guard salary workings: the payroll export from the JA Group app.',
+      ),
+    ],
     ask: [
       b(
         'Pengiraan dipersoalkan: ketua atau timbalan pasukan Finance syarikat anda.',
@@ -465,36 +488,91 @@ export const FIN_GUIDES: FinGuide[] = [
     sources: [b('Pengiraan dan dokumen dalam permintaan.', 'The calculation and documents on the request.')],
     ask: [b('Ketua syarikat yang membuat permintaan.', 'The company head who made the request.')],
     reused: [b('Sejarah setiap langkah dan komen kekal pada permintaan.', 'Every step and comment stays on the request.')],
-    steps: [b('Pembuat permintaan tidak meluluskannya; tiada langkah boleh dilangkau.', 'The requester never approves it; no step can be skipped.')],
+    steps: [
+      b(
+        'Pembuat permintaan tidak meluluskannya; tiada langkah boleh dilangkau.',
+        'The requester never approves it; no step can be skipped.',
+      ),
+    ],
     done: b('Permintaan bergerak ke langkah seterusnya.', 'The request moves to the next step.'),
-    recover: [b('Butang tiada: bukan giliran anda, atau anda sudah bertindak sekali.', 'No button: not your turn, or you already acted once.')],
+    recover: [
+      b('Butang tiada: bukan giliran anda, atau anda sudah bertindak sekali.', 'No button: not your turn, or you already acted once.'),
+    ],
     status: 'built',
   },
   {
-    id: 'fin.dailycash.list', version: FIN_GUIDES_VERSION, for: ['fin_data_entry','fin_deputy','fin_leader'],
+    id: 'fin.dailycash.list',
+    version: FIN_GUIDES_VERSION,
+    for: ['fin_data_entry', 'fin_deputy', 'fin_leader'],
     title: b('Sokongan tunai khas pengawal', 'Exceptional guard cash handover'),
-    purpose: b('Sokongan gaji tambahan; gaji biasa kekal dibayar penuh.', 'Additional payroll support; ordinary wages remain payable in full.'),
+    purpose: b(
+      'Sokongan gaji tambahan; gaji biasa kekal dibayar penuh.',
+      'Additional payroll support; ordinary wages remain payable in full.',
+    ),
     where: b('Finance > Checks > Paying out > Exceptional guard cash', 'Finance > Checks > Paying out > Exceptional guard cash'),
     fields: [],
-    sources: [b('Senarai Excel terkawal daripada DOA, permintaan manual OM dan kelulusan manual CEO atau COO.', 'DOA controlled Excel listing, manual OM request and manual CEO or COO approval.')],
-    ask: [b('DOA untuk bukti kelulusan; Finance untuk rekod gaji dan statutori.', 'DOA for approval evidence; Finance for payroll and statutory records.')],
-    reused: [b('Identiti pengawal dan tapak daripada rekod Prima yang dibenarkan.', 'Guard and site identity from authorized Prima records.')],
-    steps: [b('DOA menyerahkan senarai diluluskan. Finance merekod persediaan, jagaan dan bayaran sebenar. DOA mengumpul resit bertandatangan khusus transaksi. Finance lain mengesahkan pulangan dan rekonsiliasi.', 'DOA submits the approved list. Finance records preparation, custody and actual payment. DOA collects a transaction-specific signed receipt. Another Finance officer counts the return and reconciles.')],
-    done: b('Bukti bayaran, resit, rekonsiliasi dan rekod gaji/statutori serta jurnal lengkap.', 'Payment evidence, receipt, reconciliation, supplemental payroll/statutory records and journal complete.'),
-    recover: [b('Penerima atau jumlah berubah: kelulusan manual baharu. Tiada mod gaji tunai.', 'Changed recipient or amount: obtain new manual approval. There is no cash salary mode.')],
-    notes: [b('Bajet: Miscellaneous payroll expenses. P&L tapak: Salary cost – cash payment, sekali sahaja.', 'Budget: Miscellaneous payroll expenses. Site P&L: Salary cost – cash payment, once only.')], status: 'built',
+    sources: [
+      b(
+        'Senarai Excel terkawal daripada DOA, permintaan manual OM dan kelulusan manual CEO atau COO.',
+        'DOA controlled Excel listing, manual OM request and manual CEO or COO approval.',
+      ),
+    ],
+    ask: [
+      b(
+        'DOA untuk bukti kelulusan; Finance untuk rekod gaji dan statutori.',
+        'DOA for approval evidence; Finance for payroll and statutory records.',
+      ),
+    ],
+    reused: [
+      b('Identiti pengawal dan tapak daripada rekod Prima yang dibenarkan.', 'Guard and site identity from authorized Prima records.'),
+    ],
+    steps: [
+      b(
+        'DOA menyerahkan senarai diluluskan. Finance merekod persediaan, jagaan dan bayaran sebenar. DOA mengumpul resit bertandatangan khusus transaksi. Finance lain mengesahkan pulangan dan rekonsiliasi.',
+        'DOA submits the approved list. Finance records preparation, custody and actual payment. DOA collects a transaction-specific signed receipt. Another Finance officer counts the return and reconciles.',
+      ),
+    ],
+    done: b(
+      'Bukti bayaran, resit, rekonsiliasi dan rekod gaji/statutori serta jurnal lengkap.',
+      'Payment evidence, receipt, reconciliation, supplemental payroll/statutory records and journal complete.',
+    ),
+    recover: [
+      b(
+        'Penerima atau jumlah berubah: kelulusan manual baharu. Tiada mod gaji tunai.',
+        'Changed recipient or amount: obtain new manual approval. There is no cash salary mode.',
+      ),
+    ],
+    notes: [
+      b(
+        'Bajet: Miscellaneous payroll expenses. P&L tapak: Salary cost – cash payment, sekali sahaja.',
+        'Budget: Miscellaneous payroll expenses. Site P&L: Salary cost – cash payment, once only.',
+      ),
+    ],
+    status: 'built',
   },
   {
-    id: 'fin.dailycash.collector', version: FIN_GUIDES_VERSION, for: ['ceo','coo'],
+    id: 'fin.dailycash.collector',
+    version: FIN_GUIDES_VERSION,
+    for: ['ceo', 'coo'],
     title: b('Kelulusan manual sokongan pengawal', 'Manual guard-support approval'),
-    purpose: b('OM meminta secara manual; CEO atau COO meluluskan nama, jumlah dan waktu bayaran secara manual.', 'OM requests manually; CEO or COO manually approves the named guard, amount and payment occasion.'),
-    where: b('Di luar aplikasi, kemudian hantar senarai diluluskan kepada DOA.', 'Outside the app, then send the approved list to DOA.'), fields: [],
+    purpose: b(
+      'OM meminta secara manual; CEO atau COO meluluskan nama, jumlah dan waktu bayaran secara manual.',
+      'OM requests manually; CEO or COO manually approves the named guard, amount and payment occasion.',
+    ),
+    where: b('Di luar aplikasi, kemudian hantar senarai diluluskan kepada DOA.', 'Outside the app, then send the approved list to DOA.'),
+    fields: [],
     sources: [b('Permintaan manual OM bagi pengawal berkenaan.', 'The OM’s manual request for that guard.')],
     ask: [b('OM dan DOA.', 'Operations Manager and DOA.')],
     reused: [b('Data pengawal sedia ada dalam Prima.', 'Existing guard data in Prima.')],
-    steps: [b('Hantar nama diluluskan, jumlah, waktu bayaran dan bukti kepada DOA; DOA menyediakan senarai untuk Finance.', 'Send approved names, amounts, payment occasions and evidence to DOA; DOA prepares the Finance handover.')],
+    steps: [
+      b(
+        'Hantar nama diluluskan, jumlah, waktu bayaran dan bukti kepada DOA; DOA menyediakan senarai untuk Finance.',
+        'Send approved names, amounts, payment occasions and evidence to DOA; DOA prepares the Finance handover.',
+      ),
+    ],
     done: b('DOA menerima senarai dan bukti. Kelulusan bukan bayaran.', 'DOA receives the list and evidence. Approval is not payment.'),
-    recover: [b('Perubahan memerlukan kelulusan baharu.', 'Changes require new manual approval.')], status: 'built',
+    recover: [b('Perubahan memerlukan kelulusan baharu.', 'Changes require new manual approval.')],
+    status: 'built',
   },
 ];
 
@@ -511,7 +589,11 @@ export function finGuideRoles(user: User): FinGuideRole[] {
   if (user.opsTier === 'coo' && user.role === 'pwvsb_officer') out.add('coo');
   if (user.role === 'company_manager') out.add('company_head');
   const subjects = ['operations', 'inventory', 'it', 'fwm', 'transport'] as const;
-  if (subjects.some((subject) => finRequestHeadFits(user, { subject, sector: 'government' }) || finRequestHeadFits(user, { subject, sector: 'private' })))
+  if (
+    subjects.some(
+      (subject) => finRequestHeadFits(user, { subject, sector: 'government' }) || finRequestHeadFits(user, { subject, sector: 'private' }),
+    )
+  )
     out.add('dept_head');
   return [...out];
 }

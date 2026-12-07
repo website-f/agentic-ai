@@ -61,7 +61,8 @@ export function remoteDayStatus(day: RemoteDay | null, date: IsoDate, clock: Sta
     const ci = day?.checkIns.find((c) => c.due === due) ?? null;
     let state: RemoteStep;
     if (ci?.at) state = toMs(ci.at) > toMs(closesAt) ? 'late' : 'done';
-    else if (!clock || toMs(clock.in.receivedAt) > toMs(closesAt) || (clock.out && toMs(clock.out.receivedAt) < toMs(dueAt))) state = 'not_needed';
+    else if (!clock || toMs(clock.in.receivedAt) > toMs(closesAt) || (clock.out && toMs(clock.out.receivedAt) < toMs(dueAt)))
+      state = 'not_needed';
     else if (nowMs < toMs(dueAt)) state = 'upcoming';
     else if (nowMs <= toMs(closesAt)) state = 'open';
     else state = 'missed';
@@ -72,5 +73,12 @@ export function remoteDayStatus(day: RemoteDay | null, date: IsoDate, clock: Sta
   else if (clock) report = past || clock.out ? 'missed' : 'open';
   const misses = (plan === 'missed' ? 1 : 0) + checkIns.filter((c) => c.state === 'missed').length + (report === 'missed' ? 1 : 0);
   const tasks = day?.plan?.tasks ?? [];
-  return { plan, planDueAt, checkIns, report, misses, tasks: { planned: tasks.length, done: tasks.filter((t) => t.status === 'done').length } };
+  return {
+    plan,
+    planDueAt,
+    checkIns,
+    report,
+    misses,
+    tasks: { planned: tasks.length, done: tasks.filter((t) => t.status === 'done').length },
+  };
 }

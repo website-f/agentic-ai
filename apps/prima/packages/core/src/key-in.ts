@@ -45,41 +45,179 @@ export type KeyInPaper = 'receipt' | 'quote' | 'invoice' | 'permit' | 'licence' 
  * ('other': Fauzan, 23 Nov 2026, "Make it read all type of document") are read the same way: on the phone and by the
  * rules only, because nobody has checked what such a paper may hold.
  */
-export type KeyInLocalOnlyPaper = 'consent' | 'medical' | 'firearm' | 'investigation' | 'speak-up' | 'bank-statement' | 'statement' | 'contract' | 'letter' | 'other';
+export type KeyInLocalOnlyPaper =
+  'consent' | 'medical' | 'firearm' | 'investigation' | 'speak-up' | 'bank-statement' | 'statement' | 'contract' | 'letter' | 'other';
 export type KeyInAnyPaper = KeyInPaper | KeyInLocalOnlyPaper;
 
-export const KEY_IN_LOCAL_ONLY: readonly KeyInLocalOnlyPaper[] = ['consent', 'medical', 'firearm', 'investigation', 'speak-up', 'bank-statement', 'statement', 'contract', 'letter', 'other'];
+export const KEY_IN_LOCAL_ONLY: readonly KeyInLocalOnlyPaper[] = [
+  'consent',
+  'medical',
+  'firearm',
+  'investigation',
+  'speak-up',
+  'bank-statement',
+  'statement',
+  'contract',
+  'letter',
+  'other',
+];
 
-const DATE_OF_PAPER: KeyInFieldSpec = { name: 'paperDate', type: 'date', near: ['tarikh', 'date', 'dated', 'bertarikh'], not: ['tamat', 'expiry', 'expire', 'luput', 'due', 'valid', 'sah'], label: { bm: 'Tarikh kertas', en: 'Date on the paper' } };
-const EXPIRY: KeyInFieldSpec = { name: 'expiresOn', type: 'date', near: ['tarikh tamat', 'tamat tempoh', 'tamat', 'expiry', 'expires', 'expire', 'luput', 'sah sehingga', 'sah hingga', 'valid until', 'valid till', 'valid to'], label: { bm: 'Tarikh tamat', en: 'Expiry date' } };
-const REF: KeyInFieldSpec = { name: 'ref', type: 'text', near: ['ruj. kami', 'ruj kami', 'rujukan kami', 'no. rujukan', 'no rujukan', 'rujukan', 'ruj.', 'reference no', 'ref no', 'ref.', 'our ref', 'no. sijil', 'certificate no', 'no. resit', 'receipt no', 'quotation no', 'no. sebut harga'], label: { bm: 'No. rujukan', en: 'Reference no.' } };
-const DUE: KeyInFieldSpec = { name: 'dueOn', type: 'date', near: ['tarikh akhir bayaran', 'tarikh akhir', 'due date', 'payment due', 'bayar sebelum', 'pay by'], label: { bm: 'Bayar sebelum', en: 'Due date' } };
-const ISSUED: KeyInFieldSpec = { name: 'issuedOn', type: 'date', near: ['tarikh dikeluarkan', 'tarikh keluar', 'date of issue', 'issued on', 'issue date', 'dikeluarkan pada'], label: { bm: 'Tarikh dikeluarkan', en: 'Issue date' } };
-const START: KeyInFieldSpec = { name: 'startsOn', type: 'date', near: ['tarikh mula', 'tarikh kuat kuasa', 'mula pada', 'bermula', 'start date', 'commencement date', 'effective date', 'period from', 'tempoh dari'], not: ['tamat', 'expiry', 'end date'], label: { bm: 'Tarikh mula', en: 'Start date' } };
-const PERIOD_FROM: KeyInFieldSpec = { name: 'periodFrom', type: 'month', pick: 'first', near: ['bulan caruman', 'contribution month', 'tempoh', 'period', 'bagi bulan', 'for the month', 'dari', 'from'], not: ['tamat', 'expiry'], label: { bm: 'Bulan pertama', en: 'First month' } };
-const PERIOD_TO: KeyInFieldSpec = { name: 'periodTo', type: 'month', pick: 'last', near: ['bulan caruman', 'contribution month', 'tempoh', 'period', 'bagi bulan', 'for the month', 'hingga', 'sehingga', 'until'], not: ['tamat', 'expiry'], label: { bm: 'Bulan terakhir', en: 'Last month' } };
-const YEAR: KeyInFieldSpec = { name: 'year', type: 'year', near: ['tahun taksiran', 'year of assessment', 'tahun kewangan', 'financial year', 'tahun berakhir', 'year ended', 'tahun', 'year'], label: { bm: 'Tahun', en: 'Year' } };
-const TOTAL: KeyInFieldSpec = { name: 'amount', type: 'money', near: ['jumlah besar', 'grand total', 'jumlah', 'total', 'amount due', 'amaun', 'net amount'], not: ['sub-total', 'subtotal', 'sub total', 'cukai', 'tax', 'sst', 'gst', 'diskaun', 'discount', 'baki', 'change'], label: { bm: 'Jumlah (RM)', en: 'Total (RM)' } };
+const DATE_OF_PAPER: KeyInFieldSpec = {
+  name: 'paperDate',
+  type: 'date',
+  near: ['tarikh', 'date', 'dated', 'bertarikh'],
+  not: ['tamat', 'expiry', 'expire', 'luput', 'due', 'valid', 'sah'],
+  label: { bm: 'Tarikh kertas', en: 'Date on the paper' },
+};
+const EXPIRY: KeyInFieldSpec = {
+  name: 'expiresOn',
+  type: 'date',
+  near: [
+    'tarikh tamat',
+    'tamat tempoh',
+    'tamat',
+    'expiry',
+    'expires',
+    'expire',
+    'luput',
+    'sah sehingga',
+    'sah hingga',
+    'valid until',
+    'valid till',
+    'valid to',
+  ],
+  label: { bm: 'Tarikh tamat', en: 'Expiry date' },
+};
+const REF: KeyInFieldSpec = {
+  name: 'ref',
+  type: 'text',
+  near: [
+    'ruj. kami',
+    'ruj kami',
+    'rujukan kami',
+    'no. rujukan',
+    'no rujukan',
+    'rujukan',
+    'ruj.',
+    'reference no',
+    'ref no',
+    'ref.',
+    'our ref',
+    'no. sijil',
+    'certificate no',
+    'no. resit',
+    'receipt no',
+    'quotation no',
+    'no. sebut harga',
+  ],
+  label: { bm: 'No. rujukan', en: 'Reference no.' },
+};
+const DUE: KeyInFieldSpec = {
+  name: 'dueOn',
+  type: 'date',
+  near: ['tarikh akhir bayaran', 'tarikh akhir', 'due date', 'payment due', 'bayar sebelum', 'pay by'],
+  label: { bm: 'Bayar sebelum', en: 'Due date' },
+};
+const ISSUED: KeyInFieldSpec = {
+  name: 'issuedOn',
+  type: 'date',
+  near: ['tarikh dikeluarkan', 'tarikh keluar', 'date of issue', 'issued on', 'issue date', 'dikeluarkan pada'],
+  label: { bm: 'Tarikh dikeluarkan', en: 'Issue date' },
+};
+const START: KeyInFieldSpec = {
+  name: 'startsOn',
+  type: 'date',
+  near: [
+    'tarikh mula',
+    'tarikh kuat kuasa',
+    'mula pada',
+    'bermula',
+    'start date',
+    'commencement date',
+    'effective date',
+    'period from',
+    'tempoh dari',
+  ],
+  not: ['tamat', 'expiry', 'end date'],
+  label: { bm: 'Tarikh mula', en: 'Start date' },
+};
+const PERIOD_FROM: KeyInFieldSpec = {
+  name: 'periodFrom',
+  type: 'month',
+  pick: 'first',
+  near: ['bulan caruman', 'contribution month', 'tempoh', 'period', 'bagi bulan', 'for the month', 'dari', 'from'],
+  not: ['tamat', 'expiry'],
+  label: { bm: 'Bulan pertama', en: 'First month' },
+};
+const PERIOD_TO: KeyInFieldSpec = {
+  name: 'periodTo',
+  type: 'month',
+  pick: 'last',
+  near: ['bulan caruman', 'contribution month', 'tempoh', 'period', 'bagi bulan', 'for the month', 'hingga', 'sehingga', 'until'],
+  not: ['tamat', 'expiry'],
+  label: { bm: 'Bulan terakhir', en: 'Last month' },
+};
+const YEAR: KeyInFieldSpec = {
+  name: 'year',
+  type: 'year',
+  near: ['tahun taksiran', 'year of assessment', 'tahun kewangan', 'financial year', 'tahun berakhir', 'year ended', 'tahun', 'year'],
+  label: { bm: 'Tahun', en: 'Year' },
+};
+const TOTAL: KeyInFieldSpec = {
+  name: 'amount',
+  type: 'money',
+  near: ['jumlah besar', 'grand total', 'jumlah', 'total', 'amount due', 'amaun', 'net amount'],
+  not: ['sub-total', 'subtotal', 'sub total', 'cukai', 'tax', 'sst', 'gst', 'diskaun', 'discount', 'baki', 'change'],
+  label: { bm: 'Jumlah (RM)', en: 'Total (RM)' },
+};
 
 export const KEY_IN_FIELDS: Record<KeyInAnyPaper, KeyInFieldSpec[]> = {
   receipt: [DATE_OF_PAPER, TOTAL, REF],
-  quote: [DATE_OF_PAPER, TOTAL, REF, { name: 'validUntil', type: 'date', near: ['sah sehingga', 'sah hingga', 'valid until', 'valid till', 'validity', 'tempoh sah'], label: { bm: 'Sah sehingga', en: 'Valid until' } }],
+  quote: [
+    DATE_OF_PAPER,
+    TOTAL,
+    REF,
+    {
+      name: 'validUntil',
+      type: 'date',
+      near: ['sah sehingga', 'sah hingga', 'valid until', 'valid till', 'validity', 'tempoh sah'],
+      label: { bm: 'Sah sehingga', en: 'Valid until' },
+    },
+  ],
   invoice: [DATE_OF_PAPER, TOTAL, { ...REF, near: ['no. invois', 'no invois', 'invoice no', 'inv no', 'inv.', ...REF.near] }, DUE],
   permit: [EXPIRY, ISSUED],
   licence: [EXPIRY, ISSUED, { ...REF, near: ['no. lesen', 'no lesen', 'licence no', 'license no', ...REF.near] }],
-  insurance: [EXPIRY, START, { ...REF, near: ['no. polisi', 'no polisi', 'policy no', 'cover note no', ...REF.near] }, { ...TOTAL, near: ['jumlah premium', 'total premium', 'premium', ...TOTAL.near] }],
+  insurance: [
+    EXPIRY,
+    START,
+    { ...REF, near: ['no. polisi', 'no polisi', 'policy no', 'cover note no', ...REF.near] },
+    { ...TOTAL, near: ['jumlah premium', 'total premium', 'premium', ...TOTAL.near] },
+  ],
   certificate: [DATE_OF_PAPER, EXPIRY, REF],
   fuel: [
     DATE_OF_PAPER,
     TOTAL,
-    { name: 'litres', type: 'number', near: ['liter', 'litre', 'litres', 'ltr', 'volume', 'isipadu'], label: { bm: 'Liter', en: 'Litres' } },
+    {
+      name: 'litres',
+      type: 'number',
+      near: ['liter', 'litre', 'litres', 'ltr', 'volume', 'isipadu'],
+      label: { bm: 'Liter', en: 'Litres' },
+    },
   ],
   consent: [DATE_OF_PAPER],
   medical: [DATE_OF_PAPER],
   firearm: [EXPIRY, DATE_OF_PAPER],
   investigation: [DATE_OF_PAPER],
   'speak-up': [DATE_OF_PAPER],
-  'bank-statement': [DATE_OF_PAPER, { name: 'statementMonth', type: 'month', near: ['tempoh penyata', 'statement period', 'tarikh penyata', 'statement date', 'bulan', 'month'], label: { bm: 'Bulan penyata', en: 'Statement month' } }],
+  'bank-statement': [
+    DATE_OF_PAPER,
+    {
+      name: 'statementMonth',
+      type: 'month',
+      near: ['tempoh penyata', 'statement period', 'tarikh penyata', 'statement date', 'bulan', 'month'],
+      label: { bm: 'Bulan penyata', en: 'Statement month' },
+    },
+  ],
   statement: [PERIOD_FROM, PERIOD_TO, YEAR, DATE_OF_PAPER, REF],
   contract: [DATE_OF_PAPER, START, EXPIRY, REF],
   letter: [DATE_OF_PAPER, REF],
@@ -160,9 +298,40 @@ export interface KeyInFound {
 }
 
 const MONTHS: Record<string, number> = {
-  jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mac: 3, mar: 3, march: 3, apr: 4, april: 4, mei: 5, may: 5,
-  jun: 6, june: 6, jul: 7, julai: 7, july: 7, ogos: 8, aug: 8, august: 8, sep: 9, sept: 9, september: 9, okt: 10, oct: 10, oktober: 10, october: 10,
-  nov: 11, november: 11, dis: 12, dec: 12, disember: 12, december: 12,
+  jan: 1,
+  januari: 1,
+  january: 1,
+  feb: 2,
+  februari: 2,
+  february: 2,
+  mac: 3,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  mei: 5,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  julai: 7,
+  july: 7,
+  ogos: 8,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  okt: 10,
+  oct: 10,
+  oktober: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dis: 12,
+  dec: 12,
+  disember: 12,
+  december: 12,
 };
 function validDate(y: number, m: number, d: number): IsoDate | null {
   if (y < 100) y += 2000;
@@ -174,7 +343,10 @@ const DATE_PATTERNS: { re: RegExp; at: (m: RegExpExecArray) => IsoDate | null }[
   { re: /\b(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})\b/g, at: (m) => validDate(+m[1], +m[2], +m[3]) },
   // Malaysian papers print day first.
   { re: /\b(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})\b/g, at: (m) => validDate(+m[3], +m[2], +m[1]) },
-  { re: /\b(\d{1,2})\s*([A-Za-z]{3,9})\.?,?\s*(\d{4})\b/g, at: (m) => (MONTHS[m[2].toLowerCase()] ? validDate(+m[3], MONTHS[m[2].toLowerCase()], +m[1]) : null) },
+  {
+    re: /\b(\d{1,2})\s*([A-Za-z]{3,9})\.?,?\s*(\d{4})\b/g,
+    at: (m) => (MONTHS[m[2].toLowerCase()] ? validDate(+m[3], MONTHS[m[2].toLowerCase()], +m[1]) : null),
+  },
 ];
 const MONEY = /(?:RM|MYR)?\s*(\d{1,3}(?:,\d{3})+|\d+)\.(\d{2})(?!\d)/gi;
 const NUMBER = /(?<![\d.,])(\d{1,6}(?:\.\d{1,3})?)(?![\d,]|\.\d)/g;
@@ -187,7 +359,8 @@ export function keyInValuesIn(type: KeyInFieldType, words: string): { value: Key
       for (const m of words.matchAll(new RegExp(p.re.source, 'g'))) {
         const v = p.at(m as RegExpExecArray);
         // A longer match at the same place wins (2026-11-30 is not also read as 26-11-30).
-        if (v && !out.some((o) => m.index! < o.at + o.raw.length && o.at < m.index! + m[0].length)) out.push({ value: v, raw: m[0], at: m.index! });
+        if (v && !out.some((o) => m.index! < o.at + o.raw.length && o.at < m.index! + m[0].length))
+          out.push({ value: v, raw: m[0], at: m.index! });
       }
   } else if (type === 'month' || type === 'year') {
     // Full dates first (their month or year), then "Julai 2026", "07/2026", "2026-07", then a bare year.
@@ -208,9 +381,12 @@ export function keyInValuesIn(type: KeyInFieldType, words: string): { value: Key
       const mo = MONTHS[m[1].toLowerCase()];
       if (mo && free(m.index!, m[0].length)) add(+m[2], mo, m[0], m.index!);
     }
-    for (const m of words.matchAll(/(?<![\d/.-])(\d{1,2})[/-](\d{4})(?![\d/.-])/g)) if (free(m.index!, m[0].length)) add(+m[2], +m[1], m[0], m.index!);
-    for (const m of words.matchAll(/(?<![\d/.-])(\d{4})-(\d{1,2})(?![\d/.-])/g)) if (free(m.index!, m[0].length)) add(+m[1], +m[2], m[0], m.index!);
-    if (type === 'year') for (const m of words.matchAll(/(?<![\d/.-])(\d{4})(?![\d/.-])/g)) if (free(m.index!, m[0].length)) add(+m[1], null, m[0], m.index!);
+    for (const m of words.matchAll(/(?<![\d/.-])(\d{1,2})[/-](\d{4})(?![\d/.-])/g))
+      if (free(m.index!, m[0].length)) add(+m[2], +m[1], m[0], m.index!);
+    for (const m of words.matchAll(/(?<![\d/.-])(\d{4})-(\d{1,2})(?![\d/.-])/g))
+      if (free(m.index!, m[0].length)) add(+m[1], +m[2], m[0], m.index!);
+    if (type === 'year')
+      for (const m of words.matchAll(/(?<![\d/.-])(\d{4})(?![\d/.-])/g)) if (free(m.index!, m[0].length)) add(+m[1], null, m[0], m.index!);
   } else if (type === 'money') {
     for (const m of words.matchAll(MONEY)) {
       const v = Number(`${m[1].replace(/,/g, '')}.${m[2]}`);
@@ -225,7 +401,11 @@ export function keyInValuesIn(type: KeyInFieldType, words: string): { value: Key
   return out.sort((a, b) => a.at - b.at).map(({ value, raw }) => ({ value, raw }));
 }
 
-const cleanText = (text: string) => text.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ').slice(0, KEY_IN_RULE.maxTextChars);
+const cleanText = (text: string) =>
+  text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, ' ')
+    .slice(0, KEY_IN_RULE.maxTextChars);
 
 /**
  * Step 3: finds the values on the paper by fixed rules. A field is filled only when exactly one line carries its
@@ -233,7 +413,11 @@ const cleanText = (text: string) => text.replace(/\r\n?/g, '\n').replace(/[\u000
  * totals are printed). Two different answers, or none, leave the field empty for the next step or for the person.
  */
 export function keyInRulesRead(paper: KeyInAnyPaper, text: string, want?: string[]): KeyInFound[] {
-  const lines = cleanText(text).split('\n').map((l) => l.trim()).filter(Boolean).slice(0, 400);
+  const lines = cleanText(text)
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .slice(0, 400);
   const found: KeyInFound[] = [];
   for (const spec of KEY_IN_FIELDS[paper]) {
     if (want && !want.includes(spec.name)) continue;
@@ -298,14 +482,18 @@ const VALUE_SHAPE: Record<KeyInFieldType, RegExp> = {
  * sent, so a long paper costs about the same as a short one.
  */
 export function keyInSnippet(paper: KeyInAnyPaper, text: string, missing: string[], maxChars = KEY_IN_RULE.maxSentChars): string {
-  const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
   const specs = KEY_IN_FIELDS[paper].filter((f) => missing.includes(f.name));
   const named = new Set<number>();
   const shaped = new Set<number>();
   lines.forEach((line, i) => {
     const low = line.toLowerCase();
     for (const f of specs) {
-      if (f.near.some((w) => low.includes(w))) for (let k = i; k <= Math.min(lines.length - 1, i + KEY_IN_RULE.linesAfter); k++) named.add(k);
+      if (f.near.some((w) => low.includes(w)))
+        for (let k = i; k <= Math.min(lines.length - 1, i + KEY_IN_RULE.linesAfter); k++) named.add(k);
       else if (VALUE_SHAPE[f.type].test(line)) shaped.add(i);
     }
   });
@@ -317,14 +505,19 @@ export function keyInSnippet(paper: KeyInAnyPaper, text: string, missing: string
       pick.add(i);
       size += lines[i].length + 1;
     }
-  const out = [...pick].sort((a, b) => a - b).map((i) => lines[i]).join('\n');
+  const out = [...pick]
+    .sort((a, b) => a - b)
+    .map((i) => lines[i])
+    .join('\n');
   return out.length >= 10 ? out : text.slice(0, maxChars);
 }
 
 /** What step 4 would send, or null when nothing may or need be sent. */
 export function keyInOnlineInput(paper: KeyInAnyPaper, text: string, missing: string[]): KeyInOnlineInput | null {
   if (!keyInOnlineAllowed(paper)) return null;
-  const fields = KEY_IN_FIELDS[paper].filter((f) => missing.includes(f.name)).map((f) => ({ name: f.name, type: f.type, label: f.label.en }));
+  const fields = KEY_IN_FIELDS[paper]
+    .filter((f) => missing.includes(f.name))
+    .map((f) => ({ name: f.name, type: f.type, label: f.label.en }));
   const redacted = keyInRedact(text).trim();
   if (!fields.length || redacted.length < 10) return null;
   return { paper, fields, text: keyInSnippet(paper, redacted, missing) };
@@ -422,7 +615,14 @@ export const keyInMissing = (fields: KeyInField[]): string[] => fields.filter((f
 export function keyInConfirm(fields: KeyInField[], name: string, corrected?: KeyInValue | null): KeyInField[] {
   return fields.map((f) => {
     if (f.name !== name) return f;
-    if (corrected !== undefined && corrected !== f.value) return { name: f.name, value: empty(corrected) ? null : corrected, origin: empty(corrected) ? null : 'typed', raw: null, toCheck: false };
+    if (corrected !== undefined && corrected !== f.value)
+      return {
+        name: f.name,
+        value: empty(corrected) ? null : corrected,
+        origin: empty(corrected) ? null : 'typed',
+        raw: null,
+        toCheck: false,
+      };
     return { ...f, toCheck: false };
   });
 }
@@ -446,7 +646,14 @@ export interface KeyInResult {
 
 /** The helper kinds switched on, from AI_AGENT_KINDS ("key-in,contract-reader"). Empty or unset means none. */
 export function aiAgentKinds(value: string | undefined): string[] {
-  return [...new Set((value ?? '').split(',').map((s) => s.trim().toLowerCase()).filter((s) => /^[a-z][a-z0-9-]{1,39}$/.test(s)))];
+  return [
+    ...new Set(
+      (value ?? '')
+        .split(',')
+        .map((s) => s.trim().toLowerCase())
+        .filter((s) => /^[a-z][a-z0-9-]{1,39}$/.test(s)),
+    ),
+  ];
 }
 
 /** One "agent" for the cap is one helper kind working for one team: a central department, or a company's office. */
@@ -468,18 +675,25 @@ export interface AiPrice {
 export function aiPrice(inValue: string | undefined, outValue: string | undefined, cachedValue?: string | undefined): AiPrice | null {
   const a = Number(inValue);
   const b = Number(outValue);
-  if (!(inValue?.trim() && outValue?.trim() && Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 && a < 1000 && b < 1000)) return null;
+  if (!(inValue?.trim() && outValue?.trim() && Number.isFinite(a) && Number.isFinite(b) && a > 0 && b > 0 && a < 1000 && b < 1000))
+    return null;
   const c = Number(cachedValue);
   return { usdPerMTokIn: a, usdPerMTokOut: b, usdPerMTokCached: cachedValue?.trim() && Number.isFinite(c) && c >= 0 && c <= a ? c : a };
 }
 /** Cost of one call; cached sent tokens (part of tokensIn) are counted at the cached price. */
 export const aiCostUsd = (price: AiPrice, tokensIn: number, tokensOut: number, cachedIn = 0): number => {
   const cached = Math.min(Math.max(0, cachedIn), Math.max(0, tokensIn));
-  return ((Math.max(0, tokensIn) - cached) * price.usdPerMTokIn + cached * (price.usdPerMTokCached ?? price.usdPerMTokIn) + Math.max(0, tokensOut) * price.usdPerMTokOut) / 1_000_000;
+  return (
+    ((Math.max(0, tokensIn) - cached) * price.usdPerMTokIn +
+      cached * (price.usdPerMTokCached ?? price.usdPerMTokIn) +
+      Math.max(0, tokensOut) * price.usdPerMTokOut) /
+    1_000_000
+  );
 };
 
 /** Answer room for one call: enough for the fields asked, never the whole allowance (fewer tokens reserved and paid). */
-export const aiOutTokens = (fields: number, perField = 40, base = 30, max = 400): number => Math.min(max, base + perField * Math.max(1, fields));
+export const aiOutTokens = (fields: number, perField = 40, base = 30, max = 400): number =>
+  Math.min(max, base + perField * Math.max(1, fields));
 
 /**
  * Month-to-date spend per agent, against the cap. A call is refused once the agent's spend has reached the cap; the

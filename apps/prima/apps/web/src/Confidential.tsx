@@ -27,9 +27,13 @@ export function ConfidentialityGate({ userId }: { userId: string }) {
             Back to me to agree
           </button>
         ) : (
-        <button className="btn btn-primary" disabled={act.busy} onClick={() => act.run(() => api.acceptConfidentiality(), 'Thank you. Recorded.')}>
-          I agree and will keep it confidential
-        </button>
+          <button
+            className="btn btn-primary"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.acceptConfidentiality(), 'Thank you. Recorded.')}
+          >
+            I agree and will keep it confidential
+          </button>
         )}
         <p className="muted small">Version {data.version}. Your agreement is recorded with the time.</p>
       </div>

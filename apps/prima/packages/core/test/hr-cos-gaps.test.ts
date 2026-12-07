@@ -3,7 +3,18 @@
 // Chief of Staff on leave and the Chief of Staff hands items over; D2 office leave escalates in working hours; D3 HR
 // staff's own leave and claims go to the HR Director. Mock data only, never staging.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, BadRequest, GROUP_EMPLOYER_ID, MemoryStore, PrimaService, cosActs, cosCoverInForce, generateDataset, myt, workingHourDeadlines } from '../src';
+import {
+  AccessDenied,
+  BadRequest,
+  GROUP_EMPLOYER_ID,
+  MemoryStore,
+  PrimaService,
+  cosActs,
+  cosCoverInForce,
+  generateDataset,
+  myt,
+  workingHourDeadlines,
+} from '../src';
 import type { CosCoverRow, User } from '../src';
 
 // These tests cover the Vice Chairman's consent on all staff leave and the guard leave ladder up to the CEO, which stay
@@ -16,7 +27,11 @@ import { RULES as PINNED_RULES } from '../src';
 const TODAY = '2026-10-26'; // a Monday
 const NOW = myt(TODAY, '10:30');
 let n = 0;
-const pdf = () => ({ kind: 'document' as const, name: `Answer ${++n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 vc ${n}`).toString('base64')}` });
+const pdf = () => ({
+  kind: 'document' as const,
+  name: `Answer ${++n}.pdf`,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 vc ${n}`).toString('base64')}`,
+});
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -25,8 +40,16 @@ function fresh() {
 
 async function staffLeaveAtVc() {
   const f = fresh();
-  const asker = f.ds.users.find((u) => u.department === 'it' && u.personId && f.ds.people.some((p) => p.id === u.personId && p.status === 'active'))!;
-  const q = await f.svc.requestLeave(asker, { personId: asker.personId!, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-11', reason: 'Family matter' });
+  const asker = f.ds.users.find(
+    (u) => u.department === 'it' && u.personId && f.ds.people.some((p) => p.id === u.personId && p.status === 'active'),
+  )!;
+  const q = await f.svc.requestLeave(asker, {
+    personId: asker.personId!,
+    kind: 'ANNUAL',
+    from: '2026-11-10',
+    to: '2026-11-11',
+    reason: 'Family matter',
+  });
   const hr = await f.svc.user('u-pwvsb-hr');
   await f.svc.decideLeave(hr, q.id, true, 'Cover arranged');
   return { ...f, q, asker, hr };
@@ -38,7 +61,13 @@ describe('B1: recording the Vice Chairman’s answer (Fauzan, 23 Nov 2026)', () 
     const cos = await svc.user('u-cos');
     const row = (await svc.leaveRequests(cos, { status: 'pending' })).rows.find((r) => r.request.id === q.id);
     expect(row?.canRecordVc).toBe(true);
-    const done = await svc.recordVcConsent(cos, 'leave', q.id, { consent: true, how: 'app', givenOn: TODAY, note: 'OK by WhatsApp', proof: [pdf()] });
+    const done = await svc.recordVcConsent(cos, 'leave', q.id, {
+      consent: true,
+      how: 'app',
+      givenOn: TODAY,
+      note: 'OK by WhatsApp',
+      proof: [pdf()],
+    });
     expect(done.status).toBe('approved');
     const saved = ds.leaveRequests.find((r) => r.id === q.id)!;
     expect(saved.vcRecord).toMatchObject({ how: 'app', givenOn: TODAY, consent: true, recordedById: 'u-cos' });
@@ -51,7 +80,8 @@ describe('B1: recording the Vice Chairman’s answer (Fauzan, 23 Nov 2026)', () 
     const body = { consent: true, how: 'app', givenOn: TODAY, note: 'OK by WhatsApp', proof: [pdf()] };
     await expect(svc.recordVcConsent(hr, 'leave', q.id, body)).rejects.toThrow(/You approved/);
     await expect(svc.recordVcConsent(asker, 'leave', q.id, body)).rejects.toBeInstanceOf(AccessDenied);
-    for (const id of ['u-fd', 'u-coo', 'u-cm-sasa']) await expect(svc.recordVcConsent(await svc.user(id), 'leave', q.id, body)).rejects.toBeInstanceOf(AccessDenied);
+    for (const id of ['u-fd', 'u-coo', 'u-cm-sasa'])
+      await expect(svc.recordVcConsent(await svc.user(id), 'leave', q.id, body)).rejects.toBeInstanceOf(AccessDenied);
     // The Deputy may.
     await expect(svc.recordVcConsent(await svc.user('u-dcos'), 'leave', q.id, body)).resolves.toBeDefined();
   });
@@ -59,12 +89,40 @@ describe('B1: recording the Vice Chairman’s answer (Fauzan, 23 Nov 2026)', () 
   it('needs a file for a message or letter, and a fuller note for a call with no file; no future day', async () => {
     const { svc, q } = await staffLeaveAtVc();
     const dcos = await svc.user('u-dcos');
-    await expect(svc.recordVcConsent(dcos, 'leave', q.id, { consent: true, how: 'app', givenOn: TODAY, note: 'OK', proof: [] })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.recordVcConsent(dcos, 'leave', q.id, { consent: true, how: 'letter', givenOn: TODAY, note: 'Signed letter', proof: [] })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.recordVcConsent(dcos, 'leave', q.id, { consent: true, how: 'call', givenOn: TODAY, note: 'Said ok', proof: [] })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.recordVcConsent(dcos, 'leave', q.id, { consent: true, how: 'call', givenOn: '2026-10-27', note: 'Called him at 10 am, he agreed', proof: [] })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.recordVcConsent(dcos, 'leave', q.id, { consent: 'yes', how: 'call', givenOn: TODAY, note: 'Called him at 10 am, he agreed', proof: [] })).rejects.toBeInstanceOf(BadRequest);
-    const done = await svc.recordVcConsent(dcos, 'leave', q.id, { consent: false, how: 'call', givenOn: TODAY, note: 'Called him at 10 am, he said no', proof: [] });
+    await expect(
+      svc.recordVcConsent(dcos, 'leave', q.id, { consent: true, how: 'app', givenOn: TODAY, note: 'OK', proof: [] }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    await expect(
+      svc.recordVcConsent(dcos, 'leave', q.id, { consent: true, how: 'letter', givenOn: TODAY, note: 'Signed letter', proof: [] }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    await expect(
+      svc.recordVcConsent(dcos, 'leave', q.id, { consent: true, how: 'call', givenOn: TODAY, note: 'Said ok', proof: [] }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    await expect(
+      svc.recordVcConsent(dcos, 'leave', q.id, {
+        consent: true,
+        how: 'call',
+        givenOn: '2026-10-27',
+        note: 'Called him at 10 am, he agreed',
+        proof: [],
+      }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    await expect(
+      svc.recordVcConsent(dcos, 'leave', q.id, {
+        consent: 'yes',
+        how: 'call',
+        givenOn: TODAY,
+        note: 'Called him at 10 am, he agreed',
+        proof: [],
+      }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    const done = await svc.recordVcConsent(dcos, 'leave', q.id, {
+      consent: false,
+      how: 'call',
+      givenOn: TODAY,
+      note: 'Called him at 10 am, he said no',
+      proof: [],
+    });
     expect(done.status).toBe('rejected');
   });
 
@@ -100,13 +158,23 @@ describe('B1: recording the Vice Chairman’s answer (Fauzan, 23 Nov 2026)', () 
 
 describe('D1: Chief of Staff cover (Fauzan, 23 Nov 2026)', () => {
   const row = (item: CosCoverRow['item'], to: CosCoverRow['to'], at: string, until: string | null = null): CosCoverRow => ({
-    id: `r-${at}`, item, to, until, reason: 'test', by: 'CoS', byId: 'u-cos', at,
+    id: `r-${at}`,
+    item,
+    to,
+    until,
+    reason: 'test',
+    by: 'CoS',
+    byId: 'u-cos',
+    at,
   });
   const dcos = { role: 'pwvsb_officer', leadership: 'deputy_cos' } as User;
   const hrAdmin = { role: 'pwvsb_officer', department: 'hr' } as User;
 
   it('uses the latest row, ends it after the last day, and covers the Deputy on leave only', () => {
-    const rows = [row('staff_memo', ['hr_admin'], '2026-10-20T00:00:00Z', '2026-10-25'), row('office_requests', ['dcos'], '2026-10-20T00:00:00Z')];
+    const rows = [
+      row('staff_memo', ['hr_admin'], '2026-10-20T00:00:00Z', '2026-10-25'),
+      row('office_requests', ['dcos'], '2026-10-20T00:00:00Z'),
+    ];
     expect(cosCoverInForce(rows, 'staff_memo', TODAY)).toBeNull();
     expect(cosActs(hrAdmin, 'staff_memo', rows, false, '2026-10-25').acts).toBe(true);
     expect(cosActs(hrAdmin, 'staff_memo', rows, false, TODAY).acts).toBe(false);
@@ -127,7 +195,9 @@ describe('D1: Chief of Staff cover (Fauzan, 23 Nov 2026)', () => {
     await expect(svc.setCosCover(cos, { item: 'staff_memo', to: ['dcos'], reason: '' })).rejects.toBeInstanceOf(BadRequest);
     await expect(svc.setCosCover(cos, { item: 'pdpa_switch', to: ['hr_admin'], reason: 'Routine' })).rejects.toBeInstanceOf(BadRequest);
     await expect(svc.setCosCover(cos, { item: 'office_run_by', to: ['hr_admin'], reason: 'Routine' })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.setCosCover(cos, { item: 'staff_memo', to: ['dcos'], until: '2026-10-01', reason: 'Routine' })).rejects.toBeInstanceOf(BadRequest);
+    await expect(svc.setCosCover(cos, { item: 'staff_memo', to: ['dcos'], until: '2026-10-01', reason: 'Routine' })).rejects.toBeInstanceOf(
+      BadRequest,
+    );
     await expect(svc.setCosCover(cos, { item: 'nope', to: ['dcos'], reason: 'Routine' })).rejects.toBeInstanceOf(BadRequest);
     await expect(svc.setCosCover(cos, { item: 'staff_memo', to: [], reason: 'Routine' })).rejects.toThrow(/Nothing to change/);
     await svc.setCosCover(cos, { item: 'staff_memo', to: ['dcos', 'hr_admin'], until: '2026-11-30', reason: 'Routine memos' });
@@ -150,11 +220,12 @@ describe('D1: Chief of Staff cover (Fauzan, 23 Nov 2026)', () => {
     expect((await svc.memos(hr)).canPublish).toContain('STAFF');
   });
 
-  it('lets the Deputy switch PDPA and set which office runs a company while covering', async () => {
+  it('lets the Deputy switch PDPA while covering, and set which office runs a company at any time', async () => {
     const { svc } = fresh();
     const [cos, dcos] = await Promise.all(['u-cos', 'u-dcos'].map((id) => svc.user(id)));
     await expect(svc.setPdpaSettings(dcos, { enabled: false }, 'Consent forms collected')).rejects.toBeInstanceOf(AccessDenied);
-    expect((await svc.companyOffices(dcos)).canSetRunBy).toBe(false);
+    // Fauzan, 7 Dec 2026: "Let cos or dcos also set this".
+    expect((await svc.companyOffices(dcos)).canSetRunBy).toBe(true);
     await svc.setCosCover(cos, { item: 'pdpa_switch', to: ['dcos'], reason: 'On leave next week' });
     await svc.setCosCover(cos, { item: 'office_run_by', to: ['dcos'], reason: 'On leave next week' });
     await expect(svc.setPdpaSettings(dcos, { enabled: false }, 'Consent forms collected')).resolves.toBeDefined();
@@ -168,7 +239,14 @@ describe('D1: Chief of Staff cover (Fauzan, 23 Nov 2026)', () => {
     const cosUser = ds.users.find((u) => u.id === 'u-cos')!;
     const person = ds.people.find((p) => p.role === 'office' && p.status === 'active' && !ds.users.some((u) => u.personId === p.id))!;
     cosUser.personId = person.id;
-    ds.leaveRequests.push({ ...ds.leaveRequests[0], id: 'lv-cos-away', personId: person.id, status: 'approved', from: '2026-10-25', to: '2026-10-28' });
+    ds.leaveRequests.push({
+      ...ds.leaveRequests[0],
+      id: 'lv-cos-away',
+      personId: person.id,
+      status: 'approved',
+      from: '2026-10-25',
+      to: '2026-10-28',
+    });
     const [dcos, hr] = await Promise.all(['u-dcos', 'u-pwvsb-hr'].map((id) => svc.user(id)));
     const view = await svc.cosCoverView(dcos);
     expect(view.cosOnLeave).toBe(true);
@@ -199,10 +277,18 @@ describe('D3: HR staff’s own leave and claims go to the HR Director (Fauzan, 2
     const { svc, ds } = fresh();
     const hr = await svc.user('u-pwvsb-hr');
     // An office staff member who joins HR as a second HR Administrator applies; the first must not decide it.
-    const colleague = ds.users.find((u) => u.department === 'it' && u.personId && ds.people.some((p) => p.id === u.personId && p.status === 'active'))!;
+    const colleague = ds.users.find(
+      (u) => u.department === 'it' && u.personId && ds.people.some((p) => p.id === u.personId && p.status === 'active'),
+    )!;
     colleague.department = 'hr';
     delete (colleague as { itRole?: unknown }).itRole;
-    const q = await svc.requestLeave(colleague, { personId: colleague.personId!, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' });
+    const q = await svc.requestLeave(colleague, {
+      personId: colleague.personId!,
+      kind: 'ANNUAL',
+      from: '2026-11-10',
+      to: '2026-11-10',
+      reason: 'Family matter',
+    });
     const row = (await svc.leaveRequests(hr, { status: 'pending' })).rows.find((r) => r.request.id === q.id)!;
     expect(row.waitingWith).toMatchObject({ level: 'HR_DIRECTOR' });
     await expect(svc.decideLeave(hr, q.id, true, 'Fine')).rejects.toBeInstanceOf(AccessDenied);
@@ -214,7 +300,9 @@ describe('D3: HR staff’s own leave and claims go to the HR Director (Fauzan, 2
 describe('D3: HR staff’s own claims (Fauzan, 23 Nov 2026)', () => {
   it('lets the HR Director, not HR, check an HR Administrator’s own claim', async () => {
     const { svc, ds } = fresh();
-    const colleague = ds.users.find((u) => u.department === 'it' && u.personId && ds.people.some((p) => p.id === u.personId && p.status === 'active'))!;
+    const colleague = ds.users.find(
+      (u) => u.department === 'it' && u.personId && ds.people.some((p) => p.id === u.personId && p.status === 'active'),
+    )!;
     colleague.department = 'hr';
     delete (colleague as { itRole?: unknown }).itRole;
     const claim = await svc.submitStaffClaim(colleague, { kind: 'MEDICAL', date: TODAY, amount: 80 }, [pdf()]);

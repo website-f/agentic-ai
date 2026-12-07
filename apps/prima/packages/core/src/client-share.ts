@@ -1,7 +1,6 @@
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { Id } from "./types";
-
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { Id } from './types';
 
 // Client portal, first step (Fauzan, 3 Nov 2026: "Shared report links first"). The company manager makes a read-only,
 // expiring link for one client covering one period. Whoever opens it sees only that client's own sites: no Prima
@@ -37,7 +36,6 @@ export const SHARE_CLIENT_ACTOR = 'Client (report link)';
 export const SHARE_MAX_POSTS_PER_DAY = 5;
 /** Request kinds a client may choose on the link page (the rest are recorded by Operations). */
 export const SHARE_REQUEST_KINDS = ['more_guards', 'fewer_guards', 'temporary', 'schedule', 'other'] as const;
-
 
 /** Case kinds a client may see on its own report. Staffing, identity, arms and compliance cases stay internal. */
 export const SHARE_CASE_LABEL: Record<string, string> = {

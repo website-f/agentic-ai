@@ -21,7 +21,7 @@
 // may be skipped (the commit is all or none for the rows chosen); a "Company" column sends each row to the company it
 // names. Clients, contracts and leave entitlements import too, each row through the same service call as its own form
 // (addClientAccount, addContract, setLeaveOverride), never a side door.
-import { registerWall } from "./walls";
+import { registerWall } from './walls';
 
 /**
  * N2 bulk data load (Fauzan, 11 Nov 2026): the backup is checked before a load, and the counts of each load go to the
@@ -47,19 +47,43 @@ export interface OrgImportOk {
 import { sha256Hex } from './audit';
 import { BILLING_METHOD_LABEL } from './contracts';
 import { cleanupCanonical } from './it-cleanup-hash';
-import { COMPANY_FIELD, alignColumns, findHeaderRow, matchCompany, matchOption, normBool, normDate, normHeader, normMoney, type AlignField, type ColumnMatch } from './import-align';
+import {
+  COMPANY_FIELD,
+  alignColumns,
+  findHeaderRow,
+  matchCompany,
+  matchOption,
+  normBool,
+  normDate,
+  normHeader,
+  normMoney,
+  type AlignField,
+  type ColumnMatch,
+} from './import-align';
 import { RECORD_KINDS, type FieldSpec, type RecordKind, type RecordValues } from './records';
 import type { Store } from './store';
 import type { BillingMethod, Dataset, Id, IsoDate, IsoDateTime, LeaveOverrideKind, PurCategory, User } from './types';
 import { orgLinksOn, withoutHandOvers } from './org-links';
 // P91: the item register's own kinds (item types, units, bulk stock), saved through the Items screen's own actions.
 import { CENTRAL_PARTIES } from './items';
-import { ITEM_CATEGORY_WORDS, ITEM_IMPORT_KINDS, ITEM_TRACKING_WORDS, ITEM_UOM_WORDS, type ItemImportKind, type ItemListOutcome, type ItemListRow, type ItemStockRow, type ItemTypeRow, type ItemUnitRow } from './item-import';
+import {
+  ITEM_CATEGORY_WORDS,
+  ITEM_IMPORT_KINDS,
+  ITEM_TRACKING_WORDS,
+  ITEM_UOM_WORDS,
+  type ItemImportKind,
+  type ItemListOutcome,
+  type ItemListRow,
+  type ItemStockRow,
+  type ItemTypeRow,
+  type ItemUnitRow,
+} from './item-import';
 import { P91_BIZ_IMPORTS, P91_BIZ_KINDS, isBizImportKind, saveBizRow, type BizImportSaver, type P91BizImportKind } from './org-import-biz';
 import { OpsImportRows, P91_IMPORTS, P91_IMPORT_KINDS, isP91Kind, type P91ImportKind, type P91ImportSaver } from './org-import-ops';
 
 /** P81: records that are not plain record forms but have their own add path, imported row by row through it. */
-export type ExtraImportKind = 'client' | 'contract' | 'leaveEntitlement' | P90ImportKind | ItemImportKind | P91BizImportKind | P91ImportKind;
+export type ExtraImportKind =
+  'client' | 'contract' | 'leaveEntitlement' | P90ImportKind | ItemImportKind | P91BizImportKind | P91ImportKind;
 /**
  * P90 ("Import from any file", Fitri 9 Nov 2026): more screens that keep records staff bring from old spreadsheets.
  * Each row goes through the screen's own add (addFwWorker, addPurSupplier, addPublicHoliday, addBranch, the IT manual
@@ -118,7 +142,17 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     keptBy: 'Company manager, or Operations for clients in their area',
     screen: 'Clients',
     note: 'Each client opens as a new client of the company, with its onboarding checklist, exactly as the Add client form does.',
-    fields: [{ key: 'name', label: 'Client', type: 'text', required: true, words: ['client name', 'nama pelanggan', 'pelanggan', 'customer', 'klien', 'agensi'] }, sitesField, { key: 'contractEndsOn', label: 'Contract ends on', type: 'date' }],
+    fields: [
+      {
+        key: 'name',
+        label: 'Client',
+        type: 'text',
+        required: true,
+        words: ['client name', 'nama pelanggan', 'pelanggan', 'customer', 'klien', 'agensi'],
+      },
+      sitesField,
+      { key: 'contractEndsOn', label: 'Contract ends on', type: 'date' },
+    ],
   },
   contract: {
     kind: 'contract',
@@ -134,7 +168,13 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
       { key: 'signedRef', label: 'Signed contract or award reference', type: 'text', required: true },
       { key: 'startOn', label: 'Starts on', type: 'date', required: true },
       { key: 'endOn', label: 'Ends on', type: 'date', required: true },
-      { key: 'billingMethod', label: 'Billing method', type: 'select', required: true, options: Object.entries(BILLING_METHOD_LABEL) as [string, string][] },
+      {
+        key: 'billingMethod',
+        label: 'Billing method',
+        type: 'select',
+        required: true,
+        options: Object.entries(BILLING_METHOD_LABEL) as [string, string][],
+      },
       { key: 'rate', label: 'Rate per guard-hour (RM)', type: 'number', min: 0 },
       { key: 'fixedFee', label: 'Monthly fee (RM)', type: 'number', min: 0, help: 'For a fixed monthly fee.' },
       { key: 'contractedHours', label: 'Contracted hours a month', type: 'number', min: 0, help: 'Method 2 only.' },
@@ -175,12 +215,30 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     screen: 'Foreign workers',
     note: 'Each worker is added as FWM adds one by hand, with the paper dates given. Prima keeps only the last 4 characters of a passport number. Papers typed from an old list show as "Typed in, copy not seen" until FWM records the copy.',
     fields: [
-      { key: 'staffNo', label: 'Staff number', type: 'text', required: true, words: ['worker no', 'worker id', 'no pekerja asing', 'fw no'] },
-      { key: 'name', label: 'Name', type: 'text', required: true, words: ['worker name', 'nama pekerja asing', 'name as passport', 'nama seperti pasport'] },
+      {
+        key: 'staffNo',
+        label: 'Staff number',
+        type: 'text',
+        required: true,
+        words: ['worker no', 'worker id', 'no pekerja asing', 'fw no'],
+      },
+      {
+        key: 'name',
+        label: 'Name',
+        type: 'text',
+        required: true,
+        words: ['worker name', 'nama pekerja asing', 'name as passport', 'nama seperti pasport'],
+      },
       { key: 'branch', label: 'Branch', type: 'text', required: true, help: 'The branch name as in Prima.' },
       { key: 'nationality', label: 'Nationality', type: 'text', help: 'Prima holds Nepali foreign workers for now.' },
       { key: 'dob', label: 'Date of birth', type: 'date', required: true },
-      { key: 'hiredOn', label: 'Joined on', type: 'date', required: true, words: ['arrival date', 'tarikh tiba', 'date of arrival', 'tarikh masuk kerja'] },
+      {
+        key: 'hiredOn',
+        label: 'Joined on',
+        type: 'date',
+        required: true,
+        words: ['arrival date', 'tarikh tiba', 'date of arrival', 'tarikh masuk kerja'],
+      },
       { key: 'phone', label: 'Phone', type: 'text' },
       { key: 'passportNo', label: 'Passport number', type: 'text', restricted: true, help: 'Only the last 4 characters are kept.' },
       { key: 'passportIssuedOn', label: 'Passport issued on', type: 'date' },
@@ -203,9 +261,29 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     screen: 'Foreign workers',
     note: 'One row per paper of a worker already in Prima. It is added only where Prima has no date for that paper yet, and shows as "Typed in, copy not seen". The next paper is recorded from its copy, as always.',
     fields: [
-      { key: 'staffNo', label: 'Staff number', type: 'text', required: true, words: ['worker no', 'worker id', 'no pekerja', 'id pekerja', 'fw no'] },
-      { key: 'paper', label: 'Paper', type: 'text', required: true, help: 'Work permit (PLKS), passport, FOMEMA, insurance, SPIKPA or KDN letter.', words: ['document', 'dokumen', 'jenis dokumen', 'type', 'jenis'] },
-      { key: 'number', label: 'Paper number', type: 'text', restricted: true, help: 'For a passport only the last 4 characters are kept.', words: ['no dokumen', 'document no', 'no.'] },
+      {
+        key: 'staffNo',
+        label: 'Staff number',
+        type: 'text',
+        required: true,
+        words: ['worker no', 'worker id', 'no pekerja', 'id pekerja', 'fw no'],
+      },
+      {
+        key: 'paper',
+        label: 'Paper',
+        type: 'text',
+        required: true,
+        help: 'Work permit (PLKS), passport, FOMEMA, insurance, SPIKPA or KDN letter.',
+        words: ['document', 'dokumen', 'jenis dokumen', 'type', 'jenis'],
+      },
+      {
+        key: 'number',
+        label: 'Paper number',
+        type: 'text',
+        restricted: true,
+        help: 'For a passport only the last 4 characters are kept.',
+        words: ['no dokumen', 'document no', 'no.'],
+      },
       { key: 'issuedOn', label: 'Issued on', type: 'date', words: ['tarikh dikeluarkan', 'issue date', 'tarikh keluar'] },
       { key: 'expiresOn', label: 'Expires on', type: 'date', required: true, words: ['tarikh tamat', 'expiry', 'expiry date', 'tamat'] },
     ],
@@ -219,9 +297,20 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     screen: 'Procurement',
     note: 'Each supplier is registered as Procurement registers one by hand. Finance still verifies each bank account and reviews each supplier; nothing is paid from an imported row.',
     fields: [
-      { key: 'name', label: 'Supplier', type: 'text', required: true, words: ['supplier', 'supplier name', 'nama pembekal', 'pembekal', 'vendor', 'vendor name', 'company name', 'nama syarikat'] },
+      {
+        key: 'name',
+        label: 'Supplier',
+        type: 'text',
+        required: true,
+        words: ['supplier', 'supplier name', 'nama pembekal', 'pembekal', 'vendor', 'vendor name', 'company name', 'nama syarikat'],
+      },
       { key: 'ssmNo', label: 'SSM number', type: 'text', required: true },
-      { key: 'categories', label: 'Categories', type: 'text', help: 'Uniform, Guard equipment, Device, Patrol device, Cleaning, Services, IT or Other; several separated by commas.' },
+      {
+        key: 'categories',
+        label: 'Categories',
+        type: 'text',
+        help: 'Uniform, Guard equipment, Device, Patrol device, Cleaning, Services, IT or Other; several separated by commas.',
+      },
       { key: 'bankName', label: 'Bank', type: 'text', required: true },
       { key: 'bankAccount', label: 'Bank account number', type: 'text', required: true, restricted: true },
       { key: 'coiDeclared', label: 'Conflict of interest declared', type: 'bool' },
@@ -238,7 +327,13 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     note: 'Each holiday is added as HR adds one by hand. Leave the states empty for a national holiday.',
     fields: [
       { key: 'date', label: 'Date', type: 'date', required: true },
-      { key: 'name', label: 'Holiday', type: 'text', required: true, words: ['holiday', 'cuti', 'nama cuti', 'perayaan', 'occasion', 'cuti umum', 'public holiday'] },
+      {
+        key: 'name',
+        label: 'Holiday',
+        type: 'text',
+        required: true,
+        words: ['holiday', 'cuti', 'nama cuti', 'perayaan', 'occasion', 'cuti umum', 'public holiday'],
+      },
       { key: 'states', label: 'States', type: 'text', help: 'Empty for the whole country; several separated by commas.' },
       { key: 'note', label: 'Note', type: 'text' },
     ],
@@ -278,10 +373,22 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     fields: [
       { key: 'tag', label: 'Asset tag', type: 'text', required: true },
       { key: 'serial', label: 'Serial number', type: 'text', required: true },
-      { key: 'kind', label: 'Device kind', type: 'select', required: true, options: IT_ASSET_KINDS, words: ['device type', 'jenis peranti', 'equipment type'] },
+      {
+        key: 'kind',
+        label: 'Device kind',
+        type: 'select',
+        required: true,
+        options: IT_ASSET_KINDS,
+        words: ['device type', 'jenis peranti', 'equipment type'],
+      },
       { key: 'model', label: 'Model', type: 'text', required: true },
       { key: 'location', label: 'Location', type: 'text', required: true },
-      { key: 'unitLabel', label: 'Unit or department', type: 'text', words: ['department', 'jabatan', 'unit', 'bahagian', 'user', 'pengguna'] },
+      {
+        key: 'unitLabel',
+        label: 'Unit or department',
+        type: 'text',
+        words: ['department', 'jabatan', 'unit', 'bahagian', 'user', 'pengguna'],
+      },
       { key: 'boughtOn', label: 'Bought on', type: 'date' },
       { key: 'warrantyTo', label: 'Warranty until', type: 'date' },
     ],
@@ -296,15 +403,73 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     screen: 'Items and equipment, Item types',
     note: 'Each item type is added as "New item type" adds one. With no code in the file, the code is made from the name and size (SHIRT-NAVY-L). How a type is tracked is set once. Firearms and ammunition are refused: they stay in Arms Control.',
     fields: [
-      { key: 'name', label: 'Item name', type: 'text', required: true, words: ['item name', 'nama barang', 'nama item', 'item', 'barang', 'perkara', 'description', 'keterangan', 'keterangan barang', 'item description', 'butiran'] },
-      { key: 'sku', label: 'Item code', type: 'text', help: 'Short code, e.g. SHIRT-NAVY-L. Empty: made from the name and size.', words: ['item code', 'kod barang', 'kod item', 'code', 'kod', 'sku', 'part no', 'stock code', 'kod stok'] },
-      { key: 'category', label: 'Category', type: 'select', required: true, options: ITEM_CATEGORY_WORDS, words: ['category', 'kategori', 'jenis', 'jenis barang', 'type', 'item type', 'kumpulan', 'group'] },
-      { key: 'tracking', label: 'Tracked', type: 'select', required: true, options: ITEM_TRACKING_WORDS, help: 'Each unit has its own label (radios, phones, torchlights), or counted by quantity (cleaning stock, small parts).', words: ['tracking', 'tracked', 'tracked by', 'jejak', 'kaedah', 'serial or quantity', 'serialised', 'serialized', 'bulk'] },
-      { key: 'unit', label: 'Unit', type: 'select', options: ITEM_UOM_WORDS, help: 'PCS, PAIR, SET, BOX, BOTTLE, LITRE or ROLL. Empty: PCS.', words: ['unit', 'uom', 'unit of measure', 'unit ukuran', 'ukuran', 'per'] },
+      {
+        key: 'name',
+        label: 'Item name',
+        type: 'text',
+        required: true,
+        words: [
+          'item name',
+          'nama barang',
+          'nama item',
+          'item',
+          'barang',
+          'perkara',
+          'description',
+          'keterangan',
+          'keterangan barang',
+          'item description',
+          'butiran',
+        ],
+      },
+      {
+        key: 'sku',
+        label: 'Item code',
+        type: 'text',
+        help: 'Short code, e.g. SHIRT-NAVY-L. Empty: made from the name and size.',
+        words: ['item code', 'kod barang', 'kod item', 'code', 'kod', 'sku', 'part no', 'stock code', 'kod stok'],
+      },
+      {
+        key: 'category',
+        label: 'Category',
+        type: 'select',
+        required: true,
+        options: ITEM_CATEGORY_WORDS,
+        words: ['category', 'kategori', 'jenis', 'jenis barang', 'type', 'item type', 'kumpulan', 'group'],
+      },
+      {
+        key: 'tracking',
+        label: 'Tracked',
+        type: 'select',
+        required: true,
+        options: ITEM_TRACKING_WORDS,
+        help: 'Each unit has its own label (radios, phones, torchlights), or counted by quantity (cleaning stock, small parts).',
+        words: ['tracking', 'tracked', 'tracked by', 'jejak', 'kaedah', 'serial or quantity', 'serialised', 'serialized', 'bulk'],
+      },
+      {
+        key: 'unit',
+        label: 'Unit',
+        type: 'select',
+        options: ITEM_UOM_WORDS,
+        help: 'PCS, PAIR, SET, BOX, BOTTLE, LITRE or ROLL. Empty: PCS.',
+        words: ['unit', 'uom', 'unit of measure', 'unit ukuran', 'ukuran', 'per'],
+      },
       { key: 'size', label: 'Size', type: 'text', words: ['size', 'saiz', 'ukuran saiz', 'variant', 'varian'] },
       { key: 'colour', label: 'Colour', type: 'text', words: ['colour', 'color', 'warna'] },
-      { key: 'consumable', label: 'Used up (not expected back)', type: 'bool', help: 'For stock counted by quantity only.', words: ['consumable', 'used up', 'guna habis', 'habis guna', 'pakai buang'] },
-      { key: 'supplierBarcodes', label: 'Supplier barcodes', type: 'text', help: 'The product barcode on the supplier box; several separated by commas. It names the type, never one unit.', words: ['barcode', 'supplier barcode', 'kod bar', 'ean', 'upc', 'product barcode'] },
+      {
+        key: 'consumable',
+        label: 'Used up (not expected back)',
+        type: 'bool',
+        help: 'For stock counted by quantity only.',
+        words: ['consumable', 'used up', 'guna habis', 'habis guna', 'pakai buang'],
+      },
+      {
+        key: 'supplierBarcodes',
+        label: 'Supplier barcodes',
+        type: 'text',
+        help: 'The product barcode on the supplier box; several separated by commas. It names the type, never one unit.',
+        words: ['barcode', 'supplier barcode', 'kod bar', 'ean', 'upc', 'product barcode'],
+      },
     ],
   },
   itemUnit: {
@@ -316,13 +481,109 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     screen: 'Items and equipment, Stock and labels',
     note: 'Each unit is registered as "Register items" registers one: a new Prima ID, owned by the company and held in its store, on the list of labels to print and scan back, then checked. The old tag, where it was, its condition and who held it are kept as a reference only. A holder is never set from a file: after the check the store hands the item over and the person confirms it themselves.',
     fields: [
-      { key: 'sku', label: 'Item type', type: 'text', required: true, help: 'The item code or name as in the catalogue.', words: ['item type', 'jenis barang', 'jenis item', 'item', 'barang', 'nama barang', 'item name', 'item code', 'kod barang', 'kod item', 'sku', 'description', 'keterangan', 'perkara'] },
-      { key: 'serial', label: 'Maker serial number', type: 'text', words: ['serial', 'serial no', 'serial number', 'no siri', 'no. siri', 'nombor siri', 's n', 'sn', 'imei', 'no imei', 'maker serial'] },
-      { key: 'tag', label: 'Old tag or ID', type: 'text', help: 'The tag, barcode or asset number in the old system. Kept as a reference; the new Prima label replaces it.', words: ['old tag', 'asset tag', 'tag no', 'no aset', 'no. aset', 'asset no', 'asset id', 'kod aset', 'old id', 'id lama', 'no inventori', 'inventory no', 'barcode', 'kod bar', 'tag', 'no tag', 'label lama', 'old label'] },
-      { key: 'count', label: 'How many units', type: 'number', min: 1, max: 50, help: 'Empty: one. Only for a row with no serial and no old tag.', words: ['qty', 'quantity', 'kuantiti', 'bilangan', 'bil unit', 'jumlah unit', 'units'] },
-      { key: 'location', label: 'Where it is now (old record)', type: 'text', words: ['location', 'lokasi', 'tempat', 'site', 'tapak', 'store', 'stor', 'gudang', 'premis', 'where', 'di mana'] },
+      {
+        key: 'sku',
+        label: 'Item type',
+        type: 'text',
+        required: true,
+        help: 'The item code or name as in the catalogue.',
+        words: [
+          'item type',
+          'jenis barang',
+          'jenis item',
+          'item',
+          'barang',
+          'nama barang',
+          'item name',
+          'item code',
+          'kod barang',
+          'kod item',
+          'sku',
+          'description',
+          'keterangan',
+          'perkara',
+        ],
+      },
+      {
+        key: 'serial',
+        label: 'Maker serial number',
+        type: 'text',
+        words: [
+          'serial',
+          'serial no',
+          'serial number',
+          'no siri',
+          'no. siri',
+          'nombor siri',
+          's n',
+          'sn',
+          'imei',
+          'no imei',
+          'maker serial',
+        ],
+      },
+      {
+        key: 'tag',
+        label: 'Old tag or ID',
+        type: 'text',
+        help: 'The tag, barcode or asset number in the old system. Kept as a reference; the new Prima label replaces it.',
+        words: [
+          'old tag',
+          'asset tag',
+          'tag no',
+          'no aset',
+          'no. aset',
+          'asset no',
+          'asset id',
+          'kod aset',
+          'old id',
+          'id lama',
+          'no inventori',
+          'inventory no',
+          'barcode',
+          'kod bar',
+          'tag',
+          'no tag',
+          'label lama',
+          'old label',
+        ],
+      },
+      {
+        key: 'count',
+        label: 'How many units',
+        type: 'number',
+        min: 1,
+        max: 50,
+        help: 'Empty: one. Only for a row with no serial and no old tag.',
+        words: ['qty', 'quantity', 'kuantiti', 'bilangan', 'bil unit', 'jumlah unit', 'units'],
+      },
+      {
+        key: 'location',
+        label: 'Where it is now (old record)',
+        type: 'text',
+        words: ['location', 'lokasi', 'tempat', 'site', 'tapak', 'store', 'stor', 'gudang', 'premis', 'where', 'di mana'],
+      },
       { key: 'condition', label: 'Condition (old record)', type: 'text', words: ['condition', 'keadaan', 'kondisi', 'status barang'] },
-      { key: 'keeper', label: 'Held by (old record)', type: 'text', help: 'Kept as a note for the store. The holder is set only by a handover the person confirms.', words: ['held by', 'holder', 'pemegang', 'issued to', 'diberi kepada', 'dikeluarkan kepada', 'assigned to', 'pengguna', 'user', 'nama pengguna', 'kept by', 'penjaga'] },
+      {
+        key: 'keeper',
+        label: 'Held by (old record)',
+        type: 'text',
+        help: 'Kept as a note for the store. The holder is set only by a handover the person confirms.',
+        words: [
+          'held by',
+          'holder',
+          'pemegang',
+          'issued to',
+          'diberi kepada',
+          'dikeluarkan kepada',
+          'assigned to',
+          'pengguna',
+          'user',
+          'nama pengguna',
+          'kept by',
+          'penjaga',
+        ],
+      },
     ],
   },
   itemStock: {
@@ -334,10 +595,51 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     screen: 'Items and equipment, Stock and labels',
     note: 'Each row is an opening balance added as "Add stock" adds it: into the owner company store, for item types counted by quantity. Where the old list says the stock was is kept in the note.',
     fields: [
-      { key: 'sku', label: 'Item type', type: 'text', required: true, help: 'The item code or name as in the catalogue.', words: ['item type', 'jenis barang', 'jenis item', 'item', 'barang', 'nama barang', 'item name', 'item code', 'kod barang', 'kod item', 'sku', 'description', 'keterangan', 'perkara'] },
-      { key: 'onHand', label: 'Quantity', type: 'number', required: true, min: 1, max: 100000, words: ['qty', 'quantity', 'kuantiti', 'bilangan', 'baki', 'baki stok', 'stock', 'stok', 'on hand', 'balance', 'jumlah'] },
-      { key: 'location', label: 'Where it is now (old record)', type: 'text', words: ['location', 'lokasi', 'tempat', 'site', 'tapak', 'store', 'stor', 'gudang', 'premis'] },
-      { key: 'note', label: 'Where the figure comes from', type: 'text', help: 'For example the old stock card. Empty: "Opening balance from the old system".', words: ['note', 'catatan', 'remarks', 'source', 'sumber', 'rujukan'] },
+      {
+        key: 'sku',
+        label: 'Item type',
+        type: 'text',
+        required: true,
+        help: 'The item code or name as in the catalogue.',
+        words: [
+          'item type',
+          'jenis barang',
+          'jenis item',
+          'item',
+          'barang',
+          'nama barang',
+          'item name',
+          'item code',
+          'kod barang',
+          'kod item',
+          'sku',
+          'description',
+          'keterangan',
+          'perkara',
+        ],
+      },
+      {
+        key: 'onHand',
+        label: 'Quantity',
+        type: 'number',
+        required: true,
+        min: 1,
+        max: 100000,
+        words: ['qty', 'quantity', 'kuantiti', 'bilangan', 'baki', 'baki stok', 'stock', 'stok', 'on hand', 'balance', 'jumlah'],
+      },
+      {
+        key: 'location',
+        label: 'Where it is now (old record)',
+        type: 'text',
+        words: ['location', 'lokasi', 'tempat', 'site', 'tapak', 'store', 'stor', 'gudang', 'premis'],
+      },
+      {
+        key: 'note',
+        label: 'Where the figure comes from',
+        type: 'text',
+        help: 'For example the old stock card. Empty: "Opening balance from the old system".',
+        words: ['note', 'catatan', 'remarks', 'source', 'sumber', 'rujukan'],
+      },
     ],
   },
   // P98 (Fitri, 11 Nov 2026): an old system's item list or stock reports, read on the Items screen (item-report.ts) and
@@ -353,7 +655,13 @@ export const EXTRA_IMPORTS: Record<ExtraImportKind, ImportSpec> = {
     note: 'Each item is matched by its old code: a new item type is added as "New item type" adds one, or the type already loaded is brought up to date. The quantity becomes the company\'s opening stock only when it has none of that item yet; a figure below zero or not whole is kept as a reference to count.',
     fields: [
       { key: 'code', label: 'Old item code', type: 'text', words: ['item code', 'kod item', 'kod barang', 'code', 'kod', 'sku'] },
-      { key: 'name', label: 'Description', type: 'text', required: true, words: ['description', 'keterangan', 'item name', 'nama barang', 'name'] },
+      {
+        key: 'name',
+        label: 'Description',
+        type: 'text',
+        required: true,
+        words: ['description', 'keterangan', 'item name', 'nama barang', 'name'],
+      },
       { key: 'group', label: 'Stock group', type: 'text', words: ['stock group', 'kumpulan', 'group'] },
       { key: 'category', label: 'Category', type: 'select', required: true, options: ITEM_CATEGORY_WORDS, words: ['category', 'kategori'] },
       { key: 'tracking', label: 'Tracked', type: 'select', options: ITEM_TRACKING_WORDS, words: ['tracking', 'tracked'] },
@@ -514,18 +822,41 @@ export interface ImportSaver extends BizImportSaver, P91ImportSaver {
   /** P90 kinds: the screen's own add, permission check included. */
   addFwWorker(user: User, input: FwWorkerInput): Promise<{ person: { id: Id } }>;
   /** P93: one paper of a worker already in Prima, from the old system. */
-  importFwPaper(user: User, input: { companyId: Id; staffNo: string; paper: string; number?: string | null; issuedOn?: IsoDate | null; expiresOn: IsoDate }): Promise<{ id: Id }>;
+  importFwPaper(
+    user: User,
+    input: { companyId: Id; staffNo: string; paper: string; number?: string | null; issuedOn?: IsoDate | null; expiresOn: IsoDate },
+  ): Promise<{ id: Id }>;
   addPurSupplier(
     user: User,
     companyId: Id,
-    input: { name: string; ssmNo: string; categories: PurCategory[]; bankName: string; bankAccount: string; coiDeclared: boolean; abcAck: boolean },
+    input: {
+      name: string;
+      ssmNo: string;
+      categories: PurCategory[];
+      bankName: string;
+      bankAccount: string;
+      coiDeclared: boolean;
+      abcAck: boolean;
+    },
   ): Promise<{ id: Id }>;
-  addPublicHoliday(user: User, input: { date: IsoDate; name: string; states: string[] | null; compulsory: null; note: string }): Promise<unknown>;
+  addPublicHoliday(
+    user: User,
+    input: { date: IsoDate; name: string; states: string[] | null; compulsory: null; note: string },
+  ): Promise<unknown>;
   addBranch(user: User, companyId: Id, input: { name: string; state: string; model: 'A' | 'B' | 'C' }): Promise<{ id: Id }>;
   importItAsset(
     user: User,
     companyId: Id,
-    input: { tag: string; serial: string; kind: string; model: string; location: string; unitLabel: string; boughtOn: IsoDate | null; warrantyTo: IsoDate | null },
+    input: {
+      tag: string;
+      serial: string;
+      kind: string;
+      model: string;
+      location: string;
+      unitLabel: string;
+      boughtOn: IsoDate | null;
+      warrantyTo: IsoDate | null;
+    },
   ): Promise<{ id: Id }>;
   /** P91 kinds: the Items screen's own actions (sku.add, item.register, lot.add), permission checks included. */
   itemImportAllowed?(user: User, kind: ItemImportKind, partyId: Id | null): Promise<boolean>;
@@ -640,7 +971,10 @@ function convert(f: FieldSpec, raw: string, options: [string, string][] | undefi
         if (word.length === 1) hit = word;
       }
       if (hit.length === 1) return { value: hit[0][0] };
-      return { value: null, problem: hit.length ? `${f.label}: "${v}" matches more than one; use the code.` : `${f.label}: "${v}" is not on the list.` };
+      return {
+        value: null,
+        problem: hit.length ? `${f.label}: "${v}" matches more than one; use the code.` : `${f.label}: "${v}" is not on the list.`,
+      };
     }
     default:
       return { value: v };
@@ -665,7 +999,8 @@ async function rolledBack<R>(store: Store, fn: () => Promise<R>): Promise<R> {
 }
 
 /** Two people importing the same records at the same moment: the database's unique keys let only one through. */
-const SAME_TIME = 'Someone else has already imported these records, or is importing them now. Nothing of yours was saved; check the list first.';
+const SAME_TIME =
+  'Someone else has already imported these records, or is importing them now. Nothing of yours was saved; check the list first.';
 function sameTimeClash(e: unknown): boolean {
   return (e as { code?: unknown } | null)?.code === '23505';
 }
@@ -716,7 +1051,8 @@ export class OrgImportService {
   private async companyChoices(user: User, kind: ImportKind): Promise<Company[]> {
     const all = (await this.store.list('companies', {})) as unknown as Company[];
     // P91: items may also belong to the central parties (PWVSB central, Merdeka Network IT, Goodwill), which are not companies.
-    if ((ITEM_IMPORT_KINDS as readonly ImportKind[]).includes(kind)) return [...all.map((c) => ({ id: c.id, name: c.name, code: c.code })), ...CENTRAL_PARTIES.map((p) => ({ id: p.id, name: p.name }))];
+    if ((ITEM_IMPORT_KINDS as readonly ImportKind[]).includes(kind))
+      return [...all.map((c) => ({ id: c.id, name: c.name, code: c.code })), ...CENTRAL_PARTIES.map((p) => ({ id: p.id, name: p.name }))];
     if (!isRecordKind(kind)) return all.map((c) => ({ id: c.id, name: c.name, code: c.code }));
     let form: RecordFormLike;
     try {
@@ -740,8 +1076,16 @@ export class OrgImportService {
     }
     if (spec.companyScoped && !cid) throw new ImportError('Choose the company the records belong to, or add a Company column.', 400);
     // P91: the people the Items screen lets add this record, for this company (each row is checked again when saved).
-    if ((ITEM_IMPORT_KINDS as readonly ImportKind[]).includes(kind) && !(await this.saver.itemImportAllowed?.(user, kind as ItemImportKind, cid)))
-      throw new ImportError(kind === 'itemType' ? 'Only store staff and managers (IT for IT devices) add item types.' : 'Only store staff of that company (or IT for IT devices) add its items.', 403);
+    if (
+      (ITEM_IMPORT_KINDS as readonly ImportKind[]).includes(kind) &&
+      !(await this.saver.itemImportAllowed?.(user, kind as ItemImportKind, cid))
+    )
+      throw new ImportError(
+        kind === 'itemType'
+          ? 'Only store staff and managers (IT for IT devices) add item types.'
+          : 'Only store staff of that company (or IT for IT devices) add its items.',
+        403,
+      );
     return { companyId: cid, options: {} };
   }
 
@@ -755,7 +1099,8 @@ export class OrgImportService {
     const fields: AlignField[] = [...(spec.fields as AlignField[]), ...(spec.companyScoped ? [COMPANY_ALIGN] : [])];
     let headerRow = findHeaderRow(table, fields);
     if (opt.headerRow !== undefined && opt.headerRow !== null) {
-      if (!Number.isInteger(opt.headerRow) || opt.headerRow < 0 || opt.headerRow >= table.length) throw new ImportError('Choose a header row inside the file.', 400);
+      if (!Number.isInteger(opt.headerRow) || opt.headerRow < 0 || opt.headerRow >= table.length)
+        throw new ImportError('Choose a header row inside the file.', 400);
       headerRow = opt.headerRow;
     }
     const header = table[headerRow] ?? [];
@@ -767,19 +1112,23 @@ export class OrgImportService {
     const auto = alignColumns(head, body, fields);
     let columns: ColumnMatch[] = auto;
     if (opt.mapping) {
-      if (!Array.isArray(opt.mapping) || opt.mapping.length > width + 1) throw new ImportError('The column choices do not fit this file. Check the file again.', 400);
+      if (!Array.isArray(opt.mapping) || opt.mapping.length > width + 1)
+        throw new ImportError('The column choices do not fit this file. Check the file again.', 400);
       const seen = new Map<string, number>();
       columns = auto.map((c) => {
         const want = typeof opt.mapping![c.index] === 'string' ? opt.mapping![c.index] : '';
-        if (want && !fields.some((f) => f.key === want)) throw new ImportError('A column is set to a field this record does not have.', 400);
-        if (want && seen.has(want)) throw new ImportError(`Two columns are set to "${fields.find((f) => f.key === want)!.label}". Choose one of them.`, 400);
+        if (want && !fields.some((f) => f.key === want))
+          throw new ImportError('A column is set to a field this record does not have.', 400);
+        if (want && seen.has(want))
+          throw new ImportError(`Two columns are set to "${fields.find((f) => f.key === want)!.label}". Choose one of them.`, 400);
         if (want) seen.set(want, c.index);
         return want === c.field ? c : { ...c, field: want || null, how: want ? 'manual' : null, score: want ? 1 : 0 };
       });
     }
     const fieldOf = columns.map((c) => fields.find((f) => f.key === c.field) ?? null);
     const companyCol = columns.findIndex((c) => c.field === COMPANY_FIELD);
-    if (spec.companyScoped && !base && companyCol < 0) throw new ImportError('Choose the company the records belong to, or add a Company column.', 400);
+    if (spec.companyScoped && !base && companyCol < 0)
+      throw new ImportError('Choose the company the records belong to, or add a Company column.', 400);
     const choices = companyCol >= 0 ? await this.companyChoices(user, kind) : [];
     const forms = new Map<string, Promise<Form>>();
     const formOf = (cid: Id | null) => {
@@ -793,7 +1142,14 @@ export class OrgImportService {
     const skip = new Set((opt.skip ?? []).filter((n) => Number.isInteger(n)));
     const companyName = new Map(choices.map((c) => [c.id, c.name]));
     const seen = new Set<string>();
-    const rows: { row: number; skipped: boolean; companyId: Id | null; company: ImportRowResult['company']; raw: RecordValues; problems: string[] }[] = [];
+    const rows: {
+      row: number;
+      skipped: boolean;
+      companyId: Id | null;
+      company: ImportRowResult['company'];
+      raw: RecordValues;
+      problems: string[];
+    }[] = [];
     for (const [i, cells] of body.entries()) {
       const rowNo = headerRow + 2 + i;
       const problems: string[] = [];
@@ -834,7 +1190,11 @@ export class OrgImportService {
     const baseId = base?.companyId ?? null;
     // One company and nothing skipped prints exactly as before P81, so a file imported then is still refused now.
     const fingerprint = sha256Hex(
-      cleanupCanonical({ kind, companyId: baseId, rows: chosen.map((r) => (r.companyId === baseId ? r.raw : { ...r.raw, [COMPANY_FIELD]: r.companyId })) }),
+      cleanupCanonical({
+        kind,
+        companyId: baseId,
+        rows: chosen.map((r) => (r.companyId === baseId ? r.raw : { ...r.raw, [COMPANY_FIELD]: r.companyId })),
+      }),
     );
     const sample = (i: number, f: AlignField | null) =>
       body
@@ -877,7 +1237,11 @@ export class OrgImportService {
     return names.map((n) => {
       const k = normHeader(n);
       const hit = sites.filter((s) => s.id === n || normHeader(s.code) === k || normHeader(s.name) === k);
-      if (hit.length !== 1) throw new ImportError(hit.length ? `Site "${n}" matches more than one site; use its code.` : `Site "${n}" is not a site of this company.`, 400);
+      if (hit.length !== 1)
+        throw new ImportError(
+          hit.length ? `Site "${n}" matches more than one site; use its code.` : `Site "${n}" is not a site of this company.`,
+          400,
+        );
       return hit[0].id;
     });
   }
@@ -889,7 +1253,8 @@ export class OrgImportService {
       return null;
     }
     const v = raw as Record<string, unknown>;
-    if (isBizImportKind(kind)) return saveBizRow(this.saver, (t, f) => this.store.list(t as never, f as never) as Promise<unknown[]>, user, kind, cid, v);
+    if (isBizImportKind(kind))
+      return saveBizRow(this.saver, (t, f) => this.store.list(t as never, f as never) as Promise<unknown[]>, user, kind, cid, v);
     if (isP91Kind(kind)) return (this.opsRows ??= new OpsImportRows(this.store, this.saver)).save(user, kind, v);
     const companyId = cid as Id;
     const num = (x: unknown) => (x === null || x === undefined || x === '' ? null : Number(x));
@@ -906,30 +1271,45 @@ export class OrgImportService {
       const name = String(v.clientName ?? '').trim();
       const accounts = (await this.store.list('clientAccounts', { companyId })) as unknown as { id: Id; name: string; stage: string }[];
       const acct = accounts.filter((a) => a.stage !== 'ended' && normHeader(a.name) === normHeader(name));
-      const c = await this.saver.addContract(user, {
-        companyId,
-        clientAccountId: acct.length === 1 ? acct[0].id : null,
-        clientName: name,
-        siteIds: await this.siteIds(companyId, v.sites),
-        startOn: String(v.startOn ?? ''),
-        endOn: String(v.endOn ?? ''),
-        billingMethod: String(v.billingMethod ?? '') as BillingMethod,
-        rate: num(v.rate) ?? 0,
-        fixedFee: num(v.fixedFee),
-        contractedHours: num(v.contractedHours),
-        signedRef: String(v.signedRef ?? ''),
-      }, { imported: true });
+      const c = await this.saver.addContract(
+        user,
+        {
+          companyId,
+          clientAccountId: acct.length === 1 ? acct[0].id : null,
+          clientName: name,
+          siteIds: await this.siteIds(companyId, v.sites),
+          startOn: String(v.startOn ?? ''),
+          endOn: String(v.endOn ?? ''),
+          billingMethod: String(v.billingMethod ?? '') as BillingMethod,
+          rate: num(v.rate) ?? 0,
+          fixedFee: num(v.fixedFee),
+          contractedHours: num(v.contractedHours),
+          signedRef: String(v.signedRef ?? ''),
+        },
+        { imported: true },
+      );
       return c.id;
     }
     if (kind === 'fwWorker') {
       const want = String(v.branch ?? '').trim();
-      const branches = (await this.store.list('branches', { companyId: [companyId] })) as unknown as { id: Id; name: string; state: string; status?: string }[];
+      const branches = (await this.store.list('branches', { companyId: [companyId] })) as unknown as {
+        id: Id;
+        name: string;
+        state: string;
+        status?: string;
+      }[];
       const open = branches.filter((b) => b.status !== 'closed');
       const k = normHeader(want);
       let hit = open.filter((b) => b.id === want || normHeader(b.name) === k);
       // "Kuala Lumpur" for the "KL Branch": a branch named by its state, when only one branch is in that state.
       if (!hit.length) hit = open.filter((b) => normHeader(b.state) === k || normHeader(b.name).includes(k));
-      if (hit.length !== 1) throw new ImportError(hit.length ? `Branch "${want}" matches more than one branch; use its full name.` : `Branch "${want}" is not a branch of this company.`, 400);
+      if (hit.length !== 1)
+        throw new ImportError(
+          hit.length
+            ? `Branch "${want}" matches more than one branch; use its full name.`
+            : `Branch "${want}" is not a branch of this company.`,
+          400,
+        );
       const d = (x: unknown) => (x === null || x === undefined || x === '' ? null : String(x));
       const r = await this.saver.addFwWorker(user, {
         companyId,
@@ -971,7 +1351,8 @@ export class OrgImportService {
         .filter(Boolean);
       const categories = cats.map((c) => {
         const hit = matchOption(c, PUR_CATEGORY_WORDS);
-        if (!hit) throw new ImportError(`Category "${c.slice(0, 40)}" is not one of: ${PUR_CATEGORY_WORDS.map(([, l]) => l).join(', ')}.`, 400);
+        if (!hit)
+          throw new ImportError(`Category "${c.slice(0, 40)}" is not one of: ${PUR_CATEGORY_WORDS.map(([, l]) => l).join(', ')}.`, 400);
         return hit as PurCategory;
       });
       const s = await this.saver.addPurSupplier(user, companyId, {
@@ -990,11 +1371,21 @@ export class OrgImportService {
         .split(/[,;\n]+/)
         .map((x) => x.trim())
         .filter(Boolean);
-      const r = (await this.saver.addPublicHoliday(user, { date: String(v.date ?? ''), name: String(v.name ?? ''), states: states.length ? states : null, compulsory: null, note: String(v.note ?? '') })) as { id?: Id } | undefined;
+      const r = (await this.saver.addPublicHoliday(user, {
+        date: String(v.date ?? ''),
+        name: String(v.name ?? ''),
+        states: states.length ? states : null,
+        compulsory: null,
+        note: String(v.note ?? ''),
+      })) as { id?: Id } | undefined;
       return r?.id ?? null;
     }
     if (kind === 'branch') {
-      const b = await this.saver.addBranch(user, companyId, { name: String(v.name ?? ''), state: String(v.state ?? ''), model: String(v.model ?? '') as 'A' | 'B' | 'C' });
+      const b = await this.saver.addBranch(user, companyId, {
+        name: String(v.name ?? ''),
+        state: String(v.state ?? ''),
+        model: String(v.model ?? '') as 'A' | 'B' | 'C',
+      });
       return b.id;
     }
     if (kind === 'itAsset') {
@@ -1041,7 +1432,8 @@ export class OrgImportService {
     }
     if (kind === 'itemType' || kind === 'itemUnit' || kind === 'itemStock') {
       const t = (x: unknown) => (x === null || x === undefined ? '' : String(x));
-      if (!this.saver.importItemType || !this.saver.importItemUnit || !this.saver.importItemStock) throw new ImportError('Items are not imported here.', 400);
+      if (!this.saver.importItemType || !this.saver.importItemUnit || !this.saver.importItemStock)
+        throw new ImportError('Items are not imported here.', 400);
       if (kind === 'itemType') {
         const r = await this.saver.importItemType(user, {
           code: t(v.sku),
@@ -1057,20 +1449,41 @@ export class OrgImportService {
         return r.id;
       }
       if (kind === 'itemUnit') {
-        const r = await this.saver.importItemUnit(user, { partyId: companyId, sku: t(v.sku), serial: t(v.serial), tag: t(v.tag), count: num(v.count), location: t(v.location), condition: t(v.condition), keeper: t(v.keeper) });
+        const r = await this.saver.importItemUnit(user, {
+          partyId: companyId,
+          sku: t(v.sku),
+          serial: t(v.serial),
+          tag: t(v.tag),
+          count: num(v.count),
+          location: t(v.location),
+          condition: t(v.condition),
+          keeper: t(v.keeper),
+        });
         return r.ids;
       }
-      const r = await this.saver.importItemStock(user, { partyId: companyId, sku: t(v.sku), qty: num(v.onHand), location: t(v.location), note: t(v.note) });
+      const r = await this.saver.importItemStock(user, {
+        partyId: companyId,
+        sku: t(v.sku),
+        qty: num(v.onHand),
+        location: t(v.location),
+        note: t(v.note),
+      });
       return r.id;
     }
     // leaveEntitlement: the staff member by staff number (or the exact name) within this company.
     const who = String(v.staffNo ?? '').trim();
-    const people = ((await this.store.list('people', { companyId: [companyId] })) as unknown as { id: Id; staffNo: string; name: string; role: string }[]).filter(
-      (p) => p.role === 'office',
-    );
+    const people = (
+      (await this.store.list('people', { companyId: [companyId] })) as unknown as { id: Id; staffNo: string; name: string; role: string }[]
+    ).filter((p) => p.role === 'office');
     const byNo = people.filter((p) => normHeader(p.staffNo) === normHeader(who));
     const hit = byNo.length ? byNo : people.filter((p) => normHeader(p.name) === normHeader(who));
-    if (hit.length !== 1) throw new ImportError(hit.length ? `"${who}" matches more than one staff member; use the staff number.` : `No office staff member "${who}" in this company.`, 400);
+    if (hit.length !== 1)
+      throw new ImportError(
+        hit.length
+          ? `"${who}" matches more than one staff member; use the staff number.`
+          : `No office staff member "${who}" in this company.`,
+        400,
+      );
     const days = Number(v.days);
     if (!Number.isInteger(days)) throw new ImportError('Days a year must be a whole number.', 400);
     await this.saver.setLeaveOverride(user, hit[0].id, String(v.leaveKind ?? '') as LeaveOverrideKind, days, String(v.note ?? ''));
@@ -1141,14 +1554,20 @@ export class OrgImportService {
     const p = await this.prepare(user, kind, companyId, csv, opt);
     if (!/^[0-9a-f]{64}$/.test(fingerprint ?? '') || fingerprint !== p.fingerprint)
       throw new ImportError('The file changed since the preview. Preview it again.', 409);
-    if ((await this.store.list('orgImports', {})).some((x) => x.fingerprint === p.fingerprint)) throw new ImportError('This file was already imported.', 409);
+    if ((await this.store.list('orgImports', {})).some((x) => x.fingerprint === p.fingerprint))
+      throw new ImportError('This file was already imported.', 409);
     const gate = await this.gateOn();
-    const backup = String(opt.backup ?? '').trim().slice(0, 200);
+    const backup = String(opt.backup ?? '')
+      .trim()
+      .slice(0, 200);
     if (gate && !holdsBulkLoadOk(user)) {
       if (backup.length < 3) throw new ImportError('Say which backup was checked before this load (its date or reference).', 400);
       const waiting = await this.waitingOk(user);
       if (waiting.length)
-        throw new ImportError(`Your load of ${waiting[0].rows} record(s) on ${waiting[0].at.slice(0, 10)} is waiting for the CEO's OK; the next load can go after it.`, 409);
+        throw new ImportError(
+          `Your load of ${waiting[0].rows} record(s) on ${waiting[0].at.slice(0, 10)} is waiting for the CEO's OK; the next load can go after it.`,
+          409,
+        );
     }
     if (!/^[0-9a-f]{64}$/.test(fingerprint ?? '') || fingerprint !== p.fingerprint)
       throw new ImportError('The file changed since the preview. Preview it again.', 409);
@@ -1156,18 +1575,31 @@ export class OrgImportService {
     const chosen = p.rows.filter((r) => !r.skipped);
     if (!chosen.length) throw new ImportError('Every row is skipped. Choose at least one row to import.', 400);
     const bad = chosen.filter((r) => r.problems.length);
-    if (bad.length) throw new ImportError(`Fix or skip rows ${bad.map((r) => r.row).slice(0, 10).join(', ')} first.`, 400);
+    if (bad.length)
+      throw new ImportError(
+        `Fix or skip rows ${bad
+          .map((r) => r.row)
+          .slice(0, 10)
+          .join(', ')} first.`,
+        400,
+      );
     return this.commitOnce(user, kind, p, backup, p.ignored).catch((e) => {
       if (sameTimeClash(e)) throw new ImportError(SAME_TIME, 409);
       throw e;
     });
   }
 
-  private commitOnce(user: User, kind: ImportKind, p: Awaited<ReturnType<OrgImportService['prepare']>>, backup = '', ignored: string[] = []) {
+  private commitOnce(
+    user: User,
+    kind: ImportKind,
+    p: Awaited<ReturnType<OrgImportService['prepare']>>,
+    backup = '',
+    ignored: string[] = [],
+  ) {
     const chosen = p.rows.filter((r) => !r.skipped);
     // P81: the database transaction makes it all or none; the in-memory store (demo, tests) has no rollback of its
     // own, so there the snapshot unit wraps it and a refused row puts back what the earlier rows wrote.
-    const unit = <R,>(fn: (tx: Store) => Promise<R>): Promise<R> =>
+    const unit = <R>(fn: (tx: Store) => Promise<R>): Promise<R> =>
       this.store.cleanupTransaction ? this.store.cleanupTransaction(() => this.store.transaction(fn)) : this.store.transaction(fn);
     return unit(async (tx) => {
       const receipts = await tx.list('orgImports', {});
@@ -1190,9 +1622,10 @@ export class OrgImportService {
         }
       });
       // Public holidays give back the year's list, not the new row: their ids are read from the table, as records' are.
-      const recordIds = isRecordKind(kind) || kind === 'publicHoliday'
-        ? (await tx.list(p.spec.table as never, {})).map((r) => (r as { id: Id }).id).filter((id) => !before.has(id))
-        : [...new Set(returned)];
+      const recordIds =
+        isRecordKind(kind) || kind === 'publicHoliday'
+          ? (await tx.list(p.spec.table as never, {})).map((r) => (r as { id: Id }).id).filter((id) => !before.has(id))
+          : [...new Set(returned)];
       const at = this.now();
       const companyIds = [...new Set(chosen.map((r) => r.companyId).filter((x): x is Id => !!x))];
       const skippedRows = p.rows.filter((r) => r.skipped).map((r) => r.row);
@@ -1209,7 +1642,12 @@ export class OrgImportService {
         ...(skippedRows.length ? { skippedRows } : {}),
         ...(companyIds.length > 1 ? { companyIds } : {}),
         ...(backup ? { backup } : {}),
-        counts: { inFile: p.rows.length, loaded: recordIds.length || chosen.length, refused: skippedRows.length, ignoredColumns: ignored.slice(0, 20) },
+        counts: {
+          inFile: p.rows.length,
+          loaded: recordIds.length || chosen.length,
+          refused: skippedRows.length,
+          ignoredColumns: ignored.slice(0, 20),
+        },
       };
       await tx.insert('orgImports', receipt);
       await tx.audit({
@@ -1270,7 +1708,9 @@ export class OrgImportService {
   async okLoad(user: User, receiptId: Id, comment: string) {
     if (!holdsBulkLoadOk(user)) throw new ImportError('Only the CEO OKs a bulk load.', 403);
     if (!(await this.gateOn())) throw new ImportError('The bulk load OK is not switched on yet. Ask IT (module bulk-load-ok-v1).', 409);
-    const why = String(comment ?? '').trim().slice(0, 500);
+    const why = String(comment ?? '')
+      .trim()
+      .slice(0, 500);
     if (why.length < 3) throw new ImportError('Write a comment with the OK (a short one is fine).', 400);
     return this.store.transaction(async (tx) => {
       const r = (await tx.list('orgImports', {})).find((x) => x.id === receiptId);
@@ -1281,7 +1721,15 @@ export class OrgImportService {
       const at = this.now();
       const ok: OrgImportOk = { id, receiptId: r.id, importerId: r.byId, byId: user.id, by: user.name, at, comment: why };
       await tx.insert('orgImportOks', ok);
-      await tx.audit({ at, actor: user.name, companyId: r.companyId, action: 'org.import.ok', entity: 'org_import', entityId: r.id, summary: `Bulk load of ${r.rows} record(s) by ${r.by} OK'd: ${why}`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: r.companyId,
+        action: 'org.import.ok',
+        entity: 'org_import',
+        entityId: r.id,
+        summary: `Bulk load of ${r.rows} record(s) by ${r.by} OK'd: ${why}`.slice(0, 900),
+      });
       return ok;
     });
   }

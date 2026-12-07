@@ -51,7 +51,11 @@ function ProofBody({ p }: { p: DeliveryProof }) {
                 {s.files.map((f) => (
                   <figure key={f.id} style={{ margin: 0, maxWidth: 260 }}>
                     {f.mime.startsWith('image/') ? (
-                      <img src={f.data} alt={f.name} style={{ width: '100%', border: '1px solid var(--line, #ccc)', borderRadius: 6, background: '#ffffff' }} />
+                      <img
+                        src={f.data}
+                        alt={f.name}
+                        style={{ width: '100%', border: '1px solid var(--line, #ccc)', borderRadius: 6, background: '#ffffff' }}
+                      />
                     ) : f.mime === 'application/pdf' ? (
                       <a href={f.data} download={`${f.name}.pdf`}>
                         {f.name} (PDF)

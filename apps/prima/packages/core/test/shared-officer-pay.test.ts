@@ -51,14 +51,34 @@ describe('shared patrol officer pay', () => {
     if (!o) return;
     const share = o.shares.find((y) => y.owesHome && (y.amount ?? 0) > 0)!;
     const home = o.shares.find((y) => !y.owesHome)!;
-    await expect(svc.recordSharedOfficerRecharge(fd, { period: r.period, officerId: o.userId, companyId: home.companyId, sqlRef: 'DN-1' })).rejects.toThrow(/home company/);
-    await expect(svc.recordSharedOfficerRecharge(fd, { period: r.period, officerId: o.userId, companyId: share.companyId, sqlRef: '' })).rejects.toThrow(/debit note/);
-    await expect(svc.recordSharedOfficerRecharge(fd, { period: '2026-11', officerId: o.userId, companyId: share.companyId, sqlRef: 'DN-1' })).rejects.toThrow(/finished month/);
-    await expect(svc.recordSharedOfficerRecharge(await svc.user('u-cm-sasa'), { period: r.period, officerId: o.userId, companyId: share.companyId, sqlRef: 'DN-1' })).rejects.toThrow(/Not allowed/);
-    const e = await svc.recordSharedOfficerRecharge(fd, { period: r.period, officerId: o.userId, companyId: share.companyId, sqlRef: 'DN-2026-10-01' });
+    await expect(
+      svc.recordSharedOfficerRecharge(fd, { period: r.period, officerId: o.userId, companyId: home.companyId, sqlRef: 'DN-1' }),
+    ).rejects.toThrow(/home company/);
+    await expect(
+      svc.recordSharedOfficerRecharge(fd, { period: r.period, officerId: o.userId, companyId: share.companyId, sqlRef: '' }),
+    ).rejects.toThrow(/debit note/);
+    await expect(
+      svc.recordSharedOfficerRecharge(fd, { period: '2026-11', officerId: o.userId, companyId: share.companyId, sqlRef: 'DN-1' }),
+    ).rejects.toThrow(/finished month/);
+    await expect(
+      svc.recordSharedOfficerRecharge(await svc.user('u-cm-sasa'), {
+        period: r.period,
+        officerId: o.userId,
+        companyId: share.companyId,
+        sqlRef: 'DN-1',
+      }),
+    ).rejects.toThrow(/Not allowed/);
+    const e = await svc.recordSharedOfficerRecharge(fd, {
+      period: r.period,
+      officerId: o.userId,
+      companyId: share.companyId,
+      sqlRef: 'DN-2026-10-01',
+    });
     expect(e.amount).toBe(share.amount);
     expect(e.toCompanyId).toBe(o.homeCompanyId);
-    await expect(svc.recordSharedOfficerRecharge(fd, { period: r.period, officerId: o.userId, companyId: share.companyId, sqlRef: 'DN-again' })).rejects.toThrow(/Already recorded/);
+    await expect(
+      svc.recordSharedOfficerRecharge(fd, { period: r.period, officerId: o.userId, companyId: share.companyId, sqlRef: 'DN-again' }),
+    ).rejects.toThrow(/Already recorded/);
     const after = await svc.sharedOfficerPay(fd, {});
     const again = after.officers.find((x) => x.userId === o.userId)!.shares.find((y) => y.companyId === share.companyId)!;
     expect(again.recharged?.sqlRef).toBe('DN-2026-10-01');

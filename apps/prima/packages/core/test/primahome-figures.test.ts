@@ -1,7 +1,18 @@
 // Device status, service figures and the monthly report back to Prima Home (docs/prima-home/07; Fauzan, 5 Dec 2026
 // "Proceed"). Synthetic data only, in memory.
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, addDays, figuresProblem, findNeverSendKey, generateDataset, myt, suggestFigures, type ClientAccount, type PrimaHomeSite } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  addDays,
+  figuresProblem,
+  findNeverSendKey,
+  generateDataset,
+  myt,
+  suggestFigures,
+  type ClientAccount,
+  type PrimaHomeSite,
+} from '../src';
 
 const TODAY = '2026-12-05';
 const NOW = myt(TODAY, '10:30');
@@ -15,17 +26,74 @@ async function setup() {
   svc.primaHomeLinkOn = true;
   const dev = await svc.user('u-dev-sasa-001');
   const site = ds.sites.find((s) => s.id === dev.siteIds[0])!;
-  ds.grants.push({ id: 'gr-ph-fig', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic test', validFrom: TODAY, validTo: '2027-12-31' } as (typeof ds.grants)[number]);
-  svc.primaHomeInKeys = [{ keyId: 'ph-test-in-fig', secret: 'x'.repeat(40), companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-sasa' }], notAfter: null }];
+  ds.grants.push({
+    id: 'gr-ph-fig',
+    userId: 'u-primahome-link',
+    companyId: site.companyId,
+    scope: 'monitor',
+    basis: 'Synthetic test',
+    validFrom: TODAY,
+    validTo: '2027-12-31',
+  } as (typeof ds.grants)[number]);
+  svc.primaHomeInKeys = [
+    {
+      keyId: 'ph-test-in-fig',
+      secret: 'x'.repeat(40),
+      companyId: site.companyId,
+      sites: [{ siteId: site.id, estateId: 'est-sasa' }],
+      notAfter: null,
+    },
+  ];
   ds.primaHomeSites.push({
-    id: 'phs-FIGURESX', companyId: site.companyId, siteId: site.id, siteCode: site.code, siteName: site.name, estateId: 'est-sasa', from: '2026-11-01', until: null, status: 'active',
-    reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om-klang', requestedAt: myt('2026-11-01', '09:00'), decidedBy: 'CM', decidedById: 'u-cm-sasa', decidedAt: myt('2026-11-01', '10:00'), decisionNote: 'ok',
-    screensOn: true, screensLog: [], endedAt: null, endedBy: null, endedById: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null,
+    id: 'phs-FIGURESX',
+    companyId: site.companyId,
+    siteId: site.id,
+    siteCode: site.code,
+    siteName: site.name,
+    estateId: 'est-sasa',
+    from: '2026-11-01',
+    until: null,
+    status: 'active',
+    reason: 'Synthetic tie',
+    requestedBy: 'OM',
+    requestedById: 'u-om-klang',
+    requestedAt: myt('2026-11-01', '09:00'),
+    decidedBy: 'CM',
+    decidedById: 'u-cm-sasa',
+    decidedAt: myt('2026-11-01', '10:00'),
+    decisionNote: 'ok',
+    screensOn: true,
+    screensLog: [],
+    endedAt: null,
+    endedBy: null,
+    endedById: null,
+    endReason: null,
+    keyScopeRemovedAt: null,
+    keyScopeRemovedBy: null,
   } as PrimaHomeSite);
   const link = await svc.user('u-primahome-link');
   const om = await svc.user('u-om-klang');
   const send = async (kind: string, subjectId: string, payload: Record<string, unknown>, revision = 1) => {
-    const r = await svc.primaHome.receive(link, 'ph-test-in-fig', { messages: [{ messageId: uuid(), kind, version: 1, estateId: 'est-sasa', companyId: site.companyId, siteId: site.id, source: 'prima-home', subjectId, revision, correlationId: null, occurredAt: clock.now, sentAt: clock.now, keyId: 'ph-test-in-fig', payload }] });
+    const r = await svc.primaHome.receive(link, 'ph-test-in-fig', {
+      messages: [
+        {
+          messageId: uuid(),
+          kind,
+          version: 1,
+          estateId: 'est-sasa',
+          companyId: site.companyId,
+          siteId: site.id,
+          source: 'prima-home',
+          subjectId,
+          revision,
+          correlationId: null,
+          occurredAt: clock.now,
+          sentAt: clock.now,
+          keyId: 'ph-test-in-fig',
+          payload,
+        },
+      ],
+    });
     return r.results[0];
   };
   const out = (kind: string) => ds.primaHomeOutbox.filter((r) => r.kind === kind).map((r) => r.envelope.payload as Record<string, unknown>);
@@ -37,34 +105,89 @@ describe('Prima Home figures and reports back (07)', () => {
     const day = { kind: 'day', from: '2026-12-04', to: '2026-12-04' };
     expect(figuresProblem({ period: day, source: 'OM count', figures: [] })).toMatch(/at least one/);
     expect(figuresProblem({ period: day, source: 'OM count', figures: [{ name: 'guards_present', value: 3 }] })).toMatch(/shift/);
-    expect(figuresProblem({ period: day, source: 'OM count', figures: [{ name: 'patrol_rounds_done', value: 2.5 }] })).toMatch(/whole number/);
+    expect(figuresProblem({ period: day, source: 'OM count', figures: [{ name: 'patrol_rounds_done', value: 2.5 }] })).toMatch(
+      /whole number/,
+    );
     expect(figuresProblem({ period: day, source: 'guess', figures: [{ name: 'patrol_rounds_done', value: 2 }] })).toMatch(/where/);
-    expect(figuresProblem({ period: { kind: 'month', from: '2026-11-02', to: '2026-11-30' }, source: 'roster', figures: [{ name: 'incidents_closed', value: 1 }] })).toMatch(/1st/);
-    expect(figuresProblem({ period: day, source: 'roster', figures: [{ name: 'guards_contracted', shift: 'D', value: 4 }, { name: 'shortfall_action', shift: 'D', text: 'Relief from 09:30' }] })).toBeNull();
+    expect(
+      figuresProblem({
+        period: { kind: 'month', from: '2026-11-02', to: '2026-11-30' },
+        source: 'roster',
+        figures: [{ name: 'incidents_closed', value: 1 }],
+      }),
+    ).toMatch(/1st/);
+    expect(
+      figuresProblem({
+        period: day,
+        source: 'roster',
+        figures: [
+          { name: 'guards_contracted', shift: 'D', value: 4 },
+          { name: 'shortfall_action', shift: 'D', text: 'Relief from 09:30' },
+        ],
+      }),
+    ).toBeNull();
     // With no roster and no checkpoints, Prima leaves those figures out (Unknown), never 0.
-    const s = suggestFigures({ from: '2026-12-04', to: '2026-12-04' }, { shifts: [], attendance: [], checkpoints: [], scans: [], cases: [] });
+    const s = suggestFigures(
+      { from: '2026-12-04', to: '2026-12-04' },
+      { shifts: [], attendance: [], checkpoints: [], scans: [], cases: [] },
+    );
     expect(s.figures.map((f) => f.name)).toEqual(['incidents_closed']);
   });
 
   it('the OM sends a day; a correction needs a reason and rises in revision; no names or zeros for blanks', async () => {
     const { svc, site, om, out, ds } = await setup();
     const board = await svc.homeFiguresBoard(om, site.id, { kind: 'day', from: '2026-12-04' });
-    expect(board).toMatchObject({ installed: true, tied: true, canSend: true, period: { kind: 'day', from: '2026-12-04', to: '2026-12-04' } });
+    expect(board).toMatchObject({
+      installed: true,
+      tied: true,
+      canSend: true,
+      period: { kind: 'day', from: '2026-12-04', to: '2026-12-04' },
+    });
     const period = { kind: 'day' as const, from: '2026-12-04', to: '2026-12-04' };
-    await svc.homeFiguresSend(om, site.id, { period, source: 'OM count', figures: [{ name: 'guards_contracted', shift: 'D', value: 4 }, { name: 'guards_present', shift: 'D', value: 3 }, { name: 'shortfall_action', shift: 'D', text: 'Relief guard from 09:30' }] });
+    await svc.homeFiguresSend(om, site.id, {
+      period,
+      source: 'OM count',
+      figures: [
+        { name: 'guards_contracted', shift: 'D', value: 4 },
+        { name: 'guards_present', shift: 'D', value: 3 },
+        { name: 'shortfall_action', shift: 'D', text: 'Relief guard from 09:30' },
+      ],
+    });
     const sent = out('service.figures');
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toEqual({ period, figures: [{ name: 'guards_contracted', shift: 'D', value: 4 }, { name: 'guards_present', shift: 'D', value: 3 }, { name: 'shortfall_action', shift: 'D', text: 'Relief guard from 09:30' }], source: 'OM count', checkedByRole: 'om' });
+    expect(sent[0]).toEqual({
+      period,
+      figures: [
+        { name: 'guards_contracted', shift: 'D', value: 4 },
+        { name: 'guards_present', shift: 'D', value: 3 },
+        { name: 'shortfall_action', shift: 'D', text: 'Relief guard from 09:30' },
+      ],
+      source: 'OM count',
+      checkedByRole: 'om',
+    });
     expect(findNeverSendKey(sent[0])).toBeNull();
     // patrol rounds were not entered: absent, not 0.
     expect(JSON.stringify(sent[0])).not.toMatch(/patrol_rounds/);
-    await expect(svc.homeFiguresSend(om, site.id, { period, source: 'OM count', figures: [{ name: 'guards_present', shift: 'D', value: 4 }] })).rejects.toThrow(/correcting/);
-    await svc.homeFiguresSend(om, site.id, { period, source: 'OM count', figures: [{ name: 'guards_present', shift: 'D', value: 4 }], note: 'Relief arrived, counted late' });
+    await expect(
+      svc.homeFiguresSend(om, site.id, { period, source: 'OM count', figures: [{ name: 'guards_present', shift: 'D', value: 4 }] }),
+    ).rejects.toThrow(/correcting/);
+    await svc.homeFiguresSend(om, site.id, {
+      period,
+      source: 'OM count',
+      figures: [{ name: 'guards_present', shift: 'D', value: 4 }],
+      note: 'Relief arrived, counted late',
+    });
     const rows = ds.primaHomeOutbox.filter((r) => r.kind === 'service.figures');
     expect(rows.map((r) => r.revision)).toEqual([1, 2]);
     expect(ds.homeFigures.map((f) => f.revision)).toEqual([1, 2]);
     // A guard device or another company's manager cannot send.
-    await expect(svc.homeFiguresSend(await svc.user('u-dev-sasa-001'), site.id, { period, source: 'OM count', figures: [{ name: 'incidents_closed', value: 0 }] })).rejects.toThrow();
+    await expect(
+      svc.homeFiguresSend(await svc.user('u-dev-sasa-001'), site.id, {
+        period,
+        source: 'OM count',
+        figures: [{ name: 'incidents_closed', value: 0 }],
+      }),
+    ).rejects.toThrow();
   });
 
   it('every 5 minutes: device.status; the monthly draft waits for the OM; the report link is for the tied estate only', async () => {
@@ -84,7 +207,10 @@ describe('Prima Home figures and reports back (07)', () => {
     r = await svc.homeFeedsSweep(link);
     expect(r.drafts).toBe(0);
     expect(await svc.homeReportPage(link, 'est-sasa', rep.id)).toBeNull();
-    await svc.homeReportSend(om, rep.id, { note: 'Shortfalls covered by relief', linkFor: (e, id) => `https://ps.example.test/r/${e}/${id}` });
+    await svc.homeReportSend(om, rep.id, {
+      note: 'Shortfalls covered by relief',
+      linkFor: (e, id) => `https://ps.example.test/r/${e}/${id}`,
+    });
     const m = out('report.monthly')[0];
     expect(m).toMatchObject({ month: '2026-11', fileRef: `https://ps.example.test/r/est-sasa/${rep.id}`, checkedByRole: 'om' });
     expect((m.summary as string[]).at(-1)).toMatch(/Shortfalls covered/);
@@ -99,9 +225,34 @@ describe('Prima Home figures and reports back (07)', () => {
     const yesterday = addDays(TODAY, -1);
     const twoBack = addDays(TODAY, -2);
     const post = ds.posts.find((p) => p.siteId === site.id)!;
-    ds.shifts.push({ id: 'sh-fig-1', companyId: site.companyId, siteId: site.id, postId: post.id, personId: null, date: yesterday, start: myt(yesterday, '07:00'), end: myt(yesterday, '19:00'), status: 'published' });
+    ds.shifts.push({
+      id: 'sh-fig-1',
+      companyId: site.companyId,
+      siteId: site.id,
+      postId: post.id,
+      personId: null,
+      date: yesterday,
+      start: myt(yesterday, '07:00'),
+      end: myt(yesterday, '19:00'),
+      status: 'published',
+    });
     ds.checkpoints.push({ id: 'cp-fig-1', companyId: site.companyId, siteId: site.id, name: 'Car park B', tagCode: 'CPFIG1' });
-    ds.cases.push({ id: 'case-fig-1', ref: 'C-FIG-1', companyId: site.companyId, siteId: site.id, type: 'INCIDENT', severity: 'P3', title: 'Gate arm stuck', description: '', reportedBy: 'OM', openedAt: myt(yesterday, '08:00'), slaDueAt: myt(yesterday, '12:00'), status: 'closed', owner: null, events: [{ at: myt(yesterday, '09:00'), by: 'OM', action: 'Closed' }] } as (typeof ds.cases)[number]);
+    ds.cases.push({
+      id: 'case-fig-1',
+      ref: 'C-FIG-1',
+      companyId: site.companyId,
+      siteId: site.id,
+      type: 'INCIDENT',
+      severity: 'P3',
+      title: 'Gate arm stuck',
+      description: '',
+      reportedBy: 'OM',
+      openedAt: myt(yesterday, '08:00'),
+      slaDueAt: myt(yesterday, '12:00'),
+      status: 'closed',
+      owner: null,
+      events: [{ at: myt(yesterday, '09:00'), by: 'OM', action: 'Closed' }],
+    } as (typeof ds.cases)[number]);
     await svc.homeFeedsSweep(link);
     expect(out('duty.coverage')).toHaveLength(0);
     expect(out('patrol.rounds')).toHaveLength(0);
@@ -127,18 +278,46 @@ describe('Prima Home figures and reports back (07)', () => {
     const { ds, site, send } = await setup();
     let account = ds.clientAccounts.find((a) => a.siteIds.includes(site.id) && a.stage !== 'ended');
     if (!account) {
-      account = { id: 'ca-fig', companyId: site.companyId, name: 'Sample Estate MC', siteIds: [site.id], stage: 'active', startedOn: '2026-01-01', contractEndsOn: null, onboarding: [], offboarding: null, offboardReason: null, contacts: [], reports: [], ratings: [] } as unknown as ClientAccount;
+      account = {
+        id: 'ca-fig',
+        companyId: site.companyId,
+        name: 'Sample Estate MC',
+        siteIds: [site.id],
+        stage: 'active',
+        startedOn: '2026-01-01',
+        contractEndsOn: null,
+        onboarding: [],
+        offboarding: null,
+        offboardReason: null,
+        contacts: [],
+        reports: [],
+        ratings: [],
+      } as unknown as ClientAccount;
       ds.clientAccounts.push(account);
     }
-    expect(await send('complaint.service', 'complaint:c1', { complaintId: 'c1', kind: 'guard_service', text: 'Guard was asleep at 3am' })).toMatchObject({ status: 'saved' });
+    expect(
+      await send('complaint.service', 'complaint:c1', { complaintId: 'c1', kind: 'guard_service', text: 'Guard was asleep at 3am' }),
+    ).toMatchObject({ status: 'saved' });
     const c = ds.clientAccounts.find((a) => a.id === account!.id)!.complaints!.find((x) => x.id === 'ph-cc-c1')!;
     expect(c).toMatchObject({ via: 'portal', siteId: site.id });
-    expect(await send('guarding.change_request', 'gcr:r1', { requestId: 'r1', ref: 'GCR-1', kind: 'event_cover', from: '2026-12-20', to: '2026-12-21', text: 'Two more guards for the year-end party' })).toMatchObject({ status: 'saved' });
+    expect(
+      await send('guarding.change_request', 'gcr:r1', {
+        requestId: 'r1',
+        ref: 'GCR-1',
+        kind: 'event_cover',
+        from: '2026-12-20',
+        to: '2026-12-21',
+        text: 'Two more guards for the year-end party',
+      }),
+    ).toMatchObject({ status: 'saved' });
     let req = ds.clientAccounts.find((a) => a.id === account!.id)!.requests!.find((x) => x.id === 'ph-req-r1')!;
     expect(req).toMatchObject({ kind: 'temporary', status: 'open', neededBy: '2026-12-20' });
     await send('guarding.change_request', 'gcr:r1', { requestId: 'r1', kind: 'event_cover', withdrawn: true }, 2);
     req = ds.clientAccounts.find((a) => a.id === account!.id)!.requests!.find((x) => x.id === 'ph-req-r1')!;
     expect(req).toMatchObject({ status: 'declined', outcome: 'Withdrawn by the estate office' });
-    expect(await send('complaint.service', 'complaint:bad', { complaintId: 'bad id!', text: 'x' })).toMatchObject({ status: 'held', reason: 'bad_payload' });
+    expect(await send('complaint.service', 'complaint:bad', { complaintId: 'bad id!', text: 'x' })).toMatchObject({
+      status: 'held',
+      reason: 'bad_payload',
+    });
   });
 });

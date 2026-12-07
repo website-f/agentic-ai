@@ -30,7 +30,8 @@ const loan = {
 describe('Impossible dates are refused (review defect 1)', () => {
   it('knows a real calendar date', () => {
     for (const d of ['2026-02-28', '2028-02-29', '2026-12-31']) expect(isRealDate(d)).toBe(true);
-    for (const d of ['2026-02-31', '2027-02-29', '2026-13-01', '2026-00-10', '2026-04-31', '2026-1-1', '', null, 20260101]) expect(isRealDate(d)).toBe(false);
+    for (const d of ['2026-02-31', '2027-02-29', '2026-13-01', '2026-00-10', '2026-04-31', '2026-1-1', '', null, 20260101])
+      expect(isRealDate(d)).toBe(false);
   });
 
   it('refuses 31 February in the licence record form', () => {
@@ -60,9 +61,16 @@ describe('Impossible dates are refused (review defect 1)', () => {
   it('refuses impossible dates in the company file, panel, credit and one-time report', async () => {
     const { svc } = fresh();
     const cm = await svc.user('u-cm-sasa');
-    await expect(svc.saveCompanyFile(cm, 'co-sasa', { directors: [{ name: 'Director X (mock)', appointedOn: '2020-02-30' }] })).rejects.toThrow(/real date/);
     await expect(
-      svc.addPanelFirm(await svc.user('u-dcos'), { kind: 'AUDIT', name: 'Audit firm 9 (mock)', regNo: 'AF-9 (mock)', appointedOn: '2026-02-29' }),
+      svc.saveCompanyFile(cm, 'co-sasa', { directors: [{ name: 'Director X (mock)', appointedOn: '2020-02-30' }] }),
+    ).rejects.toThrow(/real date/);
+    await expect(
+      svc.addPanelFirm(await svc.user('u-dcos'), {
+        kind: 'AUDIT',
+        name: 'Audit firm 9 (mock)',
+        regNo: 'AF-9 (mock)',
+        appointedOn: '2026-02-29',
+      }),
     ).rejects.toThrow(/real date/);
     const officer = await svc.user('u-credit');
     await expect(svc.addCreditLoan(officer, 'co-sasa', { ...loan, startOn: '2026-09-31' })).rejects.toThrow(/real date/);
@@ -73,7 +81,10 @@ describe('Impossible dates are refused (review defect 1)', () => {
     await expect(
       svc.setReportDefs(
         doa,
-        [...keep, { id: '', name: 'Year-end', detail: '', from: 'company', frequency: 'once', dueDay: 1, active: true, dueOn: '2026-11-31' }],
+        [
+          ...keep,
+          { id: '', name: 'Year-end', detail: '', from: 'company', frequency: 'once', dueDay: 1, active: true, dueOn: '2026-11-31' },
+        ],
         'add',
       ),
     ).rejects.toThrow();
@@ -98,7 +109,12 @@ describe('Collateral correction (review defect 2)', () => {
     const after = await svc.creditCorrectCollateral(officer, l.id, fix);
     expect(after.collateral).toEqual({ kind: 'BENEFICIAL_INTEREST', agreementRef: 'BIA-1 (mock)' });
     expect(after.corrections).toEqual([
-      expect.objectContaining({ from: 'BENEFICIAL_INTEREST', to: 'BENEFICIAL_INTEREST BIA-1 (mock)', reason: fix.reason, byId: 'u-credit' }),
+      expect.objectContaining({
+        from: 'BENEFICIAL_INTEREST',
+        to: 'BENEFICIAL_INTEREST BIA-1 (mock)',
+        reason: fix.reason,
+        byId: 'u-credit',
+      }),
     ]);
     // The money terms are untouched.
     expect(after).toMatchObject({ principal: l.principal, ratePct: l.ratePct, schedule: l.schedule });
@@ -167,7 +183,9 @@ describe('Legal flags only in the directors’ view (common rule)', () => {
     expect(JSON.stringify(await svc.home(ceo))).toMatch(/legal point/);
     // Once stamped, the flag closes; nothing is ever labelled compliant here.
     await svc.creditStamped(officer, l.id, 'ST-1 (mock)', '2026-10-30');
-    expect((await svc.directorLegalFlags(ceo)).rows.some((r) => r.records[0].id === l.id && r.kind === 'AGREEMENT_NOT_STAMPED')).toBe(false);
+    expect((await svc.directorLegalFlags(ceo)).rows.some((r) => r.records[0].id === l.id && r.kind === 'AGREEMENT_NOT_STAMPED')).toBe(
+      false,
+    );
     expect(JSON.stringify(await svc.directorLegalFlags(ceo))).not.toMatch(/compliant"/);
   });
 });
@@ -188,7 +206,9 @@ describe('Corrections to records already stamped or lodged (review round 2)', ()
     await expect(svc.creditCorrectRecord(officer, l.id, { ...fix, reason: 'no' })).rejects.toThrow(/why/);
     await expect(svc.creditCorrectRecord(officer, l.id, { ...fix, on: '2026-02-30' })).rejects.toThrow(/real date/);
     await expect(svc.creditCorrectRecord(officer, l.id, { ...fix, on: '2026-12-01' })).rejects.toThrow(/future/);
-    await expect(svc.creditCorrectRecord(officer, l.id, { ...fix, ref: 'ST-1 (mock)', on: '2026-10-02' })).rejects.toThrow(/Nothing changed/);
+    await expect(svc.creditCorrectRecord(officer, l.id, { ...fix, ref: 'ST-1 (mock)', on: '2026-10-02' })).rejects.toThrow(
+      /Nothing changed/,
+    );
     const after = await svc.creditCorrectRecord(officer, l.id, fix);
     expect(after.stamped).toEqual({ ref: 'ST-2 (mock)', on: '2026-10-01' });
     expect(after).toMatchObject({ principal: l.principal, ratePct: l.ratePct, schedule: l.schedule });
@@ -217,7 +237,9 @@ describe('Corrections to records already stamped or lodged (review round 2)', ()
     await svc.creditChargeLodged(officer, l.id, 'SSM-1 (mock)', '2026-10-05');
     const base = { field: 'charge' as const, createdOn: '2026-09-20', reason: 'SSM reference mistyped' };
     await expect(svc.creditCorrectRecord(officer, l.id, { ...base, ssmRef: 'SSM-2 (mock)', lodgedOn: null })).rejects.toThrow(/both/);
-    await expect(svc.creditCorrectRecord(officer, l.id, { ...base, ssmRef: 'SSM-2 (mock)', lodgedOn: '2026-09-01' })).rejects.toThrow(/before the charge/);
+    await expect(svc.creditCorrectRecord(officer, l.id, { ...base, ssmRef: 'SSM-2 (mock)', lodgedOn: '2026-09-01' })).rejects.toThrow(
+      /before the charge/,
+    );
     const after = await svc.creditCorrectRecord(officer, l.id, { ...base, ssmRef: 'SSM-2 (mock)', lodgedOn: '2026-10-05' });
     expect(after.charge).toEqual({ createdOn: '2026-09-20', lodgedOn: '2026-10-05', ssmRef: 'SSM-2 (mock)' });
     expect((await store.list('audit', {})).some((a) => a.action === 'credit.charge.correct' && /mistyped/.test(a.summary))).toBe(true);
@@ -235,13 +257,15 @@ describe('Corrections to records already stamped or lodged (review round 2)', ()
     expect(flag.records[0].label).toMatch(/signing date not recorded/);
     expect(flag.detail).toMatch(/counted from the start date/);
     // Signed after the start date (allowed: no order is forced): the clock moves to the signing date.
-    await expect(svc.creditCorrectRecord(officer, a.id, { field: 'signedOn', signedOn: '2026-11-30', reason: 'From the signed copy' })).rejects.toThrow(
-      /future/,
-    );
+    await expect(
+      svc.creditCorrectRecord(officer, a.id, { field: 'signedOn', signedOn: '2026-11-30', reason: 'From the signed copy' }),
+    ).rejects.toThrow(/future/);
     await svc.creditCorrectRecord(officer, a.id, { field: 'signedOn', signedOn: '2026-10-20', reason: 'From the signed copy' });
     row = (await svc.creditBoard(officer)).rows.find((r) => r.loan.id === a.id)!;
     expect(row).toMatchObject({ stampFrom: 'signed', stampDays: 13 });
-    expect((await svc.directorLegalFlags(ceo)).rows.some((r) => r.kind === 'AGREEMENT_NOT_STAMPED' && r.records[0].id === a.id)).toBe(false);
+    expect((await svc.directorLegalFlags(ceo)).rows.some((r) => r.kind === 'AGREEMENT_NOT_STAMPED' && r.records[0].id === a.id)).toBe(
+      false,
+    );
     // Recorded at entry, before the start date, is also fine.
     const b = await svc.addCreditLoan(officer, 'co-sasa', { ...loan, startOn: '2026-11-01', signedOn: '2026-10-25' });
     expect(b.signedOn).toBe('2026-10-25');

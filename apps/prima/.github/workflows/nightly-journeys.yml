@@ -1,0 +1,53 @@
+name: Nightly browser journeys
+
+# Every browser journey on the test version, on a fixed date (retest of 6 Dec 2026, step 7).
+# Made-up data only: no Azure login, deployments, secrets or real data.
+on:
+  schedule:
+    - cron: '30 18 * * *' # 02:30 Malaysia time
+  workflow_dispatch:
+    inputs:
+      journeys:
+        description: 'Journey names separated by spaces (blank = all)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  journeys:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build -w @prima/core
+      - run: npm run build:demo -w @prima/web
+      - run: npm run build -w @prima/cms
+      - name: Install pinned synthetic browser tooling in runner temporary storage
+        run: |
+          npm install --prefix "$RUNNER_TEMP/prima-browser" --no-save --package-lock=false --ignore-scripts playwright@1.56.1
+          node "$RUNNER_TEMP/prima-browser/node_modules/playwright/cli.js" install --with-deps chromium
+      - name: Run every journey on the fixed date
+        env:
+          CI_SYNTHETIC_BROWSER: 'true'
+          JOURNEYS_OUT: ${{ runner.temp }}/journeys
+          PICK: ${{ github.event.inputs.journeys }}
+        run: |
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/prima-browser/node_modules/playwright/index.mjs"
+          node scripts/run-all-journeys.cjs $PICK
+      - name: Keep the logs and screenshots (synthetic data only)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-journeys-${{ github.sha }}
+          path: ${{ runner.temp }}/journeys
+          retention-days: 14
+          if-no-files-found: warn

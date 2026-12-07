@@ -15,9 +15,7 @@ function loadSource(path, dependencies = {}) {
   };
   // No browser channel in these Node transport tests. Shadow it only within
   // this module, without mutating globals or leaving Node channel handles open.
-  new Function('require', 'module', 'exports', 'BroadcastChannel', code)(
-    require, module, module.exports, undefined,
-  );
+  new Function('require', 'module', 'exports', 'BroadcastChannel', code)(require, module, module.exports, undefined);
   return module.exports;
 }
 
@@ -29,7 +27,9 @@ export const { HttpApi, SESSION_ENDED } = loadSource('api/http.ts', {
   './types': loadSource('api/types.ts'),
   './microsoft': {
     MicrosoftSignIn: class {
-      static start() { throw new Error('Supply a synthetic Microsoft session in HTTP tests.'); }
+      static start() {
+        throw new Error('Supply a synthetic Microsoft session in HTTP tests.');
+      }
     },
   },
   '../duty/context': dutyContext,

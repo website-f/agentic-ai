@@ -25,7 +25,12 @@ async function admin(sql: string, params: unknown[] = []) {
   }
 }
 let db: Db;
-const rentals = (id: string) => db.asUser(id, async (svc, u) => (await svc.itBoard(u)).companyRentals, () => NOW);
+const rentals = (id: string) =>
+  db.asUser(
+    id,
+    async (svc, u) => (await svc.itBoard(u)).companyRentals,
+    () => NOW,
+  );
 
 describe('IT gaps (PostgreSQL)', () => {
   before(async () => {
@@ -37,11 +42,25 @@ describe('IT gaps (PostgreSQL)', () => {
   });
 
   it('the IT board still loads for IT and Finance before the optional modules are installed', async () => {
-    const b = await db.asUser('u-it-mgr', (svc, u) => svc.itBoard(u), () => NOW);
+    const b = await db.asUser(
+      'u-it-mgr',
+      (svc, u) => svc.itBoard(u),
+      () => NOW,
+    );
     assert.equal(b.role, 'manager');
     assert.deepEqual(b.fromHr, []);
-    const fin = (await admin(`SELECT id FROM prima.users WHERE data->>'department' = 'finance' AND data ? 'financeTeam' LIMIT 1`)).rows[0].id as string;
-    assert.equal((await db.asUser(fin, (svc, u) => svc.itBoard(u), () => NOW)).role, null);
+    const fin = (await admin(`SELECT id FROM prima.users WHERE data->>'department' = 'finance' AND data ? 'financeTeam' LIMIT 1`)).rows[0]
+      .id as string;
+    assert.equal(
+      (
+        await db.asUser(
+          fin,
+          (svc, u) => svc.itBoard(u),
+          () => NOW,
+        )
+      ).role,
+      null,
+    );
   });
 
   it('before the module the company manager sees an empty list, never an error', async () => {
@@ -61,12 +80,22 @@ describe('IT gaps (PostgreSQL)', () => {
     assert.ok(mine.devices.some((d) => d.tag === asset[0].data.tag));
     assert.ok(!mine.devices.some((d) => d.tag === asset[1].data.tag));
     // Another company's manager, IT staff and the bare function for a company not held: nothing.
-    const other = (await admin(`SELECT id FROM prima.users WHERE data->>'role' = 'company_manager' AND NOT (data->'companyIds' ? $1) LIMIT 1`, [own])).rows[0].id as string;
+    const other = (
+      await admin(`SELECT id FROM prima.users WHERE data->>'role' = 'company_manager' AND NOT (data->'companyIds' ? $1) LIMIT 1`, [own])
+    ).rows[0].id as string;
     const otherRows = await rentals(other);
     assert.ok(!otherRows!.some((c) => c.devices.some((d) => d.tag === asset[0].data.tag)));
-    const direct = await db.asUser(other, (svc) => (svc as any).store.companyItRentals(own), () => NOW);
+    const direct = await db.asUser(
+      other,
+      (svc) => (svc as any).store.companyItRentals(own),
+      () => NOW,
+    );
     assert.deepEqual(direct, { companyId: own, devices: [], bills: [] });
-    const itView = (await db.asUser('u-it-lead', (svc) => (svc as any).store.companyItRentals(own), () => NOW)) as { devices: unknown[] };
+    const itView = (await db.asUser(
+      'u-it-lead',
+      (svc) => (svc as any).store.companyItRentals(own),
+      () => NOW,
+    )) as { devices: unknown[] };
     assert.deepEqual(itView.devices, []);
   });
 });

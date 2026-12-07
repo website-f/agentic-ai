@@ -7,7 +7,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE ? require('node:path'
 const { findScreen } = require('./browser-nav.cjs');
 const { openPersonaChooser } = require('./browser-persona.cjs');
 const BASE = process.env.BASE_URL || 'http://127.0.0.1:4179';
-const S = process.argv[2] || '.';
+const S = require('./browser-shots.cjs').shotDir('hr-job-posts');
 const results = [];
 const step = (name, ok, detail = '') => {
   results.push({ name, ok: !!ok, detail });
@@ -17,7 +17,10 @@ const TAG = 'UAT synthetic';
 
 (async () => {
   const b = await chromium.launch({ args: ['--no-proxy-server'] });
-  for (const viewport of [{ width: 1400, height: 1000 }, { width: 390, height: 844 }]) {
+  for (const viewport of [
+    { width: 1400, height: 1000 },
+    { width: 390, height: 844 },
+  ]) {
     const w = viewport.width;
     console.log(`\n== viewport ${w}px ==`);
     // Malaysia time zone, so an interview typed as 10:00 must come back as 10:00 after the server stores it in UTC.
@@ -93,7 +96,10 @@ const TAG = 'UAT synthetic';
     await raise('Arrow Shield', GUARD, 'guard', 'Selangor');
     await raise('PWVSB (central)', CLERK, 'staff', null);
     let t = await text();
-    step('HR raises a guard vacancy with its state, and a central staff vacancy', t.includes(GUARD) && t.includes(CLERK) && /patrolling officer|guard, Selangor/.test(t));
+    step(
+      'HR raises a guard vacancy with its state, and a central staff vacancy',
+      t.includes(GUARD) && t.includes(CLERK) && /patrolling officer|guard, Selangor/.test(t),
+    );
 
     // 2. The CEO approves both; the company head signs the guard post, the HR Director the central post.
     await as('Fauzan');
@@ -114,19 +120,30 @@ const TAG = 'UAT synthetic';
     }
     t = await text();
     step('company head signs the guard vacancy', /open/.test(await vac(GUARD).innerText()));
-    step('company manager sees no applicant list', !(await vac(GUARD).getByRole('button', { name: /^Applicants/ }).count()));
+    step(
+      'company manager sees no applicant list',
+      !(await vac(GUARD)
+        .getByRole('button', { name: /^Applicants/ })
+        .count()),
+    );
     await as('Aisyah binti Rahman');
     await nav(['HR monitor', 'HR', 'People']);
     // Fauzan, 2 Dec 2026 ("Yes hr director or cos", replaces C2 of 11 Nov): the CEO approves a PWVSB central post,
     // then the HR Director (CoS or DCoS) signs it; the CEO's approval alone does not open it.
-    step('central vacancy waits for the HR Director after the CEO approves', (await vac(CLERK).getByRole('button', { name: 'Sign the approval' }).count()) > 0);
+    step(
+      'central vacancy waits for the HR Director after the CEO approves',
+      (await vac(CLERK).getByRole('button', { name: 'Sign the approval' }).count()) > 0,
+    );
     {
       const it = vac(CLERK);
       await it.getByLabel(`Comment on ${CLERK}`).fill('Signed (synthetic)');
       await it.getByRole('button', { name: 'Sign the approval' }).click();
       await p.waitForTimeout(900);
     }
-    step('the HR Director signs the central vacancy and it opens', /open/.test(await vac(CLERK).innerText()) && !(await vac(CLERK).getByRole('button', { name: 'Sign the approval' }).count()));
+    step(
+      'the HR Director signs the central vacancy and it opens',
+      /open/.test(await vac(CLERK).innerText()) && !(await vac(CLERK).getByRole('button', { name: 'Sign the approval' }).count()),
+    );
 
     // 3. HR drafts the guard job post, checks JobStreet is marked paid, sends it for approval.
     await as('PWVSB HR');
@@ -145,8 +162,15 @@ const TAG = 'UAT synthetic';
     const paid = await write(GUARD);
     let gt = await vac(GUARD).innerText();
     step('JobStreet is marked paid per post', paid);
-    if (process.env.UAT_DEBUG) { await vac(GUARD).scrollIntoViewIfNeeded(); await shot('debug-after-draft'); console.log(gt.slice(0, 1500)); }
-    step('Draft for me writes BM and English, labelled as template', /JAWATAN KOSONG/.test(gt) && /WE ARE HIRING/.test(gt) && /template \(AI not connected\)/.test(gt));
+    if (process.env.UAT_DEBUG) {
+      await vac(GUARD).scrollIntoViewIfNeeded();
+      await shot('debug-after-draft');
+      console.log(gt.slice(0, 1500));
+    }
+    step(
+      'Draft for me writes BM and English, labelled as template',
+      /JAWATAN KOSONG/.test(gt) && /WE ARE HIRING/.test(gt) && /template \(AI not connected\)/.test(gt),
+    );
     await vac(GUARD).getByRole('button', { name: 'Send for approval' }).click();
     await p.waitForTimeout(900);
     gt = await vac(GUARD).innerText();
@@ -161,12 +185,20 @@ const TAG = 'UAT synthetic';
     await as('Azman bin Osman');
     await nav(['Regional ops', 'Regional']);
     gt = await vac(GUARD).innerText();
-    step('Selangor OM sees the post and the posts-by-itself warning', /Approving queues this wording for .*goes out without another check/.test(gt));
+    step(
+      'Selangor OM sees the post and the posts-by-itself warning',
+      /Approving queues this wording for .*goes out without another check/.test(gt),
+    );
     await vac(GUARD).getByLabel('Job post comment').fill('Wording fine (synthetic)');
     await vac(GUARD).getByRole('button', { name: 'Approve wording' }).click();
     await p.waitForTimeout(900);
     gt = await vac(GUARD).innerText();
-    step('OM approves; queued per channel, nothing posted', /approved, not published/.test(gt) && /not connected, use Post on/.test(gt) && !/\bposted\b(?! by hand)/i.test(gt.replace(/Posted by hand.*$/m, '')));
+    step(
+      'OM approves; queued per channel, nothing posted',
+      /approved, not published/.test(gt) &&
+        /not connected, use Post on/.test(gt) &&
+        !/\bposted\b(?! by hand)/i.test(gt.replace(/Posted by hand.*$/m, '')),
+    );
     await vac(GUARD).scrollIntoViewIfNeeded();
     await shot('02-om-approved-queued');
     await as('Tan Boon Huat');
@@ -192,7 +224,9 @@ const TAG = 'UAT synthetic';
     // 6. HR keeps the applicant list for the guard vacancy.
     await as('PWVSB HR');
     await nav(['HR monitor', 'HR']);
-    await vac(GUARD).getByRole('button', { name: /^Applicants/ }).click();
+    await vac(GUARD)
+      .getByRole('button', { name: /^Applicants/ })
+      .click();
     await p.waitForTimeout(600);
     const add = async (name, phone) => {
       const it = vac(GUARD);
@@ -205,7 +239,10 @@ const TAG = 'UAT synthetic';
     await add('Synthetic Applicant One', '012-111 2222');
     await add('Synthetic Duplicate', '+60121112222');
     gt = await vac(GUARD).innerText();
-    step('HR adds an applicant; the same phone is refused', /Synthetic Applicant One/.test(gt) && /already on the list/.test(await p.$eval('.page', (e) => e.innerText)));
+    step(
+      'HR adds an applicant; the same phone is refused',
+      /Synthetic Applicant One/.test(gt) && /already on the list/.test(await p.$eval('.page', (e) => e.innerText)),
+    );
     const one = vac(GUARD);
     await one.getByRole('button', { name: 'Shortlist' }).click();
     await p.waitForTimeout(700);
@@ -232,7 +269,10 @@ const TAG = 'UAT synthetic';
     await vac(GUARD).getByLabel('Where it was posted').fill('Office notice board (synthetic)');
     await vac(GUARD).getByRole('button', { name: 'Record a post I made' }).click();
     await p.waitForTimeout(800);
-    step('HR records a notice-board post with no link', /notice board: Office notice board \(synthetic\) \(no link\)/.test(await vac(GUARD).innerText()));
+    step(
+      'HR records a notice-board post with no link',
+      /notice board: Office notice board \(synthetic\) \(no link\)/.test(await vac(GUARD).innerText()),
+    );
 
     step('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
     step('no data request left the machine (web fonts blocked)', external.length === 0, [...new Set(external)].join(', '));

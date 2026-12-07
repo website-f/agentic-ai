@@ -16,7 +16,9 @@ const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:
 process.env.DATABASE_URL = URL;
 const NOW = myt('2026-11-18', '10:00');
 const LIC = 'lic-co-sasa-kdn_licence';
-const PDF = (n: string) => [{ kind: 'document', name: `${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${n}`).toString('base64')}` }];
+const PDF = (n: string) => [
+  { kind: 'document', name: `${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${n}`).toString('base64')}` },
+];
 
 async function admin(sql: string, params: unknown[] = []) {
   const c = new Client({ connectionString: URL });
@@ -54,28 +56,76 @@ describe('Part W KDN renewal records (PostgreSQL)', () => {
     assert.equal((await list('u-cm-arsh')).filter((x) => x.kind === 'pledge').length, 0);
     assert.equal((await list('u-dcos')).filter((x) => x.kind === 'pledge').length, 1);
 
-    const np = (await admin(`SELECT id FROM prima.people WHERE data->>'companyId'='co-sasa' AND data->>'nationality'='NP' AND data->>'status'='active' LIMIT 1`)).rows[0].id as string;
+    const np = (
+      await admin(
+        `SELECT id FROM prima.people WHERE data->>'companyId'='co-sasa' AND data->>'nationality'='NP' AND data->>'status'='active' LIMIT 1`,
+      )
+    ).rows[0].id as string;
     await act('u-fwm-mgr', 'fwEsims', { personId: np, on: '2026-11-17' });
     await act('u-fd', 'sst', { companyId: 'co-sasa', ref: 'MYSST-TEST-1', on: '2026-11-17' });
     // A second tick updates the same row (history grows).
     await act('u-fd', 'sst', { companyId: 'co-sasa', ref: 'MYSST-TEST-2', on: '2026-11-17' });
-    await act('u-dcos', 'setSetting', { kind: 'window', year: 2028, reason: 'Test window (test)', value: { opens: '2027-09-27', closes: '2027-12-31', sessions: [{ no: 1, from: '2027-10-04', to: '2027-10-08' }], returnOnlySessions: [] } });
+    await act('u-dcos', 'setSetting', {
+      kind: 'window',
+      year: 2028,
+      reason: 'Test window (test)',
+      value: {
+        opens: '2027-09-27',
+        closes: '2027-12-31',
+        sessions: [{ no: 1, from: '2027-10-04', to: '2027-10-08' }],
+        returnOnlySessions: [],
+      },
+    });
     const all = await list('u-dcos');
     assert.deepEqual([...new Set(all.map((x) => x.kind))].sort(), ['esims', 'pledge', 'sst', 'window']);
     // The company sees its own rows and the window; not another company's.
     assert.ok((await list('u-cm-sasa')).some((x) => x.kind === 'window'));
 
     // Direct writes outside the wall are refused by the database.
-    const fake = (kind: string, companyId: string | null, id: string): KdnRec => ({ id, kind: kind as KdnRec['kind'], companyId, year: 2027, d: {}, by: 'x', byId: 'x', at: NOW, history: [] });
-    await assert.rejects(as('u-cm-sasa', (svc) => svc.store.insert('kdnRecs', fake('sst', 'co-sasa', 'kdn-fake-1'))), /row-level security|permission denied/);
-    await assert.rejects(as('u-cm-sasa', (svc) => svc.store.insert('kdnRecs', fake('template', null, 'kdn-fake-2'))), /row-level security|permission denied/);
-    await assert.rejects(as('u-fd', (svc) => svc.store.insert('kdnRecs', fake('esims', 'co-sasa', 'kdn-fake-3'))), /row-level security|permission denied/);
-    await assert.rejects(as('u-cm-arsh', (svc) => svc.store.insert('kdnRecs', fake('pledge', 'co-sasa', 'kdn-fake-4'))), /row-level security|permission denied/);
+    const fake = (kind: string, companyId: string | null, id: string): KdnRec => ({
+      id,
+      kind: kind as KdnRec['kind'],
+      companyId,
+      year: 2027,
+      d: {},
+      by: 'x',
+      byId: 'x',
+      at: NOW,
+      history: [],
+    });
+    await assert.rejects(
+      as('u-cm-sasa', (svc) => svc.store.insert('kdnRecs', fake('sst', 'co-sasa', 'kdn-fake-1'))),
+      /row-level security|permission denied/,
+    );
+    await assert.rejects(
+      as('u-cm-sasa', (svc) => svc.store.insert('kdnRecs', fake('template', null, 'kdn-fake-2'))),
+      /row-level security|permission denied/,
+    );
+    await assert.rejects(
+      as('u-fd', (svc) => svc.store.insert('kdnRecs', fake('esims', 'co-sasa', 'kdn-fake-3'))),
+      /row-level security|permission denied/,
+    );
+    await assert.rejects(
+      as('u-cm-arsh', (svc) => svc.store.insert('kdnRecs', fake('pledge', 'co-sasa', 'kdn-fake-4'))),
+      /row-level security|permission denied/,
+    );
 
-    await assert.rejects(admin(`UPDATE prima.kdn_recs SET data = jsonb_set(data,'{history}','[]'::jsonb) WHERE id=$1`, [pledge.id]), /append-only/);
-    await assert.rejects(admin(`UPDATE prima.kdn_recs SET data = jsonb_set(data,'{companyId}','"co-arsh"'::jsonb) WHERE id=$1`, [pledge.id]), /immutable/);
+    await assert.rejects(
+      admin(`UPDATE prima.kdn_recs SET data = jsonb_set(data,'{history}','[]'::jsonb) WHERE id=$1`, [pledge.id]),
+      /append-only/,
+    );
+    await assert.rejects(
+      admin(`UPDATE prima.kdn_recs SET data = jsonb_set(data,'{companyId}','"co-arsh"'::jsonb) WHERE id=$1`, [pledge.id]),
+      /immutable/,
+    );
     await assert.rejects(admin(`DELETE FROM prima.kdn_recs WHERE id=$1`, [pledge.id]), /never deleted/);
-    const grants = (await admin(`SELECT privilege_type FROM information_schema.role_table_grants WHERE table_schema='prima' AND table_name='kdn_recs' AND grantee='prima_app'`)).rows.map((x) => x.privilege_type).sort();
+    const grants = (
+      await admin(
+        `SELECT privilege_type FROM information_schema.role_table_grants WHERE table_schema='prima' AND table_name='kdn_recs' AND grantee='prima_app'`,
+      )
+    ).rows
+      .map((x) => x.privilege_type)
+      .sort();
     assert.deepEqual(grants, ['INSERT', 'SELECT', 'UPDATE']);
   });
 });

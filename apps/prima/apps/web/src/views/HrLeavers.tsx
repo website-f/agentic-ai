@@ -6,7 +6,13 @@ import { Chip, Loading, dateLabel, useLoad } from '../ui';
 type Row = LeaverCases['rows'][number];
 type Link = Row['parts'][number]['go'];
 
-const KIND: Record<string, string> = { resigned: 'Resigned', terminated: 'Terminated', contract_end: 'Contract ended', retired: 'Retired', transferred: 'Transferred' };
+const KIND: Record<string, string> = {
+  resigned: 'Resigned',
+  terminated: 'Terminated',
+  contract_end: 'Contract ended',
+  retired: 'Retired',
+  transferred: 'Transferred',
+};
 
 /**
  * Audit fix H5 (Fauzan, 1 Dec 2026): one leaver case per office person leaving. Each part is read from its own flow's
@@ -37,7 +43,11 @@ export function LeaverCasesPanel() {
           {data.rows.map((r: Row) => (
             <details key={r.personId} className="list-item" open={r.open > 0 && data.rows.length <= 5}>
               <summary>
-                <strong>{r.name}</strong> <span className="muted small">{r.staffNo} · {r.companyName}{r.jobTitle ? ` · ${r.jobTitle}` : ''}</span>{' '}
+                <strong>{r.name}</strong>{' '}
+                <span className="muted small">
+                  {r.staffNo} · {r.companyName}
+                  {r.jobTitle ? ` · ${r.jobTitle}` : ''}
+                </span>{' '}
                 <Chip tone="info">{KIND[r.kind] ?? r.kind}</Chip> last day {dateLabel(r.lastDayOn)}{' '}
                 {r.open ? <Chip tone="warn">{r.open} open</Chip> : <Chip tone="ok">All done</Chip>}
               </summary>
@@ -49,7 +59,9 @@ export function LeaverCasesPanel() {
                       <td>
                         {p.label}
                         {p.open.map((o) => (
-                          <div key={o} className="muted small">{o}</div>
+                          <div key={o} className="muted small">
+                            {o}
+                          </div>
                         ))}
                       </td>
                       <td>

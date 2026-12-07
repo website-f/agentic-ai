@@ -30,7 +30,9 @@ export const ITEM_TABLE_NAMES = [...Object.keys(ITEM_TABLES), ...ITEM_V2_TABLE_N
 
 /** Whether every table of the module exists. */
 export async function itemRegisterInstalled(client: Pick<PoolClient, 'query'>): Promise<boolean> {
-  const r = await client.query(`SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`, [Object.values(ITEM_TABLES)]);
+  const r = await client.query(`SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`, [
+    Object.values(ITEM_TABLES),
+  ]);
   return r.rows[0]?.ok === true;
 }
 
@@ -63,8 +65,10 @@ export async function itemRegisterProblems(client: Pick<PoolClient, 'query'>): P
   }
   // Named uniqueness protections must be present, usable and attached to the intended table.
   for (const [index, table] of [
-    ['item_units_token_unique', 'item_units'], ['item_units_rfid_unique', 'item_units'],
-    ['item_units_it_asset_unique', 'item_units'], ['item_sync_jobs_key_unique', 'item_sync_jobs'],
+    ['item_units_token_unique', 'item_units'],
+    ['item_units_rfid_unique', 'item_units'],
+    ['item_units_it_asset_unique', 'item_units'],
+    ['item_sync_jobs_key_unique', 'item_sync_jobs'],
     ['item_skus_code_unique', 'item_skus'],
   ]) {
     const r = await client.query(
@@ -77,10 +81,11 @@ export async function itemRegisterProblems(client: Pick<PoolClient, 'query'>): P
   return out;
 }
 
-
 /** Whether every table of the second part exists. */
 export async function itemRegisterV2Installed(client: Pick<PoolClient, 'query'>): Promise<boolean> {
-  const r = await client.query(`SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`, [Object.values(ITEM_V2_TABLES)]);
+  const r = await client.query(`SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`, [
+    Object.values(ITEM_V2_TABLES),
+  ]);
   return r.rows[0]?.ok === true;
 }
 
@@ -114,9 +119,12 @@ export async function itemRegisterV2Problems(client: Pick<PoolClient, 'query'>):
     if (x.too_much) out.push(`The app role may delete from ${q}.`);
   }
   for (const [index, table] of [
-    ['item_label_prints_gen_unique', 'item_label_prints'], ['item_sync_batches_ref_unique', 'item_sync_batches'],
-    ['item_movements_ref_unique', 'item_movements'], ['item_movements_commercial_ref_unique', 'item_movements'],
-    ['item_cases_ref_unique', 'item_cases'], ['item_sync_jobs_docno_unique', 'item_sync_jobs'],
+    ['item_label_prints_gen_unique', 'item_label_prints'],
+    ['item_sync_batches_ref_unique', 'item_sync_batches'],
+    ['item_movements_ref_unique', 'item_movements'],
+    ['item_movements_commercial_ref_unique', 'item_movements'],
+    ['item_cases_ref_unique', 'item_cases'],
+    ['item_sync_jobs_docno_unique', 'item_sync_jobs'],
   ]) {
     const r = await client.query(
       `SELECT EXISTS (SELECT 1 FROM pg_index WHERE indexrelid = to_regclass($1)
@@ -127,8 +135,11 @@ export async function itemRegisterV2Problems(client: Pick<PoolClient, 'query'>):
   }
   // The export-only rule, the laundry state and whole-sen money are table checks; a missing one fails closed.
   for (const [name, table] of [
-    ['item_sql_books_shape', 'item_sql_books'], ['item_sync_jobs_shape', 'item_sync_jobs'], ['item_units_state', 'item_units'],
-    ['item_label_prints_shape', 'item_label_prints'], ['item_uniform_records_sen', 'item_uniform_records'],
+    ['item_sql_books_shape', 'item_sql_books'],
+    ['item_sync_jobs_shape', 'item_sync_jobs'],
+    ['item_units_state', 'item_units'],
+    ['item_label_prints_shape', 'item_label_prints'],
+    ['item_uniform_records_sen', 'item_uniform_records'],
   ]) {
     const r = await client.query(
       `SELECT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = to_regclass($1) AND conname = $2 AND contype = 'c' AND convalidated) AS ok,
@@ -136,8 +147,10 @@ export async function itemRegisterV2Problems(client: Pick<PoolClient, 'query'>):
       [`prima.${table}`, name],
     );
     if (r.rows[0]?.ok !== true) out.push(`Required check ${name} on prima.${table} is missing.`);
-    else if (name === 'item_units_state' && !String(r.rows[0].def).includes('laundry')) out.push('The item state check has no laundry state: apply item-register-v2.sql after item-register-v1.sql.');
-    else if (name === 'item_sql_books_shape' && !String(r.rows[0].def).includes('export_only')) out.push('The SQL book check no longer keeps the channel export only.');
+    else if (name === 'item_units_state' && !String(r.rows[0].def).includes('laundry'))
+      out.push('The item state check has no laundry state: apply item-register-v2.sql after item-register-v1.sql.');
+    else if (name === 'item_sql_books_shape' && !String(r.rows[0].def).includes('export_only'))
+      out.push('The SQL book check no longer keeps the channel export only.');
   }
   return out;
 }

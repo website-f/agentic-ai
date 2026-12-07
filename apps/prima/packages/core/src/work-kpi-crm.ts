@@ -24,26 +24,75 @@ registerWorkKpiAdapter({
   },
   limits: {
     client_relations: {
-      unknown: ['A lead’s site survey records only the day, so it is not timed', 'Who was given a lead to research: the research is shown under whoever recorded it'],
+      unknown: [
+        'A lead’s site survey records only the day, so it is not timed',
+        'Who was given a lead to research: the research is shown under whoever recorded it',
+      ],
       notTimed: ['The company’s decision on a renewal (renew, new price, rebid or let go)', 'The client’s answer to a renewal proposal'],
     },
   },
   collect(data, put) {
     for (const l of data.salesLeads ?? [])
       if (l.research)
-        put.step({ dept: 'client_relations', workflow: 'lead', stage: 'research', kind: 'work', recordId: l.id, companyId: l.companyId, byId: null, by: l.research.by, arrivedAt: l.createdAt, doneAt: l.research.at });
+        put.step({
+          dept: 'client_relations',
+          workflow: 'lead',
+          stage: 'research',
+          kind: 'work',
+          recordId: l.id,
+          companyId: l.companyId,
+          byId: null,
+          by: l.research.by,
+          arrivedAt: l.createdAt,
+          doneAt: l.research.at,
+        });
     for (const a of data.clientAccounts ?? []) {
       for (const r of a.requests ?? [])
         if (r.closedAt && r.status !== 'open')
-          put.step({ dept: 'client_relations', workflow: 'client_request', stage: 'close', kind: 'work', recordId: `${a.id}:${r.id}`, companyId: a.companyId, byId: null, by: r.closedBy ?? 'Not recorded', arrivedAt: r.at, doneAt: r.closedAt, dueAt: endOfOfficeDay(r.neededBy ?? addDays(r.at.slice(0, 10), RULES.crm.value.requestDays)) });
+          put.step({
+            dept: 'client_relations',
+            workflow: 'client_request',
+            stage: 'close',
+            kind: 'work',
+            recordId: `${a.id}:${r.id}`,
+            companyId: a.companyId,
+            byId: null,
+            by: r.closedBy ?? 'Not recorded',
+            arrivedAt: r.at,
+            doneAt: r.closedAt,
+            dueAt: endOfOfficeDay(r.neededBy ?? addDays(r.at.slice(0, 10), RULES.crm.value.requestDays)),
+          });
       // The open renewal and past ones, each once.
       const renewals = new Map([...(a.renewals ?? []), ...(a.renewal ? [a.renewal] : [])].map((x) => [x.id, x]));
       for (const rn of renewals.values()) {
         if (rn.decision && rn.proposal)
-          put.step({ dept: 'client_relations', workflow: 'renewal', stage: 'proposal', kind: 'work', recordId: `${a.id}:${rn.id}`, companyId: a.companyId, byId: null, by: rn.proposal.by, arrivedAt: rn.decision.at, doneAt: rn.proposal.at, dueAt: endOfOfficeDay(addDays(rn.endsOn, -RULES.crm.value.proposalByDays)) });
+          put.step({
+            dept: 'client_relations',
+            workflow: 'renewal',
+            stage: 'proposal',
+            kind: 'work',
+            recordId: `${a.id}:${rn.id}`,
+            companyId: a.companyId,
+            byId: null,
+            by: rn.proposal.by,
+            arrivedAt: rn.decision.at,
+            doneAt: rn.proposal.at,
+            dueAt: endOfOfficeDay(addDays(rn.endsOn, -RULES.crm.value.proposalByDays)),
+          });
         // Whether the client renews is a sales outcome, not the quality of the team's work: never a confirmation here.
         if (rn.answer && rn.closedAt)
-          put.finished({ dept: 'client_relations', workflow: 'renewal', recordId: `${a.id}:${rn.id}`, companyId: a.companyId, preparer: rn.proposal?.by ?? null, finishedAt: rn.closedAt, returns: null, reopens: null, evidenceComplete: !!rn.answer.docId, requesterConfirmed: null });
+          put.finished({
+            dept: 'client_relations',
+            workflow: 'renewal',
+            recordId: `${a.id}:${rn.id}`,
+            companyId: a.companyId,
+            preparer: rn.proposal?.by ?? null,
+            finishedAt: rn.closedAt,
+            returns: null,
+            reopens: null,
+            evidenceComplete: !!rn.answer.docId,
+            requesterConfirmed: null,
+          });
       }
     }
   },

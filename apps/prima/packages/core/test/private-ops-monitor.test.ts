@@ -13,8 +13,10 @@ async function setup() {
   // Our site is the company's only private site, so the company's Sasa Team bill depends on it alone.
   for (const s of ds.sites.filter((x) => x.companyId === site.companyId && x.id !== site.id && (x.sector ?? 'private') === 'private'))
     await store.update('sites', s.id, { sector: 'government' });
-  for (const c of ds.contracts.filter((c) => c.siteIds.includes(site.id))) await store.update('contracts', c.id, { siteIds: c.siteIds.filter((x) => x !== site.id) });
-  for (const a of ds.clientAccounts.filter((a) => a.siteIds.includes(site.id))) await store.update('clientAccounts', a.id, { siteIds: a.siteIds.filter((x) => x !== site.id) });
+  for (const c of ds.contracts.filter((c) => c.siteIds.includes(site.id)))
+    await store.update('contracts', c.id, { siteIds: c.siteIds.filter((x) => x !== site.id) });
+  for (const a of ds.clientAccounts.filter((a) => a.siteIds.includes(site.id)))
+    await store.update('clientAccounts', a.id, { siteIds: a.siteIds.filter((x) => x !== site.id) });
   const base = ds.contracts[0];
   const contract: Contract = {
     ...base,
@@ -86,22 +88,43 @@ describe('Private Operations (Sasa Team)', () => {
   it('uses the Sasa Team fee for private sites and the Goodwill fee for government sites', async () => {
     const { svc, site } = await setup();
     const fd = await svc.user('u-fd');
-    await svc.setManagementFee(fd, site.companyId, { chargedBy: 'goodwill', kind: 'percent', value: 5, agreementRef: 'SYN-G', reason: 'Synthetic agreement', from: '2026-10' });
+    await svc.setManagementFee(fd, site.companyId, {
+      chargedBy: 'goodwill',
+      kind: 'percent',
+      value: 5,
+      agreementRef: 'SYN-G',
+      reason: 'Synthetic agreement',
+      from: '2026-10',
+    });
     let row = (await svc.privateOpsMonitor(fd, '2026-10')).sites.find((x) => x.siteId === site.id)!;
     expect(row.managementFee).toBeNull();
-    await svc.setManagementFee(fd, site.companyId, { chargedBy: 'sasateam', kind: 'percent', value: 12, agreementRef: 'SYN-S', reason: 'Synthetic agreement', from: '2026-10' });
+    await svc.setManagementFee(fd, site.companyId, {
+      chargedBy: 'sasateam',
+      kind: 'percent',
+      value: 12,
+      agreementRef: 'SYN-S',
+      reason: 'Synthetic agreement',
+      from: '2026-10',
+    });
     row = (await svc.privateOpsMonitor(fd, '2026-10')).sites.find((x) => x.siteId === site.id)!;
     expect(row.managementFee).toBe(6000);
     const fees = (await svc.managementFees(fd)).companies.find((x) => x.companyId === site.companyId)!;
     expect(fees.fees.find((f) => f.chargedBy === 'goodwill')?.now?.value).toBe(5);
     expect(fees.fees.find((f) => f.chargedBy === 'sasateam')?.now?.value).toBe(12);
     // A fee from any other group company (here Merdeka Network) does not touch the site profit and loss.
-    await svc.setManagementFee(fd, site.companyId, { chargedBy: 'merdeka', kind: 'percent', value: 1, agreementRef: 'X', reason: 'IT services agreement', from: '2026-10' });
+    await svc.setManagementFee(fd, site.companyId, {
+      chargedBy: 'merdeka',
+      kind: 'percent',
+      value: 1,
+      agreementRef: 'X',
+      reason: 'IT services agreement',
+      from: '2026-10',
+    });
     row = (await svc.privateOpsMonitor(fd, '2026-10')).sites.find((x) => x.siteId === site.id)!;
     expect(row.managementFee).toBe(6000);
   });
 
-  it('drafts each company\'s management fee bill, Unknown until the fee and billing are known', async () => {
+  it("drafts each company's management fee bill, Unknown until the fee and billing are known", async () => {
     const { svc, site } = await setup();
     const fd = await svc.user('u-fd');
     let bills = await svc.managementFeeBills(fd, '2026-10');
@@ -109,7 +132,14 @@ describe('Private Operations (Sasa Team)', () => {
     expect(mine.amount).toBeNull();
     expect(mine.unknownSites).toContain(site.name);
     expect(bills.totals.map((t) => t.chargedById)).toEqual(['goodwill', 'sasateam']);
-    await svc.setManagementFee(fd, site.companyId, { chargedBy: 'sasateam', kind: 'fixed', value: 4500, agreementRef: 'SYN-S', reason: 'Synthetic agreement', from: '2026-10' });
+    await svc.setManagementFee(fd, site.companyId, {
+      chargedBy: 'sasateam',
+      kind: 'fixed',
+      value: 4500,
+      agreementRef: 'SYN-S',
+      reason: 'Synthetic agreement',
+      from: '2026-10',
+    });
     bills = await svc.managementFeeBills(fd, '2026-10');
     mine = bills.bills.find((b) => b.chargedById === 'sasateam' && b.companyId === site.companyId)!;
     expect(mine).toMatchObject({ amount: 4500, billing: 50_000, sites: 1, unknownSites: [], chargedByName: 'Sasa Team Sdn Bhd' });

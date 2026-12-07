@@ -78,7 +78,11 @@ export function finUnbilledSites(i: FinUnbilledInput) {
   const diffPct = i.diffPct ?? RULES.financeMoneyIn.value.billDiffPct;
   const hoursAt = new Map(i.hours.map((h) => [h.siteId, h]));
   const live = i.contracts.filter(
-    (c) => c.companyId === i.companyId && ['ready', 'active', 'suspended', 'terminated'].includes(c.state) && c.startOn <= end && finContractEndOn(c) >= start,
+    (c) =>
+      c.companyId === i.companyId &&
+      ['ready', 'active', 'suspended', 'terminated'].includes(c.state) &&
+      c.startOn <= end &&
+      finContractEndOn(c) >= start,
   );
   const siteIds = new Set([...i.hours.filter((h) => h.hours > 0).map((h) => h.siteId), ...live.flatMap((c) => c.siteIds)]);
   const clear = new Map(i.clears.map((x) => [x.key, x]));
@@ -89,7 +93,7 @@ export function finUnbilledSites(i: FinUnbilledInput) {
       const contracts = live.filter((c) => c.siteIds.includes(s.id));
       const c = contracts[0] ?? null;
       const v = c ? versionAt(c, i.period) : null;
-      const line = c ? i.billing.find((b) => b.contractId === c.id && b.period === i.period) ?? null : null;
+      const line = c ? (i.billing.find((b) => b.contractId === c.id && b.period === i.period) ?? null) : null;
       // Hours at all the contract's sites, so an invoice for several sites is compared with all of them.
       const contractHours = c ? r2(c.siteIds.reduce((n, id) => n + (hoursAt.get(id)?.hours ?? 0), 0)) : 0;
       const bill = v ? contractBilling(v, i.period, RULES.contracts.value.daysPerMonthM1) : null;
@@ -104,20 +108,32 @@ export function finUnbilledSites(i: FinUnbilledInput) {
               ? r2(line.invoice.amount / rate)
               : null;
       // Methods 1 and 3 bill the hours actually worked: expected = hours worked x rate.
-      const expected = v && (v.billingMethod === 'M1' || v.billingMethod === 'M3') && rate ? r2(contractHours * rate) : (line?.expected ?? null);
+      const expected =
+        v && (v.billingMethod === 'M1' || v.billingMethod === 'M3') && rate ? r2(contractHours * rate) : (line?.expected ?? null);
       const acc = c?.clientAccountId ? i.clients.find((a) => a.id === c.clientAccountId) : i.clients.find((a) => a.siteIds.includes(s.id));
       const ack = acc?.workAcks?.find((x) => x.period === i.period) ?? null;
       const flags: { kind: FinSiteFlagKind; label: string; text: string; cleared: FinSiteFlagClear | null }[] = [];
-      const flag = (kind: FinSiteFlagKind, text: string) => flags.push({ kind, label: FIN_SITE_FLAG_LABEL[kind], text, cleared: clear.get(finSiteFlagKey(i.period, s.id, kind)) ?? null });
-      if (worked.hours > 0 && !c) flag('no_contract', `${r2(worked.hours)} hours by ${worked.guards} guard${worked.guards === 1 ? '' : 's'} and no live contract covers this site`);
+      const flag = (kind: FinSiteFlagKind, text: string) =>
+        flags.push({ kind, label: FIN_SITE_FLAG_LABEL[kind], text, cleared: clear.get(finSiteFlagKey(i.period, s.id, kind)) ?? null });
+      if (worked.hours > 0 && !c)
+        flag(
+          'no_contract',
+          `${r2(worked.hours)} hours by ${worked.guards} guard${worked.guards === 1 ? '' : 's'} and no live contract covers this site`,
+        );
       if (c && !line?.invoice && !line?.none?.checked && (worked.hours > 0 || v?.billingMethod === 'FIXED' || v?.billingMethod === 'M2'))
-        flag('not_invoiced', line?.none ? `"No invoice" given (${line.none.reason}) and not checked yet` : `No invoice recorded for ${c.ref} in ${i.period}`);
+        flag(
+          'not_invoiced',
+          line?.none ? `"No invoice" given (${line.none.reason}) and not checked yet` : `No invoice recorded for ${c.ref} in ${i.period}`,
+        );
       if (c && worked.hours > 0 && (!ack || ack.outcome === 'complaints'))
         flag('no_signoff', ack ? `The client signed with complaints: ${ack.comment}` : `No client acknowledgement for ${i.period}`);
       if (line?.invoice && expected != null && (v?.billingMethod === 'M1' || v?.billingMethod === 'M3')) {
         const short = r2(expected - line.invoice.amount);
         if (expected > 0 && (short / expected) * 100 > diffPct)
-          flag('under_billed', `Invoice RM${line.invoice.amount.toFixed(2)} is RM${short.toFixed(2)} under ${r2(contractHours)} hours worked x RM${rate!.toFixed(2)}`);
+          flag(
+            'under_billed',
+            `Invoice RM${line.invoice.amount.toFixed(2)} is RM${short.toFixed(2)} under ${r2(contractHours)} hours worked x RM${rate!.toFixed(2)}`,
+          );
       }
       return {
         siteId: s.id,
@@ -181,16 +197,29 @@ export function finSiteTargetFor(t: FinSiteTargets | null | undefined, companyId
 
 /** Why a site is under its target: the hours paid against the hours billed and the cost lines. */
 export function finSiteBelowTarget(
-  s: { revenue: number | null; marginPct: number | null; clockedHours: number; contractedHours: number; costs: { label: string; amount: number | null }[] },
+  s: {
+    revenue: number | null;
+    marginPct: number | null;
+    clockedHours: number;
+    contractedHours: number;
+    costs: { label: string; amount: number | null }[];
+  },
   target: number | null,
 ) {
   if (target == null || s.marginPct == null || s.revenue == null) return null;
   if (s.marginPct >= target) return null;
   const why: string[] = [];
-  if (s.contractedHours > 0 && s.clockedHours > s.contractedHours) why.push(`${s.clockedHours} hours paid against ${s.contractedHours} hours billed`);
-  const big = s.costs.filter((c) => c.amount != null && c.amount > 0).sort((a, b) => b.amount! - a.amount!).slice(0, 3);
+  if (s.contractedHours > 0 && s.clockedHours > s.contractedHours)
+    why.push(`${s.clockedHours} hours paid against ${s.contractedHours} hours billed`);
+  const big = s.costs
+    .filter((c) => c.amount != null && c.amount > 0)
+    .sort((a, b) => b.amount! - a.amount!)
+    .slice(0, 3);
   if (big.length) why.push(`Largest costs: ${big.map((c) => `${c.label} RM${c.amount!.toFixed(2)}`).join(', ')}`);
-  if (s.clockedHours > 0) why.push(`Price RM${(s.revenue / Math.max(1, s.contractedHours || s.clockedHours)).toFixed(2)} an hour billed, cost RM${((s.revenue * (1 - s.marginPct / 100)) / s.clockedHours).toFixed(2)} an hour worked`);
+  if (s.clockedHours > 0)
+    why.push(
+      `Price RM${(s.revenue / Math.max(1, s.contractedHours || s.clockedHours)).toFixed(2)} an hour billed, cost RM${((s.revenue * (1 - s.marginPct / 100)) / s.clockedHours).toFixed(2)} an hour worked`,
+    );
   return { target, gap: Math.round((target - s.marginPct) * 10) / 10, why };
 }
 

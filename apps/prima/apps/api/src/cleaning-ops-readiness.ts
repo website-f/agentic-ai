@@ -5,10 +5,9 @@ export const CLEANING_OPS_TABLES = ['cleaning_sites', 'cleaning_days', 'cleaning
 
 /** Whether every table of the module exists. */
 export async function cleaningOpsInstalled(client: PoolClient): Promise<boolean> {
-  const r = await client.query(
-    `SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`,
-    [CLEANING_OPS_TABLES as unknown as string[]],
-  );
+  const r = await client.query(`SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`, [
+    CLEANING_OPS_TABLES as unknown as string[],
+  ]);
   return r.rows[0]?.ok === true;
 }
 

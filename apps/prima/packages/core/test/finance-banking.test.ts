@@ -44,16 +44,29 @@ describe('Fixed deposits and bank charges', () => {
     // October statement: the placement and the bank's charges.
     const csv =
       'date,description,ref,amount\n2026-10-05,FD PLACEMENT,6789,-100000.00\n2026-10-31,SERVICE CHARGE,SC,-45.00\n2026-10-31,IBG FEE,F1,-12.00\n2026-10-20,CLIENT,X,150000.00';
-    await svc.financeControls.statementAction(fdir, C, 'load', { bankId: bank.id, period: '2026-10', opening: 0, closing: 49943, csv, source: 'oct.csv' });
+    await svc.financeControls.statementAction(fdir, C, 'load', {
+      bankId: bank.id,
+      period: '2026-10',
+      opening: 0,
+      closing: 49943,
+      csv,
+      source: 'oct.csv',
+    });
     let row = (await store.get('finStatus', `fin-${C}`))!;
     expect(row.fixedDeposits![0].placedSeen?.date).toBe('2026-10-05');
     // Charges: RM57 against an agreed RM40 needs an explanation by a reviewer.
     let v = await svc.financeControls.view(de, C);
     expect(v.banking.charges.find((c) => c.bankId === bank.id)!.charges).toBe(57);
-    await expect(svc.financeControls.chargeAction(de, C, 'terms', { bankId: bank.id, monthlyMax: 40, note: 'Tariff 2026' })).rejects.toThrow();
+    await expect(
+      svc.financeControls.chargeAction(de, C, 'terms', { bankId: bank.id, monthlyMax: 40, note: 'Tariff 2026' }),
+    ).rejects.toThrow();
     await svc.financeControls.chargeAction(lead, C, 'terms', { bankId: bank.id, monthlyMax: 40, note: 'Maybank tariff 2026 (mock)' });
     expect((await svc.financeControls.home(dep)).some((t) => /charged more than the bank agreed/.test(t.title))).toBe(true);
-    await svc.financeControls.chargeAction(dep, C, 'explain', { bankId: bank.id, period: '2026-10', comment: 'Asked the bank to reverse the IBG fee' });
+    await svc.financeControls.chargeAction(dep, C, 'explain', {
+      bankId: bank.id,
+      period: '2026-10',
+      comment: 'Asked the bank to reverse the IBG fee',
+    });
     // Near maturity Prima asks for a decision; uplift; the money back is found on the January statement.
     setDay('2026-12-28');
     expect((await svc.financeControls.home(de)).some((t) => /maturing within/.test(t.title))).toBe(true);

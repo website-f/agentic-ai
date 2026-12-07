@@ -47,27 +47,53 @@ export function leaverParts(f: LeaverFacts): LeaverPart[] {
       key: 'handover',
       label: 'Handover to the next holder',
       done: f.handover === 'received',
-      open: f.handover === 'none' ? ['No handover written yet.'] : f.handover === 'written' ? ['Written; the new holder has not confirmed it.'] : f.handover === 'gaps' ? ['The new holder found gaps in the handover.'] : [],
+      open:
+        f.handover === 'none'
+          ? ['No handover written yet.']
+          : f.handover === 'written'
+            ? ['Written; the new holder has not confirmed it.']
+            : f.handover === 'gaps'
+              ? ['The new holder found gaps in the handover.']
+              : [],
       go: { view: 'training' },
     });
   parts.push(
     { key: 'items', label: 'Items, devices and money back', done: !owed.length, open: owed, go: { view: 'purchasing', tab: 'store' } },
-    { key: 'access', label: 'Prima access closed after the last day', done: !f.accountsOpen.length, open: f.accountsOpen, go: { view: 'accounts' } },
+    {
+      key: 'access',
+      label: 'Prima access closed after the last day',
+      done: !f.accountsOpen.length,
+      open: f.accountsOpen,
+      go: { view: 'accounts' },
+    },
     {
       key: 'it',
       label: "IT's leaver checklist",
       done: !!f.itChecklist && f.itChecklist.done >= f.itChecklist.total,
-      open: !f.itChecklist ? ['IT has not started the leaver checklist.'] : f.itChecklist.done < f.itChecklist.total ? [`${f.itChecklist.total - f.itChecklist.done} of ${f.itChecklist.total} IT steps open.`] : [],
+      open: !f.itChecklist
+        ? ['IT has not started the leaver checklist.']
+        : f.itChecklist.done < f.itChecklist.total
+          ? [`${f.itChecklist.total - f.itChecklist.done} of ${f.itChecklist.total} IT steps open.`]
+          : [],
       go: { view: 'it' },
     },
     {
       key: 'clearance',
       label: 'Exit clearance',
       done: f.clearanceReleased || !f.heldItems.length,
-      open: f.clearanceReleased || !f.heldItems.length ? [] : ['Final pay waits until everything above is back, or the HR Director releases it with a reason.'],
+      open:
+        f.clearanceReleased || !f.heldItems.length
+          ? []
+          : ['Final pay waits until everything above is back, or the HR Director releases it with a reason.'],
       go: { view: 'integrity' },
     },
-    { key: 'finalPay', label: 'Final pay checked by HR', done: f.finalPaySaved, open: f.finalPaySaved ? [] : ['HR has not saved the final pay yet.'], go: { view: 'hr', anchor: 'hr-joinleave' } },
+    {
+      key: 'finalPay',
+      label: 'Final pay checked by HR',
+      done: f.finalPaySaved,
+      open: f.finalPaySaved ? [] : ['HR has not saved the final pay yet.'],
+      go: { view: 'hr', anchor: 'hr-joinleave' },
+    },
   );
   return parts;
 }

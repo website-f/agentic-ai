@@ -1,10 +1,32 @@
 import { DEFAULT_PAY_LAW, ORP_DIVISOR, guardOtHoursPerDay, guardWorkedHours, type PayFormula, type PayLawSettings } from './pay-formulas';
+import { salesLineOf, stepCovers } from './minimum-wage';
+import { RULES } from './rules';
 import { eisShare, epfShare, hrdLevy, lindungShare, otherShares, payAccountCheck, pcbEstimate, periodEnd, socsoShare } from './payroll';
 import { DEFAULT_STATUTORY, type StatutorySettings } from './statutory';
 import { holidayPayLost } from './public-holidays';
 import { ageOn } from './time';
-import { hybridPay, hybridSettingsCheck, type HybridDuty, type HybridSettings, type LumpSumAgreement, type RosterStatus, type allowanceLines } from './roster-engine';
-import type { Attendance, Id, IsoDate, IsoDateTime, LeaveRequest, Nationality, PayAccount, Person, PersonRole, Shift, UtilityCharge } from './types';
+import {
+  hybridPay,
+  hybridSettingsCheck,
+  type HybridDuty,
+  type HybridSettings,
+  type LumpSumAgreement,
+  type RosterStatus,
+  type allowanceLines,
+} from './roster-engine';
+import type {
+  Attendance,
+  Id,
+  IsoDate,
+  IsoDateTime,
+  LeaveRequest,
+  Nationality,
+  PayAccount,
+  Person,
+  PersonRole,
+  Shift,
+  UtilityCharge,
+} from './types';
 
 /**
  * Prima's own monthly guard pay run (Fauzan, 5 Nov 2026, third audit item 1: "Build"). Guards, stationed officers and
@@ -152,7 +174,12 @@ export interface GuardPayHours {
 export const HOURS_GRACE_MIN = 10;
 
 /** B1b: hours on one locked shift, inside the shift times, less the unpaid rest when the guard is relieved. */
-export function attendedHours(a: Attendance, shift: Shift | undefined, unpaidRestHours: number, excused: { late?: boolean; early?: boolean } = {}): number {
+export function attendedHours(
+  a: Attendance,
+  shift: Shift | undefined,
+  unpaidRestHours: number,
+  excused: { late?: boolean; early?: boolean } = {},
+): number {
   if (!a.clockIn || !a.clockOut) return 0;
   let start = Date.parse(a.clockIn);
   let end = Date.parse(a.clockOut);
@@ -267,7 +294,6 @@ export interface GuardPayAdvance {
   flags: string[];
 }
 
-
 /**
  * The advance and loan scheme (Fauzan, 6 Nov 2026, IWAY item 4: "Yes. Approve by cos and ceo. Finance must be notify
  * and monitored about this."). Separate from the wage advance paid on the 20th. Each record has a limit, a purpose, a
@@ -371,6 +397,8 @@ export interface GuardPayInput {
   statutory?: StatutorySettings;
   /** The CEO's pay law for the month (minimum wage and its announced next step); defaults when not given. */
   payLaw?: PayLawSettings;
+  /** The company's yearly sales (Finance > tax size), for a minimum wage step that covers only larger employers. */
+  employerSales?: number | null;
   /**
    * Roster engine sites (Part O): the published roster days, verified duty minutes, ABS days the OD/OGM decided are
    * unpaid, approved allowances and any signed lump-sum agreement. Used only when the main site's formula payMode is
@@ -460,13 +488,28 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   const sites = [...daysBySite.entries()].sort((x, y) => y[1].size - x[1].size || x[0].localeCompare(y[0]));
   const mainSiteId = sites[0]?.[0] ?? null;
   const missingFormulaSites = sites.filter(([s]) => !i.formulaAt(s)).map(([s]) => s);
-  if (missingFormulaSites.length) holds.push(`No pay formula for worked site(s): ${missingFormulaSites.map(i.siteName).join(', ')}. ACT must set a formula before submission.`);
+  if (missingFormulaSites.length)
+    holds.push(
+      `No pay formula for worked site(s): ${missingFormulaSites.map(i.siteName).join(', ')}. ACT must set a formula before submission.`,
+    );
   // No shift but approved paid leave: paid on the company's formula (company, region, group). No shift and no leave: nothing.
-  const leaveOnly = !mainSiteId && i.leaves.some((l) => l.personId === p.id && l.status === 'approved' && l.kind !== 'UNPAID' && l.kind !== 'ABSENCE_REASON' && l.days > 0 && l.from <= end && (l.to || l.from) >= `${i.period}-01`);
+  const leaveOnly =
+    !mainSiteId &&
+    i.leaves.some(
+      (l) =>
+        l.personId === p.id &&
+        l.status === 'approved' &&
+        l.kind !== 'UNPAID' &&
+        l.kind !== 'ABSENCE_REASON' &&
+        l.days > 0 &&
+        l.from <= end &&
+        (l.to || l.from) >= `${i.period}-01`,
+    );
   // Part O (review of PR #141, D1): a guard on a roster engine site is paid from the published roster's site formula even
   // when the supervisor has not locked attendance yet; the basic is guaranteed, never RM0 for a missing lock.
   const rosterChoice = i.roster?.siteId ? i.formulaAt(i.roster.siteId) : null;
-  const rosterEngine = !!rosterChoice && (rosterChoice.formula.amounts.payMode === 'roster_hybrid' || rosterChoice.formula.amounts.payMode === 'hourly');
+  const rosterEngine =
+    !!rosterChoice && (rosterChoice.formula.amounts.payMode === 'roster_hybrid' || rosterChoice.formula.amounts.payMode === 'hourly');
   const chosen = rosterEngine ? rosterChoice : mainSiteId ? i.formulaAt(mainSiteId) : leaveOnly ? (i.formulaFallback?.() ?? null) : null;
   const f = chosen?.formula ?? null;
   // How a month at more than one site is paid is the ACT Director's choice on the main site's formula (Fauzan, 5 Nov 2026:
@@ -492,7 +535,8 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   const holidaysLost: IsoDate[] = [];
   if (!i.monthOpen && i.rostered?.length) {
     const present = new Set(inMonth.map(({ a, shift }) => attendanceDate(a, shift)!));
-    const onLeave = (d: IsoDate) => i.leaves.some((l) => l.personId === p.id && l.status === 'approved' && l.from <= d && (l.to || l.from) >= d);
+    const onLeave = (d: IsoDate) =>
+      i.leaves.some((l) => l.personId === p.id && l.status === 'approved' && l.from <= d && (l.to || l.from) >= d);
     const workingDays = [...new Set(i.rostered)].filter((d) => !allHolidays.has(d));
     const awol = new Set(workingDays.filter((d) => !present.has(d) && !onLeave(d)));
     for (const h of [...allHolidays].sort()) if (!worked.has(h) && awol.size && holidayPayLost(h, workingDays, awol)) holidaysLost.push(h);
@@ -501,12 +545,21 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   // Count known calendar dates once. A leave record with fewer days than its range does not tell us
   // which dates are leave. Preserve an isolated, whole-month count, but hold intersecting or split
   // records for HR to supply dated leave rather than guessing the work/rest-day allocation.
-  const approvedLeave = i.leaves.filter((l) => l.personId === p.id && l.status === 'approved' && l.kind !== 'ABSENCE_REASON' && l.days > 0 && l.from <= end && (l.to || l.from) >= `${i.period}-01`);
+  const approvedLeave = i.leaves.filter(
+    (l) =>
+      l.personId === p.id &&
+      l.status === 'approved' &&
+      l.kind !== 'ABSENCE_REASON' &&
+      l.days > 0 &&
+      l.from <= end &&
+      (l.to || l.from) >= `${i.period}-01`,
+  );
   const leaveDates = (l: LeaveRequest) => {
     const from = l.from < `${i.period}-01` ? `${i.period}-01` : l.from;
     const to = (l.to || l.from) > end ? end : l.to || l.from;
     const out: IsoDate[] = [];
-    for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 86_400_000) out.push(new Date(t).toISOString().slice(0, 10));
+    for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 86_400_000)
+      out.push(new Date(t).toISOString().slice(0, 10));
     return out;
   };
   const paidHolidayDates = f?.amounts.holidaysArePaidDays === false ? new Set<IsoDate>() : holidaySet;
@@ -519,9 +572,16 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
     const span = (Date.parse(`${l.to || l.from}T00:00:00Z`) - Date.parse(`${l.from}T00:00:00Z`)) / 86_400_000 + 1;
     const paid = l.kind !== 'UNPAID';
     if (l.days !== span) {
-      const overlap = dates.some((d) => worked.has(d) || paidHolidayDates.has(d) || approvedLeave.some((other) => other !== l && other.from <= d && (other.to || other.from) >= d));
+      const overlap = dates.some(
+        (d) =>
+          worked.has(d) ||
+          paidHolidayDates.has(d) ||
+          approvedLeave.some((other) => other !== l && other.from <= d && (other.to || other.from) >= d),
+      );
       if (l.days > span || dates.length !== span || overlap) {
-        holds.push(`Leave ${l.id}: the paid/unpaid dates are unclear. HR must resolve the overlapping or cross-month leave dates before submission.`);
+        holds.push(
+          `Leave ${l.id}: the paid/unpaid dates are unclear. HR must resolve the overlapping or cross-month leave dates before submission.`,
+        );
         continue;
       }
       if (paid) undatedPaid += l.days;
@@ -533,7 +593,8 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
       (paid ? paidLeave : unpaidLeave).add(d);
     }
   }
-  if ([...paidLeave].some((d) => unpaidLeave.has(d))) holds.push('Paid and unpaid leave overlap. HR must resolve the leave dates before submission.');
+  if ([...paidLeave].some((d) => unpaidLeave.has(d)))
+    holds.push('Paid and unpaid leave overlap. HR must resolve the leave dates before submission.');
   const paidLeaveDays = paidLeave.size + undatedPaid;
   const unpaidLeaveDays = unpaidLeave.size + undatedUnpaid;
   const dates = [...worked].sort();
@@ -543,7 +604,14 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   const ordinary = ordinaryDates.length;
 
   const items: GuardPayItem[] = [];
-  const add = (label: string, kind: GuardPayItem['kind'], qty: number | null, unit: GuardPayItem['unit'], rate: number | null, amount: number) => {
+  const add = (
+    label: string,
+    kind: GuardPayItem['kind'],
+    qty: number | null,
+    unit: GuardPayItem['unit'],
+    rate: number | null,
+    amount: number,
+  ) => {
     if (qty === 0 || amount === 0) return;
     items.push({ label, kind, qty: qty == null ? null : r2(qty), unit, rate: rate == null ? null : r2(rate), amount: r2(amount) });
   };
@@ -566,15 +634,22 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
     // once gazetted. The hourly minimum moves with the monthly one (RM8.72 at RM1,700, Minimum Wages Order 2024).
     const pl = i.payLaw ?? DEFAULT_PAY_LAW;
     const next = pl.nextMinimumWage;
-    const minimumMonthly = next && next.gazetted && next.from <= i.period ? next.amount : pl.minimumWage;
-    const law = { divisor, minimumMonthly, minimumHourly: Math.round(((8.72 * minimumMonthly) / 1700) * 100) / 100 };
-    if (next && !next.gazetted && next.from <= i.period && a.basicMonthly < next.amount) flags.push(`From ${next.from} the minimum wage is announced at RM${next.amount}; raise the basic once it is gazetted.`);
+    const covered = !!next && stepCovers({ salesAtLeast: salesLineOf(next) }, i.employerSales);
+    const minimumMonthly = next && covered && next.gazetted && next.from <= i.period ? next.amount : pl.minimumWage;
+    const law = {
+      divisor,
+      minimumMonthly,
+      minimumHourly: Math.round(((8.72 * minimumMonthly) / RULES.minimumWage.value.monthly) * 100) / 100,
+    };
+    if (next && covered && !next.gazetted && next.from <= i.period && a.basicMonthly < next.amount)
+      flags.push(`From ${next.from} the minimum wage is announced at RM${next.amount}; raise the basic once it is gazetted.`);
     daily = a.basicMonthly / hs.normalWorkingDaysPerMonth;
     hourly = a.basicMonthly / divisor / a.normalHoursPerDay;
     full = hs.normalWorkingDaysPerMonth;
     const check = hybridSettingsCheck(hs, engineMode, law);
     for (const x of check.refuse) holds.push(`Formula ${f.code}: ${x}`);
-    if (!i.roster) holds.push(`Formula ${f.code} is on the roster engine: the published roster and verified duty hours are needed before submission.`);
+    if (!i.roster)
+      holds.push(`Formula ${f.code} is on the roster engine: the published roster and verified duty hours are needed before submission.`);
     else {
       const holidayDates = new Set(holidaySet);
       const r = hybridPay({
@@ -591,8 +666,18 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
         allowances: i.roster.allowances,
         lumpSum: i.roster.lumpSum,
       });
-      const kindOf = { basic: 'basic', unpaid: 'unpaid', ot: 'ot', rest_day: 'rest_day', holiday: 'holiday', allowance: 'allowance', topup: 'extra', hourly: 'basic' } as const;
-      for (const x of r.items) items.push({ label: x.label, kind: kindOf[x.kind], qty: x.qty, unit: x.unit, rate: x.rate, amount: x.amount });
+      const kindOf = {
+        basic: 'basic',
+        unpaid: 'unpaid',
+        ot: 'ot',
+        rest_day: 'rest_day',
+        holiday: 'holiday',
+        allowance: 'allowance',
+        topup: 'extra',
+        hourly: 'basic',
+      } as const;
+      for (const x of r.items)
+        items.push({ label: x.label, kind: kindOf[x.kind], qty: x.qty, unit: x.unit, rate: x.rate, amount: x.amount });
       otHours = r2(r.otMinutes / 60);
       unpaidDays = r.unpaidDays;
       restDays = r.items.find((x) => x.kind === 'rest_day')?.qty ?? 0;
@@ -600,28 +685,65 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
       flags.push(`Roster engine (${engineMode}): ${r.method}`, ...r.flags, ...check.flags);
       // O8 step 7 (review of PR #141, D2): an unverified duty goes to the exception list; verified wages are never held.
       if (r.unverified.length) {
-        exceptions.push(...r.unverified.map((d) => `Duty ${d} not verified yet: the OM verifies the hours; its overtime or rest-day pay is added once verified.`));
+        exceptions.push(
+          ...r.unverified.map(
+            (d) => `Duty ${d} not verified yet: the OM verifies the hours; its overtime or rest-day pay is added once verified.`,
+          ),
+        );
         flags.push(`${r.unverified.length} duty(ies) not verified yet: on the exception list, the rest of the month is paid.`);
       }
       // Review S1: an absence decided unpaid after last month's run was submitted comes off this month at the daily rate.
       // Fauzan's audit of 4b708ae (P1): an absence waiting for the OD/OGM decision holds this guard's pay until it is
       // decided (paid or unpaid). Fauzan, 15 Nov 2026: only that guard's pay waits; the rest of the company is paid.
-      for (const d of r.absPending) waiting.push(`Absence on ${d} waits for the OD/OGM decision (paid or unpaid): this guard is paid in a later run once it is decided.`);
+      for (const d of r.absPending)
+        waiting.push(
+          `Absence on ${d} waits for the OD/OGM decision (paid or unpaid): this guard is paid in a later run once it is decided.`,
+        );
       const late = engineMode === 'hourly' ? [] : (i.roster.lateUnpaid ?? []);
       if (late.length) {
-        add(`Absence last month decided unpaid after that month was submitted (${late.join(', ')})`, 'unpaid', late.length, 'day', -r2(daily), -Math.min(hs.basicMonthly, r2(late.length * daily)));
+        add(
+          `Absence last month decided unpaid after that month was submitted (${late.join(', ')})`,
+          'unpaid',
+          late.length,
+          'day',
+          -r2(daily),
+          -Math.min(hs.basicMonthly, r2(late.length * daily)),
+        );
         unpaidDays += late.length;
         flags.push(`${late.length} absence day(s) from last month decided unpaid after that run was submitted: deducted this month.`);
       }
       for (const m of i.roster.leaveMismatches ?? [])
-        exceptions.push(m.record ? `${m.date}: roster shows ${m.status}, the approved leave record says ${m.record}; the leave record is used.` : `${m.date}: roster shows ${m.status} with no approved leave record; treated as absent waiting for the OD/OGM decision.`);
+        exceptions.push(
+          m.record
+            ? `${m.date}: roster shows ${m.status}, the approved leave record says ${m.record}; the leave record is used.`
+            : `${m.date}: roster shows ${m.status} with no approved leave record; treated as absent waiting for the OD/OGM decision.`,
+        );
       // Verified duty minutes are the record; unverified duties are held above and left out of both sides.
-      const duty = r2(i.roster.duties.filter((d) => d.date.slice(0, 7) === i.period && d.workedMinutes !== null).reduce((n, d) => n + (d.workedMinutes ?? 0), 0) / 60);
-      const normal = r2(r.normalMinutes / 60), otH = r2(r.otMinutes / 60), restH = r2(r.restDayMinutes / 60), phH = r2(r.holidayMinutes / 60);
+      const duty = r2(
+        i.roster.duties
+          .filter((d) => d.date.slice(0, 7) === i.period && d.workedMinutes !== null)
+          .reduce((n, d) => n + (d.workedMinutes ?? 0), 0) / 60,
+      );
+      const normal = r2(r.normalMinutes / 60),
+        otH = r2(r.otMinutes / 60),
+        restH = r2(r.restDayMinutes / 60),
+        phH = r2(r.holidayMinutes / 60);
       const paidH = r2(normal + otH + restH + phH);
-      hours = { recorded: duty, paid: paidH, duty, leave: 0, holiday: 0, normal, ot: otH, restDay: restH, publicHoliday: phH, match: Math.abs(duty - paidH) < 0.01 };
+      hours = {
+        recorded: duty,
+        paid: paidH,
+        duty,
+        leave: 0,
+        holiday: 0,
+        normal,
+        ot: otH,
+        restDay: restH,
+        publicHoliday: phH,
+        match: Math.abs(duty - paidH) < 0.01,
+      };
     }
-    if (f.lawFlags.length) flags.push(`Formula ${f.code} has ${f.lawFlags.length} labour law flag${f.lawFlags.length === 1 ? '' : 's'} (see Pay formulas)`);
+    if (f.lawFlags.length)
+      flags.push(`Formula ${f.code} has ${f.lawFlags.length} labour law flag${f.lawFlags.length === 1 ? '' : 's'} (see Pay formulas)`);
   } else if (f) {
     const a = f.amounts;
     full = a.fullMonthDays ?? 26;
@@ -634,7 +756,11 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
     normalDays = ordinary - restDays;
     // A month not over yet only deducts the unpaid leave already approved; the rest is counted at month end.
     const short = Math.max(0, full - normalDays - paidLeaveDays - paidHolidays);
-    unpaidDays = i.monthOpen ? Math.min(unpaidLeaveDays, full) : a.deductShortDays === false ? Math.min(unpaidLeaveDays + holidaysLost.length, full) : short;
+    unpaidDays = i.monthOpen
+      ? Math.min(unpaidLeaveDays, full)
+      : a.deductShortDays === false
+        ? Math.min(unpaidLeaveDays + holidaysLost.length, full)
+        : short;
     if (a.dailyRate && a.dailyRate > 0) {
       // A daily-rated guard (gap list, 3 Dec 2026): each day paid at the daily rate, in place of the monthly basic.
       daily = a.dailyRate;
@@ -662,21 +788,31 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
     }
     const codes = new Set([...groups.values()].map((g) => g.formula.code));
     const order: Cat[] = ['normal', 'rest', 'holiday'];
-    for (const g of [...groups.values()].sort((x, y) => order.indexOf(x.cat) - order.indexOf(y.cat) || x.formula.code.localeCompare(y.formula.code))) {
+    for (const g of [...groups.values()].sort(
+      (x, y) => order.indexOf(x.cat) - order.indexOf(y.cat) || x.formula.code.localeCompare(y.formula.code),
+    )) {
       const fa = g.formula.amounts;
       const gd = fa.basicMonthly / divisor;
       const gh = gd / fa.normalHoursPerDay;
       const perDay = guardOtHoursPerDay(fa);
       const tag = codes.size > 1 ? ` (${g.formula.code})` : '';
       otHours += perDay * g.days;
-      if (g.cat === 'normal') add(`Overtime, working days${tag}`, 'ot', perDay * g.days, 'hour', gh * fa.otNormalRate, perDay * g.days * gh * fa.otNormalRate);
+      if (g.cat === 'normal')
+        add(`Overtime, working days${tag}`, 'ot', perDay * g.days, 'hour', gh * fa.otNormalRate, perDay * g.days * gh * fa.otNormalRate);
       if (g.cat === 'rest') {
         add(`Rest day worked${tag}`, 'rest_day', g.days, 'day', gd * fa.restDayDays, g.days * gd * fa.restDayDays);
         add(`Overtime, rest days${tag}`, 'ot', perDay * g.days, 'hour', gh * fa.otRestDayRate, perDay * g.days * gh * fa.otRestDayRate);
       }
       if (g.cat === 'holiday') {
         add(`Public holiday worked${tag}`, 'holiday', g.days, 'day', gd * fa.publicHolidayDays, g.days * gd * fa.publicHolidayDays);
-        add(`Overtime, public holidays${tag}`, 'ot', perDay * g.days, 'hour', gh * fa.otPublicHolidayRate, perDay * g.days * gh * fa.otPublicHolidayRate);
+        add(
+          `Overtime, public holidays${tag}`,
+          'ot',
+          perDay * g.days,
+          'hour',
+          gh * fa.otPublicHolidayRate,
+          perDay * g.days * gh * fa.otPublicHolidayRate,
+        );
       }
     }
     for (const x of a.fixedAllowances ?? []) {
@@ -687,12 +823,29 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
         add(`${x.label}: not paid on leave days`, 'allowance', paidLeaveDays, 'day', -perDay, -Math.min(x.amount, paidLeaveDays * perDay));
       }
     }
-    if (f.lawFlags.length) flags.push(`Formula ${f.code} has ${f.lawFlags.length} labour law flag${f.lawFlags.length === 1 ? '' : 's'} (see Pay formulas)`);
+    if (f.lawFlags.length)
+      flags.push(`Formula ${f.code} has ${f.lawFlags.length} labour law flag${f.lawFlags.length === 1 ? '' : 's'} (see Pay formulas)`);
     // B1b: hours paid, from the same groups, beside hours recorded from the locked attendance.
     const noShift = [...groups.values()].find((g) => !(g.formula.amounts.shiftHours! > 0));
-    if (noShift) hours = { recorded: 0, paid: 0, duty: 0, leave: 0, holiday: 0, normal: 0, ot: 0, restDay: 0, publicHoliday: 0, match: true, notCompared: `Formula ${noShift.formula.code} has no shift length, so hours cannot be compared. ACT to set the shift hours.` };
+    if (noShift)
+      hours = {
+        recorded: 0,
+        paid: 0,
+        duty: 0,
+        leave: 0,
+        holiday: 0,
+        normal: 0,
+        ot: 0,
+        restDay: 0,
+        publicHoliday: 0,
+        match: true,
+        notCompared: `Formula ${noShift.formula.code} has no shift length, so hours cannot be compared. ACT to set the shift hours.`,
+      };
     else {
-      let normal = 0, otH = 0, restH = 0, phH = 0;
+      let normal = 0,
+        otH = 0,
+        restH = 0,
+        phH = 0;
       for (const g of groups.values()) {
         const fa = g.formula.amounts;
         const nh = Math.min(fa.normalHoursPerDay, guardWorkedHours(fa)) * g.days;
@@ -713,7 +866,18 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
       const holidayH = (a.holidaysArePaidDays === false ? 0 : [...holidaySet].filter((d) => !worked.has(d)).length) * a.normalHoursPerDay;
       const paidH = r2(normal + otH + restH + phH + leaveH + holidayH);
       const recorded = r2(duty + leaveH + holidayH);
-      hours = { recorded, paid: paidH, duty: r2(duty), leave: r2(leaveH), holiday: r2(holidayH), normal: r2(normal), ot: r2(otH), restDay: r2(restH), publicHoliday: r2(phH), match: Math.abs(recorded - paidH) < 0.01 };
+      hours = {
+        recorded,
+        paid: paidH,
+        duty: r2(duty),
+        leave: r2(leaveH),
+        holiday: r2(holidayH),
+        normal: r2(normal),
+        ot: r2(otH),
+        restDay: r2(restH),
+        publicHoliday: r2(phH),
+        match: Math.abs(recorded - paidH) < 0.01,
+      };
     }
   } else if (worked.size) {
     flags.push('No pay formula is set for the main site: ACT must set one before this line can be paid');
@@ -745,7 +909,9 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   // Penalties are allowed against a decided discipline record (Fauzan, 3 Dec 2026), but EA s.24 allows no penalty
   // deductions from wages and RBA and IWAY clients audit fines: a labour law flag for the CEO on every such line.
   if (extra.some((x) => x.amount < 0 && /\(discipline record /.test(x.label)))
-    flags.push('Penalty taken from pay: EA s.24 allows no penalty deductions from wages, and RBA and IWAY audits look for fines (labour law flag for the CEO).');
+    flags.push(
+      'Penalty taken from pay: EA s.24 allows no penalty deductions from wages, and RBA and IWAY audits look for fines (labour law flag for the CEO).',
+    );
   const advances = (i.advances ?? []).filter((x) => x.paid);
   for (const x of advances) add(`Advance paid ${x.payOn}`, 'advance', null, null, null, -x.amount);
 
@@ -786,10 +952,16 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
       loanParts.push({ id: l.id, amount: take });
       add(l.label, 'loan', null, null, null, -take);
     }
-    if (take < l.due) flags.push(`${l.label}: RM${(l.due - take).toFixed(2)} not taken this month (deductions kept within 50% of wages); the balance stays on the record`);
+    if (take < l.due)
+      flags.push(
+        `${l.label}: RM${(l.due - take).toFixed(2)} not taken this month (deductions kept within 50% of wages); the balance stays on the record`,
+      );
   }
   const loan = r2(loanParts.reduce((n, x) => n + x.amount, 0));
-  if (before > cap) holds.push(`Deductions RM${before.toFixed(2)} are more than half the wages (RM${cap.toFixed(2)}): EA s.24(8), resolve before submitting`);
+  if (before > cap)
+    holds.push(
+      `Deductions RM${before.toFixed(2)} are more than half the wages (RM${cap.toFixed(2)}): EA s.24(8), resolve before submitting`,
+    );
   const deductions = r2(epf.ee + socso.ee + lindung.ee + eis.ee + pcb + utility + otherDeductions + advance + loan + othersEe);
   const net = r2(gross - deductions);
 
@@ -800,22 +972,29 @@ export function buildGuardPayLine(i: GuardPayInput): GuardPayLine {
   if (restDays) flags.push(`${restDays} rest day${restDays === 1 ? '' : 's'} worked (days past the full month of ${full})`);
   if (unpaidDays && !i.monthOpen) flags.push(`${unpaidDays} day${unpaidDays === 1 ? '' : 's'} short of the full month: deducted`);
   const account = payAccountCheck(p.bank);
-  if (account.problem && net > 0) flags.push(`${account.problem}: ordinary wages require a verified account or separate CEO-approved wage-cash listing; additional DOA support does not replace wages`);
+  if (account.problem && net > 0)
+    flags.push(
+      `${account.problem}: ordinary wages require a verified account or separate CEO-approved wage-cash listing; additional DOA support does not replace wages`,
+    );
   flags.push(...account.flags);
-  if (p.bank?.consent && p.bank.consent.recordedAt.slice(0, 7) === i.period) flags.push(`Written consent recorded this month by ${p.bank.consent.recordedBy}`);
+  if (p.bank?.consent && p.bank.consent.recordedAt.slice(0, 7) === i.period)
+    flags.push(`Written consent recorded this month by ${p.bank.consent.recordedBy}`);
   if (account.problem) {
     // Already flagged above.
-  } else if (p.bank && i.lastBank && i.lastBank !== p.bank.accountMasked) flags.push(`Salary account changed since last month (was ${i.lastBank})`);
+  } else if (p.bank && i.lastBank && i.lastBank !== p.bank.accountMasked)
+    flags.push(`Salary account changed since last month (was ${i.lastBank})`);
   else if (p.bankChangedOn?.slice(0, 7) === i.period) flags.push(`Salary account changed on ${p.bankChangedOn}`);
   if (p.hiredOn.slice(0, 7) === i.period) flags.push('Joined this month: check the days to pay');
   if (p.status === 'left') flags.push('Has left: final pay, check any notice pay or deductions');
   if (age >= 60) flags.push('Aged 60 or over: EPF and SOCSO at the older rates, no EIS');
-  if (p.nationality === 'MY' && p.lindungOptOut == null && lindung.status === 'deducted') flags.push('LINDUNG 24 Jam deducted: opt-out choice not recorded');
+  if (p.nationality === 'MY' && p.lindungOptOut == null && lindung.status === 'deducted')
+    flags.push('LINDUNG 24 Jam deducted: opt-out choice not recorded');
   if (net < 0) flags.push('Deductions are more than the pay: check before submitting');
   if (utility) flags.push(`Hostel utility deduction RM${utility.toFixed(2)} (approved by HR)`);
   if (advance) flags.push(`Advance RM${advance.toFixed(2)} taken back`);
   if (i.advances?.some((x) => !x.paid)) flags.push('An approved advance is not marked paid yet: not deducted from this run');
-  for (const h of holidaysLost) flags.push(`No pay for the public holiday on ${h}: absent without leave on the working day before or after (EA s.60D(2))`);
+  for (const h of holidaysLost)
+    flags.push(`No pay for the public holiday on ${h}: absent without leave on the working day before or after (EA s.60D(2))`);
   for (const s of [...daysBySite.keys()]) {
     const note = i.siteOver?.(s);
     if (note) flags.push(note);
@@ -924,7 +1103,9 @@ export function guardPayTotals(lines: GuardPayLine[]) {
     others: [...otherCodes.values()],
     employer,
     cost: r2(sum('gross') + employer),
-    noFormula: lines.filter((l) => (l.missingFormulaSites?.length ?? 0) > 0 || (!l.formulaCode && (l.daysWorked > 0 || l.paidLeaveDays > 0))).length,
+    noFormula: lines.filter(
+      (l) => (l.missingFormulaSites?.length ?? 0) > 0 || (!l.formulaCode && (l.daysWorked > 0 || l.paidLeaveDays > 0)),
+    ).length,
     held: lines.filter((l) => l.holds?.length || guardPayOverDeductionCap(l)).length,
     /** Only lines with pay to send need a salary account; a nil line stays on the run but out of the bank file. */
     noBank: lines.filter((l) => (l.accountProblem !== undefined ? !!l.accountProblem : !l.bank) && l.net > 0).length,

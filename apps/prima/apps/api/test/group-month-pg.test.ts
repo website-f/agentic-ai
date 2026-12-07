@@ -53,7 +53,12 @@ describe('Part Y monthly group meeting records (PostgreSQL)', () => {
     await assert.rejects(act('u-ae-arsh', 'payMethod', { companyId: 'co-sasa', period: '2026-11', transfer: 1, noAccount: 0, cash: 0 }));
     await act('u-ae-sasa', 'reportBuild', { scope: 'co:co-sasa', period: '2026-11' });
     const ticks = Object.fromEntries(RULES.groupMonthly.value.items.map((x) => [x.key, 'tiada_perubahan']));
-    await act('u-ae-sasa', 'reportSave', { scope: 'co:co-sasa', period: '2026-11', ticks, notes: { '13': 'Fail tersusun (test)', '14': 'Baik (test)' } });
+    await act('u-ae-sasa', 'reportSave', {
+      scope: 'co:co-sasa',
+      period: '2026-11',
+      ticks,
+      notes: { '13': 'Fail tersusun (test)', '14': 'Baik (test)' },
+    });
     await act('u-ae-sasa', 'reportSubmit', { scope: 'co:co-sasa', period: '2026-11' });
     await assert.rejects(act('u-ae-sasa', 'reportDecide', { scope: 'co:co-sasa', period: '2026-11', verdict: 'verify', comment: 'ok' }));
     await act('u-cm-sasa', 'reportDecide', { scope: 'co:co-sasa', period: '2026-11', verdict: 'verify', comment: 'Disahkan (test)' });
@@ -62,17 +67,28 @@ describe('Part Y monthly group meeting records (PostgreSQL)', () => {
     assert.ok(mine.some((r) => r.kind === 'report' && r.status === 'verified'));
     const other = await list('u-ae-arsh');
     assert.equal(other.filter((r) => r.companyId === 'co-sasa').length, 0, 'another company reads none of Sasa');
-    assert.ok(other.some((r) => r.kind === 'meeting'), 'everyone sees the meeting row');
+    assert.ok(
+      other.some((r) => r.kind === 'meeting'),
+      'everyone sees the meeting row',
+    );
     const audit = await list('u-audit');
     assert.ok(audit.some((r) => r.kind === 'report' && r.companyId === 'co-sasa'));
     const hr = await list('u-pwvsb-hr');
     assert.ok(hr.some((r) => r.kind === 'jtk'));
     await assert.rejects(admin(`DELETE FROM prima.group_month_recs WHERE data->>'kind' = 'jtk'`), /never deleted/);
-    await assert.rejects(admin(`UPDATE prima.group_month_recs SET data = jsonb_set(data, '{history}', '[]'::jsonb) WHERE data->>'kind' = 'report'`), /append-only/);
-    await assert.rejects(admin(`UPDATE prima.group_month_recs SET data = jsonb_set(jsonb_set(data, '{companyId}', '"co-arsh"'), '{history}', data->'history' || '[{"note":"x"}]'::jsonb) WHERE data->>'kind' = 'jtk'`), /immutable/);
+    await assert.rejects(
+      admin(`UPDATE prima.group_month_recs SET data = jsonb_set(data, '{history}', '[]'::jsonb) WHERE data->>'kind' = 'report'`),
+      /append-only/,
+    );
+    await assert.rejects(
+      admin(
+        `UPDATE prima.group_month_recs SET data = jsonb_set(jsonb_set(data, '{companyId}', '"co-arsh"'), '{history}', data->'history' || '[{"note":"x"}]'::jsonb) WHERE data->>'kind' = 'jtk'`,
+      ),
+      /immutable/,
+    );
   });
 
-  it('a duty checklist line opens as the person\'s task under row-level security and replaces the draft playbook', async () => {
+  it("a duty checklist line opens as the person's task under row-level security and replaces the draft playbook", async () => {
     await assert.rejects(act('u-ae-sasa', 'dutyLoad', { scope: 'co:co-sasa', role: 'admin_exec', picId: 'u-ae-sasa' }));
     const r = (await act('u-cm-sasa', 'dutyLoad', { scope: 'co:co-sasa', role: 'admin_exec', picId: 'u-ae-sasa' })) as { added: number };
     assert.equal(r.added, RULES.groupDuties.value.template.admin_exec.length);
@@ -85,7 +101,13 @@ describe('Part Y monthly group meeting records (PostgreSQL)', () => {
     await assert.rejects(act('u-ae-sasa', 'setCalendar', { items: [{ text: 'Gaji', fromDay: 7, toDay: 7 }], reason: 'test' }));
     await act('u-pwvsb-hr', 'setCalendar', { items: [{ text: 'Gaji', fromDay: 7, toDay: 7 }], reason: 'Ubah (test)' });
     const c = (await act('u-ae-sasa', 'calendar')) as { items: { text: string }[] };
-    assert.deepEqual(c.items.map((x) => x.text), ['Gaji']);
-    await assert.rejects(admin(`INSERT INTO prima.group_month_recs (id, data) VALUES ('gm-fake', '{"id":"gm-fake","kind":"settings","history":[]}')`), /check/i);
+    assert.deepEqual(
+      c.items.map((x) => x.text),
+      ['Gaji'],
+    );
+    await assert.rejects(
+      admin(`INSERT INTO prima.group_month_recs (id, data) VALUES ('gm-fake', '{"id":"gm-fake","kind":"settings","history":[]}')`),
+      /check/i,
+    );
   });
 });

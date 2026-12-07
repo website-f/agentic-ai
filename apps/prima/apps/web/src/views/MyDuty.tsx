@@ -1,7 +1,19 @@
 import { Help } from '../help';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
-import { CalendarBlankIcon, CalendarPlusIcon, ClockIcon, FingerprintIcon, FootprintsIcon, IdentificationCardIcon, PiggyBankIcon, ReceiptIcon, ShieldCheckIcon, UserMinusIcon, WalletIcon } from '@phosphor-icons/react';
+import {
+  CalendarBlankIcon,
+  CalendarPlusIcon,
+  ClockIcon,
+  FingerprintIcon,
+  FootprintsIcon,
+  IdentificationCardIcon,
+  PiggyBankIcon,
+  ReceiptIcon,
+  ShieldCheckIcon,
+  UserMinusIcon,
+  WalletIcon,
+} from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { WarrantyClaimsSection } from './Warranty';
 import { jaOwns } from '@prima/core';
@@ -18,7 +30,12 @@ import { PoliciesPanel } from './HrDevelop';
 import { MyOfficeName } from './office/MyOfficeName';
 import { MyClockRecordsTab, MyContributionsTab, MyPayslipsTab, PayslipReady } from './my-hr/MyHr';
 
-const PERSON_ROLE: Record<string, string> = { guard: 'Guard', supervisor: 'Officer', patrol_officer: 'Patrolling officer', office: 'Office staff' };
+const PERSON_ROLE: Record<string, string> = {
+  guard: 'Guard',
+  supervisor: 'Officer',
+  patrol_officer: 'Patrolling officer',
+  office: 'Office staff',
+};
 
 type Tab = 'roster' | 'clock' | 'patrol' | 'me';
 type MeTab = 'work' | 'training' | 'hours' | 'leave' | 'socso' | 'warnings' | 'benefits' | 'payslips' | 'contributions' | 'clockins';
@@ -76,8 +93,8 @@ function NotLinked() {
       <PageHead title="My details" sub="Your leave, payslips, contributions and clock-in records." />
       <Card title="Your sign-in is not linked to your staff record yet">
         <p className="ss-note-text">
-          Prima keeps leave, payslips and clock-in records on your HR staff record. Your sign-in has not been matched to it yet: Prima links them by the
-          email on your HR record, or by your full name when exactly one staff record has it.
+          Prima keeps leave, payslips and clock-in records on your HR staff record. Your sign-in has not been matched to it yet: Prima links
+          them by the email on your HR record, or by your full name when exactly one staff record has it.
         </p>
         <ol className="howto-list">
           <li>Check that your name in the office (Members) is your full name, as on your HR record (for example with bin or binti).</li>
@@ -99,13 +116,64 @@ function NotLinked() {
 function QuickActions({ onLeave, onTab }: { onLeave: () => void; onTab: (t: MeTab) => void }) {
   const { go, canOpen } = useApp();
   const items: { key: string; label: string; sub: string; icon: JSX.Element; run: () => void; primary?: boolean }[] = [
-    { key: 'leave', label: 'Apply for leave', sub: 'Annual, sick, emergency', icon: <CalendarPlusIcon size={22} aria-hidden="true" />, run: onLeave, primary: true },
-    { key: 'payslips', label: 'My payslips', sub: 'View and download', icon: <ReceiptIcon size={22} aria-hidden="true" />, run: () => onTab('payslips') },
-    { key: 'clockins', label: 'Clock-in records', sub: 'In, out, late', icon: <FingerprintIcon size={22} aria-hidden="true" />, run: () => onTab('clockins') },
-    { key: 'contributions', label: 'EPF, SOCSO, EIS', sub: 'My contributions', icon: <PiggyBankIcon size={22} aria-hidden="true" />, run: () => onTab('contributions') },
-    ...(canOpen?.('claims') ? [{ key: 'claims', label: 'Claims', sub: 'Make a claim', icon: <WalletIcon size={22} aria-hidden="true" />, run: () => go({ view: 'claims' }) }] : []),
-    ...(canOpen?.('clock') ? [{ key: 'clock', label: 'Clock in or out', sub: 'Today', icon: <ClockIcon size={22} aria-hidden="true" />, run: () => go({ view: 'clock' }) }] : []),
-    { key: 'papers', label: 'My papers', sub: 'IC, permits, documents', icon: <IdentificationCardIcon size={22} aria-hidden="true" />, run: () => onTab('work') },
+    {
+      key: 'leave',
+      label: 'Apply for leave',
+      sub: 'Annual, sick, emergency',
+      icon: <CalendarPlusIcon size={22} aria-hidden="true" />,
+      run: onLeave,
+      primary: true,
+    },
+    {
+      key: 'payslips',
+      label: 'My payslips',
+      sub: 'View and download',
+      icon: <ReceiptIcon size={22} aria-hidden="true" />,
+      run: () => onTab('payslips'),
+    },
+    {
+      key: 'clockins',
+      label: 'Clock-in records',
+      sub: 'In, out, late',
+      icon: <FingerprintIcon size={22} aria-hidden="true" />,
+      run: () => onTab('clockins'),
+    },
+    {
+      key: 'contributions',
+      label: 'EPF, SOCSO, EIS',
+      sub: 'My contributions',
+      icon: <PiggyBankIcon size={22} aria-hidden="true" />,
+      run: () => onTab('contributions'),
+    },
+    ...(canOpen?.('claims')
+      ? [
+          {
+            key: 'claims',
+            label: 'Claims',
+            sub: 'Make a claim',
+            icon: <WalletIcon size={22} aria-hidden="true" />,
+            run: () => go({ view: 'claims' }),
+          },
+        ]
+      : []),
+    ...(canOpen?.('clock')
+      ? [
+          {
+            key: 'clock',
+            label: 'Clock in or out',
+            sub: 'Today',
+            icon: <ClockIcon size={22} aria-hidden="true" />,
+            run: () => go({ view: 'clock' }),
+          },
+        ]
+      : []),
+    {
+      key: 'papers',
+      label: 'My papers',
+      sub: 'IC, permits, documents',
+      icon: <IdentificationCardIcon size={22} aria-hidden="true" />,
+      run: () => onTab('work'),
+    },
   ];
   return (
     <nav className="my-quick" aria-label="Shortcuts">
@@ -124,7 +192,10 @@ function QuickActions({ onLeave, onTab }: { onLeave: () => void; onTab: (t: MeTa
 
 /** P176: after a shortcut, bring what it opened into view (the tabs sit below the shortcuts). */
 const toMyTabs = () =>
-  window.setTimeout(() => document.querySelector('[aria-label="My details sections"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  window.setTimeout(
+    () => document.querySelector('[aria-label="My details sections"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+    80,
+  );
 
 function MyDutyLinked() {
   const { data, error, reload } = useLoad(() => api.myDuty(), []);
@@ -221,9 +292,27 @@ function MyDutyLinked() {
 
       {!staff && (
         <Stats>
-          <Stat label="Shifts in next 14 days" value={d.roster.length} icon={<CalendarBlankIcon size={16} />} tone="info" onClick={() => setTab('roster')} />
-          <Stat label="Late in last 30 days" value={late} tone={late ? 'warn' : 'ok'} icon={<ClockIcon size={16} />} onClick={() => setTab('clock')} />
-          <Stat label="Not attended, 30 days" value={absent} tone={absent ? 'crit' : 'ok'} icon={<UserMinusIcon size={16} />} onClick={() => setTab('clock')} />
+          <Stat
+            label="Shifts in next 14 days"
+            value={d.roster.length}
+            icon={<CalendarBlankIcon size={16} />}
+            tone="info"
+            onClick={() => setTab('roster')}
+          />
+          <Stat
+            label="Late in last 30 days"
+            value={late}
+            tone={late ? 'warn' : 'ok'}
+            icon={<ClockIcon size={16} />}
+            onClick={() => setTab('clock')}
+          />
+          <Stat
+            label="Not attended, 30 days"
+            value={absent}
+            tone={absent ? 'crit' : 'ok'}
+            icon={<UserMinusIcon size={16} />}
+            onClick={() => setTab('clock')}
+          />
           <Stat
             label="Patrol rounds missed, 7 days"
             value={d.patrolSummary.missed}
@@ -268,7 +357,9 @@ function MyDutyLinked() {
                   </span>
                   {r.address && <span className="ss-meta">{r.address}</span>}
                 </span>
-                <span>{r.id === d.onNow?.id ? <Chip tone="info">Now</Chip> : r.id === d.next?.id ? <Chip tone="warn">Next</Chip> : null}</span>
+                <span>
+                  {r.id === d.onNow?.id ? <Chip tone="info">Now</Chip> : r.id === d.next?.id ? <Chip tone="warn">Next</Chip> : null}
+                </span>
               </li>
             ))}
           </ul>
@@ -280,14 +371,19 @@ function MyDutyLinked() {
           <ul className="ss-rows">
             {d.clockRecord.length === 0 && <li className="empty">No shift in the last 30 days.</li>}
             {d.clockRecord.map((c) => (
-              <li key={c.shiftId} className="ss-row ss-dated" data-tone={CLOCK[c.status].tone === 'crit' ? 'crit' : CLOCK[c.status].tone === 'warn' ? 'warn' : undefined}>
+              <li
+                key={c.shiftId}
+                className="ss-row ss-dated"
+                data-tone={CLOCK[c.status].tone === 'crit' ? 'crit' : CLOCK[c.status].tone === 'warn' ? 'warn' : undefined}
+              >
                 <DateBlock date={c.date} />
                 <span className="ss-row-main">
                   <span className="ss-row-title">
                     {dateLabel(c.date)} · {c.siteName}
                   </span>
                   <span className="ss-meta mono">
-                    Shift {hhmm(c.start)}–{hhmm(c.end)} · in {c.clockIn ? hhmm(c.clockIn) : '--:--'} · out {c.clockOut ? hhmm(c.clockOut) : '--:--'}
+                    Shift {hhmm(c.start)}–{hhmm(c.end)} · in {c.clockIn ? hhmm(c.clockIn) : '--:--'} · out{' '}
+                    {c.clockOut ? hhmm(c.clockOut) : '--:--'}
                   </span>
                   {c.flags.filter((f) => f !== 'LATE').length > 0 && (
                     <span className="ss-meta">
@@ -386,7 +482,9 @@ function MyDutyLinked() {
             {meTab === 'work' && <WorkTab data={d.profile} />}
             {meTab === 'training' && <TrainingTab d={d.profile} />}
             {meTab === 'hours' && <HoursTab d={d.profile} self />}
-            {meTab === 'leave' && <LeaveTab key={`leave-${askLeave}`} d={d.profile} personId={d.person.id} self startAsking={askLeave > 0} />}
+            {meTab === 'leave' && (
+              <LeaveTab key={`leave-${askLeave}`} d={d.profile} personId={d.person.id} self startAsking={askLeave > 0} />
+            )}
             {meTab === 'socso' && <SocsoTab d={d.profile} personId={d.person.id} />}
             {meTab === 'warnings' && <WarningsTab d={d.profile} self onChange={reload} />}
             {meTab === 'benefits' && <BenefitsTab d={d.profile} self />}

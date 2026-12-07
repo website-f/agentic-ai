@@ -10,7 +10,11 @@ TENDER_RULES.tenderCompanyOnly.value.on = false;
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
 let n = 0;
-const proof = (name?: string) => ({ kind: 'document' as const, name: name ?? `File ${++n}.pdf`, data: 'data:application/pdf;base64,' + btoa(`%PDF-1.4 synthetic it part ${++n}\n%%EOF`) });
+const proof = (name?: string) => ({
+  kind: 'document' as const,
+  name: name ?? `File ${++n}.pdf`,
+  data: 'data:application/pdf;base64,' + btoa(`%PDF-1.4 synthetic it part ${++n}\n%%EOF`),
+});
 
 describe('IT part of a Marketing desk bid (AH12)', () => {
   it('Marketing sends it to IT, IT prepares and hands it back, and the bid waits for the hand-over', async () => {
@@ -21,7 +25,18 @@ describe('IT part of a Marketing desk bid (AH12)', () => {
     const own = ds.users.find((u) => u.marketingRole === 'executive' && covers(u.id))!;
     const other = ds.users.find((u) => u.marketingRole === 'executive' && !covers(u.id))!;
     for (const l of ds.licences.filter((x) => x.companyId === 'co-sasa')) l.expiresOn = addDays(TODAY, 400);
-    await svc.recordTenderOpportunity(own, { kind: 'TENDER', ref: 'MKT-IT-1', title: 'CCTV for district offices (mock)', buyer: 'Buyer (mock)', channel: 'GOVERNMENT', source: 'ePerolehan', closesOn: addDays(TODAY, 20), guards: 0, note: '', companyIds: ['co-sasa'] });
+    await svc.recordTenderOpportunity(own, {
+      kind: 'TENDER',
+      ref: 'MKT-IT-1',
+      title: 'CCTV for district offices (mock)',
+      buyer: 'Buyer (mock)',
+      channel: 'GOVERNMENT',
+      source: 'ePerolehan',
+      closesOn: addDays(TODAY, 20),
+      guards: 0,
+      note: '',
+      companyIds: ['co-sasa'],
+    });
     const t = ds.tenders.find((x) => x.ref === 'MKT-IT-1')!;
 
     await expect(svc.sendTenderToIt(other, t.id, { codes: ['210104'] })).rejects.toBeInstanceOf(AccessDenied);

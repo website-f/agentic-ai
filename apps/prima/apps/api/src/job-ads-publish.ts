@@ -30,7 +30,8 @@ const COMPANY_ID = /^[A-Za-z0-9_-]{1,80}$/;
 export const JOB_ADS_TIMEOUT_MS = 20_000;
 type Fetch = typeof fetch;
 
-const token = (t: unknown) => (typeof t === 'string' && t.trim().length >= 20 && t.length <= 4096 && !/\s/.test(t.trim()) ? t.trim() : null);
+const token = (t: unknown) =>
+  typeof t === 'string' && t.trim().length >= 20 && t.length <= 4096 && !/\s/.test(t.trim()) ? t.trim() : null;
 
 /** The settings, or null when it is off or the page keys are missing or malformed. Bad entries are left out. */
 export function jobAdsConfiguration(env: NodeJS.ProcessEnv = process.env): JobAdsConfig | null {
@@ -48,7 +49,8 @@ export function jobAdsConfiguration(env: NodeJS.ProcessEnv = process.env): JobAd
     const e = v as Record<string, Record<string, unknown> | undefined>;
     const keys: PageKeys = {};
     const fb = e.facebook;
-    if (fb && typeof fb.pageId === 'string' && NUMERIC_ID.test(fb.pageId) && token(fb.token)) keys.facebook = { pageId: fb.pageId, token: token(fb.token)! };
+    if (fb && typeof fb.pageId === 'string' && NUMERIC_ID.test(fb.pageId) && token(fb.token))
+      keys.facebook = { pageId: fb.pageId, token: token(fb.token)! };
     const li = e.linkedin;
     if (li && typeof li.organizationId === 'string' && NUMERIC_ID.test(li.organizationId) && token(li.token))
       keys.linkedin = { organizationId: li.organizationId, token: token(li.token)! };
@@ -67,7 +69,10 @@ function refusal(message: string, status: number): Error {
 
 export class LiveJobAdPublisher implements JobAdPublisher {
   readonly mode = 'live' as const;
-  constructor(private readonly cfg: JobAdsConfig, private readonly http: Fetch = fetch) {}
+  constructor(
+    private readonly cfg: JobAdsConfig,
+    private readonly http: Fetch = fetch,
+  ) {}
 
   connected(channel: AdvertChannel, companyId: string): boolean {
     const k = this.cfg.pages.get(companyId);

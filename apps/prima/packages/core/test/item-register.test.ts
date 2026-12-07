@@ -33,8 +33,16 @@ function fresh() {
     const out = (await svc.items.act(u, requestId, a)) as { replay: boolean; result: unknown };
     // P85: registering is followed by printing each label and scanning it back (paper 3.1), as the register screen does.
     if (a.kind === 'item.register' && Array.isArray(out.result) && out.result.length) {
-      const printed = (await svc.items.act(u, `${requestId}-print`, { kind: 'label.print', itemIds: (out.result as PhysicalItem[]).map((i) => i.id) })) as { result: { labels: { printId: string; payload: string }[] } };
-      for (const l of printed.result.labels) await svc.items.act(u, `${requestId}-verify-${l.printId.slice(-8)}`, { kind: 'label.verify', printId: l.printId, scan: { code: l.payload, source: 'camera' } });
+      const printed = (await svc.items.act(u, `${requestId}-print`, {
+        kind: 'label.print',
+        itemIds: (out.result as PhysicalItem[]).map((i) => i.id),
+      })) as { result: { labels: { printId: string; payload: string }[] } };
+      for (const l of printed.result.labels)
+        await svc.items.act(u, `${requestId}-verify-${l.printId.slice(-8)}`, {
+          kind: 'label.verify',
+          printId: l.printId,
+          scan: { code: l.payload, source: 'camera' },
+        });
     }
     return out.result as never;
   };
@@ -57,7 +65,13 @@ async function registerShirts(t: ReturnType<typeof fresh>, count: number) {
 }
 
 async function saleOf(t: ReturnType<typeof fresh>, items: PhysicalItem[]) {
-  const m = (await t.act(STORE, { kind: 'move.create', type: 'sale', fromPartyId: 'goodwill', toPartyId: 'co-sasa', purpose: 'Test sale' })) as ItemMovement;
+  const m = (await t.act(STORE, {
+    kind: 'move.create',
+    type: 'sale',
+    fromPartyId: 'goodwill',
+    toPartyId: 'co-sasa',
+    purpose: 'Test sale',
+  })) as ItemMovement;
   for (const i of items) await t.act(STORE, { kind: 'move.add', movementId: m.id, label: i.token });
   await t.act(STORE, { kind: 'move.dispatch', movementId: m.id, carrier: 'Test van' });
   return m;
@@ -67,8 +81,22 @@ const PDF = (n: string) => `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 
 
 /** Invoice (seller Finance), payment slip (buyer Finance) and the buyer manager's signed acknowledgement letter. */
 async function salePapers(t: ReturnType<typeof fresh>, movementId: string, tag = 'a') {
-  await t.act(FD, { kind: 'move.paper', movementId, paper: 'invoice', ref: `INV-MOCK-${tag}`, date: TODAY, doc: { name: 'invoice.pdf', data: PDF(`inv ${tag} ${movementId}`) } });
-  await t.act(FD, { kind: 'move.paper', movementId, paper: 'payment_slip', ref: `PAY-MOCK-${tag}`, date: TODAY, doc: { name: 'slip.pdf', data: PDF(`pay ${tag} ${movementId}`) } });
+  await t.act(FD, {
+    kind: 'move.paper',
+    movementId,
+    paper: 'invoice',
+    ref: `INV-MOCK-${tag}`,
+    date: TODAY,
+    doc: { name: 'invoice.pdf', data: PDF(`inv ${tag} ${movementId}`) },
+  });
+  await t.act(FD, {
+    kind: 'move.paper',
+    movementId,
+    paper: 'payment_slip',
+    ref: `PAY-MOCK-${tag}`,
+    date: TODAY,
+    doc: { name: 'slip.pdf', data: PDF(`pay ${tag} ${movementId}`) },
+  });
   await t.act(SASA_GM, { kind: 'move.acknowledge', movementId, ref: `ACK-MOCK-${tag}`, date: TODAY, signedBy: 'General Manager (mock)' });
 }
 
@@ -94,7 +122,11 @@ describe('one item register', () => {
     const t = fresh();
     const items = await registerShirts(t, 10);
     const m = await saleOf(t, items);
-    const lines = items.map((i, k) => ({ itemId: i.id, result: (k < 8 ? 'received' : k === 8 ? 'damaged' : 'missing') as 'received' | 'damaged' | 'missing', note: k === 8 ? 'Torn' : '' }));
+    const lines = items.map((i, k) => ({
+      itemId: i.id,
+      result: (k < 8 ? 'received' : k === 8 ? 'damaged' : 'missing') as 'received' | 'damaged' | 'missing',
+      note: k === 8 ? 'Torn' : '',
+    }));
     const out = (await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines })) as ItemMovement;
     expect(out.status).toBe('partly_received');
     const after = await Promise.all(items.map((i) => t.store.get('physicalItems', i.id)));
@@ -118,8 +150,14 @@ describe('one item register', () => {
     const t = fresh();
     const items = await registerShirts(t, 2);
     const m = await saleOf(t, items);
-    await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })) });
-    await expect(t.act(SASA_CM, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' })).rejects.toThrow(/Finance/);
+    await t.act(SASA_CM, {
+      kind: 'move.receive',
+      movementId: m.id,
+      lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })),
+    });
+    await expect(
+      t.act(SASA_CM, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' }),
+    ).rejects.toThrow(/Finance/);
     await salePapers(t, m.id);
     await t.act(FD, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' });
     expect((await t.store.get('physicalItems', items[0].id))!.ownerPartyId).toBe('co-sasa');
@@ -127,16 +165,40 @@ describe('one item register', () => {
     const owned = (await t.store.get('physicalItems', items[0].id))!;
     expect(owned.historyPartyIds.sort()).toEqual(['co-sasa', 'goodwill']);
     expect(owned.partyIds).toContain('goodwill');
-    const rental = (await t.act(STORE, { kind: 'move.create', type: 'rental', fromPartyId: 'goodwill', toPartyId: 'co-sasa', purpose: 'Radios', dueBackOn: '2027-01-31' })) as ItemMovement;
-    await expect(t.act(FD, { kind: 'move.ownership', movementId: rental.id, effectiveOn: TODAY, basis: 'not allowed here' })).rejects.toThrow(/never changes/);
+    const rental = (await t.act(STORE, {
+      kind: 'move.create',
+      type: 'rental',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-sasa',
+      purpose: 'Radios',
+      dueBackOn: '2027-01-31',
+    })) as ItemMovement;
+    await expect(
+      t.act(FD, { kind: 'move.ownership', movementId: rental.id, effectiveOn: TODAY, basis: 'not allowed here' }),
+    ).rejects.toThrow(/never changes/);
   });
 
   it('U03: two people cannot send the same unit at once; stock never goes negative', async () => {
     const t = fresh();
     const [item] = await registerShirts(t, 1);
-    const a = (await t.act(STORE, { kind: 'move.create', type: 'sale', fromPartyId: 'goodwill', toPartyId: 'co-sasa', purpose: 'Sale A test' })) as ItemMovement;
-    const b = (await t.act('u-proc-store2', { kind: 'move.create', type: 'sale', fromPartyId: 'goodwill', toPartyId: 'co-arsh', purpose: 'Sale B test' })) as ItemMovement;
-    const res = await Promise.allSettled([t.act(STORE, { kind: 'move.add', movementId: a.id, label: item.token }), t.act('u-proc-store2', { kind: 'move.add', movementId: b.id, label: item.token })]);
+    const a = (await t.act(STORE, {
+      kind: 'move.create',
+      type: 'sale',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-sasa',
+      purpose: 'Sale A test',
+    })) as ItemMovement;
+    const b = (await t.act('u-proc-store2', {
+      kind: 'move.create',
+      type: 'sale',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-arsh',
+      purpose: 'Sale B test',
+    })) as ItemMovement;
+    const res = await Promise.allSettled([
+      t.act(STORE, { kind: 'move.add', movementId: a.id, label: item.token }),
+      t.act('u-proc-store2', { kind: 'move.add', movementId: b.id, label: item.token }),
+    ]);
     expect(res.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(res.filter((r) => r.status === 'rejected')).toHaveLength(1);
   });
@@ -144,24 +206,40 @@ describe('one item register', () => {
   it('U04: the same request twice makes one movement; a changed payload with the same id is refused', async () => {
     const t = fresh();
     const [item] = await registerShirts(t, 1);
-    const m = (await t.act(STORE, { kind: 'move.create', type: 'sale', fromPartyId: 'goodwill', toPartyId: 'co-sasa', purpose: 'Sale A test' })) as ItemMovement;
+    const m = (await t.act(STORE, {
+      kind: 'move.create',
+      type: 'sale',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-sasa',
+      purpose: 'Sale A test',
+    })) as ItemMovement;
     await t.act(STORE, { kind: 'move.add', movementId: m.id, label: item.token });
     const u = await t.svc.user(STORE);
-    const one = (await t.svc.items.act(u, 'req-dispatch-1', { kind: 'move.dispatch', movementId: m.id, carrier: 'Van' })) as { replay: boolean };
-    const two = (await t.svc.items.act(u, 'req-dispatch-1', { kind: 'move.dispatch', movementId: m.id, carrier: 'Van' })) as { replay: boolean };
+    const one = (await t.svc.items.act(u, 'req-dispatch-1', { kind: 'move.dispatch', movementId: m.id, carrier: 'Van' })) as {
+      replay: boolean;
+    };
+    const two = (await t.svc.items.act(u, 'req-dispatch-1', { kind: 'move.dispatch', movementId: m.id, carrier: 'Van' })) as {
+      replay: boolean;
+    };
     expect(one.replay).toBe(false);
     expect(two.replay).toBe(true);
     expect((await t.store.list('itemEvents', { itemId: item.id, kind: 'dispatch' })).length).toBe(1);
     expect((await t.store.list('itemSyncJobs', { sourceId: m.id })).length).toBe(1);
-    await expect(t.svc.items.act(u, 'req-dispatch-1', { kind: 'move.dispatch', movementId: m.id, carrier: 'Other van' })).rejects.toThrow(/different change/);
+    await expect(t.svc.items.act(u, 'req-dispatch-1', { kind: 'move.dispatch', movementId: m.id, carrier: 'Other van' })).rejects.toThrow(
+      /different change/,
+    );
   });
 
   it('the sender cannot confirm the receipt, and a third company cannot receive', async () => {
     const t = fresh();
     const [item] = await registerShirts(t, 1);
     const m = await saleOf(t, [item]);
-    await expect(t.act(STORE, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: item.id, result: 'received' }] })).rejects.toThrow(/receiving company|sent it/);
-    await expect(t.act('u-cm-arsh', { kind: 'move.receive', movementId: m.id, lines: [{ itemId: item.id, result: 'received' }] })).rejects.toThrow();
+    await expect(
+      t.act(STORE, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: item.id, result: 'received' }] }),
+    ).rejects.toThrow(/receiving company|sent it/);
+    await expect(
+      t.act('u-cm-arsh', { kind: 'move.receive', movementId: m.id, lines: [{ itemId: item.id, result: 'received' }] }),
+    ).rejects.toThrow();
   });
 
   it('U05: a guard returns a Sasa-bought item to Sasa; it never goes back to Goodwill ownership', async () => {
@@ -193,8 +271,23 @@ describe('one item register', () => {
     await t.act(SASA_CM, { kind: 'move.receive', movementId: sale.id, lines: [{ itemId: item.id, result: 'received' }] });
     await salePapers(t, sale.id);
     await t.act(FD, { kind: 'move.ownership', movementId: sale.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' });
-    await expect(t.act(SASA_CM, { kind: 'move.create', type: 'supplier_return', fromPartyId: 'co-sasa', toPartyId: 'goodwill', purpose: 'Wrong size' })).rejects.toThrow(/original sale/);
-    const ret = (await t.act(SASA_CM, { kind: 'move.create', type: 'supplier_return', fromPartyId: 'co-sasa', toPartyId: 'goodwill', purpose: 'Wrong size', originalMovementId: sale.id })) as ItemMovement;
+    await expect(
+      t.act(SASA_CM, {
+        kind: 'move.create',
+        type: 'supplier_return',
+        fromPartyId: 'co-sasa',
+        toPartyId: 'goodwill',
+        purpose: 'Wrong size',
+      }),
+    ).rejects.toThrow(/original sale/);
+    const ret = (await t.act(SASA_CM, {
+      kind: 'move.create',
+      type: 'supplier_return',
+      fromPartyId: 'co-sasa',
+      toPartyId: 'goodwill',
+      purpose: 'Wrong size',
+      originalMovementId: sale.id,
+    })) as ItemMovement;
     await t.act(SASA_CM, { kind: 'move.add', movementId: ret.id, label: item.token });
     await t.act(SASA_CM, { kind: 'move.dispatch', movementId: ret.id, carrier: 'Sasa driver' });
     await t.act(STORE, { kind: 'move.receive', movementId: ret.id, lines: [{ itemId: item.id, result: 'received' }] });
@@ -205,7 +298,14 @@ describe('one item register', () => {
   it('U07: a rental keeps the owner and records the date it must come back', async () => {
     const t = fresh();
     const [item] = await registerShirts(t, 1);
-    const m = (await t.act(STORE, { kind: 'move.create', type: 'rental', fromPartyId: 'goodwill', toPartyId: 'co-sasa', purpose: 'Rental', dueBackOn: '2027-01-31' })) as ItemMovement;
+    const m = (await t.act(STORE, {
+      kind: 'move.create',
+      type: 'rental',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-sasa',
+      purpose: 'Rental',
+      dueBackOn: '2027-01-31',
+    })) as ItemMovement;
     await t.act(STORE, { kind: 'move.add', movementId: m.id, label: item.token });
     await t.act(STORE, { kind: 'move.dispatch', movementId: m.id, carrier: 'Van' });
     await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: item.id, result: 'received' }] });
@@ -219,7 +319,13 @@ describe('one item register', () => {
     const [item] = (await t.act(STORE, { kind: 'item.register', skuId: 'sku-shirt-l', partyId: 'goodwill', count: 1 })) as PhysicalItem[];
     await t.act(STORE, { kind: 'item.inspect', label: item.token, condition: 'damaged', note: 'Torn collar' });
     expect((await t.store.get('physicalItems', item.id))!.state).toBe('quarantine');
-    const m = (await t.act(STORE, { kind: 'move.create', type: 'sale', fromPartyId: 'goodwill', toPartyId: 'co-sasa', purpose: 'Test sale' })) as ItemMovement;
+    const m = (await t.act(STORE, {
+      kind: 'move.create',
+      type: 'sale',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-sasa',
+      purpose: 'Test sale',
+    })) as ItemMovement;
     await expect(t.act(STORE, { kind: 'move.add', movementId: m.id, label: item.token })).rejects.toThrow(/cannot be sent/);
     const rep = (await t.act(STORE, { kind: 'item.replace', label: item.token, note: 'Torn' })) as PhysicalItem;
     expect(rep.token).not.toBe(item.token);
@@ -236,12 +342,21 @@ describe('one item register', () => {
     const sale = await saleOf(t, items);
     await t.act(SASA_CM, { kind: 'move.receive', movementId: sale.id, lines: [{ itemId: items[0].id, result: 'received' }] });
     await t.act(SASA_CM, { kind: 'issue', label: items[0].token, siteId: siteA });
-    const m = (await t.act(SASA_SV, { kind: 'move.create', type: 'transfer', fromPartyId: 'co-sasa', toPartyId: 'co-sasa', toSiteId: siteB, purpose: 'Cover at site B' })) as ItemMovement;
+    const m = (await t.act(SASA_SV, {
+      kind: 'move.create',
+      type: 'transfer',
+      fromPartyId: 'co-sasa',
+      toPartyId: 'co-sasa',
+      toSiteId: siteB,
+      purpose: 'Cover at site B',
+    })) as ItemMovement;
     expect(m.commercialRef).toBeNull();
     await t.act(SASA_SV, { kind: 'move.add', movementId: m.id, label: items[0].token });
     await t.act(SASA_SV, { kind: 'move.dispatch', movementId: m.id, carrier: 'Patrol officer' });
     expect((await t.store.get('physicalItems', items[0].id))!.state).toBe('in_transit');
-    await expect(t.act(SASA_SV, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: items[0].id, result: 'received' }] })).rejects.toThrow(/sent it/);
+    await expect(
+      t.act(SASA_SV, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: items[0].id, result: 'received' }] }),
+    ).rejects.toThrow(/sent it/);
     await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: items[0].id, result: 'received' }] });
     const i = (await t.store.get('physicalItems', items[0].id))!;
     expect(i.custody.ref).toBe(siteB);
@@ -260,11 +375,27 @@ describe('one item register', () => {
   it('U10: a set is checked part by part and counted once; consumables are never expected back', async () => {
     const t = fresh();
     const [shirt] = await registerShirts(t, 1);
-    const [trouser] = (await t.act(STORE, { kind: 'item.register', skuId: 'sku-trouser-32', partyId: 'goodwill', count: 1 })) as PhysicalItem[];
+    const [trouser] = (await t.act(STORE, {
+      kind: 'item.register',
+      skuId: 'sku-trouser-32',
+      partyId: 'goodwill',
+      count: 1,
+    })) as PhysicalItem[];
     await t.act(STORE, { kind: 'item.inspect', label: trouser.token, condition: 'new', note: '' });
-    const kit = (await t.act(STORE, { kind: 'kit.assemble', skuId: 'sku-uniset-l', partyId: 'goodwill', labels: [shirt.token, trouser.token] })) as PhysicalItem;
+    const kit = (await t.act(STORE, {
+      kind: 'kit.assemble',
+      skuId: 'sku-uniset-l',
+      partyId: 'goodwill',
+      labels: [shirt.token, trouser.token],
+    })) as PhysicalItem;
     expect(kit.componentIds.sort()).toEqual([shirt.id, trouser.id].sort());
-    const m = (await t.act(STORE, { kind: 'move.create', type: 'sale', fromPartyId: 'goodwill', toPartyId: 'co-sasa', purpose: 'Set' })) as ItemMovement;
+    const m = (await t.act(STORE, {
+      kind: 'move.create',
+      type: 'sale',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-sasa',
+      purpose: 'Set',
+    })) as ItemMovement;
     await expect(t.act(STORE, { kind: 'move.add', movementId: m.id, label: shirt.token })).rejects.toThrow(/part of a set/);
     const withKit = (await t.act(STORE, { kind: 'move.add', movementId: m.id, label: kit.token })) as ItemMovement;
     expect(withKit.lines.map((l) => l.itemId).sort()).toEqual([shirt.id, trouser.id].sort());
@@ -272,11 +403,20 @@ describe('one item register', () => {
     const units = b.balance.filter((r) => r.skuId === 'sku-uniset-l');
     expect(units).toHaveLength(0);
     // Consumable stock: issued and gone.
-    const lot = (await t.act(SASA_CM, { kind: 'lot.add', skuId: 'sku-floor-5l', partyId: 'co-sasa', qty: 10, note: 'DN-TEST-1' })) as { id: string; qty: number };
-    await expect(t.act(SASA_CM, { kind: 'lot.issue', lotId: lot.id, qty: 99, siteId: (await t.svc.user(SASA_SV)).siteIds[0] })).rejects.toThrow(/Only/);
-    const after = (await t.act(SASA_CM, { kind: 'lot.issue', lotId: lot.id, qty: 4, siteId: (await t.svc.user(SASA_SV)).siteIds[0] })) as { qty: number };
+    const lot = (await t.act(SASA_CM, { kind: 'lot.add', skuId: 'sku-floor-5l', partyId: 'co-sasa', qty: 10, note: 'DN-TEST-1' })) as {
+      id: string;
+      qty: number;
+    };
+    await expect(
+      t.act(SASA_CM, { kind: 'lot.issue', lotId: lot.id, qty: 99, siteId: (await t.svc.user(SASA_SV)).siteIds[0] }),
+    ).rejects.toThrow(/Only/);
+    const after = (await t.act(SASA_CM, { kind: 'lot.issue', lotId: lot.id, qty: 4, siteId: (await t.svc.user(SASA_SV)).siteIds[0] })) as {
+      qty: number;
+    };
     expect(after.qty).toBe(lot.qty - 4);
-    await expect(t.act(SASA_CM, { kind: 'item.register', skuId: 'sku-floor-5l', partyId: 'co-sasa', count: 1 })).rejects.toThrow(/quantity/);
+    await expect(t.act(SASA_CM, { kind: 'item.register', skuId: 'sku-floor-5l', partyId: 'co-sasa', count: 1 })).rejects.toThrow(
+      /quantity/,
+    );
   });
 
   it('loss and disposal: never automatic, decided by a manager who did not report it; the ID is retired', async () => {
@@ -284,7 +424,9 @@ describe('one item register', () => {
     const [item] = await registerShirts(t, 1);
     const c = (await t.act(STORE, { kind: 'report.missing', label: item.token, note: 'Not on the shelf since Monday' })) as { id: string };
     expect((await t.store.get('physicalItems', item.id))!.state).toBe('missing');
-    await expect(t.act(STORE, { kind: 'case.resolve', caseId: c.id, outcome: 'confirmed_lost', note: 'Searched' })).rejects.toThrow(/manager/);
+    await expect(t.act(STORE, { kind: 'case.resolve', caseId: c.id, outcome: 'confirmed_lost', note: 'Searched' })).rejects.toThrow(
+      /manager/,
+    );
     await t.act(PROC, { kind: 'case.resolve', caseId: c.id, outcome: 'confirmed_lost', note: 'Searched store and van' });
     const lost = (await t.store.get('physicalItems', item.id))!;
     expect(lost.state).toBe('lost');
@@ -293,7 +435,9 @@ describe('one item register', () => {
     const [b] = await registerShirts(t, 1);
     await t.store.update('physicalItems', b.id, { state: 'quarantine', condition: 'damaged' });
     const d = (await t.act(PROC, { kind: 'dispose.ask', label: b.token, reason: 'Burnt, cannot be repaired' })) as { id: string };
-    await expect(t.act(PROC, { kind: 'case.resolve', caseId: d.id, outcome: 'approved', note: 'Looks burnt' })).rejects.toThrow(/opened the case/);
+    await expect(t.act(PROC, { kind: 'case.resolve', caseId: d.id, outcome: 'approved', note: 'Looks burnt' })).rejects.toThrow(
+      /opened the case/,
+    );
     await t.act('u-ogm', { kind: 'case.resolve', caseId: d.id, outcome: 'approved', note: 'Seen the photo' });
     expect((await t.store.get('physicalItems', b.id))!.state).toBe('disposed');
     await expect(t.act(STORE, { kind: 'item.reprint', label: b.token, reason: 'label faded, same item' })).rejects.toThrow(/retired/);
@@ -301,16 +445,31 @@ describe('one item register', () => {
 
   it('U12: a reprint keeps the ID and records the reason; a label on the wrong object is caught', async () => {
     const t = fresh();
-    const [radio] = (await t.act(STORE, { kind: 'item.register', skuId: 'sku-radio', partyId: 'goodwill', count: 1, serials: ['UHF-TEST-1'] })) as PhysicalItem[];
+    const [radio] = (await t.act(STORE, {
+      kind: 'item.register',
+      skuId: 'sku-radio',
+      partyId: 'goodwill',
+      count: 1,
+      serials: ['UHF-TEST-1'],
+    })) as PhysicalItem[];
     await t.act(STORE, { kind: 'item.inspect', label: radio.token, condition: 'new', note: '' });
     await expect(t.act(STORE, { kind: 'item.reprint', label: radio.token, reason: '' })).rejects.toThrow(/why/);
     // The identity is checked: a radio has a maker serial, which must match.
-    await expect(t.act(STORE, { kind: 'item.reprint', label: radio.token, reason: 'Label scratched', identity: { serialSeen: 'UHF-OTHER' } })).rejects.toThrow(/serial/);
-    const r = (await t.act(STORE, { kind: 'item.reprint', label: radio.token, reason: 'Label scratched; serial matched', identity: { serialSeen: 'uhf-test-1' } })) as PhysicalItem;
+    await expect(
+      t.act(STORE, { kind: 'item.reprint', label: radio.token, reason: 'Label scratched', identity: { serialSeen: 'UHF-OTHER' } }),
+    ).rejects.toThrow(/serial/);
+    const r = (await t.act(STORE, {
+      kind: 'item.reprint',
+      label: radio.token,
+      reason: 'Label scratched; serial matched',
+      identity: { serialSeen: 'uhf-test-1' },
+    })) as PhysicalItem;
     expect(r.token).toBe(radio.token);
     expect(r.labelPrints).toBe(2);
     expect(r.labelGen).toBe(2);
-    await expect(t.act(STORE, { kind: 'item.register', skuId: 'sku-radio', partyId: 'goodwill', count: 1, serials: ['UHF-TEST-1'] })).rejects.toThrow(/already registered/);
+    await expect(
+      t.act(STORE, { kind: 'item.register', skuId: 'sku-radio', partyId: 'goodwill', count: 1, serials: ['UHF-TEST-1'] }),
+    ).rejects.toThrow(/already registered/);
   });
 
   it('count: not scanned means not found yet, never lost; nothing is adjusted', async () => {
@@ -335,11 +494,19 @@ describe('one item register', () => {
 
   it('U13: Finance maps SQL item codes per book; a code may not point at two item types', async () => {
     const t = fresh();
-    await expect(t.act(STORE, { kind: 'sku.map', skuId: 'sku-boots-8', partyId: 'goodwill', itemCode: '0008BOOT', uom: 'PAIR' })).rejects.toThrow(/Finance/);
-    const s = (await t.act(FD, { kind: 'sku.map', skuId: 'sku-boots-8', partyId: 'goodwill', itemCode: '0008BOOT', uom: 'PAIR' })) as { sqlCodes: { itemCode: string }[] };
+    await expect(
+      t.act(STORE, { kind: 'sku.map', skuId: 'sku-boots-8', partyId: 'goodwill', itemCode: '0008BOOT', uom: 'PAIR' }),
+    ).rejects.toThrow(/Finance/);
+    const s = (await t.act(FD, { kind: 'sku.map', skuId: 'sku-boots-8', partyId: 'goodwill', itemCode: '0008BOOT', uom: 'PAIR' })) as {
+      sqlCodes: { itemCode: string }[];
+    };
     expect(s.sqlCodes[0].itemCode).toBe('0008BOOT');
-    await expect(t.act(FD, { kind: 'sku.map', skuId: 'sku-vest-l', partyId: 'goodwill', itemCode: '0008boot', uom: 'PCS' })).rejects.toThrow(/already used/);
-    await expect(t.act(FD, { kind: 'sku.map', skuId: 'sku-vest-l', partyId: 'goodwill', itemCode: 'X'.repeat(31), uom: 'PCS' })).rejects.toThrow(/30/);
+    await expect(
+      t.act(FD, { kind: 'sku.map', skuId: 'sku-vest-l', partyId: 'goodwill', itemCode: '0008boot', uom: 'PCS' }),
+    ).rejects.toThrow(/already used/);
+    await expect(
+      t.act(FD, { kind: 'sku.map', skuId: 'sku-vest-l', partyId: 'goodwill', itemCode: 'X'.repeat(31), uom: 'PCS' }),
+    ).rejects.toThrow(/30/);
   });
 
   it('U20: walls between companies: names hidden, other companies refused, firearms refused, Arms Control not in the register', async () => {
@@ -354,8 +521,12 @@ describe('one item register', () => {
     const sasaItem = (await t.board(SASA_CM)).items.find((i) => i.custody.partyId === 'co-sasa')!;
     await expect(t.svc.items.resolve(await t.svc.user('u-cm-arsh'), sasaItem.token)).rejects.toThrow(/not found/);
     await expect(t.act('u-cm-arsh', { kind: 'issue', label: sasaItem.token, personId: 'pr-arsh-0001' })).rejects.toThrow(/not found/);
-    await expect(t.act(STORE, { kind: 'sku.add', code: 'PISTOL-GLOCK', name: 'Pistol', category: 'other', tracking: 'SERIALIZED', uom: 'PCS' })).rejects.toThrow(/Arms Control/);
-    await expect(t.act(STORE, { kind: 'sku.add', code: 'AMMO-9MM', name: 'Peluru 9mm', category: 'other', tracking: 'BULK', uom: 'BOX' })).rejects.toThrow(/Arms Control/);
+    await expect(
+      t.act(STORE, { kind: 'sku.add', code: 'PISTOL-GLOCK', name: 'Pistol', category: 'other', tracking: 'SERIALIZED', uom: 'PCS' }),
+    ).rejects.toThrow(/Arms Control/);
+    await expect(
+      t.act(STORE, { kind: 'sku.add', code: 'AMMO-9MM', name: 'Peluru 9mm', category: 'other', tracking: 'BULK', uom: 'BOX' }),
+    ).rejects.toThrow(/Arms Control/);
     await expect(t.board('u-pwvsb-arms')).rejects.toThrow(/Arms Control vault/);
     // The ACT head and the CEO see the whole group; nothing is sent to SQL Account.
     const ceo = await t.board('u-fauzan');
@@ -367,9 +538,17 @@ describe('one item register', () => {
     const t = fresh();
     const asset = t.ds.itAssets.find((a) => a.kind === 'LAPTOP' && !t.ds.physicalItems.some((i) => i.itAssetId === a.id))!;
     await expect(t.act(STORE, { kind: 'item.register', skuId: 'sku-laptop', partyId: 'goodwill', count: 1 })).rejects.toThrow();
-    const [lap] = (await t.act('u-it-ex1', { kind: 'item.register', skuId: 'sku-laptop', partyId: 'merdeka', count: 1, itAssetId: asset.id })) as PhysicalItem[];
+    const [lap] = (await t.act('u-it-ex1', {
+      kind: 'item.register',
+      skuId: 'sku-laptop',
+      partyId: 'merdeka',
+      count: 1,
+      itAssetId: asset.id,
+    })) as PhysicalItem[];
     expect(lap.serial).toBe(asset.serial);
-    await expect(t.act('u-it-ex1', { kind: 'item.register', skuId: 'sku-laptop', partyId: 'merdeka', count: 1, itAssetId: asset.id })).rejects.toThrow(/One device, one record/);
+    await expect(
+      t.act('u-it-ex1', { kind: 'item.register', skuId: 'sku-laptop', partyId: 'merdeka', count: 1, itAssetId: asset.id }),
+    ).rejects.toThrow(/One device, one record/);
   });
 
   it('sample data shows the paper scenarios and checks', async () => {
@@ -393,16 +572,27 @@ describe('one item register', () => {
     t.ds.grants = t.ds.grants.filter((g) => g.userId !== STORE);
     const items = await registerShirts(t, 2);
     const m = await saleOf(t, items);
-    await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })) });
+    await t.act(SASA_CM, {
+      kind: 'move.receive',
+      movementId: m.id,
+      lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })),
+    });
     await salePapers(t, m.id);
     await t.act(FD, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' });
     const guard = t.ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active')!;
     await t.act(SASA_CM, { kind: 'issue', label: items[0].token, personId: guard.id });
     // Goodwill (seller) sees the issue to a Sasa guard, with the guard's name hidden.
     const gw = await t.svc.items.resolve(await t.svc.user(STORE), items[0].token);
-    expect(gw.events.map((e) => e.kind)).toEqual(expect.arrayContaining(['register', 'inspect', 'dispatch', 'receive', 'ownership', 'issue']));
+    expect(gw.events.map((e) => e.kind)).toEqual(
+      expect.arrayContaining(['register', 'inspect', 'dispatch', 'receive', 'ownership', 'issue']),
+    );
     const issued = gw.events.find((e) => e.kind === 'issue')!;
-    expect(issued.to!.label).toBe('A Sasa Security Services Sdn Bhd staff member'.replace('Sasa Security Services Sdn Bhd', t.ds.companies.find((c) => c.id === 'co-sasa')!.name));
+    expect(issued.to!.label).toBe(
+      'A Sasa Security Services Sdn Bhd staff member'.replace(
+        'Sasa Security Services Sdn Bhd',
+        t.ds.companies.find((c) => c.id === 'co-sasa')!.name,
+      ),
+    );
     expect(JSON.stringify(gw)).not.toContain(guard.name);
     expect(gw.followedBy.length).toBe(2);
     // Sasa (buyer) sees the steps from before it owned the item, with Goodwill's staff shown by company only.
@@ -411,8 +601,12 @@ describe('one item register', () => {
     expect(reg.by).toBe('Other company staff');
     expect(reg.byId).toBe('(hidden)');
     // Watching never lets the seller act on the buyer's item.
-    await expect(t.act(STORE, { kind: 'item.inspect', label: items[1].token, condition: 'worn', note: 'Seller tries to inspect' })).rejects.toThrow();
-    await expect(t.act(STORE, { kind: 'report.missing', label: items[1].token, note: 'Seller tries to report it missing' })).rejects.toThrow();
+    await expect(
+      t.act(STORE, { kind: 'item.inspect', label: items[1].token, condition: 'worn', note: 'Seller tries to inspect' }),
+    ).rejects.toThrow();
+    await expect(
+      t.act(STORE, { kind: 'report.missing', label: items[1].token, note: 'Seller tries to report it missing' }),
+    ).rejects.toThrow();
     // A different company still cannot see it.
     await expect(t.svc.items.resolve(await t.svc.user('u-cm-arsh'), items[0].token)).rejects.toThrow();
   });
@@ -436,7 +630,11 @@ describe('one item register', () => {
     await t.act(STORE, { kind: 'item.rfid', label: items[0].token, tag: 'E28011606000020A1B2C3D98', reason: 'Old tag damaged' });
     await expect(t.act(SASA_CM, { kind: 'item.rfid', label: items[1].token, tag: 'E28011606000020A1B2C3D97' })).rejects.toThrow();
     const c = (await t.act(STORE, { kind: 'count.start', partyId: 'goodwill' })) as { id: string };
-    const out = (await t.act(STORE, { kind: 'count.scanMany', countId: c.id, reads: ['E28011606000020A1B2C3D98', 'e28011606000020a1b2c3d98', 'E2801160600002FFFFFFFF00', items[1].token, '9555123456789'] })) as {
+    const out = (await t.act(STORE, {
+      kind: 'count.scanMany',
+      countId: c.id,
+      reads: ['E28011606000020A1B2C3D98', 'e28011606000020a1b2c3d98', 'E2801160600002FFFFFFFF00', items[1].token, '9555123456789'],
+    })) as {
       found: number;
       extra: number;
       already: number;
@@ -454,9 +652,18 @@ describe('one item register', () => {
     await expect(t.act(SASA_CM, { kind: 'settings.tagMethod', partyId: 'co-sasa', tagMethod: 'qr', reason: '' })).rejects.toThrow(/reason/);
     await t.act(SASA_CM, { kind: 'settings.tagMethod', partyId: 'co-sasa', tagMethod: 'qr', reason: 'Phones read QR codes faster' });
     expect((await t.board(SASA_CM)).tagMethods.find((x) => x.partyId === 'co-sasa')!.tagMethod).toBe('qr');
-    await expect(t.act(STORE, { kind: 'settings.tagMethod', partyId: 'goodwill', tagMethod: 'rfid', reason: 'Storekeeper tries' })).rejects.toThrow(/manager/);
-    await expect(t.act(SASA_CM, { kind: 'settings.tagMethod', partyId: 'goodwill', tagMethod: 'rfid', reason: 'Another company tries' })).rejects.toThrow(/manager/);
-    await t.act(PROC, { kind: 'settings.tagMethod', partyId: 'goodwill', tagMethod: 'rfid', reason: 'Gate reader at the main store (mock)' });
+    await expect(
+      t.act(STORE, { kind: 'settings.tagMethod', partyId: 'goodwill', tagMethod: 'rfid', reason: 'Storekeeper tries' }),
+    ).rejects.toThrow(/manager/);
+    await expect(
+      t.act(SASA_CM, { kind: 'settings.tagMethod', partyId: 'goodwill', tagMethod: 'rfid', reason: 'Another company tries' }),
+    ).rejects.toThrow(/manager/);
+    await t.act(PROC, {
+      kind: 'settings.tagMethod',
+      partyId: 'goodwill',
+      tagMethod: 'rfid',
+      reason: 'Gate reader at the main store (mock)',
+    });
     // Whatever the choice, a printed label still scans.
     const items = await registerShirts(t, 1);
     expect((await t.svc.items.resolve(await t.svc.user(STORE), labelDisplay(items[0].token))).item.id).toBe(items[0].id);
@@ -465,16 +672,33 @@ describe('one item register', () => {
   it('the area OM scans labels to declare a delivery received; unscanned units stay waiting', async () => {
     const t = fresh();
     const states = new Map(t.ds.branches.map((b) => [b.id, b.state]));
-    const om = t.ds.users.find((u) => u.opsTier === 'om' && t.ds.sites.some((s) => s.companyId === 'co-sasa' && (u.areaStates ?? []).includes(states.get(s.branchId) ?? '')))!;
+    const om = t.ds.users.find(
+      (u) =>
+        u.opsTier === 'om' &&
+        t.ds.sites.some((s) => s.companyId === 'co-sasa' && (u.areaStates ?? []).includes(states.get(s.branchId) ?? '')),
+    )!;
     const site = t.ds.sites.find((s) => s.companyId === 'co-sasa' && (om.areaStates ?? []).includes(states.get(s.branchId) ?? ''))!;
-    const otherOm = t.ds.users.find((u) => u.opsTier === 'om' && u.id !== om.id && !(u.areaStates ?? []).includes(states.get(site.branchId) ?? ''))!;
+    const otherOm = t.ds.users.find(
+      (u) => u.opsTier === 'om' && u.id !== om.id && !(u.areaStates ?? []).includes(states.get(site.branchId) ?? ''),
+    )!;
     const items = await registerShirts(t, 3);
-    const m = (await t.act(STORE, { kind: 'move.create', type: 'rental', fromPartyId: 'goodwill', toPartyId: 'co-sasa', toSiteId: site.id, purpose: 'Site kit', dueBackOn: '2027-03-31' })) as ItemMovement;
+    const m = (await t.act(STORE, {
+      kind: 'move.create',
+      type: 'rental',
+      fromPartyId: 'goodwill',
+      toPartyId: 'co-sasa',
+      toSiteId: site.id,
+      purpose: 'Site kit',
+      dueBackOn: '2027-03-31',
+    })) as ItemMovement;
     for (const i of items) await t.act(STORE, { kind: 'move.add', movementId: m.id, label: i.token });
     await t.act(STORE, { kind: 'move.dispatch', movementId: m.id, carrier: 'Test van' });
     await expect(t.act(STORE, { kind: 'move.receiveScan', reads: [items[0].token] })).rejects.toThrow();
     await expect(t.act(otherOm.id, { kind: 'move.receiveScan', reads: [items[0].token] })).rejects.toThrow();
-    const out = (await t.act(om.id, { kind: 'move.receiveScan', reads: [labelDisplay(items[0].token), items[1].token, items[1].token] })) as { received: { count: number }[] };
+    const out = (await t.act(om.id, {
+      kind: 'move.receiveScan',
+      reads: [labelDisplay(items[0].token), items[1].token, items[1].token],
+    })) as { received: { count: number }[] };
     expect(out.received[0].count).toBe(2);
     const mv = (await t.store.get('itemMovements', m.id))!;
     expect(mv.status).toBe('partly_received');
@@ -504,12 +728,22 @@ describe('one item register', () => {
     await t.act(SASA_CM, { kind: 'issue', label: items[0].token, personId: mine.id });
     const good = { score: 0.94, live: true };
     // Another guard, even with a good face, cannot claim it.
-    await expect(t.act(dev.id, { kind: 'device.confirm', staffNo: other.staffNo, face: good, label: items[0].token })).rejects.toThrow(/not waiting for you/);
+    await expect(t.act(dev.id, { kind: 'device.confirm', staffNo: other.staffNo, face: good, label: items[0].token })).rejects.toThrow(
+      /not waiting for you/,
+    );
     // The right staff number with someone else's face, or a photo held up, is refused and the item stays waiting.
-    await expect(t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: { score: 0.42, live: true }, label: items[0].token })).rejects.toThrow(/Face not confirmed/);
-    await expect(t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: { score: 0.91, live: false }, label: items[0].token })).rejects.toThrow(/Face not confirmed/);
-    await expect(t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: null, label: items[0].token })).rejects.toThrow(/Face not confirmed/);
-    await expect(t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: { score: 'high', live: true } as never, label: items[0].token })).rejects.toThrow(/Face not confirmed/);
+    await expect(
+      t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: { score: 0.42, live: true }, label: items[0].token }),
+    ).rejects.toThrow(/Face not confirmed/);
+    await expect(
+      t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: { score: 0.91, live: false }, label: items[0].token }),
+    ).rejects.toThrow(/Face not confirmed/);
+    await expect(t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: null, label: items[0].token })).rejects.toThrow(
+      /Face not confirmed/,
+    );
+    await expect(
+      t.act(dev.id, { kind: 'device.confirm', staffNo: mine.staffNo, face: { score: 'high', live: true } as never, label: items[0].token }),
+    ).rejects.toThrow(/Face not confirmed/);
     expect((await t.store.get('physicalItems', items[0].id))!.pendingAck).not.toBeNull();
     // Nothing is listed before the face check passes.
     await expect(t.svc.items.devicePending(await t.svc.user(dev.id), mine.staffNo, { score: 0.3, live: true })).rejects.toThrow();
@@ -521,7 +755,9 @@ describe('one item register', () => {
     const ev = (await t.store.list('itemEvents', { itemId: items[0].id })).find((e) => e.kind === 'confirm')!;
     expect(ev.note).toMatch(/face check on the shared device/);
     // Only a site device can do this.
-    await expect(t.act(SASA_CM, { kind: 'device.confirm', staffNo: mine.staffNo, face: good, label: items[0].token })).rejects.toThrow(/shared device/);
+    await expect(t.act(SASA_CM, { kind: 'device.confirm', staffNo: mine.staffNo, face: good, label: items[0].token })).rejects.toThrow(
+      /shared device/,
+    );
   });
 
   it('ownership passes only with receipt, invoice, payment slip and the signed letter of acknowledgement', async () => {
@@ -530,24 +766,111 @@ describe('one item register', () => {
     const m = await saleOf(t, items);
     const own = () => t.act(FD, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' });
     // Nothing yet: receipt and all three papers are missing.
-    await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: items[0].id, result: 'received' }, { itemId: items[1].id, result: 'received' }] });
+    await t.act(SASA_CM, {
+      kind: 'move.receive',
+      movementId: m.id,
+      lines: [
+        { itemId: items[0].id, result: 'received' },
+        { itemId: items[1].id, result: 'received' },
+      ],
+    });
     await expect(own()).rejects.toThrow(/invoice.*payment slip.*acknowledgement/i);
     // Only the seller's Finance attaches the invoice; only with a real scanned file.
-    await expect(t.act(SASA_CM, { kind: 'move.paper', movementId: m.id, paper: 'invoice', ref: 'INV-1', date: TODAY, doc: { name: 'x.pdf', data: PDF('x') } })).rejects.toThrow(/Finance/);
-    await expect(t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'invoice', ref: 'INV-1', date: TODAY, doc: { name: 'x.exe', data: 'data:application/x-msdownload;base64,AAAA' } })).rejects.toThrow(/PDF, JPEG or PNG/);
-    await expect(t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'payment_slip', ref: 'PAY-1', date: TODAY, doc: { name: 's.pdf', data: PDF('s') } })).rejects.toThrow(/after the invoice/);
-    await t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'invoice', ref: 'INV-1', date: TODAY, doc: { name: 'inv.pdf', data: PDF('inv') } });
-    await expect(t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'invoice', ref: 'INV-2', date: TODAY, doc: { name: 'inv2.pdf', data: PDF('inv2') } })).rejects.toThrow(/why it is replaced/);
-    await expect(t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'payment_slip', ref: 'PAY-1', date: '2099-01-01', doc: { name: 's.pdf', data: PDF('s') } })).rejects.toThrow(/future/);
+    await expect(
+      t.act(SASA_CM, {
+        kind: 'move.paper',
+        movementId: m.id,
+        paper: 'invoice',
+        ref: 'INV-1',
+        date: TODAY,
+        doc: { name: 'x.pdf', data: PDF('x') },
+      }),
+    ).rejects.toThrow(/Finance/);
+    await expect(
+      t.act(FD, {
+        kind: 'move.paper',
+        movementId: m.id,
+        paper: 'invoice',
+        ref: 'INV-1',
+        date: TODAY,
+        doc: { name: 'x.exe', data: 'data:application/x-msdownload;base64,AAAA' },
+      }),
+    ).rejects.toThrow(/PDF, JPEG or PNG/);
+    await expect(
+      t.act(FD, {
+        kind: 'move.paper',
+        movementId: m.id,
+        paper: 'payment_slip',
+        ref: 'PAY-1',
+        date: TODAY,
+        doc: { name: 's.pdf', data: PDF('s') },
+      }),
+    ).rejects.toThrow(/after the invoice/);
+    await t.act(FD, {
+      kind: 'move.paper',
+      movementId: m.id,
+      paper: 'invoice',
+      ref: 'INV-1',
+      date: TODAY,
+      doc: { name: 'inv.pdf', data: PDF('inv') },
+    });
+    await expect(
+      t.act(FD, {
+        kind: 'move.paper',
+        movementId: m.id,
+        paper: 'invoice',
+        ref: 'INV-2',
+        date: TODAY,
+        doc: { name: 'inv2.pdf', data: PDF('inv2') },
+      }),
+    ).rejects.toThrow(/why it is replaced/);
+    await expect(
+      t.act(FD, {
+        kind: 'move.paper',
+        movementId: m.id,
+        paper: 'payment_slip',
+        ref: 'PAY-1',
+        date: '2099-01-01',
+        doc: { name: 's.pdf', data: PDF('s') },
+      }),
+    ).rejects.toThrow(/future/);
     // The same file cannot be both the invoice and the payment slip.
-    await expect(t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'payment_slip', ref: 'PAY-1', date: TODAY, doc: { name: 's.pdf', data: PDF('inv') } })).rejects.toThrow(/already given/);
-    await t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'payment_slip', ref: 'PAY-1', date: TODAY, doc: { name: 's.pdf', data: PDF('slip') } });
+    await expect(
+      t.act(FD, {
+        kind: 'move.paper',
+        movementId: m.id,
+        paper: 'payment_slip',
+        ref: 'PAY-1',
+        date: TODAY,
+        doc: { name: 's.pdf', data: PDF('inv') },
+      }),
+    ).rejects.toThrow(/already given/);
+    await t.act(FD, {
+      kind: 'move.paper',
+      movementId: m.id,
+      paper: 'payment_slip',
+      ref: 'PAY-1',
+      date: TODAY,
+      doc: { name: 's.pdf', data: PDF('slip') },
+    });
     // The letter needs a finished receipt, the buyer's manager, and not the person who checked the goods in.
-    await expect(t.act(SASA_GM, { kind: 'move.acknowledge', movementId: m.id, ref: 'ACK-1', date: TODAY, signedBy: 'GM (mock)' })).rejects.toThrow(/Check every item first/);
+    await expect(
+      t.act(SASA_GM, { kind: 'move.acknowledge', movementId: m.id, ref: 'ACK-1', date: TODAY, signedBy: 'GM (mock)' }),
+    ).rejects.toThrow(/Check every item first/);
     await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: [{ itemId: items[2].id, result: 'damaged', note: 'Torn' }] });
-    await expect(t.act(SASA_CM, { kind: 'move.acknowledge', movementId: m.id, ref: 'ACK-1', date: TODAY, signedBy: 'CM (mock)' })).rejects.toThrow(/checked the goods in/);
-    await expect(t.act(STORE, { kind: 'move.acknowledge', movementId: m.id, ref: 'ACK-1', date: TODAY, signedBy: 'Seller (mock)' })).rejects.toThrow(/manager/);
-    const out = (await t.act(SASA_GM, { kind: 'move.acknowledge', movementId: m.id, ref: 'ACK-1', date: TODAY, signedBy: 'GM (mock)' })) as ItemMovement;
+    await expect(
+      t.act(SASA_CM, { kind: 'move.acknowledge', movementId: m.id, ref: 'ACK-1', date: TODAY, signedBy: 'CM (mock)' }),
+    ).rejects.toThrow(/checked the goods in/);
+    await expect(
+      t.act(STORE, { kind: 'move.acknowledge', movementId: m.id, ref: 'ACK-1', date: TODAY, signedBy: 'Seller (mock)' }),
+    ).rejects.toThrow(/manager/);
+    const out = (await t.act(SASA_GM, {
+      kind: 'move.acknowledge',
+      movementId: m.id,
+      ref: 'ACK-1',
+      date: TODAY,
+      signedBy: 'GM (mock)',
+    })) as ItemMovement;
     const letter = out.papers!.find((p) => p.kind === 'acknowledgement')!.letter!;
     expect([letter.received, letter.damaged]).toEqual([2, 1]);
     expect(letter.text).toMatch(/not acknowledged/);
@@ -560,7 +883,17 @@ describe('one item register', () => {
     expect(after.ownerPartyId).toBe('co-sasa');
     // Only the received units change owner; the damaged one stays with its case and with the seller.
     expect((await t.store.get('physicalItems', items[2].id))!.ownerPartyId).toBe('goodwill');
-    await expect(t.act(FD, { kind: 'move.paper', movementId: m.id, paper: 'invoice', ref: 'INV-3', date: TODAY, doc: { name: 'i3.pdf', data: PDF('i3') }, reason: 'Late copy' })).rejects.toThrow(/already passed/);
+    await expect(
+      t.act(FD, {
+        kind: 'move.paper',
+        movementId: m.id,
+        paper: 'invoice',
+        ref: 'INV-3',
+        date: TODAY,
+        doc: { name: 'i3.pdf', data: PDF('i3') },
+        reason: 'Late copy',
+      }),
+    ).rejects.toThrow(/already passed/);
   });
 
   it('after-sale care: seller and buyer both watch health, service dates and life; the seller services sold units', async () => {
@@ -568,16 +901,26 @@ describe('one item register', () => {
     t.ds.grants = t.ds.grants.filter((g) => g.userId !== STORE);
     const items = await registerShirts(t, 2);
     const m = await saleOf(t, items);
-    await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })) });
+    await t.act(SASA_CM, {
+      kind: 'move.receive',
+      movementId: m.id,
+      lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })),
+    });
     await salePapers(t, m.id);
     await t.act(FD, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' });
     // No interval or life is assumed: "not set" until a manager enters one with its source.
     let care = (await t.board(SASA_CM)).care.find((c) => c.itemId === items[0].id)!;
     expect(care.status).toBe('not_set');
     expect(care.seller).toBe('goodwill');
-    await expect(t.act(SASA_CM, { kind: 'sku.care', skuId: 'sku-shirt-l', everyDays: 90, lifeMonths: 24, reason: 'Company tries' })).rejects.toThrow(/manager of the Goodwill/);
-    await expect(t.act(PROC, { kind: 'sku.care', skuId: 'sku-shirt-l', everyDays: 0, lifeMonths: 24, reason: 'Maker manual (mock)' })).rejects.toThrow(/whole number/);
-    await expect(t.act(PROC, { kind: 'sku.care', skuId: 'sku-shirt-l', everyDays: 90, lifeMonths: 24, reason: '' })).rejects.toThrow(/where the figure comes from/);
+    await expect(
+      t.act(SASA_CM, { kind: 'sku.care', skuId: 'sku-shirt-l', everyDays: 90, lifeMonths: 24, reason: 'Company tries' }),
+    ).rejects.toThrow(/manager of the Goodwill/);
+    await expect(
+      t.act(PROC, { kind: 'sku.care', skuId: 'sku-shirt-l', everyDays: 0, lifeMonths: 24, reason: 'Maker manual (mock)' }),
+    ).rejects.toThrow(/whole number/);
+    await expect(t.act(PROC, { kind: 'sku.care', skuId: 'sku-shirt-l', everyDays: 90, lifeMonths: 24, reason: '' })).rejects.toThrow(
+      /where the figure comes from/,
+    );
     await t.act(PROC, { kind: 'sku.care', skuId: 'sku-shirt-l', everyDays: 1, lifeMonths: 24, reason: 'Test interval (mock)' });
     // Both companies see the same unit on their care list.
     care = (await t.board(SASA_CM)).care.find((c) => c.itemId === items[0].id)!;
@@ -586,7 +929,10 @@ describe('one item register', () => {
     expect((await t.board(STORE)).care.some((c) => c.itemId === items[0].id)).toBe(true);
     expect((await t.board('u-cm-arsh')).care.some((c) => c.itemId === items[0].id)).toBe(false);
     // The buyer asks for service; the seller's store answers with a service check.
-    const req = (await t.act(SASA_CM, { kind: 'service.request', label: items[0].token, note: 'Zip stuck, please check' })) as { ref: string; partyId: string };
+    const req = (await t.act(SASA_CM, { kind: 'service.request', label: items[0].token, note: 'Zip stuck, please check' })) as {
+      ref: string;
+      partyId: string;
+    };
     expect(req.partyId).toBe('goodwill');
     await expect(t.act(SASA_CM, { kind: 'service.request', label: items[0].token, note: 'Asked again' })).rejects.toThrow(/already open/);
     expect((await t.board(SASA_CM)).care.find((c) => c.itemId === items[0].id)!.openServiceRequest).toBe(req.ref);
@@ -600,19 +946,31 @@ describe('one item register', () => {
     // Servicing never moves the unit or changes the owner; the seller still cannot hand it over.
     const unit = (await t.store.get('physicalItems', items[0].id))!;
     expect([unit.ownerPartyId, unit.custody.partyId]).toEqual(['co-sasa', 'co-sasa']);
-    await expect(t.act(STORE, { kind: 'issue', label: items[0].token, personId: t.ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active')!.id })).rejects.toThrow();
+    await expect(
+      t.act(STORE, {
+        kind: 'issue',
+        label: items[0].token,
+        personId: t.ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active')!.id,
+      }),
+    ).rejects.toThrow();
     // A damaged result opens a case for the company holding it.
     await t.act(STORE, { kind: 'item.service', label: items[1].token, condition: 'damaged', note: 'Sleeve torn at service visit' });
     const cases = await t.store.list('itemCases', { itemId: items[1].id });
     expect(cases.find((c) => c.kind === 'damaged')!.partyId).toBe('co-sasa');
     // Another company cannot service or ask for service.
-    await expect(t.act('u-cm-arsh', { kind: 'item.service', label: items[0].token, condition: 'good', note: 'Not ours to check' })).rejects.toThrow();
+    await expect(
+      t.act('u-cm-arsh', { kind: 'item.service', label: items[0].token, condition: 'good', note: 'Not ours to check' }),
+    ).rejects.toThrow();
   });
   it('uniform allowance: at most 3 pieces a year per guard, usually one every 6 months, early pieces need a reason', async () => {
     const t = fresh();
     const items = await registerShirts(t, 4);
     const m = await saleOf(t, items);
-    await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })) });
+    await t.act(SASA_CM, {
+      kind: 'move.receive',
+      movementId: m.id,
+      lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })),
+    });
     await salePapers(t, m.id);
     await t.act(FD, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' });
     const busy = new Set((await t.store.list('itemEvents')).filter((e) => e.to?.kind === 'person').map((e) => e.to!.ref));
@@ -630,11 +988,14 @@ describe('one item register', () => {
     expect(t.ds.audit.some((x) => x.action === 'item.issue' && /piece 2 of 3 free.*Shirt torn on duty/.test(x.summary))).toBe(true);
     await t.act(SASA_CM, { kind: 'issue', label: items[2].token, personId: g.id, reason: 'Second post needs a spare (test)' });
     // A fourth piece in 12 months is refused, reason or not.
-    await expect(t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, reason: 'Asked for one more (test)' })).rejects.toThrow(/most is 3.*paid by the guard/);
+    await expect(
+      t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, reason: 'Asked for one more (test)' }),
+    ).rejects.toThrow(/most is 3.*paid by the guard/);
     r = await row();
     expect([r.pieces, r.status, r.belowMin]).toEqual([3, 'at_max', false]);
     // Pieces older than 12 months no longer count.
-    for (const e of t.ds.itemEvents) if (e.kind === 'issue' && e.to?.ref === g.id && e.itemId !== items[2].id) e.at = myt('2025-10-01', '10:00');
+    for (const e of t.ds.itemEvents)
+      if (e.kind === 'issue' && e.to?.ref === g.id && e.itemId !== items[2].id) e.at = myt('2025-10-01', '10:00');
     r = await row();
     expect([r.pieces, r.status]).toEqual([1, 'ok']);
     await t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, reason: 'Size changed (test)' });
@@ -646,27 +1007,49 @@ describe('one item register', () => {
     const t = fresh();
     const items = await registerShirts(t, 6);
     const m = await saleOf(t, items);
-    await t.act(SASA_CM, { kind: 'move.receive', movementId: m.id, lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })) });
+    await t.act(SASA_CM, {
+      kind: 'move.receive',
+      movementId: m.id,
+      lines: items.map((i) => ({ itemId: i.id, result: 'received' as const })),
+    });
     await salePapers(t, m.id);
     await t.act(FD, { kind: 'move.ownership', movementId: m.id, effectiveOn: TODAY, basis: 'Sale terms clause 4' });
     const busy = new Set((await t.store.list('itemEvents')).filter((e) => e.to?.kind === 'person').map((e) => e.to!.ref));
     const g = t.ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active' && !busy.has(p.id))!;
     const paid = { receiptRef: 'RC-MOCK-01', amount: 45 };
-    await expect(t.act(SASA_CM, { kind: 'issue', label: items[0].token, personId: g.id, paidByGuard: paid })).rejects.toThrow(/company pays for this one/);
+    await expect(t.act(SASA_CM, { kind: 'issue', label: items[0].token, personId: g.id, paidByGuard: paid })).rejects.toThrow(
+      /company pays for this one/,
+    );
     await t.act(SASA_CM, { kind: 'issue', label: items[0].token, personId: g.id });
     await t.act(SASA_CM, { kind: 'issue', label: items[1].token, personId: g.id, reason: 'Torn (test)' });
     await t.act(SASA_CM, { kind: 'issue', label: items[2].token, personId: g.id, reason: 'Spare (test)' });
-    await expect(t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, paidByGuard: { receiptRef: 'R', amount: 45 } })).rejects.toThrow(/receipt number/);
-    await expect(t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, paidByGuard: { receiptRef: 'RC-MOCK-01', amount: 0 } })).rejects.toThrow(/receipt number/);
+    await expect(
+      t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, paidByGuard: { receiptRef: 'R', amount: 45 } }),
+    ).rejects.toThrow(/receipt number/);
+    await expect(
+      t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, paidByGuard: { receiptRef: 'RC-MOCK-01', amount: 0 } }),
+    ).rejects.toThrow(/receipt number/);
     await t.act(SASA_CM, { kind: 'issue', label: items[3].token, personId: g.id, paidByGuard: paid });
     await t.act(SASA_CM, { kind: 'issue', label: items[4].token, personId: g.id, paidByGuard: { receiptRef: 'RC-MOCK-02', amount: 45 } });
     await expect(t.act(SASA_CM, { kind: 'issue', label: items[5].token, personId: g.id })).rejects.toThrow(/receipt|pays/i);
     await t.act(SASA_CM, { kind: 'issue', label: items[5].token, personId: g.id, paidByGuard: { receiptRef: 'RC-MOCK-03', amount: 45 } });
     const recs = t.ds.uniformRecords.filter((r) => r.personId === g.id);
     // P85: money is kept as whole sen (no floating point).
-    expect(recs.map((r) => [r.kind, r.receiptRef, r.amountSen])).toEqual([['paid', 'RC-MOCK-01', '4500'], ['paid', 'RC-MOCK-02', '4500'], ['paid', 'RC-MOCK-03', '4500']]);
-    expect(t.ds.audit.some((x) => x.action === 'item.issue' && /paid by the guard: receipt RC-MOCK-01, RM45.00. Not taken from pay/.test(x.summary))).toBe(true);
-    expect(t.ds.audit.filter((x) => x.action === 'item.issue' && /paid by the guard/.test(x.summary)).every((x) => !/Never charged/.test(x.summary))).toBe(true);
+    expect(recs.map((r) => [r.kind, r.receiptRef, r.amountSen])).toEqual([
+      ['paid', 'RC-MOCK-01', '4500'],
+      ['paid', 'RC-MOCK-02', '4500'],
+      ['paid', 'RC-MOCK-03', '4500'],
+    ]);
+    expect(
+      t.ds.audit.some(
+        (x) => x.action === 'item.issue' && /paid by the guard: receipt RC-MOCK-01, RM45.00. Not taken from pay/.test(x.summary),
+      ),
+    ).toBe(true);
+    expect(
+      t.ds.audit
+        .filter((x) => x.action === 'item.issue' && /paid by the guard/.test(x.summary))
+        .every((x) => !/Never charged/.test(x.summary)),
+    ).toBe(true);
     const r = (await t.board(SASA_CM)).uniforms.rows.find((x) => x.personId === g.id)!;
     expect([r.free, r.paid, r.pieces, r.status]).toEqual([3, 3, 6, 'at_max']);
   });
@@ -676,11 +1059,19 @@ describe('one item register', () => {
     let rows = (await t.board(SASA_CM)).uniforms.rows;
     const zoned = rows.find((r) => r.zone)!;
     const inZone = rows.filter((r) => r.zone === zoned.zone);
-    const base = { kind: 'uniform.past' as const, companyId: 'co-sasa', on: '2026-08-01', pieces: 1, reason: 'Store issue book, Aug 2026 (mock)' };
+    const base = {
+      kind: 'uniform.past' as const,
+      companyId: 'co-sasa',
+      on: '2026-08-01',
+      pieces: 1,
+      reason: 'Store issue book, Aug 2026 (mock)',
+    };
     // Only the company's manager; not another company, not a future date, not without a source.
     await expect(t.act('u-cm-arsh', { ...base, scope: { kind: 'zone', id: zoned.zone! } })).rejects.toThrow(/manager/);
     await expect(t.act(SASA_CM, { ...base, on: '2026-12-01', scope: { kind: 'zone', id: zoned.zone! } })).rejects.toThrow(/future/);
-    await expect(t.act(SASA_CM, { ...base, reason: '', scope: { kind: 'zone', id: zoned.zone! } })).rejects.toThrow(/where this comes from/);
+    await expect(t.act(SASA_CM, { ...base, reason: '', scope: { kind: 'zone', id: zoned.zone! } })).rejects.toThrow(
+      /where this comes from/,
+    );
     await expect(t.act(SASA_CM, { ...base, pieces: 4, scope: { kind: 'zone', id: zoned.zone! } })).rejects.toThrow(/1 to 3/);
     const out = (await t.act(SASA_CM, { ...base, scope: { kind: 'zone', id: zoned.zone! } })) as { recorded: number; skipped: unknown[] };
     expect(out.recorded + out.skipped.length).toBe(inZone.length);
@@ -689,24 +1080,36 @@ describe('one item register', () => {
     const after = rows.find((r) => r.personId === zoned.personId)!;
     expect(after.last === '2026-08-01' || after.last! > '2026-08-01').toBe(true);
     // The same entry again is skipped for everyone, never doubled.
-    const again = (await t.act(SASA_CM, { ...base, scope: { kind: 'zone', id: zoned.zone! } })) as { recorded: number; skipped: { why: string }[] };
+    const again = (await t.act(SASA_CM, { ...base, scope: { kind: 'zone', id: zoned.zone! } })) as {
+      recorded: number;
+      skipped: { why: string }[];
+    };
     expect(again.recorded).toBe(0);
     expect(again.skipped.every((x) => /already has past pieces|more than 3/.test(x.why))).toBe(true);
     // A guard who would go over 3 free pieces is skipped, not capped silently.
     const one = rows.find((r) => r.free === 1)!;
-    const over = (await t.act(SASA_CM, { ...base, on: '2026-09-01', pieces: 3, scope: { kind: 'person', id: one.staffNo } })) as { recorded: number; skipped: { why: string }[] };
+    const over = (await t.act(SASA_CM, { ...base, on: '2026-09-01', pieces: 3, scope: { kind: 'person', id: one.staffNo } })) as {
+      recorded: number;
+      skipped: { why: string }[];
+    };
     expect([over.recorded, over.skipped[0].why]).toEqual([0, 'would have 4 free pieces, more than 3']);
     // Region and site work the same way.
     const regional = rows.find((r) => r.regionId)!;
-    const reg = (await t.act(SASA_CM, { ...base, on: '2026-07-01', scope: { kind: 'region', id: regional.regionId! } })) as { recorded: number; scope: string };
+    const reg = (await t.act(SASA_CM, { ...base, on: '2026-07-01', scope: { kind: 'region', id: regional.regionId! } })) as {
+      recorded: number;
+      scope: string;
+    };
     expect(reg.scope).toMatch(/^Region /);
     const sited = rows.find((r) => r.siteId);
     if (sited) {
-      const st = (await t.act(SASA_CM, { ...base, on: '2026-06-01', scope: { kind: 'site', id: sited.siteId! } })) as { recorded: number; skipped: unknown[]; scope: string };
+      const st = (await t.act(SASA_CM, { ...base, on: '2026-06-01', scope: { kind: 'site', id: sited.siteId! } })) as {
+        recorded: number;
+        skipped: unknown[];
+        scope: string;
+      };
       expect(st.scope).toMatch(/^Site /);
       expect(st.recorded + st.skipped.length).toBe(rows.filter((r) => r.siteId === sited.siteId).length);
     }
     expect(t.ds.audit.some((x) => x.action === 'item.uniform.past')).toBe(true);
   });
 });
-

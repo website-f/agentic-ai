@@ -62,7 +62,13 @@ const FLAG_LABEL: Record<StaffClockFlag, string> = {
   PLACE_CODE_WRONG: 'Office code wrong',
   GPS_TOO_EXACT: 'Location looks set by an app',
 };
-const FLAG_TONE: Partial<Record<StaffClockFlag, Tone>> = { PHOTO_ONLY: 'neutral', NO_GPS: 'warn', AWAY_FROM_BASE: 'warn', OUT_OF_AREA: 'warn', ROUGH_GPS: 'neutral' };
+const FLAG_TONE: Partial<Record<StaffClockFlag, Tone>> = {
+  PHOTO_ONLY: 'neutral',
+  NO_GPS: 'warn',
+  AWAY_FROM_BASE: 'warn',
+  OUT_OF_AREA: 'warn',
+  ROUGH_GPS: 'neutral',
+};
 const LOCATION: Record<'tracked' | 'away' | 'unknown' | 'off' | 'desk' | 'remote', { label: string; tone: Tone }> = {
   remote: { label: 'Working from home', tone: 'info' },
   desk: { label: 'Signed in, location not followed', tone: 'neutral' },
@@ -135,13 +141,16 @@ export function MyClockView() {
     if (f.lat === null) {
       // P150: say why and how to fix it on this device (a laptop's location switch is in its own settings).
       const d = thisDevice();
-      throw new Error(f.problem ? locationProblemText(f.problem, d.device, d.os) : 'This device gave no location. Allow location and try again.');
+      throw new Error(
+        f.problem ? locationProblemText(f.problem, d.device, d.os) : 'This device gave no location. Allow location and try again.',
+      );
     }
     const r = (await api.staffPing({ lat: f.lat, lng: f.lng!, accuracyM: f.accuracyM, capturedAt: fromMs(Date.now()) })) as {
       accepted: boolean;
       remote?: boolean;
     };
-    if (!r.accepted && r.remote) throw new Error('Home day: the place was checked once at the start of the day. No more readings are taken.');
+    if (!r.accepted && r.remote)
+      throw new Error('Home day: the place was checked once at the start of the day. No more readings are taken.');
     if (!r.accepted) throw new Error('A reading was taken less than a minute ago. Try again in a minute.');
     return r;
   };
@@ -157,7 +166,9 @@ export function MyClockView() {
           <span className="ss-hero-kicker">Today</span>
           <h2 className="ss-hero-title">{open ? `Clocked in since ${time(open.in.receivedAt)}` : 'Not clocked in'}</h2>
           <span className="ss-hero-sub">
-            {data.base ? `Base: ${data.base.name}, within ${data.base.radiusM} m` : 'No fixed base: your route is recorded, not checked against a place'}
+            {data.base
+              ? `Base: ${data.base.name}, within ${data.base.radiusM} m`
+              : 'No fixed base: your route is recorded, not checked against a place'}
           </span>
         </div>
         <div className="ss-hero-side">
@@ -165,7 +176,9 @@ export function MyClockView() {
         </div>
         {(open || api.mode === 'demo' || act.error) && (
           <div className="ss-hero-more">
-            {open?.mode === 'login' && <div className="small">Started at sign-in. Sign out properly at the end of the day to clock out.</div>}
+            {open?.mode === 'login' && (
+              <div className="small">Started at sign-in. Sign out properly at the end of the day to clock out.</div>
+            )}
             {open && (
               <div className="ss-meta">
                 <span>
@@ -237,7 +250,11 @@ export function MyClockView() {
       {/* P93: today's movement, worked out the same way the manager sees it. */}
       {data.today?.movement && (
         <Card title="My movement today" sub="From your location readings while clocked in, and only then. You, your manager and HR see it.">
-          <MovementView m={data.today.movement} mapLabel="Your route today" fitKey={`${data.today.clockId}:${data.today.movement.readings.used}`} />
+          <MovementView
+            m={data.today.movement}
+            mapLabel="Your route today"
+            fitKey={`${data.today.clockId}:${data.today.movement.readings.used}`}
+          />
           <div className="ss-actions">
             <button type="button" className="btn btn-sm" onClick={() => setRecord(data.today!.clockId)}>
               Open the full record
@@ -255,26 +272,31 @@ export function MyClockView() {
               const review = (c.movement?.flags.length ?? 0) > 0;
               return (
                 <li key={c.id}>
-                  <button type="button" className="ss-row" data-tone={flags.length > 0 || review ? 'warn' : undefined} onClick={() => setRecord(c.id)}>
-                  <span className="ss-row-main">
-                    <span className="ss-row-title">{dateTimeLabel(c.in.receivedAt).replace(/,? \d\d:\d\d$/, '')}</span>
-                    <span className="ss-times-line ss-meta">
-                      <span>
-                        <SignInIcon size={14} aria-hidden="true" />
-                        In {time(c.in.receivedAt)}
+                  <button
+                    type="button"
+                    className="ss-row"
+                    data-tone={flags.length > 0 || review ? 'warn' : undefined}
+                    onClick={() => setRecord(c.id)}
+                  >
+                    <span className="ss-row-main">
+                      <span className="ss-row-title">{dateTimeLabel(c.in.receivedAt).replace(/,? \d\d:\d\d$/, '')}</span>
+                      <span className="ss-times-line ss-meta">
+                        <span>
+                          <SignInIcon size={14} aria-hidden="true" />
+                          In {time(c.in.receivedAt)}
+                        </span>
+                        <span>
+                          <SignOutIcon size={14} aria-hidden="true" />
+                          {c.out ? `out ${time(c.out.receivedAt)}` : 'still in'}
+                        </span>
+                        <span>
+                          <MapPinIcon size={14} aria-hidden="true" />
+                          {c.pings} readings
+                        </span>
                       </span>
-                      <span>
-                        <SignOutIcon size={14} aria-hidden="true" />
-                        {c.out ? `out ${time(c.out.receivedAt)}` : 'still in'}
-                      </span>
-                      <span>
-                        <MapPinIcon size={14} aria-hidden="true" />
-                        {c.pings} readings
-                      </span>
+                      <MovementChips m={c.movement} />
                     </span>
-                    <MovementChips m={c.movement} />
-                  </span>
-                  {flags.length > 0 ? <Chip tone="warn">{flags.map((f) => FLAG_LABEL[f]).join(', ')}</Chip> : <Chip tone="ok">OK</Chip>}
+                    {flags.length > 0 ? <Chip tone="warn">{flags.map((f) => FLAG_LABEL[f]).join(', ')}</Chip> : <Chip tone="ok">OK</Chip>}
                   </button>
                 </li>
               );
@@ -320,7 +342,10 @@ export function StaffClockBoardView() {
   // P121: a link may open a tab (#staffclock/slips); the place tabs only for those who keep check-in places.
   // A Home to-do line may name the tab too (takeScreenTab: the Month tab for HR in the first week).
   const [screenTab] = useState(() => takeScreenTab<BoardTab>('staffclock'));
-  const [tab, setTab] = useRouteTab<BoardTab>(screenTab ?? 'clock', places ? ['clock', 'month', 'home', 'slips', 'places', 'review'] : ['clock', 'month', 'home', 'slips']);
+  const [tab, setTab] = useRouteTab<BoardTab>(
+    screenTab ?? 'clock',
+    places ? ['clock', 'month', 'home', 'slips', 'places', 'review'] : ['clock', 'month', 'home', 'slips'],
+  );
   // P107: the team list's search, "who to show" and company filters live in its data table.
   const team = useTableState('staffclock.team');
   // P133 (Fitri, 26 Nov 2026: "too many users, no filter and search"): the movement list is a searchable data table.
@@ -370,14 +395,16 @@ export function StaffClockBoardView() {
         actions={<SopHelp id="hr" />}
         sub={
           <>
-            Staff clock in and out on their own phones with face or a time-stamped photo. Location is recorded only from clock-in to clock-out. No reading for{' '}
-            {data.gapMin} minutes shows as Unknown, never as fine. The office door readings, monitored by CMS, show who left the office while still signed in.
+            Staff clock in and out on their own phones with face or a time-stamped photo. Location is recorded only from clock-in to
+            clock-out. No reading for {data.gapMin} minutes shows as Unknown, never as fine. The office door readings, monitored by CMS,
+            show who left the office while still signed in.
           </>
         }
       >
         <Help className="ss-note">
-          Working hours {hm(data.hours.start)} to {hm(data.hours.end)}, with a {data.hours.breakMin}-minute break taken at any time. A first clock-in after{' '}
-          {hm(data.hours.start)}, a clock-out before {hm(data.hours.end)} and a break over {data.hours.breakMin} minutes are flagged for a look.
+          Working hours {hm(data.hours.start)} to {hm(data.hours.end)}, with a {data.hours.breakMin}-minute break taken at any time. A first
+          clock-in after {hm(data.hours.start)}, a clock-out before {hm(data.hours.end)} and a break over {data.hours.breakMin} minutes are
+          flagged for a look.
         </Help>
         {data.viewOnly && <p className="notice">You see your IT team's clock, view only.</p>}
       </PageHead>
@@ -423,7 +450,12 @@ export function StaffClockBoardView() {
           <div className="row" style={{ gap: 8, alignItems: 'center', marginBottom: 8, flexWrap: 'wrap' }}>
             <label className="small">
               Day{' '}
-              <input type="date" value={boardDay || data.date} max={fromMs(Date.now()).slice(0, 10)} onChange={(e) => setBoardDay(e.target.value)} />
+              <input
+                type="date"
+                value={boardDay || data.date}
+                max={fromMs(Date.now()).slice(0, 10)}
+                onChange={(e) => setBoardDay(e.target.value)}
+              />
             </label>
             {boardDay && (
               <button className="btn-link" onClick={() => setBoardDay('')}>
@@ -432,13 +464,54 @@ export function StaffClockBoardView() {
             )}
           </div>
           <Stats>
-            <Stat label={boardDay ? 'Clocked in at day end' : 'Clocked in now'} value={inNow} tone="info" icon={<UserCheckIcon size={16} />} onClick={pick('in')} />
-            <Stat label="Location unknown" value={unknown} tone={unknown ? 'unknown' : 'ok'} icon={<QuestionIcon size={16} />} onClick={pick('problem')} />
-            <Stat label="Away from base" value={away} tone={away ? 'warn' : 'ok'} icon={<MapPinIcon size={16} />} onClick={pick('problem')} />
-            <Stat label="Out of station" value={outOfStation} tone={outOfStation ? 'warn' : 'ok'} icon={<WarningCircleIcon size={16} />} onClick={pick('problem')} />
-            <Stat label={boardDay ? 'Not clocked in that day' : 'Not clocked in today'} value={notIn} icon={<UserMinusIcon size={16} />} onClick={pick('not_in')} />
-            <Stat label="Late in" value={data.late} tone={data.late ? 'warn' : 'ok'} icon={<TimerIcon size={16} />} onClick={pick('problem')} />
-            <Stat label="Break over 1 hour" value={data.longBreak} tone={data.longBreak ? 'warn' : 'ok'} icon={<CoffeeIcon size={16} />} onClick={pick('problem')} />
+            <Stat
+              label={boardDay ? 'Clocked in at day end' : 'Clocked in now'}
+              value={inNow}
+              tone="info"
+              icon={<UserCheckIcon size={16} />}
+              onClick={pick('in')}
+            />
+            <Stat
+              label="Location unknown"
+              value={unknown}
+              tone={unknown ? 'unknown' : 'ok'}
+              icon={<QuestionIcon size={16} />}
+              onClick={pick('problem')}
+            />
+            <Stat
+              label="Away from base"
+              value={away}
+              tone={away ? 'warn' : 'ok'}
+              icon={<MapPinIcon size={16} />}
+              onClick={pick('problem')}
+            />
+            <Stat
+              label="Out of station"
+              value={outOfStation}
+              tone={outOfStation ? 'warn' : 'ok'}
+              icon={<WarningCircleIcon size={16} />}
+              onClick={pick('problem')}
+            />
+            <Stat
+              label={boardDay ? 'Not clocked in that day' : 'Not clocked in today'}
+              value={notIn}
+              icon={<UserMinusIcon size={16} />}
+              onClick={pick('not_in')}
+            />
+            <Stat
+              label="Late in"
+              value={data.late}
+              tone={data.late ? 'warn' : 'ok'}
+              icon={<TimerIcon size={16} />}
+              onClick={pick('problem')}
+            />
+            <Stat
+              label="Break over 1 hour"
+              value={data.longBreak}
+              tone={data.longBreak ? 'warn' : 'ok'}
+              icon={<CoffeeIcon size={16} />}
+              onClick={pick('problem')}
+            />
             <Stat
               label="Left the office, still signed in"
               value={data.leftStillSignedIn}
@@ -473,9 +546,21 @@ export function StaffClockBoardView() {
                   { id: 'company', label: 'Company', value: (f) => f.company },
                 ]}
                 columns={[
-                  { id: 'name', label: 'Name', value: (f) => f.name, phone: 'title', render: (f) => <Person name={f.name} sub={f.title} /> },
+                  {
+                    id: 'name',
+                    label: 'Name',
+                    value: (f) => f.name,
+                    phone: 'title',
+                    render: (f) => <Person name={f.name} sub={f.title} />,
+                  },
                   { id: 'company', label: 'Company', value: (f) => f.company, phone: 'sub', hideBelow: 900 },
-                  { id: 'what', label: 'What', value: (f) => flagText(f), search: false, render: (f) => <span className="mv-flag-text">{flagText(f)}</span> },
+                  {
+                    id: 'what',
+                    label: 'What',
+                    value: (f) => flagText(f),
+                    search: false,
+                    render: (f) => <span className="mv-flag-text">{flagText(f)}</span>,
+                  },
                   { id: 'at', label: 'When', value: (f) => f.at, sort: 'date', hideBelow: 1100, render: (f) => dateTimeLabel(f.at) },
                   {
                     id: 'kind',
@@ -530,7 +615,9 @@ export function StaffClockBoardView() {
                   label: 'Name',
                   value: (r) => r.name,
                   phone: 'title',
-                  render: (r) => <Person name={r.name} sub={r.title.includes(r.company.split(' ')[0]) ? r.title : `${r.title} · ${r.company}`} />,
+                  render: (r) => (
+                    <Person name={r.name} sub={r.title.includes(r.company.split(' ')[0]) ? r.title : `${r.title} · ${r.company}`} />
+                  ),
                 },
                 {
                   id: 'in',
@@ -551,8 +638,8 @@ export function StaffClockBoardView() {
               ]}
             />
             <Help className="ss-note ss-foot">
-              Location and face are personal data, and face is biometric data under the PDPA. Each person signs the PDPA consent first; the PDPA officer
-              collects it.
+              Location and face are personal data, and face is biometric data under the PDPA. Each person signs the PDPA consent first; the
+              PDPA officer collects it.
             </Help>
           </Card>
         </>
@@ -563,7 +650,11 @@ export function StaffClockBoardView() {
 }
 
 function boardStatus(r: Row): { label: string; tone: Tone } {
-  return r.status === 'in' ? LOCATION[r.location] : r.status === 'out' ? { label: 'Clocked out', tone: 'neutral' } : { label: 'Not in', tone: 'neutral' };
+  return r.status === 'in'
+    ? LOCATION[r.location]
+    : r.status === 'out'
+      ? { label: 'Clocked out', tone: 'neutral' }
+      : { label: 'Not in', tone: 'neutral' };
 }
 
 /** P107: one person's day on the team list (clock times, hours, readings, check-ins, door, flags), as a table cell. */
@@ -626,7 +717,9 @@ function BoardTimes({ r, checkins = [] }: { r: Row; checkins?: CheckinEvent[] })
           {r.door.lastOut ? `, left ${time(r.door.lastOut)}` : ''}
         </span>
       )}
-      {((r.hours && (r.hours.late || (r.hours.early && r.status === 'out') || r.hours.longBreak)) || (r.status === 'in' && r.door.left) || flags.length > 0) && (
+      {((r.hours && (r.hours.late || (r.hours.early && r.status === 'out') || r.hours.longBreak)) ||
+        (r.status === 'in' && r.door.left) ||
+        flags.length > 0) && (
         <span className="ss-chips">
           {r.hours?.late && <Chip tone="warn">Late {dur(r.hours.lateMin)}</Chip>}
           {r.hours?.early && r.status === 'out' && <Chip tone="warn">Left before {hm(r.hours.end)}</Chip>}
@@ -643,12 +736,24 @@ function BoardTimes({ r, checkins = [] }: { r: Row; checkins?: CheckinEvent[] })
   );
 }
 
-const DAY_TONE: Partial<Record<StaffMonthDay['mark'], Tone>> = { no_record: 'unknown', leave: 'neutral', holiday: 'neutral', rest: 'neutral', home: 'neutral' };
+const DAY_TONE: Partial<Record<StaffMonthDay['mark'], Tone>> = {
+  no_record: 'unknown',
+  leave: 'neutral',
+  holiday: 'neutral',
+  rest: 'neutral',
+  home: 'neutral',
+};
 
 function dayCell(d: StaffMonthDay): { text: string; title: string; tone: Tone | null } {
   if (d.mark === 'clocked') {
-    const issues = [d.late ? `late ${d.lateMin} min` : '', d.early ? 'left early' : '', d.longBreak ? 'break over 1 hour' : ''].filter(Boolean);
-    return { text: issues.length ? '!' : 'C', title: `Clocked, worked ${dur(d.workedMin)}${issues.length ? `: ${issues.join(', ')}` : ''}`, tone: issues.length ? 'warn' : 'ok' };
+    const issues = [d.late ? `late ${d.lateMin} min` : '', d.early ? 'left early' : '', d.longBreak ? 'break over 1 hour' : ''].filter(
+      Boolean,
+    );
+    return {
+      text: issues.length ? '!' : 'C',
+      title: `Clocked, worked ${dur(d.workedMin)}${issues.length ? `: ${issues.join(', ')}` : ''}`,
+      tone: issues.length ? 'warn' : 'ok',
+    };
   }
   const title: Record<StaffMonthDay['mark'], string> = {
     holiday: `Public holiday${d.holiday ? `: ${d.holiday}` : ''}`,
@@ -660,7 +765,11 @@ function dayCell(d: StaffMonthDay): { text: string; title: string; tone: Tone | 
     today: 'Today',
     future: '',
   };
-  return { text: STAFF_DAY_CODE[d.mark], title: title[d.mark] + (d.workedMin ? `, clocked ${dur(d.workedMin)}` : ''), tone: DAY_TONE[d.mark] ?? null };
+  return {
+    text: STAFF_DAY_CODE[d.mark],
+    title: title[d.mark] + (d.workedMin ? `, clocked ${dur(d.workedMin)}` : ''),
+    tone: DAY_TONE[d.mark] ?? null,
+  };
 }
 
 /** Staff attendance for a month (Fauzan, 2 Dec 2026, plan step 2): one row per person, one cell per day, totals, download. */
@@ -693,17 +802,22 @@ function StaffMonthView() {
           Month <input type="month" value={month} max={thisMonth} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         </label>
         <label className="small">
-          <input type="checkbox" checked={onlyNoRecord} onChange={(e) => setOnlyNoRecord(e.target.checked)} /> Only people with No record days ({data.noRecordPeople})
+          <input type="checkbox" checked={onlyNoRecord} onChange={(e) => setOnlyNoRecord(e.target.checked)} /> Only people with No record
+          days ({data.noRecordPeople})
         </label>
         <button className="btn" onClick={download} disabled={!data.rows.length}>
           Download (CSV)
         </button>
       </div>
       <Help className="muted small">
-        C clocked, ! clocked but late, left early or a long break, L leave, H working from home, PH public holiday, R rest day, ? no record. A day with no
-        record is unknown, not absent: Prima never deducts pay or opens a case from it. Location stays on the day view only.
+        C clocked, ! clocked but late, left early or a long break, L leave, H working from home, PH public holiday, R rest day, ? no record.
+        A day with no record is unknown, not absent: Prima never deducts pay or opens a case from it. Location stays on the day view only.
       </Help>
-      {data.holidayListMissing && <p className="notice" data-tone="unknown">No public holiday list is set for this year, so holidays show as working days.</p>}
+      {data.holidayListMissing && (
+        <p className="notice" data-tone="unknown">
+          No public holiday list is set for this year, so holidays show as working days.
+        </p>
+      )}
       {data.viewOnly && <p className="notice">You see your IT team's attendance, view only.</p>}
       <div style={{ overflowX: 'auto' }} data-wide-table>
         <table className="table small" style={{ minWidth: 640 }}>
@@ -767,7 +881,11 @@ function fmtDistance(m: number) {
 function ClockDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { data, error } = useLoad(() => api.staffClockDetail(id), [id]);
   return (
-    <Drawer title={data ? data.clock.userName : 'Clock record'} sub={data ? `${dateTimeLabel(data.clock.in.receivedAt)}` : undefined} onClose={onClose}>
+    <Drawer
+      title={data ? data.clock.userName : 'Clock record'}
+      sub={data ? `${dateTimeLabel(data.clock.in.receivedAt)}` : undefined}
+      onClose={onClose}
+    >
       {error && <ErrorNotice error={error} />}
       {!data && !error && <Loading what="clock record" />}
       {data && (
@@ -811,19 +929,26 @@ function ClockDetail({ id, onClose }: { id: string; onClose: () => void }) {
                             {s.source === 'checkin'
                               ? 'At check-out, no photo'
                               : s.source === 'door'
-                              ? 'Not signed out: closed at the last office door exit'
-                              : s.source === 'login'
-                                ? k === 'in'
-                                  ? 'At sign-in, no photo'
-                                  : 'At sign-out, no photo'
-                                : 'Test record, no photo'}
+                                ? 'Not signed out: closed at the last office door exit'
+                                : s.source === 'login'
+                                  ? k === 'in'
+                                    ? 'At sign-in, no photo'
+                                    : 'At sign-out, no photo'
+                                  : 'Test record, no photo'}
                           </span>
                         )}
                         <span>
-                          {time(s.receivedAt)} server time{s.lat !== null ? ` · ${s.lat.toFixed(5)}, ${s.lng!.toFixed(5)}` : ' · no location'}
+                          {time(s.receivedAt)} server time
+                          {s.lat !== null ? ` · ${s.lat.toFixed(5)}, ${s.lng!.toFixed(5)}` : ' · no location'}
                         </span>
                         {/* P93: a check-out's distance is from the check-in place, not from the old personal base. */}
-                        {s.distanceM !== null && <span className="muted">{s.source === 'checkin' ? `${fmtDistance(s.distanceM)} from the check-in place` : `${fmtDistance(s.distanceM)} from base`}</span>}
+                        {s.distanceM !== null && (
+                          <span className="muted">
+                            {s.source === 'checkin'
+                              ? `${fmtDistance(s.distanceM)} from the check-in place`
+                              : `${fmtDistance(s.distanceM)} from base`}
+                          </span>
+                        )}
                         <span className="mono muted">SHA-256 {s.sha256.slice(0, 12)}…</span>
                       </>
                     )}
@@ -851,12 +976,15 @@ function ClockDetail({ id, onClose }: { id: string; onClose: () => void }) {
           )}
           <section className="ss-sec">
             <h3 className="ss-sec-title">Location while clocked in</h3>
-            <p className="ss-note">{data.base ? `Base: ${data.base.name}, within ${data.base.radiusM} m.` : 'No fixed base; the route is recorded, not checked.'}</p>
+            <p className="ss-note">
+              {data.base ? `Base: ${data.base.name}, within ${data.base.radiusM} m.` : 'No fixed base; the route is recorded, not checked.'}
+            </p>
             {data.gaps.length > 0 && (
               <div className="ss-gaps">
                 {data.gaps.map((g) => (
                   <div key={g.from} className="notice small" data-tone="warn">
-                    No location from {time(g.from)} to {data.clock.out || g.to < data.clock.in.receivedAt ? time(g.to) : 'now'} ({g.minutes} minutes): Unknown.
+                    No location from {time(g.from)} to {data.clock.out || g.to < data.clock.in.receivedAt ? time(g.to) : 'now'} ({g.minutes}{' '}
+                    minutes): Unknown.
                   </div>
                 ))}
               </div>
@@ -914,7 +1042,9 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
                 label="Check my face"
                 busy={act.busy}
                 start={() => api.faceChallenge()}
-                onFrames={(r) => void act.run(() => api.staffFaceCheckFrames({ ...r, capturedAt: new Date().toISOString() }), 'Face checked.')}
+                onFrames={(r) =>
+                  void act.run(() => api.staffFaceCheckFrames({ ...r, capturedAt: new Date().toISOString() }), 'Face checked.')
+                }
               />
             ) : (
               <FaceCapture
@@ -941,7 +1071,9 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
           </>
         )}
         {faceEnrolled && !pending && <p className="ss-note">Your face is registered. Each sign-in asks for a quick face check.</p>}
-        {!faceEnrolled && f.status === 'pending' && <p className="small">Your face is registered and waiting for HR to approve it. Until then you clock in with a photo.</p>}
+        {!faceEnrolled && f.status === 'pending' && (
+          <p className="small">Your face is registered and waiting for HR to approve it. Until then you clock in with a photo.</p>
+        )}
         {!faceEnrolled && (f.status === 'none' || f.status === 'refused') && (
           <>
             {f.status === 'refused' && f.note && (
@@ -949,13 +1081,19 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
                 HR: {f.note}
               </div>
             )}
-            <Help className="small">Register your face once. HR looks at the photo and approves it; after that each sign-in asks for a quick face check.</Help>
+            <Help className="small">
+              Register your face once. HR looks at the photo and approves it; after that each sign-in asks for a quick face check.
+            </Help>
             <FaceCapture
               label="Register my face"
               title="Register your face"
               busy={act.busy}
               photoOnly={f.engine === 'server'}
-              onCapture={(r) => void act.run(() => api.registerFace({ photo: r.photo, descriptor: r.descriptor }), 'Sent to HR to approve.').then(() => mine.reload())}
+              onCapture={(r) =>
+                void act
+                  .run(() => api.registerFace({ photo: r.photo, descriptor: r.descriptor }), 'Sent to HR to approve.')
+                  .then(() => mine.reload())
+              }
             />
           </>
         )}
@@ -1023,25 +1161,35 @@ function FaceReviewsPanel() {
                 </p>
               ) : (
                 <>
-                  <Named label={`Comment for ${r.name}`}><input
-                    className="input"
-                    placeholder="Comment (needed)"
-                    aria-label={`Comment for ${r.name}`}
-                    value={note[r.personId] ?? ''}
-                    onChange={(e) => setNote((x) => ({ ...x, [r.personId]: e.target.value }))}
-                  /></Named>
+                  <Named label={`Comment for ${r.name}`}>
+                    <input
+                      className="input"
+                      placeholder="Comment (needed)"
+                      aria-label={`Comment for ${r.name}`}
+                      value={note[r.personId] ?? ''}
+                      onChange={(e) => setNote((x) => ({ ...x, [r.personId]: e.target.value }))}
+                    />
+                  </Named>
                   <div className="ss-actions">
                     <button
                       className="btn btn-primary btn-sm btn-decide-yes"
                       disabled={act.busy || !(note[r.personId] ?? '').trim()}
-                      onClick={() => void act.run(() => api.decideFace(r.personId, true, note[r.personId] ?? ''), 'Face approved.').then(() => list.reload())}
+                      onClick={() =>
+                        void act
+                          .run(() => api.decideFace(r.personId, true, note[r.personId] ?? ''), 'Face approved.')
+                          .then(() => list.reload())
+                      }
                     >
                       Approve
                     </button>
                     <button
                       className="btn btn-sm btn-decide-no"
                       disabled={act.busy || !(note[r.personId] ?? '').trim()}
-                      onClick={() => void act.run(() => api.decideFace(r.personId, false, note[r.personId] ?? ''), 'Face refused.').then(() => list.reload())}
+                      onClick={() =>
+                        void act
+                          .run(() => api.decideFace(r.personId, false, note[r.personId] ?? ''), 'Face refused.')
+                          .then(() => list.reload())
+                      }
                     >
                       Reject
                     </button>
@@ -1056,7 +1204,9 @@ function FaceReviewsPanel() {
       {list.data.approved.length > 0 && (
         <details className="ss-pad" data-approved-faces>
           <summary>Approved faces ({list.data.approved.length})</summary>
-          <Help className="muted small">Remove a face that is wrong or belongs to someone who left, with a reason. The person registers again.</Help>
+          <Help className="muted small">
+            Remove a face that is wrong or belongs to someone who left, with a reason. The person registers again.
+          </Help>
           <ul className="ss-rows">
             {list.data.approved.map((r) => (
               <li key={r.personId} className="ss-form">
@@ -1066,12 +1216,24 @@ function FaceReviewsPanel() {
                 {removing === r.personId ? (
                   <div className="ss-actions">
                     <Named label={`Why remove ${r.name}'s face`}>
-                      <input className="input" aria-label={`Why remove ${r.name}'s face`} value={note[r.personId] ?? ''} onChange={(e) => setNote((x) => ({ ...x, [r.personId]: e.target.value }))} />
+                      <input
+                        className="input"
+                        aria-label={`Why remove ${r.name}'s face`}
+                        value={note[r.personId] ?? ''}
+                        onChange={(e) => setNote((x) => ({ ...x, [r.personId]: e.target.value }))}
+                      />
                     </Named>
                     <button
                       className="btn btn-sm btn-decide-no"
                       disabled={act.busy || (note[r.personId] ?? '').trim().length < 3}
-                      onClick={() => void act.run(() => api.removeFace(r.personId, note[r.personId] ?? ''), 'Face removed.').then(() => { setRemoving(null); list.reload(); })}
+                      onClick={() =>
+                        void act
+                          .run(() => api.removeFace(r.personId, note[r.personId] ?? ''), 'Face removed.')
+                          .then(() => {
+                            setRemoving(null);
+                            list.reload();
+                          })
+                      }
                     >
                       Remove face
                     </button>
@@ -1144,11 +1306,15 @@ function TrackingCard({ lastPingAt }: { lastPingAt: string | null }) {
         </div>
         {st.problem === 'denied' && (
           <p className="notice small" data-tone="warn">
-            Location is blocked for Prima, so nothing is recorded and your manager sees a gap. Allow location for Prima in the phone settings.
+            Location is blocked for Prima, so nothing is recorded and your manager sees a gap. Allow location for Prima in the phone
+            settings.
           </p>
         )}
         {st.mode === 'native' ? (
-          <p className="ss-note">The Prima app keeps sending your position with Prima in the background or the screen off, until you check out. The phone shows a notice while it does.</p>
+          <p className="ss-note">
+            The Prima app keeps sending your position with Prima in the background or the screen off, until you check out. The phone shows a
+            notice while it does.
+          </p>
         ) : (
           <p className="ss-note">
             {app
@@ -1193,7 +1359,11 @@ function ClockPhotoReviews({ onOpen }: { onOpen: (clockId: string) => void }) {
   };
   const found = d.open.filter((sn) => matches(q, sn.userName, sn.reason, ...(sn.review?.why ?? []).map((w) => WHY[w] ?? w)));
   return (
-    <Card title={`Face photos to look at (${d.open.length})`} sub="Check-ins and check-outs without a photo, with a face that did not match or did not move. Nobody decides their own." flush>
+    <Card
+      title={`Face photos to look at (${d.open.length})`}
+      sub="Check-ins and check-outs without a photo, with a face that did not match or did not move. Nobody decides their own."
+      flush
+    >
       <div className="ss-pad ss-find">
         <Search
           value={q}
@@ -1213,7 +1383,11 @@ function ClockPhotoReviews({ onOpen }: { onOpen: (clockId: string) => void }) {
       <ul className="ss-rows">
         {found.slice(0, shown).map((sn) => (
           <li key={sn.id} className="cph-review">
-            {sn.image ? <img className="cph-photo" src={sn.image} alt={`${sn.kind === 'in' ? 'Check-in' : 'Check-out'} photo of ${sn.userName}`} /> : <span className="cph-nophoto" aria-hidden="true" />}
+            {sn.image ? (
+              <img className="cph-photo" src={sn.image} alt={`${sn.kind === 'in' ? 'Check-in' : 'Check-out'} photo of ${sn.userName}`} />
+            ) : (
+              <span className="cph-nophoto" aria-hidden="true" />
+            )}
             <div className="ss-form">
               <div className="ss-row-main">
                 <span className="ss-row-title">{sn.userName}</span>
@@ -1248,14 +1422,22 @@ function ClockPhotoReviews({ onOpen }: { onOpen: (clockId: string) => void }) {
                     <button
                       className="btn btn-primary btn-sm"
                       disabled={act.busy || !(note[sn.id] ?? '').trim()}
-                      onClick={() => void act.run(() => api.decideClockPhoto(sn.id, 'cleared', note[sn.id] ?? ''), 'Marked fine.').then(() => list.reload())}
+                      onClick={() =>
+                        void act
+                          .run(() => api.decideClockPhoto(sn.id, 'cleared', note[sn.id] ?? ''), 'Marked fine.')
+                          .then(() => list.reload())
+                      }
                     >
                       Fine
                     </button>
                     <button
                       className="btn btn-sm"
                       disabled={act.busy || !(note[sn.id] ?? '').trim()}
-                      onClick={() => void act.run(() => api.decideClockPhoto(sn.id, 'upheld', note[sn.id] ?? ''), 'Marked for follow-up.').then(() => list.reload())}
+                      onClick={() =>
+                        void act
+                          .run(() => api.decideClockPhoto(sn.id, 'upheld', note[sn.id] ?? ''), 'Marked for follow-up.')
+                          .then(() => list.reload())
+                      }
                     >
                       Follow up
                     </button>
@@ -1281,7 +1463,15 @@ function PlaceCodeBox({ onDone }: { onDone: () => void }) {
   return (
     <div className="row" data-anchor="office-code" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
       <Named label="Office code for today">
-        <input className="input" style={{ maxWidth: 140 }} inputMode="numeric" maxLength={12} aria-label="Office code for today" value={code} onChange={(e) => setCode(e.target.value)} />
+        <input
+          className="input"
+          style={{ maxWidth: 140 }}
+          inputMode="numeric"
+          maxLength={12}
+          aria-label="Office code for today"
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
       </Named>
       <button
         className="btn btn-sm btn-primary"

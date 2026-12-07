@@ -1,7 +1,21 @@
 // Company paper library (Marketing Part AH7, Fauzan 23 Nov 2026): each company's papers that tenders need, with end
 // dates and a 30-day warning. Synthetic records only.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, MemoryStore, PrimaService, RULES, accountYears, addDays, generateDataset, paperGaps, paperNeeds, statementMonths, type CompanyPaper, type Dataset, type User } from '../src';
+import {
+  AccessDenied,
+  MemoryStore,
+  PrimaService,
+  RULES,
+  accountYears,
+  addDays,
+  generateDataset,
+  paperGaps,
+  paperNeeds,
+  statementMonths,
+  type CompanyPaper,
+  type Dataset,
+  type User,
+} from '../src';
 import { RULES as TENDER_RULES } from '../src';
 // Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026) pauses the central Marketing desk and the Director Office tender desk;
 // they are kept, not deleted. These tests keep the paused flows working for when the rule is switched off.
@@ -16,7 +30,11 @@ function fresh() {
   return { ds, svc };
 }
 let n = 0;
-const proof = () => ({ kind: 'document' as const, name: `Paper ${++n}.pdf`, data: 'data:application/pdf;base64,' + btoa(`%PDF-1.4 synthetic paper ${n}\n%%EOF`) });
+const proof = () => ({
+  kind: 'document' as const,
+  name: `Paper ${++n}.pdf`,
+  data: 'data:application/pdf;base64,' + btoa(`%PDF-1.4 synthetic paper ${n}\n%%EOF`),
+});
 
 function execs(ds: Dataset, companyId: string) {
   const covers = (u: User) => ds.grants.some((g) => g.userId === u.id && g.companyId === companyId);
@@ -25,7 +43,19 @@ function execs(ds: Dataset, companyId: string) {
 }
 
 const paper = (p: Partial<CompanyPaper> & Pick<CompanyPaper, 'kind'>): CompanyPaper => ({
-  id: `pap-${++n}`, companyId: 'co-x', title: p.kind, period: null, issuedOn: null, expiresOn: null, docIds: ['d'], note: '', by: 'Test', byId: 'u-t', at: NOW, replacedBy: null, ...p,
+  id: `pap-${++n}`,
+  companyId: 'co-x',
+  title: p.kind,
+  period: null,
+  issuedOn: null,
+  expiresOn: null,
+  docIds: ['d'],
+  note: '',
+  by: 'Test',
+  byId: 'u-t',
+  at: NOW,
+  replacedBy: null,
+  ...p,
 });
 
 describe('Company paper library (AH7)', () => {
@@ -50,7 +80,10 @@ describe('Company paper library (AH7)', () => {
       paper({ kind: 'EPF_REGISTRATION' }),
       paper({ kind: 'BANK_LETTER', expiresOn: addDays(today, 10) }),
     ];
-    const licences = [{ id: 'l1', companyId: 'co-x', type: 'KDN_LICENCE', expiresOn: addDays(today, 200) }, { id: 'l2', companyId: 'co-x', type: 'MOF_REGISTRATION', expiresOn: addDays(today, -1) }] as never;
+    const licences = [
+      { id: 'l1', companyId: 'co-x', type: 'KDN_LICENCE', expiresOn: addDays(today, 200) },
+      { id: 'l2', companyId: 'co-x', type: 'MOF_REGISTRATION', expiresOn: addDays(today, -1) },
+    ] as never;
     const needs = paperNeeds(papers, licences, 'GOVERNMENT', today);
     const state = (k: string) => needs.find((x) => x.key === k)?.state;
     expect(state('lic-KDN_LICENCE')).toBe('OK');
@@ -59,7 +92,14 @@ describe('Company paper library (AH7)', () => {
     expect(state('SSM_PROFILE')).toBe('EXPIRED'); // the search is older than 90 days
     expect(state('SOCSO_REGISTRATION')).toBe('MISSING');
     expect(state('AUDITED_ACCOUNTS')).toBe('OK'); // the latest year is enough (Fauzan, 23 Nov 2026)
-    expect(paperNeeds(papers.filter((x) => x.kind !== 'AUDITED_ACCOUNTS').concat(paper({ kind: 'AUDITED_ACCOUNTS', period: '2024' })), licences, 'GOVERNMENT', today).find((x) => x.key === 'AUDITED_ACCOUNTS')?.state).toBe('MISSING');
+    expect(
+      paperNeeds(
+        papers.filter((x) => x.kind !== 'AUDITED_ACCOUNTS').concat(paper({ kind: 'AUDITED_ACCOUNTS', period: '2024' })),
+        licences,
+        'GOVERNMENT',
+        today,
+      ).find((x) => x.key === 'AUDITED_ACCOUNTS')?.state,
+    ).toBe('MISSING');
     expect(state('BANK_STATEMENT')).not.toBe('OK'); // the newest month is missing
     expect(needs.some((x) => x.source === 'paper' && x.state === 'OK')).toBe(true);
     const gaps = paperGaps(needs);
@@ -93,10 +133,14 @@ describe('Company paper library (AH7)', () => {
     await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'NOPE' }, [proof()])).rejects.toThrow(/kind of paper/);
     await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'COMPANY_PROFILE' }, [])).rejects.toThrow(/Attach/);
     await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'BANK_STATEMENT', period: '2026-11' }, [proof()])).rejects.toThrow(/ended/);
-    await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'AUDITED_ACCOUNTS', period: '2026' }, [proof()])).rejects.toThrow(/financial year/);
+    await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'AUDITED_ACCOUNTS', period: '2026' }, [proof()])).rejects.toThrow(
+      /financial year/,
+    );
     await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'BANK_LETTER' }, [proof()])).rejects.toThrow(/end date/);
     await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'SSM_PROFILE' }, [proof()])).rejects.toThrow(/company search/);
-    await expect(svc.addCompanyPaper(ae, 'co-sasa', { kind: 'PPKKM_MEMBERSHIP', issuedOn: '2026-11-01', expiresOn: '2026-10-01' }, [proof()])).rejects.toThrow(/after the issue/);
+    await expect(
+      svc.addCompanyPaper(ae, 'co-sasa', { kind: 'PPKKM_MEMBERSHIP', issuedOn: '2026-11-01', expiresOn: '2026-10-01' }, [proof()]),
+    ).rejects.toThrow(/after the issue/);
 
     const before = ds.companyPapers.find((p) => p.companyId === 'co-sasa' && p.kind === 'COMPANY_PROFILE' && !p.replacedBy)!;
     const added = await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'COMPANY_PROFILE', title: 'Company profile 2026' }, [proof()]);

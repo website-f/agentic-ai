@@ -31,8 +31,16 @@ import '../styles/salary-calc.css';
  */
 
 type Choice = { id: string; name: string; amounts: PayFormulaAmounts };
-const shapeOf = (a: PayFormulaAmounts) => ({ shiftHours: String(a.shiftHours ?? 12), restHours: String(a.restHours ?? 0), normalHoursPerDay: String(a.normalHoursPerDay) });
-const STANDARD: Choice[] = [2, 2.5, 3].map((r) => ({ id: `std-${r}`, name: `Standard: 12-hour shift, ${r} h rest`, amounts: standardGuardAmounts(r) }));
+const shapeOf = (a: PayFormulaAmounts) => ({
+  shiftHours: String(a.shiftHours ?? 12),
+  restHours: String(a.restHours ?? 0),
+  normalHoursPerDay: String(a.normalHoursPerDay),
+});
+const STANDARD: Choice[] = [2, 2.5, 3].map((r) => ({
+  id: `std-${r}`,
+  name: `Standard: 12-hour shift, ${r} h rest`,
+  amounts: standardGuardAmounts(r),
+}));
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthText = (ym: string) => `${MONTHS[Number(ym.slice(5, 7)) - 1] ?? ''} ${ym.slice(0, 4)}`;
 const thisMonth = () => {
@@ -52,7 +60,21 @@ const DAY_FIELDS: { k: DayKey; label: string; group: 'duty' | 'off'; required?: 
 ];
 
 /** One numbered step of the calculator. */
-function Step({ n, id, title, help, children, aside }: { n: number; id: string; title: string; help?: ReactNode; children: ReactNode; aside?: ReactNode }) {
+function Step({
+  n,
+  id,
+  title,
+  help,
+  children,
+  aside,
+}: {
+  n: number;
+  id: string;
+  title: string;
+  help?: ReactNode;
+  children: ReactNode;
+  aside?: ReactNode;
+}) {
   return (
     <section className="sc-step" aria-labelledby={`${id}-h`} id={id}>
       <header className="sc-step-head">
@@ -71,7 +93,15 @@ function Step({ n, id, title, help, children, aside }: { n: number; id: string; 
 }
 
 /** Money lines as a payslip lists them: what, how it is counted, and the amount on the right. */
-function Lines({ rows, total, minus }: { rows: { key: string; label: string; how?: string; amount: number; note?: string }[]; total: { label: string; amount: number }; minus?: boolean }) {
+function Lines({
+  rows,
+  total,
+  minus,
+}: {
+  rows: { key: string; label: string; how?: string; amount: number; note?: string }[];
+  total: { label: string; amount: number };
+  minus?: boolean;
+}) {
   return (
     <div className="sc-lines" role="list">
       {rows.map((l) => (
@@ -98,11 +128,15 @@ function Lines({ rows, total, minus }: { rows: { key: string; label: string; how
 }
 
 /** The estimate as a payslip-style page to print or save, in the screen's language. */
-function printable(lang: Lang, x: { formula: string; month: string; m: ReturnType<typeof salaryCalcModel>; days: [string, number][]; settings: string }): string {
+function printable(
+  lang: Lang,
+  x: { formula: string; month: string; m: ReturnType<typeof salaryCalcModel>; days: [string, number][]; settings: string },
+): string {
   const t = (s: string) => tr(s, lang).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c] as string);
   const row = (label: string, amount: string, how?: string, cls = '') =>
     `<tr class="${cls}"><td>${t(label)}${how ? `<div class="how">${t(how)}</div>` : ''}</td><td class="amt">${amount}</td></tr>`;
-  const stat = (l: StatLine, minus: boolean) => row(l.label, l.note && !l.amount ? t(l.note) : minus && l.amount > 0 ? rm(-l.amount) : rm(l.amount), l.how);
+  const stat = (l: StatLine, minus: boolean) =>
+    row(l.label, l.note && !l.amount ? t(l.note) : minus && l.amount > 0 ? rm(-l.amount) : rm(l.amount), l.how);
   const { m } = x;
   return `<!doctype html><html lang="${lang === 'en' ? 'en' : 'ms'}"><head><meta charset="utf-8"><title>${t('Salary estimate')}</title><style>
 body{font:13px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif;color:#121a17;margin:32px;max-width:720px}
@@ -217,7 +251,11 @@ export function SalaryCalcView() {
       }),
     );
   const paidPct = Math.min(100, Math.round((r.paidDays / Math.max(1, r.fullMonthDays)) * 100));
-  const aboutText = [about.nationality === 'MY' ? 'Malaysian' : 'Nepali (foreign worker)', about.ageGroup === 'from60' ? '60 or over' : 'Under 60', ...(about.nationality === 'MY' && about.lindungOptOut ? ['LINDUNG opted out'] : [])].join(' · ');
+  const aboutText = [
+    about.nationality === 'MY' ? 'Malaysian' : 'Nepali (foreign worker)',
+    about.ageGroup === 'from60' ? '60 or over' : 'Under 60',
+    ...(about.nationality === 'MY' && about.lindungOptOut ? ['LINDUNG opted out'] : []),
+  ].join(' · ');
 
   const dayField = (f: (typeof DAY_FIELDS)[number]) => {
     const problem = dayProblem(v[f.k]);
@@ -229,7 +267,14 @@ export function SalaryCalcView() {
           {f.required && <span className="sc-req">Required</span>}
         </label>
         <div className="sc-stepper" data-invalid={problem ? '' : undefined}>
-          <button type="button" className="sc-stepper-btn" tabIndex={-1} aria-label="One day less" onClick={() => bump(f.k, -1)} disabled={dayCount(v[f.k]) <= 0}>
+          <button
+            type="button"
+            className="sc-stepper-btn"
+            tabIndex={-1}
+            aria-label="One day less"
+            onClick={() => bump(f.k, -1)}
+            disabled={dayCount(v[f.k]) <= 0}
+          >
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M3.5 8h9" />
             </svg>
@@ -253,7 +298,14 @@ export function SalaryCalcView() {
           <span className="sc-unit sc-unit-after" aria-hidden="true">
             days
           </span>
-          <button type="button" className="sc-stepper-btn" tabIndex={-1} aria-label="One day more" onClick={() => bump(f.k, 1)} disabled={dayCount(v[f.k]) >= 31}>
+          <button
+            type="button"
+            className="sc-stepper-btn"
+            tabIndex={-1}
+            aria-label="One day more"
+            onClick={() => bump(f.k, 1)}
+            disabled={dayCount(v[f.k]) >= 31}
+          >
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="M3.5 8h9M8 3.5v9" />
             </svg>
@@ -272,8 +324,8 @@ export function SalaryCalcView() {
         <div className="k-head-text">
           <h1>Salary calculator</h1>
           <p className="k-head-sub">
-            How a guard&apos;s month is counted, step by step, so you know what to expect. Change the days to see the effect. Not a payslip; the pay run uses the
-            formula ACT set for the guard&apos;s site.
+            How a guard&apos;s month is counted, step by step, so you know what to expect. Change the days to see the effect. Not a payslip;
+            the pay run uses the formula ACT set for the guard&apos;s site.
           </p>
         </div>
         <div className="k-head-actions">
@@ -310,7 +362,12 @@ export function SalaryCalcView() {
 
       <div className="sc-layout">
         <div className="sc-main">
-          <Step n={1} id="sc-formula" title="Formula and month" help="The pay formula sets the rates. Basic pay starts at the formula’s amount; change it to try another.">
+          <Step
+            n={1}
+            id="sc-formula"
+            title="Formula and month"
+            help="The pay formula sets the rates. Basic pay starts at the formula’s amount; change it to try another."
+          >
             <div className="sc-grid sc-grid-2">
               <div className="sc-field">
                 <label htmlFor="sc-choice" className="sc-label">
@@ -333,7 +390,11 @@ export function SalaryCalcView() {
                     </option>
                   ))}
                 </Select>
-                <span className="sc-hint">{choices.length > STANDARD.length ? 'Standard formulas and the ACT formulas in force this month' : 'Standard formulas. ACT formulas in force show here too.'}</span>
+                <span className="sc-hint">
+                  {choices.length > STANDARD.length
+                    ? 'Standard formulas and the ACT formulas in force this month'
+                    : 'Standard formulas. ACT formulas in force show here too.'}
+                </span>
               </div>
               <div className="sc-field">
                 <label htmlFor="sc-basic" className="sc-label">
@@ -439,7 +500,14 @@ export function SalaryCalcView() {
               <div className="sc-grid sc-grid-4">{DAY_FIELDS.filter((f) => f.group === 'off').map(dayField)}</div>
             </div>
             <div className="sc-tally">
-              <div className="sc-meter" role="meter" aria-label="Paid days" aria-valuemin={0} aria-valuemax={r.fullMonthDays} aria-valuenow={r.paidDays}>
+              <div
+                className="sc-meter"
+                role="meter"
+                aria-label="Paid days"
+                aria-valuemin={0}
+                aria-valuemax={r.fullMonthDays}
+                aria-valuenow={r.paidDays}
+              >
                 <span style={{ width: `${paidPct}%` }} />
               </div>
               <dl className="sc-tally-facts">
@@ -472,7 +540,12 @@ export function SalaryCalcView() {
             <Lines rows={r.lines.map((l) => ({ ...l, key: l.label }))} total={{ label: 'Gross pay', amount: r.gross }} />
           </Step>
 
-          <Step n={4} id="sc-deduct" title="Deductions" help="An estimate at the standard statutory rates. The pay run uses the CEO’s statutory settings for the month; PCB comes from LHDN’s e-PCB.">
+          <Step
+            n={4}
+            id="sc-deduct"
+            title="Deductions"
+            help="An estimate at the standard statutory rates. The pay run uses the CEO’s statutory settings for the month; PCB comes from LHDN’s e-PCB."
+          >
             <details className="sc-about">
               <summary>
                 <span className="sc-about-label">Who the estimate is for</span>
@@ -484,10 +557,18 @@ export function SalaryCalcView() {
                     Nationality
                   </span>
                   <div className="seg sc-seg" role="group" aria-labelledby="sc-nat-l">
-                    <button type="button" aria-pressed={about.nationality === 'MY'} onClick={() => setAbout({ ...about, nationality: 'MY' })}>
+                    <button
+                      type="button"
+                      aria-pressed={about.nationality === 'MY'}
+                      onClick={() => setAbout({ ...about, nationality: 'MY' })}
+                    >
                       Malaysian
                     </button>
-                    <button type="button" aria-pressed={about.nationality === 'NP'} onClick={() => setAbout({ ...about, nationality: 'NP' })}>
+                    <button
+                      type="button"
+                      aria-pressed={about.nationality === 'NP'}
+                      onClick={() => setAbout({ ...about, nationality: 'NP' })}
+                    >
                       Nepali (foreign worker)
                     </button>
                   </div>
@@ -497,17 +578,29 @@ export function SalaryCalcView() {
                     Age
                   </span>
                   <div className="seg sc-seg" role="group" aria-labelledby="sc-age-l">
-                    <button type="button" aria-pressed={about.ageGroup === 'under60'} onClick={() => setAbout({ ...about, ageGroup: 'under60' })}>
+                    <button
+                      type="button"
+                      aria-pressed={about.ageGroup === 'under60'}
+                      onClick={() => setAbout({ ...about, ageGroup: 'under60' })}
+                    >
                       Under 60
                     </button>
-                    <button type="button" aria-pressed={about.ageGroup === 'from60'} onClick={() => setAbout({ ...about, ageGroup: 'from60' })}>
+                    <button
+                      type="button"
+                      aria-pressed={about.ageGroup === 'from60'}
+                      onClick={() => setAbout({ ...about, ageGroup: 'from60' })}
+                    >
                       60 or over
                     </button>
                   </div>
                 </div>
                 {about.nationality === 'MY' && (
                   <label className="sc-check">
-                    <input type="checkbox" checked={about.lindungOptOut} onChange={(e) => setAbout({ ...about, lindungOptOut: e.target.checked })} />
+                    <input
+                      type="checkbox"
+                      checked={about.lindungOptOut}
+                      onChange={(e) => setAbout({ ...about, lindungOptOut: e.target.checked })}
+                    />
                     <span>Opted out of LINDUNG 24 Jam (form on file)</span>
                   </label>
                 )}
@@ -520,7 +613,12 @@ export function SalaryCalcView() {
             </div>
           </Step>
 
-          <Step n={5} id="sc-employer" title="Employer pays on top" help="Not taken from the guard’s pay. Employer cost is gross pay plus these.">
+          <Step
+            n={5}
+            id="sc-employer"
+            title="Employer pays on top"
+            help="Not taken from the guard’s pay. Employer cost is gross pay plus these."
+          >
             <Lines rows={m.employer} total={{ label: 'Employer’s share', amount: m.totalEmployer }} />
             <div className="sc-net sc-net-quiet">
               <span>Employer cost</span>

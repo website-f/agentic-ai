@@ -19,7 +19,15 @@ import { handleFrame } from './adaptors/sia-dc09';
 import { CSS, PAGE, SCRIPT } from './dashboard';
 import { answerNoClip, exportClip, pullClipRequests, recorderConfig, type ExportAsk, type RecorderConfig } from './clips';
 import { primaConfig, type PrimaLinkConfig } from './prima-link';
-import { cmsEntraConfig, rosterAccess, SignInError, tenantKeys, verifyOperatorToken, type CmsEntraConfig, type KeySource } from './operator-sign-in';
+import {
+  cmsEntraConfig,
+  rosterAccess,
+  SignInError,
+  tenantKeys,
+  verifyOperatorToken,
+  type CmsEntraConfig,
+  type KeySource,
+} from './operator-sign-in';
 
 export const MAX_BODY = 256 * 1024;
 /** How long one shift briefing from the in-house model is reused before a new one is asked for. */
@@ -65,8 +73,10 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): ServerConfi
   if (!entra && !operators.size) throw new Error('CMS_OPERATOR_KEYS has no usable key (each key at least 24 characters).');
   // Cut-over (plan section 3.7): with Microsoft sign-in on, personal keys are refused at start, except one sealed
   // break-glass key while CMS_BREAK_GLASS=true.
-  if (entra && raw && !breakGlass) throw new Error('Microsoft sign-in is on: remove CMS_OPERATOR_KEYS, or set CMS_BREAK_GLASS=true with the one sealed key.');
-  if (entra && breakGlass && operators.size !== 1) throw new Error('CMS_BREAK_GLASS=true needs exactly one sealed key in CMS_OPERATOR_KEYS.');
+  if (entra && raw && !breakGlass)
+    throw new Error('Microsoft sign-in is on: remove CMS_OPERATOR_KEYS, or set CMS_BREAK_GLASS=true with the one sealed key.');
+  if (entra && breakGlass && operators.size !== 1)
+    throw new Error('CMS_BREAK_GLASS=true needs exactly one sealed key in CMS_OPERATOR_KEYS.');
   const need = (n: string) => {
     const v = env[n];
     if (!v) throw new Error(`${n} is not set.`);
@@ -192,7 +202,8 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
   };
 
   const signedBy = (req: IncomingMessage, body: string, who: { key: string; secret: string }) => {
-    if (!verify(req.headers as Record<string, unknown>, body, who.key, who.secret, clock())) throw new HttpError(401, 'Feed key or signature not valid.');
+    if (!verify(req.headers as Record<string, unknown>, body, who.key, who.secret, clock()))
+      throw new HttpError(401, 'Feed key or signature not valid.');
   };
 
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
@@ -298,7 +309,10 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
         const body = json((await readBody(req)) || '{}') as Record<string, unknown>;
         if (typeof body.useful !== 'boolean') throw new HttpError(400, 'Say whether the finding was useful (true or false).');
         try {
-          return saved(res, hub.assistantFeedback(who, String(body.key ?? ''), body.useful, typeof body.note === 'string' ? body.note : ''));
+          return saved(
+            res,
+            hub.assistantFeedback(who, String(body.key ?? ''), body.useful, typeof body.note === 'string' ? body.note : ''),
+          );
         } catch (e) {
           if (e instanceof HubError) throw new HttpError(400, e.message);
           throw e;
@@ -333,11 +347,30 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
             clipUrl: ev && ev.deviceId === (str(body.deviceId) ?? ev.deviceId) ? (ev.clipUrl ?? null) : null,
           };
           if (ev && ask.siteId !== ev.siteId) throw new HttpError(400, 'That event is at another site.');
-          const r = await exportClip(ask, who, link, cfg.recorder ?? { template: null, auth: null }, { fetch: (cfg.clipFetch ?? fetch) as Parameters<typeof exportClip>[4]['fetch'], send: sendFn, now: clock });
-          return send(res, r.status === 'sent' ? 200 : r.status === 'refused' ? 400 : 502, r.status === 'sent' ? r : { ...r, error: r.reason });
+          const r = await exportClip(ask, who, link, cfg.recorder ?? { template: null, auth: null }, {
+            fetch: (cfg.clipFetch ?? fetch) as Parameters<typeof exportClip>[4]['fetch'],
+            send: sendFn,
+            now: clock,
+          });
+          return send(
+            res,
+            r.status === 'sent' ? 200 : r.status === 'refused' ? 400 : 502,
+            r.status === 'sent' ? r : { ...r, error: r.reason },
+          );
         }
         if (req.method === 'POST' && path === '/api/clips/none') {
-          const r = await answerNoClip({ siteId: String(body.siteId ?? ''), requestId: String(body.requestId ?? ''), reason: String(body.reason ?? ''), note: String(body.note ?? '') }, who, link, sendFn, clock());
+          const r = await answerNoClip(
+            {
+              siteId: String(body.siteId ?? ''),
+              requestId: String(body.requestId ?? ''),
+              reason: String(body.reason ?? ''),
+              note: String(body.note ?? ''),
+            },
+            who,
+            link,
+            sendFn,
+            clock(),
+          );
           if (!r.ok) throw new HttpError(400, r.error ?? 'Not sent');
           return send(res, 200, { ok: true });
         }
@@ -397,19 +430,28 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
             return saved(res, { stored, refused });
           }
           case '/ingest/heartbeat':
-            for (const id of Array.isArray(data.deviceIds) ? data.deviceIds : []) if (typeof id === 'string') hub.heartbeat(id, new Date(clock()));
+            for (const id of Array.isArray(data.deviceIds) ? data.deviceIds : [])
+              if (typeof id === 'string') hub.heartbeat(id, new Date(clock()));
             return saved(res, { ok: true });
           case '/ingest/lists/vehicles':
             lists.setVehicles(Array.isArray(data.vehicles) ? (data.vehicles as Vehicle[]).filter((v) => typeof v?.plate === 'string') : []);
             return saved(res, { ok: true });
           case '/ingest/lists/visitors':
-            lists.setVisitors(Array.isArray(data.visitors) ? (data.visitors as Visitor[]).filter((v) => typeof v?.siteId === 'string') : []);
+            lists.setVisitors(
+              Array.isArray(data.visitors) ? (data.visitors as Visitor[]).filter((v) => typeof v?.siteId === 'string') : [],
+            );
             return saved(res, { ok: true });
           case '/ingest/routes':
-            for (const r of Array.isArray(data.routes) ? (data.routes as Route[]) : []) if (typeof r?.trackerId === 'string' && Array.isArray(r.points)) routes.set(r.trackerId, r);
+            for (const r of Array.isArray(data.routes) ? (data.routes as Route[]) : [])
+              if (typeof r?.trackerId === 'string' && Array.isArray(r.points)) routes.set(r.trackerId, r);
             return saved(res, { ok: true });
           case '/ingest/tracker': {
-            const out = fixEvents(data as unknown as Fix, hub.directory, routes.get(String(data.trackerId)), new Date(clock()).toISOString());
+            const out = fixEvents(
+              data as unknown as Fix,
+              hub.directory,
+              routes.get(String(data.trackerId)),
+              new Date(clock()).toISOString(),
+            );
             if ('refused' in out) {
               hub.refuse('tracker', out.refused);
               throw new HttpError(400, out.refused);
@@ -429,10 +471,12 @@ export function handler(cfg: ServerConfig, state: AppState, clock: () => number 
             return saved(res, { events: out.events.length, ignored: out.ignored });
           }
           case '/ingest/ja/clock-in':
-            if (!hub.clockIn(String(data.shiftId), String(data.at))) throw new HttpError(400, 'Shift not in the directory, or time not valid.');
+            if (!hub.clockIn(String(data.shiftId), String(data.at)))
+              throw new HttpError(400, 'Shift not in the directory, or time not valid.');
             return saved(res, { ok: true });
           case '/ingest/ja/checkpoint':
-            if (!hub.checkpoint(String(data.roundId), String(data.at))) throw new HttpError(400, 'Patrol round not in the directory, or time not valid.');
+            if (!hub.checkpoint(String(data.roundId), String(data.at)))
+              throw new HttpError(400, 'Patrol round not in the directory, or time not valid.');
             return saved(res, { ok: true });
           default: {
             const door = /^\/ingest\/doors\/([a-z0-9-]+)$/.exec(path);

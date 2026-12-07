@@ -18,13 +18,14 @@ export function actingGrantOf(holder: User): { grant: ActingGrant; post: string 
   if (holder.role !== 'pwvsb_officer') return null;
   const grant: ActingGrant = {};
   const posts: string[] = [];
-  if (holder.itRole === 'manager') (grant.itRole = 'manager'), posts.push('IT Manager');
-  if (holder.procRole === 'manager') (grant.procRole = 'manager'), posts.push('Inventory Manager');
-  if (holder.fwmRole === 'manager') (grant.fwmRole = 'manager'), posts.push('FWM Manager');
-  if (holder.marketingRole === 'manager') (grant.marketingRole = 'manager'), posts.push('Marketing Manager');
-  if (holder.assetRole === 'director') (grant.assetRole = 'director'), posts.push('Asset Director');
+  if (holder.itRole === 'manager') ((grant.itRole = 'manager'), posts.push('IT Manager'));
+  if (holder.procRole === 'manager') ((grant.procRole = 'manager'), posts.push('Inventory Manager'));
+  if (holder.fwmRole === 'manager') ((grant.fwmRole = 'manager'), posts.push('FWM Manager'));
+  if (holder.marketingRole === 'manager') ((grant.marketingRole = 'manager'), posts.push('Marketing Manager'));
+  if (holder.assetRole === 'director') ((grant.assetRole = 'director'), posts.push('Asset Director'));
   const named = (Array.isArray(holder.headOf) ? holder.headOf : []).filter((k) => unitHeadsOf(holder).includes(k));
-  if (named.length) (grant.headOf = named), posts.push(`Head of ${named.map((k) => k.replace(/^[dc]_/, '').replace(/_/g, ' ')).join(', ')}`);
+  if (named.length)
+    ((grant.headOf = named), posts.push(`Head of ${named.map((k) => k.replace(/^[dc]_/, '').replace(/_/g, ' ')).join(', ')}`));
   return posts.length ? { grant, post: posts.join(' and ') } : null;
 }
 
@@ -35,11 +36,13 @@ export function actingFitFor(holder: User, acting: User, today: IsoDate): string
   if (acting.opsTier || isGroupLeader(acting)) return 'A group leader covers through the delegation register, not as an acting head.';
   if (acting.branchId) return 'A branch manager runs the branch; name someone from the company office.';
   if (holder.role === 'company_manager') {
-    if (acting.role !== 'admin_exec') return 'The acting Company Manager is one of the company\'s admin executives.';
-    if (!acting.companyIds.length || !acting.companyIds.every((c) => holder.companyIds.includes(c))) return 'The acting Company Manager works only in your companies.';
+    if (acting.role !== 'admin_exec') return "The acting Company Manager is one of the company's admin executives.";
+    if (!acting.companyIds.length || !acting.companyIds.every((c) => holder.companyIds.includes(c)))
+      return 'The acting Company Manager works only in your companies.';
     return null;
   }
-  if (acting.role !== 'pwvsb_officer' || !acting.department || acting.department !== holder.department) return 'The acting head is someone in your own department.';
+  if (acting.role !== 'pwvsb_officer' || !acting.department || acting.department !== holder.department)
+    return 'The acting head is someone in your own department.';
   return null;
 }
 

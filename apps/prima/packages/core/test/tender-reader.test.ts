@@ -14,13 +14,21 @@ function pdf(name: string, lines: string[]): { kind: 'document'; name: string; d
   const esc = (s: string) => s.replace(/[()\\]/g, (c) => `\\${c}`);
   const content = deflateSync(Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${esc(l)}) Tj ET`).join('\n')));
   const body = Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`,
+    ),
     content,
     Buffer.from('\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF'),
   ]);
   return { kind: 'document', name, data: 'data:application/pdf;base64,' + body.toString('base64') };
 }
-const scanned = (name: string) => ({ kind: 'document' as const, name, data: 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4\n1 0 obj<</Type/XObject/Subtype/Image/Length 3>>stream\nabc\nendstream\nendobj\n%%EOF').toString('base64') });
+const scanned = (name: string) => ({
+  kind: 'document' as const,
+  name,
+  data:
+    'data:application/pdf;base64,' +
+    Buffer.from('%PDF-1.4\n1 0 obj<</Type/XObject/Subtype/Image/Length 3>>stream\nabc\nendstream\nendobj\n%%EOF').toString('base64'),
+});
 
 const ARAHAN = [
   'ARAHAN KEPADA PETENDER (mock).',
@@ -54,23 +62,43 @@ describe('Tender paper reader (AH9)', () => {
     expect(labels).toContain('Attend the mandatory briefing on 1 Disember 2026 and keep the attendance slip');
     expect(labels).toContain('Experience letters or contracts for the last 3 years');
     expect(labels).toContain('Offer valid for 90 days');
-    expect(labels.find((l) => l.startsWith('Fill in and sign the forms named'))).toBe('Fill in and sign the forms named: Lampiran A1, Lampiran A2, Borang B');
+    expect(labels.find((l) => l.startsWith('Fill in and sign the forms named'))).toBe(
+      'Fill in and sign the forms named: Lampiran A1, Lampiran A2, Borang B',
+    );
     expect(items.find((i) => i.label.startsWith('Bank statements'))!.ref).toBe('Arahan.pdf');
     // SSM is usual for a government tender but not in these papers: listed, marked not found.
     expect(items.find((i) => i.label.startsWith('SSM'))!.ref).toBe('Not found in the papers');
     // Nothing invented: a site visit is not in the papers and is not usual.
     expect(labels.some((l) => /site visit/.test(l))).toBe(false);
     // A private tender is not given the government's usual items.
-    const priv = await ruleTenderReader.draft({ channel: 'PRIVATE' } as Tender, [{ name: 'RFP.pdf', kind: 'ARAHAN', text: 'Request for proposal (mock). Public liability insurance is required.' }]);
-    expect(priv.map((i) => i.label)).toEqual(['KDN private agency licence, valid, with the states or armed work asked', 'Insurance cover asked (public liability, workers)']);
+    const priv = await ruleTenderReader.draft({ channel: 'PRIVATE' } as Tender, [
+      { name: 'RFP.pdf', kind: 'ARAHAN', text: 'Request for proposal (mock). Public liability insurance is required.' },
+    ]);
+    expect(priv.map((i) => i.label)).toEqual([
+      'KDN private agency licence, valid, with the states or armed work asked',
+      'Insurance cover asked (public liability, workers)',
+    ]);
   });
 
   it('drafts a desk bid checklist from the uploaded papers and names the papers it could not read', async () => {
     const ds = generateDataset({ today: TODAY, now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     await svc.startMarketingDesk(await svc.user('u-fauzan'), TODAY, 'Marketing does all from today');
-    const own = ds.users.find((u) => u.marketingRole === 'executive' && ds.grants.some((g) => g.userId === u.id && g.companyId === 'co-sasa'))!;
-    await svc.recordTenderOpportunity(own, { kind: 'TENDER', ref: 'RD-1', title: 'Guarding (mock)', buyer: 'Buyer (mock)', channel: 'GOVERNMENT', source: 'Portal', closesOn: addDays(TODAY, 20), guards: 5, note: '', companyIds: ['co-sasa'] });
+    const own = ds.users.find(
+      (u) => u.marketingRole === 'executive' && ds.grants.some((g) => g.userId === u.id && g.companyId === 'co-sasa'),
+    )!;
+    await svc.recordTenderOpportunity(own, {
+      kind: 'TENDER',
+      ref: 'RD-1',
+      title: 'Guarding (mock)',
+      buyer: 'Buyer (mock)',
+      channel: 'GOVERNMENT',
+      source: 'Portal',
+      closesOn: addDays(TODAY, 20),
+      guards: 5,
+      note: '',
+      companyIds: ['co-sasa'],
+    });
     const t = ds.tenders.find((x) => x.ref === 'RD-1')!;
     await svc.addTenderPapers(own, t.id, 'ARAHAN', [pdf('Arahan Petender.pdf', ARAHAN)]);
     await svc.addTenderPapers(own, t.id, 'TAKLIMAT', [scanned('Notis taklimat (imbasan).pdf')]);

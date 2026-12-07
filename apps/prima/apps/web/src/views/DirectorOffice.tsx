@@ -23,8 +23,20 @@ type TenderRow = Awaited<ReturnType<typeof api.tenderBoard>>['rows'][number];
 const TENDER_COLUMNS: DtColumn<TenderRow>[] = [
   { id: 'title', label: 'Tender', value: (r) => r.tender.title, render: (r) => <strong>{r.tender.title}</strong>, phone: 'title' },
   { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'ref', label: 'Reference', value: (r) => r.tender.ref, render: (r) => <span className="mono small">{r.tender.ref}</span>, hideBelow: 1300 },
-  { id: 'channel', label: 'Channel', value: (r) => (r.tender.channel === 'GOVERNMENT' ? 'Government' : 'Private'), translate: true, hideBelow: 1200 },
+  {
+    id: 'ref',
+    label: 'Reference',
+    value: (r) => r.tender.ref,
+    render: (r) => <span className="mono small">{r.tender.ref}</span>,
+    hideBelow: 1300,
+  },
+  {
+    id: 'channel',
+    label: 'Channel',
+    value: (r) => (r.tender.channel === 'GOVERNMENT' ? 'Government' : 'Private'),
+    translate: true,
+    hideBelow: 1200,
+  },
   {
     id: 'checklist',
     label: 'Checklist',
@@ -35,7 +47,9 @@ const TENDER_COLUMNS: DtColumn<TenderRow>[] = [
       <span className="small">
         {r.total ? `${r.done} of ${r.total} done` : 'not started'}
         {r.checklistItems > 0 && !r.reviewed ? ', not checked yet' : ''}
-        {r.checks.length ? ` · checks: ${r.checks.map((c) => ({ PREPARER: 'preparer', CHECK: 'Marketing check', MANAGER: 'manager' })[c]).join(', ')}` : ''}
+        {r.checks.length
+          ? ` · checks: ${r.checks.map((c) => ({ PREPARER: 'preparer', CHECK: 'Marketing check', MANAGER: 'manager' })[c]).join(', ')}`
+          : ''}
         {r.total > 0 && (
           <span className="ld-bar" aria-hidden="true">
             <span style={{ width: `${Math.round((r.done / r.total) * 100)}%` }} />
@@ -89,7 +103,12 @@ const TENDER_FILTERS: DtFilter<TenderRow>[] = [
   { id: 'company', label: 'Company', value: (r) => r.companyName },
   { id: 'channel', label: 'Channel', value: (r) => r.tender.channel, optionLabel: (v) => (v === 'GOVERNMENT' ? 'Government' : 'Private') },
   { id: 'stage', label: 'Stage', value: (r) => r.stage },
-  { id: 'priority', label: 'Priority', value: (r) => r.priority?.level ?? '', optionLabel: (v) => (v === 'URGENT' ? 'Urgent' : 'Short window') },
+  {
+    id: 'priority',
+    label: 'Priority',
+    value: (r) => r.priority?.level ?? '',
+    optionLabel: (v) => (v === 'URGENT' ? 'Urgent' : 'Short window'),
+  },
 ];
 
 /**
@@ -133,8 +152,8 @@ export function DirectorOfficeView() {
         title="Director Office"
         sub={
           <>
-            The directors' week in one place: CEO instructions to done, reports due to the Director Office, meetings and minutes, and the legal points for
-            the directors.{' '}
+            The directors' week in one place: CEO instructions to done, reports due to the Director Office, meetings and minutes, and the
+            legal points for the directors.{' '}
             {monitorOnly
               ? 'Marketing prepares and lodges every bid; the Director Office monitors them below.'
               : "Below: every company's tenders, which the Director Office still checks until the Marketing desk starts."}
@@ -143,7 +162,10 @@ export function DirectorOfficeView() {
         actions={
           <>
             {instr.data && (
-              <button className="btn" onClick={() => document.getElementById('ceo-instructions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+              <button
+                className="btn"
+                onClick={() => document.getElementById('ceo-instructions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              >
                 CEO instructions
                 {instr.data.totals.waiting > 0 && <Chip tone="warn">{instr.data.totals.waiting}</Chip>}
               </button>
@@ -161,13 +183,32 @@ export function DirectorOfficeView() {
       <DirectorDesk instr={instr} />
       <DirectorOfficeCounterPanel />
       <Card title="Cash lists">
-        <ExceptionalGuardCash key={cashCompany} companyId={cashCompany} picker={<label>Cash handover company<Select className="select" value={cashCompany} onChange={e => setCashCompany(e.target.value)}>{me.companies.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</Select></label>} />
+        <ExceptionalGuardCash
+          key={cashCompany}
+          companyId={cashCompany}
+          picker={
+            <label>
+              Cash handover company
+              <Select className="select" value={cashCompany} onChange={(e) => setCashCompany(e.target.value)}>
+                {me.companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          }
+        />
         <MyDailyCash />
       </Card>
 
-      <h2 style={{ margin: '16px 0 0', fontSize: '1.1rem' }}>{monitorOnly ? 'Tenders: monitor only (Marketing runs the bids)' : 'Tenders'}</h2>
+      <h2 style={{ margin: '16px 0 0', fontSize: '1.1rem' }}>
+        {monitorOnly ? 'Tenders: monitor only (Marketing runs the bids)' : 'Tenders'}
+      </h2>
       <Stats>
-        {!monitorOnly && <Stat label="Waiting for you" value={mine} tone={mine ? 'warn' : 'ok'} icon={<TrayIcon />} onClick={() => setShow('mine')} />}
+        {!monitorOnly && (
+          <Stat label="Waiting for you" value={mine} tone={mine ? 'warn' : 'ok'} icon={<TrayIcon />} onClick={() => setShow('mine')} />
+        )}
         <Stat label="Tenders being worked on" value={live.length} icon={<FileTextIcon />} onClick={() => setShow('live')} />
         <Stat
           label="Urgent or short window"
@@ -187,11 +228,7 @@ export function DirectorOfficeView() {
       <TenderSourcesPanel />
       <JointTenders board={data} />
 
-      <Card
-        title="Tenders"
-        sub={data.reader.readsFiles ? data.reader.name : 'Checklists: test version sample draft'}
-        flush
-      >
+      <Card title="Tenders" sub={data.reader.readsFiles ? data.reader.name : 'Checklists: test version sample draft'} flush>
         {data.rows.length === 0 ? (
           <Empty
             title="No tenders being worked on."

@@ -1,17 +1,13 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
-import { useRef, useState } from "react";
-import { DataTable, type DtColumn, type DtFilter } from "../DataTable";
-import {
-  STAFF_DIRECTORY_ISSUE_LABELS,
-  type StaffDirectoryIssue,
-  type StaffDirectoryPreview,
-} from "@prima/core";
-import { api } from "../api";
-import { Chip, ErrorNotice, Kpi, Loading, useAction, useLoad } from "../ui";
-import { Empty, PageHead } from "../kit";
-import { jumpTo } from "./AddImportMenu";
+import { useRef, useState } from 'react';
+import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { STAFF_DIRECTORY_ISSUE_LABELS, type StaffDirectoryIssue, type StaffDirectoryPreview } from '@prima/core';
+import { api } from '../api';
+import { Chip, ErrorNotice, Kpi, Loading, useAction, useLoad } from '../ui';
+import { Empty, PageHead } from '../kit';
+import { jumpTo } from './AddImportMenu';
 import { Kpis } from '../kpis';
 
 /**
@@ -19,9 +15,9 @@ import { Kpis } from '../kpis';
  * CEO approves), then keys in anyone missing by hand. IT sees the list to fix accounts. An entry is never a sign-in.
  */
 const GROUPS: [string, string][] = [
-  ["company", "Company office"],
-  ["central_unit", "Central unit"],
-  ["operations_region", "Operations region"],
+  ['company', 'Company office'],
+  ['central_unit', 'Central unit'],
+  ['operations_region', 'Operations region'],
 ];
 const groupLabel = (g: string) => GROUPS.find(([k]) => k === g)?.[1] ?? g;
 
@@ -37,8 +33,8 @@ export function StaffDirectory() {
         <Empty
           title={
             status.data?.enabled
-              ? "The staff directory is switched on but not yet set up in the database."
-              : "The staff directory is not switched on yet."
+              ? 'The staff directory is switched on but not yet set up in the database.'
+              : 'The staff directory is not switched on yet.'
           }
         >
           IT sets it up after the CEO approves the release.
@@ -57,36 +53,42 @@ export function StaffDirectory() {
   );
 }
 
-type DirectoryEntry = Awaited<ReturnType<typeof api.staffDirectory>>["entries"][number];
-const issueText = (i: StaffDirectoryIssue) => STAFF_DIRECTORY_ISSUE_LABELS[i].split(":")[0];
+type DirectoryEntry = Awaited<ReturnType<typeof api.staffDirectory>>['entries'][number];
+const issueText = (i: StaffDirectoryIssue) => STAFF_DIRECTORY_ISSUE_LABELS[i].split(':')[0];
 
 /** P107: the directory's columns: who, their job, where they sit, their mailbox and what needs fixing. */
 const DIRECTORY_COLUMNS: DtColumn<DirectoryEntry>[] = [
-  { id: "name", label: "Name", value: (e) => e.name, render: (e) => <strong>{e.name}</strong>, phone: "title" },
-  { id: "title", label: "Job title", value: (e) => e.title, render: (e) => e.title || <span className="muted">no title</span>, phone: "sub" },
-  { id: "group", label: "Group", value: (e) => groupLabel(e.group), translate: true, hideBelow: 1200 },
-  { id: "company", label: "Company or unit", value: (e) => e.companyName ?? e.orgUnit },
+  { id: 'name', label: 'Name', value: (e) => e.name, render: (e) => <strong>{e.name}</strong>, phone: 'title' },
   {
-    id: "mailbox",
-    label: "Mailbox",
+    id: 'title',
+    label: 'Job title',
+    value: (e) => e.title,
+    render: (e) => e.title || <span className="muted">no title</span>,
+    phone: 'sub',
+  },
+  { id: 'group', label: 'Group', value: (e) => groupLabel(e.group), translate: true, hideBelow: 1200 },
+  { id: 'company', label: 'Company or unit', value: (e) => e.companyName ?? e.orgUnit },
+  {
+    id: 'mailbox',
+    label: 'Mailbox',
     value: (e) => e.email,
     render: (e) => (
       <span className="small">
-        {e.email || "no mailbox"}
-        {e.accountType ? ` · ${e.accountType}` : ""}
-        {e.accountStatus ? ` · ${e.accountStatus}` : ""}
+        {e.email || 'no mailbox'}
+        {e.accountType ? ` · ${e.accountType}` : ''}
+        {e.accountStatus ? ` · ${e.accountStatus}` : ''}
       </span>
     ),
   },
   {
-    id: "issues",
-    label: "Needs fix",
-    value: (e) => e.issues.map(issueText).join(", "),
+    id: 'issues',
+    label: 'Needs fix',
+    value: (e) => e.issues.map(issueText).join(', '),
     translate: true,
     sort: false,
     render: (e) =>
       e.issues.length ? (
-        <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+        <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
           {e.issues.map((i) => (
             <Chip key={i} tone="warn" title={STAFF_DIRECTORY_ISSUE_LABELS[i]}>
               {issueText(i)}
@@ -94,19 +96,19 @@ const DIRECTORY_COLUMNS: DtColumn<DirectoryEntry>[] = [
           ))}
         </span>
       ) : (
-        "–"
+        '–'
       ),
   },
 ];
 const DIRECTORY_FILTERS: DtFilter<DirectoryEntry>[] = [
   {
-    id: "issue",
-    label: "Needs fix",
+    id: 'issue',
+    label: 'Needs fix',
     value: (e) => e.issues,
     options: (Object.keys(STAFF_DIRECTORY_ISSUE_LABELS) as StaffDirectoryIssue[]).map((k) => ({ value: k, label: issueText(k) })),
   },
-  { id: "group", label: "Group", value: (e) => e.group, optionLabel: groupLabel },
-  { id: "company", label: "Company or unit", value: (e) => e.companyName ?? e.orgUnit },
+  { id: 'group', label: 'Group', value: (e) => e.group, optionLabel: groupLabel },
+  { id: 'company', label: 'Company or unit', value: (e) => e.companyName ?? e.orgUnit },
 ];
 
 function Directory() {
@@ -114,33 +116,21 @@ function Directory() {
   const b = board.data;
   if (board.loading && !b) return <Loading what="staff directory" />;
   if (board.error || !b) return <ErrorNotice error={board.error} />;
-  const waiting = b.batches.filter((x) => x.status === "waiting");
+  const waiting = b.batches.filter((x) => x.status === 'waiting');
   return (
     <>
       {/* P91: the two ways to add (the whole list from a file, approved as a batch, or one person) now sit in the
           table's toolbar below (P107b), for the same people. */}
       <Kpis>
         <Kpi label="People listed" value={b.entries.length} />
-        <Kpi
-          label="Personal Outlook"
-          value={b.issueCounts.personal_outlook ?? 0}
-          tone={b.issueCounts.personal_outlook ? "warn" : "ok"}
-        />
+        <Kpi label="Personal Outlook" value={b.issueCounts.personal_outlook ?? 0} tone={b.issueCounts.personal_outlook ? 'warn' : 'ok'} />
         <Kpi
           label="Shared mailbox"
           value={b.issueCounts.email_used_more_than_once ?? 0}
-          tone={b.issueCounts.email_used_more_than_once ? "warn" : "ok"}
+          tone={b.issueCounts.email_used_more_than_once ? 'warn' : 'ok'}
         />
-        <Kpi
-          label="No job title"
-          value={b.issueCounts.no_title ?? 0}
-          tone={b.issueCounts.no_title ? "warn" : "ok"}
-        />
-        <Kpi
-          label="Batches waiting"
-          value={waiting.length}
-          tone={waiting.length ? "info" : "neutral"}
-        />
+        <Kpi label="No job title" value={b.issueCounts.no_title ?? 0} tone={b.issueCounts.no_title ? 'warn' : 'ok'} />
+        <Kpi label="Batches waiting" value={waiting.length} tone={waiting.length ? 'info' : 'neutral'} />
       </Kpis>
       {b.batches.length > 0 && <Batches batches={b.batches} />}
       {b.can.prepare && (
@@ -173,9 +163,9 @@ function Directory() {
             filters={DIRECTORY_FILTERS}
             details
             exportable={false}
-            onAdd={b.can.addOne ? () => jumpTo("sd-add-one") : undefined}
+            onAdd={b.can.addOne ? () => jumpTo('sd-add-one') : undefined}
             addLabel="Add one person"
-            onImport={b.can.prepare ? () => jumpTo("sd-import") : undefined}
+            onImport={b.can.prepare ? () => jumpTo('sd-import') : undefined}
             importLabel="Load the staff list (CSV)"
             empty={<Empty title="Nobody listed yet." />}
           />
@@ -185,9 +175,7 @@ function Directory() {
   );
 }
 
-type BatchRow = Awaited<
-  ReturnType<typeof api.staffDirectory>
->["batches"][number];
+type BatchRow = Awaited<ReturnType<typeof api.staffDirectory>>['batches'][number];
 
 function Batches({ batches }: { batches: BatchRow[] }) {
   const act = useAction();
@@ -195,12 +183,12 @@ function Batches({ batches }: { batches: BatchRow[] }) {
   const decide = (id: string, approve: boolean) =>
     void act.run(
       () =>
-        api.staffDirectoryAct("decide", {
+        api.staffDirectoryAct('decide', {
           batchId: id,
           approve,
-          comment: comment[id] ?? "",
+          comment: comment[id] ?? '',
         }),
-      approve ? "Batch approved and added." : "Batch returned to HR.",
+      approve ? 'Batch approved and added.' : 'Batch returned to HR.',
     );
   return (
     <section className="panel">
@@ -210,66 +198,46 @@ function Batches({ batches }: { batches: BatchRow[] }) {
       <div className="panel-body">
         <div className="list">
           {batches.map((x) => (
-            <div
-              key={x.id}
-              className="list-item"
-              style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}
-            >
-              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <Chip
-                  tone={
-                    x.status === "approved"
-                      ? "ok"
-                      : x.status === "returned"
-                        ? "unknown"
-                        : "info"
-                  }
-                >
-                  {x.status === "waiting" ? "Waiting for approval" : x.status}
+            <div key={x.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <Chip tone={x.status === 'approved' ? 'ok' : x.status === 'returned' ? 'unknown' : 'info'}>
+                  {x.status === 'waiting' ? 'Waiting for approval' : x.status}
                 </Chip>
                 <strong>{x.source}</strong>
                 <span className="small">
-                  {x.rows} new · {x.alreadyIn} already listed · sent by{" "}
-                  {x.preparedBy} on {x.preparedAt.slice(0, 10)}
+                  {x.rows} new · {x.alreadyIn} already listed · sent by {x.preparedBy} on {x.preparedAt.slice(0, 10)}
                 </span>
               </div>
               {x.decidedBy && (
                 <span className="small">
-                  {x.status} by {x.decidedBy} on {x.decidedAt?.slice(0, 10)}:{" "}
-                  {x.comment}
+                  {x.status} by {x.decidedBy} on {x.decidedAt?.slice(0, 10)}: {x.comment}
                 </span>
               )}
-              {x.status === "waiting" && x.ownBatch && (
-                <span className="muted small">
-                  You sent this batch, so someone else approves it.
-                </span>
+              {x.status === 'waiting' && x.ownBatch && (
+                <span className="muted small">You sent this batch, so someone else approves it.</span>
               )}
               {x.canDecide && (
-                <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  <Named label="Comment"><input
-                    className="input"
-                    aria-label="Comment"
-                    placeholder="Your comment (needed)"
-                    value={comment[x.id] ?? ""}
-                    disabled={act.busy}
-                    onChange={(e) =>
-                      setComment((c) => ({ ...c, [x.id]: e.target.value }))
-                    }
-                  /></Named>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Named label="Comment">
+                    <input
+                      className="input"
+                      aria-label="Comment"
+                      placeholder="Your comment (needed)"
+                      value={comment[x.id] ?? ''}
+                      disabled={act.busy}
+                      onChange={(e) => setComment((c) => ({ ...c, [x.id]: e.target.value }))}
+                    />
+                  </Named>
                   <button
                     className="btn btn-sm btn-decide-yes"
-                    disabled={
-                      act.busy || (comment[x.id] ?? "").trim().length < 3
-                    }
+                    disabled={act.busy || (comment[x.id] ?? '').trim().length < 3}
                     onClick={() => decide(x.id, true)}
                   >
                     Approve and add
                   </button>
                   <button
                     className="btn btn-sm btn-ghost"
-                    disabled={
-                      act.busy || (comment[x.id] ?? "").trim().length < 3
-                    }
+                    disabled={act.busy || (comment[x.id] ?? '').trim().length < 3}
                     onClick={() => decide(x.id, false)}
                   >
                     Return to HR
@@ -288,8 +256,8 @@ function Batches({ batches }: { batches: BatchRow[] }) {
 function Import() {
   const look = useAction();
   const send = useAction();
-  const [source, setSource] = useState("");
-  const [text, setText] = useState("");
+  const [source, setSource] = useState('');
+  const [text, setText] = useState('');
   const [preview, setPreview] = useState<StaffDirectoryPreview | null>(null);
   // A preview that finishes after a later edit is dropped, so what is sent is what was previewed.
   const round = useRef(0);
@@ -304,7 +272,7 @@ function Import() {
     const r = new FileReader();
     r.onload = () => {
       if (mine !== round.current) return;
-      setText(String(r.result ?? ""));
+      setText(String(r.result ?? ''));
       setSource((s) => (s.trim() ? s : f.name));
       setPreview(null);
     };
@@ -315,7 +283,7 @@ function Import() {
     void look
       .run(
         () =>
-          api.staffDirectoryAct("preview", {
+          api.staffDirectoryAct('preview', {
             text,
             source,
           }) as Promise<StaffDirectoryPreview>,
@@ -323,24 +291,19 @@ function Import() {
       .then((p) => p && mine === round.current && setPreview(p));
   };
   const bad = preview ? preview.rows.filter((r) => r.errors.length) : [];
-  const blocked =
-    !preview ||
-    bad.length > 0 ||
-    preview.problems.length > 0 ||
-    preview.missingColumns.length > 0 ||
-    preview.ready === 0;
+  const blocked = !preview || bad.length > 0 || preview.problems.length > 0 || preview.missingColumns.length > 0 || preview.ready === 0;
   const doSend = () =>
     void send
       .run(
         () =>
-          api.staffDirectoryAct("submit", {
+          api.staffDirectoryAct('submit', {
             text,
             source,
             fingerprint: preview!.fingerprint,
           }) as Promise<{ rows: number }>,
         (r) => `Sent ${r.rows} people for approval.`,
       )
-      .then((r) => r && edit(() => setText("")));
+      .then((r) => r && edit(() => setText('')));
   return (
     <section className="panel">
       <div className="panel-head">
@@ -348,24 +311,20 @@ function Import() {
       </div>
       <div className="panel-body">
         <Help className="muted small">
-          Choose the CSV in the staff directory format
-          (data/staff-directory/TEMPLATE.csv), or paste rows copied from Excel
-          with the heading row. Needed columns: group, org_unit, name. Check the
-          preview, then send it; the HR Director or the CEO approves, and every
-          row goes in at once. People already listed are left out. In the test
-          link, use dummy rows only.
+          Choose the CSV in the staff directory format (data/staff-directory/TEMPLATE.csv), or paste rows copied from Excel with the heading
+          row. Needed columns: group, org_unit, name. Check the preview, then send it; the HR Director or the CEO approves, and every row
+          goes in at once. People already listed are left out. In the test link, use dummy rows only.
         </Help>
-        <div
-          className="row"
-          style={{ gap: 6, flexWrap: "wrap", marginBottom: 6 }}
-        >
-          <Named label="Where the rows come from"><input
-            className="input"
-            aria-label="Where the rows come from"
-            placeholder="Where from: file name and date"
-            value={source}
-            onChange={(e) => edit(() => setSource(e.target.value))}
-          /></Named>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+          <Named label="Where the rows come from">
+            <input
+              className="input"
+              aria-label="Where the rows come from"
+              placeholder="Where from: file name and date"
+              value={source}
+              onChange={(e) => edit(() => setSource(e.target.value))}
+            />
+          </Named>
           <input
             className="input"
             type="file"
@@ -374,29 +333,21 @@ function Import() {
             onChange={(e) => readFile(e.target.files?.[0])}
           />
         </div>
-        <Named label="Rows"><textarea
-          className="textarea"
-          aria-label="Rows"
-          rows={6}
-          placeholder="Or paste the rows here, heading row first"
-          value={text}
-          onChange={(e) => edit(() => setText(e.target.value))}
-        /></Named>
+        <Named label="Rows">
+          <textarea
+            className="textarea"
+            aria-label="Rows"
+            rows={6}
+            placeholder="Or paste the rows here, heading row first"
+            value={text}
+            onChange={(e) => edit(() => setText(e.target.value))}
+          />
+        </Named>
         <div className="row" style={{ gap: 6, marginTop: 6 }}>
-          <button
-            className="btn btn-sm"
-            disabled={
-              look.busy || send.busy || !text.trim() || source.trim().length < 3
-            }
-            onClick={doPreview}
-          >
+          <button className="btn btn-sm" disabled={look.busy || send.busy || !text.trim() || source.trim().length < 3} onClick={doPreview}>
             Preview
           </button>
-          <button
-            className="btn btn-sm"
-            disabled={blocked || send.busy || look.busy}
-            onClick={doSend}
-          >
+          <button className="btn btn-sm" disabled={blocked || send.busy || look.busy} onClick={doSend}>
             Send {preview?.ready ?? 0} for approval
           </button>
         </div>
@@ -410,18 +361,16 @@ function Import() {
             ))}
             {preview.missingColumns.length > 0 && (
               <p className="notice" data-tone="crit">
-                Missing columns: {preview.missingColumns.join(", ")}.
+                Missing columns: {preview.missingColumns.join(', ')}.
               </p>
             )}
             {bad.length > 0 && (
               <p className="notice" data-tone="crit">
-                Fix row {bad.map((r) => r.row).join(", ")} and preview again; a
-                batch goes in whole or not at all.
+                Fix row {bad.map((r) => r.row).join(', ')} and preview again; a batch goes in whole or not at all.
               </p>
             )}
             <p className="small">
-              {preview.rows.length} rows read · {preview.ready} new ·{" "}
-              {preview.rows.filter((r) => r.alreadyIn).length} already listed
+              {preview.rows.length} rows read · {preview.ready} new · {preview.rows.filter((r) => r.alreadyIn).length} already listed
             </p>
             <div className="list">
               {preview.rows.map((r) => (
@@ -429,12 +378,12 @@ function Import() {
                   key={r.row}
                   className="list-item"
                   style={{
-                    flexDirection: "column",
-                    alignItems: "stretch",
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
                     gap: 4,
                   }}
                 >
-                  <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                     <span className="muted small">Row {r.row}</span>
                     {r.errors.length ? (
                       <Chip tone="crit">Error</Chip>
@@ -443,26 +392,21 @@ function Import() {
                     ) : (
                       <Chip tone="ok">New</Chip>
                     )}
-                    <strong>{r.name || "(no name)"}</strong>
+                    <strong>{r.name || '(no name)'}</strong>
                     <span className="small">
-                      {groupLabel(r.group)} · {r.orgUnit} ·{" "}
-                      {r.email || "no mailbox"}
+                      {groupLabel(r.group)} · {r.orgUnit} · {r.email || 'no mailbox'}
                     </span>
                   </div>
                   {r.errors.length > 0 && (
                     <span className="small" data-tone="crit">
-                      {r.errors.join(" ")}
+                      {r.errors.join(' ')}
                     </span>
                   )}
                   {r.issues.length > 0 && (
-                    <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+                    <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
                       {r.issues.map((i) => (
-                        <Chip
-                          key={i}
-                          tone="warn"
-                          title={STAFF_DIRECTORY_ISSUE_LABELS[i]}
-                        >
-                          {STAFF_DIRECTORY_ISSUE_LABELS[i].split(":")[0]}
+                        <Chip key={i} tone="warn" title={STAFF_DIRECTORY_ISSUE_LABELS[i]}>
+                          {STAFF_DIRECTORY_ISSUE_LABELS[i].split(':')[0]}
                         </Chip>
                       ))}
                     </div>
@@ -480,117 +424,120 @@ function Import() {
 function AddOne() {
   const act = useAction();
   const empty = {
-    group: "company",
-    orgUnit: "",
-    name: "",
-    title: "",
-    email: "",
-    accountType: "",
-    entraStatus: "",
-    verified: "",
-    accountStatus: "",
-    sourceNote: "",
+    group: 'company',
+    orgUnit: '',
+    name: '',
+    title: '',
+    email: '',
+    accountType: '',
+    entraStatus: '',
+    verified: '',
+    accountStatus: '',
+    sourceNote: '',
   };
   const [f, setF] = useState(empty);
-  const set = (k: keyof typeof empty) => (e: { target: { value: string } }) =>
-    setF((x) => ({ ...x, [k]: e.target.value }));
-  const save = () =>
-    void act
-      .run(
-        () => api.staffDirectoryAct("addOne", f),
-        "Added to the staff directory.",
-      )
-      .then((r) => r && setF(empty));
+  const set = (k: keyof typeof empty) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const save = () => void act.run(() => api.staffDirectoryAct('addOne', f), 'Added to the staff directory.').then((r) => r && setF(empty));
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Key in someone missing</h3>
       </div>
       <div className="panel-body">
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <Named label="Group"><Select
-            className="select"
-            aria-label="Group"
-            value={f.group}
-            onChange={set("group")}
-          >
-            {GROUPS.map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="Company, unit or region"><input
-            className="input"
-            aria-label="Company, unit or region"
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Group">
+            <Select className="select" aria-label="Group" value={f.group} onChange={set('group')}>
+              {GROUPS.map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="Company, unit or region">
+            <input
+              className="input"
+              aria-label="Company, unit or region"
 
-            value={f.orgUnit}
-            onChange={set("orgUnit")}
-          /></Named>
-          <Named label="Name"><input
-            className="input"
-            aria-label="Name"
+              value={f.orgUnit}
+              onChange={set('orgUnit')}
+            />
+          </Named>
+          <Named label="Name">
+            <input
+              className="input"
+              aria-label="Name"
 
-            value={f.name}
-            onChange={set("name")}
-          /></Named>
-          <Named label="Job title"><input
-            className="input"
-            aria-label="Job title"
+              value={f.name}
+              onChange={set('name')}
+            />
+          </Named>
+          <Named label="Job title">
+            <input
+              className="input"
+              aria-label="Job title"
 
-            value={f.title}
-            onChange={set("title")}
-          /></Named>
-          <Named label="Mailbox"><input
-            className="input"
-            aria-label="Mailbox"
+              value={f.title}
+              onChange={set('title')}
+            />
+          </Named>
+          <Named label="Mailbox">
+            <input
+              className="input"
+              aria-label="Mailbox"
 
-            value={f.email}
-            onChange={set("email")}
-          /></Named>
-          <Named label="Account type"><input
-            className="input"
-            aria-label="Account type"
-            placeholder="Account type (Outlook HQ, Admin, Personal)"
-            value={f.accountType}
-            onChange={set("accountType")}
-          /></Named>
-          <Named label="Entra status"><input
-            className="input"
-            aria-label="Entra status"
+              value={f.email}
+              onChange={set('email')}
+            />
+          </Named>
+          <Named label="Account type">
+            <input
+              className="input"
+              aria-label="Account type"
+              placeholder="Account type (Outlook HQ, Admin, Personal)"
+              value={f.accountType}
+              onChange={set('accountType')}
+            />
+          </Named>
+          <Named label="Entra status">
+            <input
+              className="input"
+              aria-label="Entra status"
 
-            value={f.entraStatus}
-            onChange={set("entraStatus")}
-          /></Named>
-          <Named label="Verified"><input
-            className="input"
-            aria-label="Verified"
+              value={f.entraStatus}
+              onChange={set('entraStatus')}
+            />
+          </Named>
+          <Named label="Verified">
+            <input
+              className="input"
+              aria-label="Verified"
 
-            value={f.verified}
-            onChange={set("verified")}
-          /></Named>
-          <Named label="Account status"><input
-            className="input"
-            aria-label="Account status"
+              value={f.verified}
+              onChange={set('verified')}
+            />
+          </Named>
+          <Named label="Account status">
+            <input
+              className="input"
+              aria-label="Account status"
 
-            value={f.accountStatus}
-            onChange={set("accountStatus")}
-          /></Named>
-          <Named label="Where the details come from"><input
-            className="input"
-            aria-label="Where the details come from"
-            placeholder="Where the details come from (needed)"
-            value={f.sourceNote}
-            onChange={set("sourceNote")}
-          /></Named>
+              value={f.accountStatus}
+              onChange={set('accountStatus')}
+            />
+          </Named>
+          <Named label="Where the details come from">
+            <input
+              className="input"
+              aria-label="Where the details come from"
+              placeholder="Where the details come from (needed)"
+              value={f.sourceNote}
+              onChange={set('sourceNote')}
+            />
+          </Named>
           <button
             className="btn btn-sm"
-            disabled={
-              act.busy ||
-              !f.name.trim() ||
-              !f.orgUnit.trim() ||
-              f.sourceNote.trim().length < 3
-            }
+            disabled={act.busy || !f.name.trim() || !f.orgUnit.trim() || f.sourceNote.trim().length < 3}
             onClick={save}
           >
             Add

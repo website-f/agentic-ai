@@ -48,11 +48,16 @@ function TiePanel({ siteId, d }: { siteId: string; d: PrimaHomeSiteBoard }) {
         {d.active ? <Chip tone="ok">Tied to {d.active.estateId}</Chip> : <Chip tone="neutral">Not tied</Chip>}
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <span className="muted small">Prima Home is the residents' app for the estate. While the site is tied, invites, walk-in answers and parcel codes come from Prima Home, and gate records go back to it. Guard names and staff numbers never leave Prima Secure.</span>
+        <span className="muted small">
+          Prima Home is the residents' app for the estate. While the site is tied, invites, walk-in answers and parcel codes come from Prima
+          Home, and gate records go back to it. Guard names and staff numbers never leave Prima Secure.
+        </span>
         <ErrorNotice error={act.error} />
         {d.keyScopeReminders.map((r) => (
           <div key={r.id} className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-            <Chip tone="warn">IT: take the key scope for estate {r.estateId} out (tie ended {r.until})</Chip>
+            <Chip tone="warn">
+              IT: take the key scope for estate {r.estateId} out (tie ended {r.until})
+            </Chip>
             {d.can.keyRemoved && (
               <button className="btn btn-sm" disabled={act.busy} onClick={() => run('keyRemoved', { id: r.id }, 'Marked as taken out')}>
                 Key scope taken out
@@ -75,34 +80,63 @@ function TiePanel({ siteId, d }: { siteId: string; d: PrimaHomeSiteBoard }) {
               </span>
               {t.status === 'requested' && d.can.decide && (
                 <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <input className="input" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Your comment" />
-                  <button className="btn btn-primary btn-sm" disabled={act.busy || note.trim().length < 5} onClick={async () => (await run('decide', { id: t.id, approve: true, note }, 'Approved')) && setNote('')}>
+                  <input
+                    className="input"
+                    value={note}
+                    maxLength={500}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="Your comment"
+                  />
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={act.busy || note.trim().length < 5}
+                    onClick={async () => (await run('decide', { id: t.id, approve: true, note }, 'Approved')) && setNote('')}
+                  >
                     Approve
                   </button>
-                  <button className="btn btn-sm" disabled={act.busy || note.trim().length < 5} onClick={async () => (await run('decide', { id: t.id, approve: false, note }, 'Refused')) && setNote('')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || note.trim().length < 5}
+                    onClick={async () => (await run('decide', { id: t.id, approve: false, note }, 'Refused')) && setNote('')}
+                  >
                     Reject
                   </button>
                 </div>
               )}
-              {t.status === 'active' && d.can.end && (ending === t.id ? (
-                <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                  <label className="field">
-                    <span className="label">Last day</span>
-                    <input className="input" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
-                  </label>
-                  <input className="input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Why it ends (site changing hands, contract ended)" />
-                  <button className="btn btn-sm" disabled={act.busy || !until || reason.trim().length < 5} onClick={async () => (await run('end', { id: t.id, until, reason }, 'Tie ends on that day')) && (setEnding(null), setReason(''))}>
+              {t.status === 'active' &&
+                d.can.end &&
+                (ending === t.id ? (
+                  <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+                    <label className="field">
+                      <span className="label">Last day</span>
+                      <input className="input" type="date" value={until} onChange={(e) => setUntil(e.target.value)} />
+                    </label>
+                    <input
+                      className="input"
+                      value={reason}
+                      maxLength={500}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="Why it ends (site changing hands, contract ended)"
+                    />
+                    <button
+                      data-step="final"
+                      className="btn btn-sm"
+                      disabled={act.busy || !until || reason.trim().length < 5}
+                      onClick={async () =>
+                        (await run('end', { id: t.id, until, reason }, 'Tie ends on that day')) && (setEnding(null), setReason(''))
+                      }
+                    >
+                      End the tie
+                    </button>
+                    <button className="btn btn-ghost btn-sm" onClick={() => setEnding(null)}>
+                      Close
+                    </button>
+                  </div>
+                ) : (
+                  <button data-no-confirm="" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setEnding(t.id)}>
                     End the tie
                   </button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setEnding(null)}>
-                    Close
-                  </button>
-                </div>
-              ) : (
-                <button data-no-confirm="" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setEnding(t.id)}>
-                  End the tie
-                </button>
-              ))}
+                ))}
             </div>
           </div>
         ))}
@@ -119,10 +153,23 @@ function TiePanel({ siteId, d }: { siteId: string; d: PrimaHomeSiteBoard }) {
               </label>
               <label className="field">
                 <span className="label">Why</span>
-                <input className="input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Client signed for Prima Home with the guard service" />
+                <input
+                  className="input"
+                  value={reason}
+                  maxLength={500}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder="e.g. Client signed for Prima Home with the guard service"
+                />
               </label>
               <div className="row" style={{ gap: 8 }}>
-                <button className="btn btn-primary" disabled={act.busy || estateId.trim().length < 3 || !from || reason.trim().length < 5} onClick={async () => (await run('ask', { estateId, from, reason }, 'Sent to the company manager')) && (setAsk(false), setReason(''), setEstateId(''))}>
+                <button
+                  className="btn btn-primary"
+                  disabled={act.busy || estateId.trim().length < 3 || !from || reason.trim().length < 5}
+                  onClick={async () =>
+                    (await run('ask', { estateId, from, reason }, 'Sent to the company manager')) &&
+                    (setAsk(false), setReason(''), setEstateId(''))
+                  }
+                >
                   Ask the company manager
                 </button>
                 <button className="btn btn-ghost" onClick={() => setAsk(false)}>
@@ -153,7 +200,9 @@ function ScreensSwitch({ siteId, d }: { siteId: string; d: PrimaHomeSiteBoard })
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="muted small">
-          {d.screensOn ? 'Guards see the Prima Home gate and parcel screens on the site device.' : 'Off: messages from Prima Home are kept, but the site device shows no Prima Home screens.'}
+          {d.screensOn
+            ? 'Guards see the Prima Home gate and parcel screens on the site device.'
+            : 'Off: messages from Prima Home are kept, but the site device shows no Prima Home screens.'}
           {last ? ` Last changed by ${last.by} on ${last.at.slice(0, 10)}: ${last.reason}` : ''}
         </span>
         <ErrorNotice error={act.error} />
@@ -161,7 +210,16 @@ function ScreensSwitch({ siteId, d }: { siteId: string; d: PrimaHomeSiteBoard })
           (open ? (
             <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
               <input className="input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Why" />
-              <button className="btn btn-primary btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={async () => (await act.run(() => api.primaHomeSiteAct(siteId, 'screens', { on: !d.screensOn, reason }), d.screensOn ? 'Prima Home screens off' : 'Prima Home screens on')) && (setOpen(false), setReason(''))}>
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy || reason.trim().length < 5}
+                onClick={async () =>
+                  (await act.run(
+                    () => api.primaHomeSiteAct(siteId, 'screens', { on: !d.screensOn, reason }),
+                    d.screensOn ? 'Prima Home screens off' : 'Prima Home screens on',
+                  )) && (setOpen(false), setReason(''))
+                }
+              >
                 {d.screensOn ? 'Turn off' : 'Turn on'}
               </button>
               <button className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}>
@@ -185,14 +243,27 @@ function LinkPanel({ siteId, link }: { siteId: string; link: NonNullable<PrimaHo
     <section className="panel" data-primahome-link>
       <div className="panel-head">
         <h3>Prima Home link</h3>
-        {link.link ? <Chip tone={link.link.inLate || link.link.outLate ? 'warn' : 'ok'}>{link.link.words}</Chip> : <Chip tone="neutral">No word yet</Chip>}
+        {link.link ? (
+          <Chip tone={link.link.inLate || link.link.outLate ? 'warn' : 'ok'}>{link.link.words}</Chip>
+        ) : (
+          <Chip tone="neutral">No word yet</Chip>
+        )}
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {link.message && <span className="muted small">{link.message}</span>}
-        {link.waitingOnPrimaHome > 0 && <span className="muted small">{link.waitingOnPrimaHome} messages from Prima Home are kept for parts not built yet; they are applied once they are.</span>}
+        {link.waitingOnPrimaHome > 0 && (
+          <span className="muted small">
+            {link.waitingOnPrimaHome} messages from Prima Home are kept for parts not built yet; they are applied once they are.
+          </span>
+        )}
         {link.compare && (
           <span className="muted small">
-            Daily comparison for {link.compare.date}: {link.compare.problem ? `not done (${link.compare.problem})` : link.compare.onlyHere.length + link.compare.onlyThere.length === 0 ? 'both sides match' : `${link.compare.onlyHere.length} only here, ${link.compare.onlyThere.length} only in Prima Home`}
+            Daily comparison for {link.compare.date}:{' '}
+            {link.compare.problem
+              ? `not done (${link.compare.problem})`
+              : link.compare.onlyHere.length + link.compare.onlyThere.length === 0
+                ? 'both sides match'
+                : `${link.compare.onlyHere.length} only here, ${link.compare.onlyThere.length} only in Prima Home`}
           </span>
         )}
         <ErrorNotice error={act.error} />
@@ -200,7 +271,13 @@ function LinkPanel({ siteId, link }: { siteId: string; link: NonNullable<PrimaHo
           <div className="empty">No held messages.</div>
         ) : (
           <>
-            <input className="input" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} placeholder="Reason for retry or close" />
+            <input
+              className="input"
+              value={reason}
+              maxLength={500}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Reason for retry or close"
+            />
             {link.held.map((h) => (
               <div key={`${h.way}-${h.id}`} className="list-item">
                 <div>
@@ -212,10 +289,18 @@ function LinkPanel({ siteId, link }: { siteId: string; link: NonNullable<PrimaHo
                   </div>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
-                  <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => act.run(() => api.primaHomeSiteAct(siteId, 'retry', { way: h.way, id: h.id, reason }), 'Tried again')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || reason.trim().length < 5}
+                    onClick={() => act.run(() => api.primaHomeSiteAct(siteId, 'retry', { way: h.way, id: h.id, reason }), 'Tried again')}
+                  >
                     Try again
                   </button>
-                  <button className="btn btn-ghost btn-sm" disabled={act.busy || reason.trim().length < 5} onClick={() => act.run(() => api.primaHomeSiteAct(siteId, 'close', { way: h.way, id: h.id, reason }), 'Closed')}>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={act.busy || reason.trim().length < 5}
+                    onClick={() => act.run(() => api.primaHomeSiteAct(siteId, 'close', { way: h.way, id: h.id, reason }), 'Closed')}
+                  >
                     Close
                   </button>
                 </div>

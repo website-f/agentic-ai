@@ -115,7 +115,12 @@ export interface Handover {
   fromShiftId: string | null;
   /** The incoming Head Control seat. Set when the handover is taken. */
   shiftId: string | null;
-  outgoing: { operator: string; at: string; note: string; openAlarms: { id: string; kind: string; siteId: string; summary: string; state: AlarmState }[] } | null;
+  outgoing: {
+    operator: string;
+    at: string;
+    note: string;
+    openAlarms: { id: string; kind: string; siteId: string; summary: string; state: AlarmState }[];
+  } | null;
   incoming: { operator: string; at: string; agree: boolean; note: string } | null;
 }
 
@@ -232,7 +237,10 @@ export class Hub {
   private readonly startedAt: number;
   private auditSeq = 0;
 
-  constructor(directory: Directory, private readonly now: () => Date = () => new Date()) {
+  constructor(
+    directory: Directory,
+    private readonly now: () => Date = () => new Date(),
+  ) {
     this.dir = new DirectoryIndex(directory);
     this.startedAt = this.now().getTime();
   }
@@ -308,7 +316,9 @@ export class Hub {
       return { stored: true };
     }
     if (!ROUTES[e.kind]) return { stored: true };
-    const same = [...this.alarms.values()].find((a) => a.state !== 'closed' && a.kind === e.kind && a.siteId === e.siteId && a.deviceId === e.deviceId);
+    const same = [...this.alarms.values()].find(
+      (a) => a.state !== 'closed' && a.kind === e.kind && a.siteId === e.siteId && a.deviceId === e.deviceId,
+    );
     if (same) {
       same.eventIds.push(e.id);
       same.repeats += 1;
@@ -378,7 +388,12 @@ export class Hub {
   assistantFeedback(operator: string, findingKey: string, useful: boolean, note: string): AuditEntry {
     if (!/^[a-z_]+:[0-9a-f,]{8,}$/.test(findingKey)) throw new HubError('Finding not known.');
     if (note.length > 500) throw new HubError('Note too long (500 characters at most).');
-    const e: AuditEntry = { at: this.now().toISOString(), operator, action: `assistant:${useful ? 'useful' : 'not-useful'}`, note: `${findingKey}${note.trim() ? ` ${note.trim()}` : ''}` };
+    const e: AuditEntry = {
+      at: this.now().toISOString(),
+      operator,
+      action: `assistant:${useful ? 'useful' : 'not-useful'}`,
+      note: `${findingKey}${note.trim() ? ` ${note.trim()}` : ''}`,
+    };
     this.record(e);
     return e;
   }
@@ -646,11 +661,25 @@ export class Hub {
   }
 
   /** The handover state for the dashboard: the seat ending and the one starting around now, and what is written. */
-  deskHandover(): { roster: boolean; ending: DeskSeat | null; starting: DeskSeat | null; written: Handover | null; taken: Handover | null } {
+  deskHandover(): {
+    roster: boolean;
+    ending: DeskSeat | null;
+    starting: DeskSeat | null;
+    written: Handover | null;
+    taken: Handover | null;
+  } {
     const t = this.now().getTime();
     const seats = this.deskSeats();
-    const ending = seats.find((s) => Date.parse(s.start) <= t && t < Date.parse(s.end) + 4 * 3_600_000 && !this.handovers.some((h) => h.fromShiftId === s.id && h.incoming)) ?? null;
-    const starting = ending ? (seats.find((s) => s.start === ending.end) ?? null) : (seats.find((s) => Date.parse(s.start) - 30 * 60_000 <= t && t < Date.parse(s.end)) ?? null);
+    const ending =
+      seats.find(
+        (s) =>
+          Date.parse(s.start) <= t &&
+          t < Date.parse(s.end) + 4 * 3_600_000 &&
+          !this.handovers.some((h) => h.fromShiftId === s.id && h.incoming),
+      ) ?? null;
+    const starting = ending
+      ? (seats.find((s) => s.start === ending.end) ?? null)
+      : (seats.find((s) => Date.parse(s.start) - 30 * 60_000 <= t && t < Date.parse(s.end)) ?? null);
     return {
       roster: !!this.dir.d.desk,
       ending,
@@ -667,7 +696,9 @@ export class Hub {
   giveHandover(operator: string, note: string): Handover {
     const t = this.now().getTime();
     if (!this.dir.d.desk) throw new HubError('Jadual tugas CMS belum diterima dari Prima.');
-    const seat = this.deskSeats().find((s) => s.staffName === operator && t >= Date.parse(s.end) - 60 * 60_000 && t < Date.parse(s.end) + 4 * 3_600_000);
+    const seat = this.deskSeats().find(
+      (s) => s.staffName === operator && t >= Date.parse(s.end) - 60 * 60_000 && t < Date.parse(s.end) + 4 * 3_600_000,
+    );
     if (!seat) throw new HubError('Anda bukan Head Control bagi syif yang sedang tamat.');
     if (this.handovers.some((h) => h.fromShiftId === seat.id)) throw new HubError('Serah tugas untuk syif ini sudah ditulis.');
     const text = note.trim().slice(0, 1000);
@@ -677,7 +708,13 @@ export class Hub {
       .sort((a, b) => Date.parse(a.openedAt) - Date.parse(b.openedAt))
       .slice(0, 50)
       .map((a) => ({ id: a.id, kind: a.kind, siteId: a.siteId, summary: a.summary.slice(0, 160), state: a.state }));
-    const h: Handover = { id: stableId('handover', seat.id), fromShiftId: seat.id, shiftId: null, outgoing: { operator, at: new Date(t).toISOString(), note: text, openAlarms }, incoming: null };
+    const h: Handover = {
+      id: stableId('handover', seat.id),
+      fromShiftId: seat.id,
+      shiftId: null,
+      outgoing: { operator, at: new Date(t).toISOString(), note: text, openAlarms },
+      incoming: null,
+    };
     this.handovers.push(h);
     if (this.handovers.length > 200) this.handovers.splice(0, this.handovers.length - 200);
     this.record({ at: h.outgoing!.at, operator, action: 'handover:written', note: `${openAlarms.length} penggera terbuka. ${text}` });
@@ -697,13 +734,15 @@ export class Hub {
     if (!seat) throw new HubError('Anda bukan Head Control bagi syif yang bermula sekarang.');
     if (this.handovers.some((h) => h.shiftId === seat.id && h.incoming)) throw new HubError('Serah tugas untuk syif ini sudah diambil.');
     const text = note.trim().slice(0, 1000);
-    if (text.length < 5) throw new HubError(agree ? 'Tulis apa yang anda semak dan apa yang masih terbuka.' : 'Nyatakan bahagian yang anda tidak setuju.');
+    if (text.length < 5)
+      throw new HubError(agree ? 'Tulis apa yang anda semak dan apa yang masih terbuka.' : 'Nyatakan bahagian yang anda tidak setuju.');
     const prev = seats.find((s) => s.end === seat.start && s.staffName) ?? null;
     if (prev?.staffName === operator) throw new HubError('Anda tidak boleh mengambil serah tugas daripada diri sendiri.');
     let h = prev ? this.handovers.find((x) => x.fromShiftId === prev.id) : undefined;
     // The outgoing Head Control writes it first when they are on the desk; a no-show or someone Arms Control clocked out
     // leaves the incoming one to take over without it.
-    if (prev && !h && prev.onDesk !== false) throw new HubError(`${prev.staffName} belum menulis serah tugas. Minta beliau menulisnya dahulu.`);
+    if (prev && !h && prev.onDesk !== false)
+      throw new HubError(`${prev.staffName} belum menulis serah tugas. Minta beliau menulisnya dahulu.`);
     const at = new Date(t).toISOString();
     if (!h) {
       h = { id: stableId('handover', 'none', seat.id), fromShiftId: null, shiftId: null, outgoing: null, incoming: null };
@@ -784,7 +823,12 @@ export class Hub {
       this.phoneCalls.push(call);
       known.add(ref);
       added++;
-      this.record({ at: receivedAt, operator, action: 'phone:call', note: `${call.at} ${siteId ?? 'no site'} ${called}: ${outcome} - ${said}` });
+      this.record({
+        at: receivedAt,
+        operator,
+        action: 'phone:call',
+        note: `${call.at} ${siteId ?? 'no site'} ${called}: ${outcome} - ${said}`,
+      });
     }
     if (this.phoneCalls.length > 2000) this.phoneCalls.splice(0, this.phoneCalls.length - 2000);
     return { added, skipped, refused };
@@ -961,7 +1005,9 @@ export class Hub {
     });
     const dev = count(health);
     const siteCompany = (siteId: string) => this.dir.sites.get(siteId)?.companyId ?? '';
-    const companies = [...new Set([...inWindow.map((a) => a.companyId), ...health.map((d) => siteCompany(d.siteId))].filter(Boolean))].sort();
+    const companies = [
+      ...new Set([...inWindow.map((a) => a.companyId), ...health.map((d) => siteCompany(d.siteId))].filter(Boolean)),
+    ].sort();
     return {
       from: new Date(from).toISOString(),
       to: new Date(to).toISOString(),

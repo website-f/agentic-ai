@@ -19,7 +19,11 @@ const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:
 process.env.DATABASE_URL = URL;
 const TODAY = '2026-11-23';
 const NOW = myt(TODAY, '10:00');
-const doc = { kind: 'document' as const, name: 'Arahan.pdf', data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 synthetic').toString('base64')}` };
+const doc = {
+  kind: 'document' as const,
+  name: 'Arahan.pdf',
+  data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 synthetic').toString('base64')}`,
+};
 
 describe('Marketing desk (PostgreSQL)', () => {
   let db: Db;
@@ -40,8 +44,14 @@ describe('Marketing desk (PostgreSQL)', () => {
   });
 
   it('only the CEO or the COO starts the desk', async () => {
-    await assert.rejects(as('u-mkt-mgr', (svc, u) => svc.startMarketingDesk(u, TODAY, 'try')), /not allowed|denied|commercial/i);
-    await assert.rejects(as('u-pwvsb-doa', (svc, u) => svc.startMarketingDesk(u, TODAY, 'try')), /not allowed|denied|commercial/i);
+    await assert.rejects(
+      as('u-mkt-mgr', (svc, u) => svc.startMarketingDesk(u, TODAY, 'try')),
+      /not allowed|denied|commercial/i,
+    );
+    await assert.rejects(
+      as('u-pwvsb-doa', (svc, u) => svc.startMarketingDesk(u, TODAY, 'try')),
+      /not allowed|denied|commercial/i,
+    );
     const desk = await as('u-fauzan', (svc, u) => svc.startMarketingDesk(u, TODAY, 'Marketing does all from today'));
     assert.equal(desk.from, TODAY);
   });
@@ -52,7 +62,18 @@ describe('Marketing desk (PostgreSQL)', () => {
     const row = board.rows.find((r) => r.companyId === 'co-sasa')!;
     const own = board.staff.find((s) => s.name === row.executives[0])!.id;
     const other = board.staff.find((s) => s.role === 'executive' && s.id !== own)!.id;
-    const input = { kind: 'TENDER', ref: 'MKT-PG-1', title: 'Guarding services (mock)', buyer: 'Test Utility (mock)', channel: 'GOVERNMENT', source: 'Public portal', closesOn: addDays(TODAY, 20), guards: 10, note: '', companyIds: ['co-sasa'] };
+    const input = {
+      kind: 'TENDER',
+      ref: 'MKT-PG-1',
+      title: 'Guarding services (mock)',
+      buyer: 'Test Utility (mock)',
+      channel: 'GOVERNMENT',
+      source: 'Public portal',
+      closesOn: addDays(TODAY, 20),
+      guards: 10,
+      note: '',
+      companyIds: ['co-sasa'],
+    };
     await assert.rejects(as(other, (svc, u) => svc.recordTenderOpportunity(u, input)));
     await as(own, (svc, u) => svc.recordTenderOpportunity(u, input));
     const t = (await as(own, (svc, u) => svc.commercial(u, 'co-sasa'))).tenders.find((r) => r.tender.ref === 'MKT-PG-1')!;
@@ -80,6 +101,9 @@ describe('Marketing desk (PostgreSQL)', () => {
     const after = await as('u-mkt-dep', (svc, u) => svc.marketingBoard(u));
     assert.equal(after.rows.find((r) => r.companyId === 'co-sasa')!.reason?.byId, own);
     // Hours are recorded only on a bid still being worked on.
-    await assert.rejects(as(own, (svc, u) => svc.recordTenderHours(u, t.tender.id, 1)), /no longer/);
+    await assert.rejects(
+      as(own, (svc, u) => svc.recordTenderHours(u, t.tender.id, 1)),
+      /no longer/,
+    );
   });
 });

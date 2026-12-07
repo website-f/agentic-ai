@@ -49,15 +49,20 @@ const L = {
 
 /** Buttons on a tab that key in a record: Add, New, Record, Request and the like. */
 /** Buttons on a tab that take something back out: withdraw, cancel, set aside, end, remove and the like. */
-export const REMOVE_WORDS = /^(withdraw|tarik balik|cancel|batal|set aside|ketepikan|remove|buang|padam|delete|end\b|tamatkan|call off|undo|void|reverse|stop\b|henti)/i;
+export const REMOVE_WORDS =
+  /^(withdraw|tarik balik|cancel|batal|set aside|ketepikan|remove|buang|padam|delete|end\b|tamatkan|call off|undo|void|reverse|stop\b|henti)/i;
 
-export const KEY_IN_WORDS = /^(\+ ?)?(add|tambah|new|baru|record|rekod|key in|isi|create|cipta|daftar|register|log |raise|request|mohon|submit|hantar|report|lapor)/i;
+export const KEY_IN_WORDS =
+  /^(\+ ?)?(add|tambah|new|baru|record|rekod|key in|isi|create|cipta|daftar|register|log |raise|request|mohon|submit|hantar|report|lapor)/i;
 
 /** The open tab's name: the selected tab of the first tab bar on the screen. */
 export function openTabName(root: HTMLElement | null): string {
   const bar = root?.querySelector('[role=tablist]');
   const sel = bar?.querySelector('[role=tab][aria-selected=true]') as HTMLElement | null;
-  return (sel?.innerText ?? sel?.textContent ?? '').replace(/\s+\d+$/, '').replace(/\s+/g, ' ').trim();
+  return (sel?.innerText ?? sel?.textContent ?? '')
+    .replace(/\s+\d+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 const skip = (e: Element) => !!e.closest('[data-screen-tools], [data-no-export], .drawer, .scrim, [role=dialog]');
@@ -94,23 +99,37 @@ export function collectScreen(root: HTMLElement): ExportSheet[] {
     const headRow = t.querySelector('thead tr') ?? t.querySelector('tr');
     const header = headRow ? [...headRow.children].map(words) : [];
     const body = [...t.querySelectorAll('tr')].filter((r) => r !== headRow && !skip(r) && shown(r));
-    const rows = body.slice(0, rowsLeft).map((r) => [...r.children].map(words)).filter((r) => r.some(Boolean));
+    const rows = body
+      .slice(0, rowsLeft)
+      .map((r) => [...r.children].map(words))
+      .filter((r) => r.some(Boolean));
     rowsLeft -= rows.length;
     sheets.push({ name: heading(t, `Table ${i + 1}`), header, rows });
   });
-  const lists = [...root.querySelectorAll('.list')].filter((l) => !skip(l) && shown(l) && !l.closest('table') && !l.parentElement?.closest('.list'));
+  const lists = [...root.querySelectorAll('.list')].filter(
+    (l) => !skip(l) && shown(l) && !l.closest('table') && !l.parentElement?.closest('.list'),
+  );
   lists.forEach((l, i) => {
     const items = [...l.querySelectorAll(':scope > .list-item, :scope > * > .list-item')].filter((x) => shown(x)) as HTMLElement[];
     if (!items.length) return;
-    const rows = items.slice(0, Math.max(0, rowsLeft)).map(lines).filter((r) => r.length);
+    const rows = items
+      .slice(0, Math.max(0, rowsLeft))
+      .map(lines)
+      .filter((r) => r.length);
     rowsLeft -= rows.length;
     const width = Math.max(1, ...rows.map((r) => r.length));
-    sheets.push({ name: heading(l, `List ${i + 1}`), header: Array.from({ length: width }, (_, c) => (c === 0 ? 'Item' : `Detail ${c}`)), rows });
+    sheets.push({
+      name: heading(l, `List ${i + 1}`),
+      header: Array.from({ length: width }, (_, c) => (c === 0 ? 'Item' : `Detail ${c}`)),
+      rows,
+    });
   });
   const kpis = [...root.querySelectorAll('.kpi')].filter((k) => !skip(k) && shown(k)) as HTMLElement[];
   if (kpis.length) sheets.unshift({ name: 'Summary', header: ['Figure', 'Value', 'Note'], rows: kpis.map((k) => lines(k).slice(0, 3)) });
   if (!sheets.length) {
-    const text = [...root.querySelectorAll('section.panel, .panel')].filter((p) => !skip(p) && shown(p) && !p.parentElement?.closest('.panel')) as HTMLElement[];
+    const text = [...root.querySelectorAll('section.panel, .panel')].filter(
+      (p) => !skip(p) && shown(p) && !p.parentElement?.closest('.panel'),
+    ) as HTMLElement[];
     const all = (text.length ? text : [root]).flatMap((p) => lines(p));
     sheets.push({ name: 'Screen', header: ['Text'], rows: all.slice(0, EXPORT_RULE.maxRows).map((x) => [x]) });
   }
@@ -249,15 +268,37 @@ function GuidePanel({ screen, tr }: { screen: string; tr: Tr }) {
       <div className="small">
         <strong>{tr({ ms: 'Butang di atas setiap skrin', en: 'The buttons above every screen' })}</strong>
         <ul style={{ margin: '4px 0 0 18px' }}>
-          <li>{tr({ ms: 'Muat naik data sedia ada: simpan fail (PDF, gambar, Excel, CSV dan lain-lain) untuk unit anda.', en: 'Upload existing data: bring in an Excel or CSV list you already have (it is checked and matched to this screen first), or keep a file (PDF, photo) for your unit.' })}</li>
-          <li>{tr({ ms: 'Tambah rekod: buka borang untuk menambah atau membetulkan rekod di skrin ini.', en: 'Add a record: open the forms to add or correct a record on this screen, one at a time.' })}</li>
-          <li>{tr({ ms: 'Padam: keluarkan rekod atau fail yang tersalah masuk, dengan sebab. Ia kekal dalam rekod dan boleh dikembalikan.', en: 'Remove: take out a record or file put in by mistake, with a reason. It stays on record and can be put back.' })}</li>
-          <li>{tr({ ms: 'Muat turun: ambil apa yang anda lihat sebagai Excel, CSV atau PDF.', en: 'Download: take what you see as Excel, CSV or PDF.' })}</li>
+          <li>
+            {tr({
+              ms: 'Muat naik data sedia ada: simpan fail (PDF, gambar, Excel, CSV dan lain-lain) untuk unit anda.',
+              en: 'Upload existing data: bring in an Excel or CSV list you already have (it is checked and matched to this screen first), or keep a file (PDF, photo) for your unit.',
+            })}
+          </li>
+          <li>
+            {tr({
+              ms: 'Tambah rekod: buka borang untuk menambah atau membetulkan rekod di skrin ini.',
+              en: 'Add a record: open the forms to add or correct a record on this screen, one at a time.',
+            })}
+          </li>
+          <li>
+            {tr({
+              ms: 'Padam: keluarkan rekod atau fail yang tersalah masuk, dengan sebab. Ia kekal dalam rekod dan boleh dikembalikan.',
+              en: 'Remove: take out a record or file put in by mistake, with a reason. It stays on record and can be put back.',
+            })}
+          </li>
+          <li>
+            {tr({
+              ms: 'Muat turun: ambil apa yang anda lihat sebagai Excel, CSV atau PDF.',
+              en: 'Download: take what you see as Excel, CSV or PDF.',
+            })}
+          </li>
         </ul>
       </div>
       {tasks.length > 0 && (
         <div>
-          <h3 className="small">{tr({ ms: `Tugas anda di skrin ini (${tasks.length})`, en: `Your tasks on this screen (${tasks.length})` })}</h3>
+          <h3 className="small">
+            {tr({ ms: `Tugas anda di skrin ini (${tasks.length})`, en: `Your tasks on this screen (${tasks.length})` })}
+          </h3>
           <div className="list">
             {tasks.map((c) => (
               <GuideCardView key={c.id} card={c} />
@@ -275,7 +316,17 @@ function GuidePanel({ screen, tr }: { screen: string; tr: Tr }) {
  * screen, to take one out that was keyed in by mistake (with a reason, kept on record, can be put back); and files they
  * uploaded, to set aside. Approved, paid or signed work is reversed with its own step, never removed.
  */
-function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: Tr; contentRef: RefObject<HTMLDivElement>; onClose: () => void }) {
+function RemovePanel({
+  screen,
+  tr,
+  contentRef,
+  onClose,
+}: {
+  screen: string;
+  tr: Tr;
+  contentRef: RefObject<HTMLDivElement>;
+  onClose: () => void;
+}) {
   const own = tabButtons(contentRef, REMOVE_WORDS);
   const { data, error, reload } = useLoad(() => api.removePanel(screen), [screen]);
   const files = useLoad(() => api.archive({ status: 'mine', page: 0 }).catch(() => null), []);
@@ -291,14 +342,28 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
   }, [undo]);
   const min = data?.reasonMinChars ?? 10;
   const folder = SCREEN_TOOLS[screen]?.folder;
-  const myFiles = ((files.data && 'files' in files.data ? files.data.files : []) as { id: string; title?: string | null; fileName: string; folder: string; status: string; mayEdit: boolean }[]).filter(
-    (f) => f.status === 'filed' && f.mayEdit && f.folder === folder,
-  );
+  const myFiles = (
+    (files.data && 'files' in files.data ? files.data.files : []) as {
+      id: string;
+      title?: string | null;
+      fileName: string;
+      folder: string;
+      status: string;
+      mayEdit: boolean;
+    }[]
+  ).filter((f) => f.status === 'filed' && f.mayEdit && f.folder === folder);
   const go = async () => {
     if (!pick) return;
     const done = await act.run(
-      () => (pick.kind === 'file' ? api.archiveSetAside(pick.id, reason) : pick.back ? api.restoreRecord(pick.kind, pick.id, reason) : api.removeRecord(pick.kind, pick.id, reason)),
-      pick.back ? tr({ ms: 'Dikembalikan.', en: 'Put back.' }) : tr({ ms: 'Dikeluarkan. Ia kekal dalam rekod.', en: 'Taken out. It stays on record.' }),
+      () =>
+        pick.kind === 'file'
+          ? api.archiveSetAside(pick.id, reason)
+          : pick.back
+            ? api.restoreRecord(pick.kind, pick.id, reason)
+            : api.removeRecord(pick.kind, pick.id, reason),
+      pick.back
+        ? tr({ ms: 'Dikembalikan.', en: 'Put back.' })
+        : tr({ ms: 'Dikeluarkan. Ia kekal dalam rekod.', en: 'Taken out. It stays on record.' }),
     );
     if (done !== undefined) {
       if (pick.kind !== 'file' && !pick.back) setUndo({ kind: pick.kind, id: pick.id, label: pick.label, reason });
@@ -312,7 +377,10 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
     if (!undo) return;
     const u = undo;
     setUndo(null);
-    const done = await act.run(() => api.restoreRecord(u.kind, u.id, `Undone straight after taking out: ${u.reason}`), tr({ ms: 'Dikembalikan.', en: 'Put back.' }));
+    const done = await act.run(
+      () => api.restoreRecord(u.kind, u.id, `Undone straight after taking out: ${u.reason}`),
+      tr({ ms: 'Dikembalikan.', en: 'Put back.' }),
+    );
     if (done !== undefined) reload();
   };
   const groups = data?.groups ?? [];
@@ -367,13 +435,32 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
         <div key={g.kind}>
           <h3 className="small">{g.label}</h3>
           {g.why && <p className="small muted">{g.why}</p>}
-          {!g.why && !g.rows.length && !g.removed.length && <p className="small muted">{tr({ ms: 'Tiada rekod baru untuk dikeluarkan.', en: 'No new records to take out.' })}</p>}
+          {!g.why && !g.rows.length && !g.removed.length && (
+            <p className="small muted">{tr({ ms: 'Tiada rekod baru untuk dikeluarkan.', en: 'No new records to take out.' })}</p>
+          )}
           {g.rows.length > 0 && (
             <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
               {g.rows.map((r) => (
-                <li key={r.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'nowrap', borderBottom: '1px solid var(--line, #e5e5e5)', padding: '2px 0' }}>
-                  <span className="small" style={{ flex: 1, minWidth: 0 }}>{r.label}</span>
-                  <button className="btn btn-sm btn-ghost" onClick={() => setPick({ kind: g.kind, id: r.id, label: r.label, back: false })}>
+                <li
+                  key={r.id}
+                  className="row"
+                  style={{
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 6,
+                    flexWrap: 'nowrap',
+                    borderBottom: '1px solid var(--line, #e5e5e5)',
+                    padding: '2px 0',
+                  }}
+                >
+                  <span className="small" style={{ flex: 1, minWidth: 0 }}>
+                    {r.label}
+                  </span>
+                  <button
+                    data-no-confirm
+                    className="btn btn-sm btn-ghost"
+                    onClick={() => setPick({ kind: g.kind, id: r.id, label: r.label, back: false })}
+                  >
                     {tr({ ms: 'Keluarkan', en: 'Take out' })}
                   </button>
                 </li>
@@ -382,14 +469,33 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
           )}
           {g.removed.length > 0 && (
             <details>
-              <summary className="small">{tr({ ms: `Sudah dikeluarkan (${g.removed.length})`, en: `Taken out (${g.removed.length})` })}</summary>
+              <summary className="small">
+                {tr({ ms: `Sudah dikeluarkan (${g.removed.length})`, en: `Taken out (${g.removed.length})` })}
+              </summary>
               <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
                 {g.removed.map((r) => (
-                  <li key={r.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'nowrap', borderBottom: '1px solid var(--line, #e5e5e5)', padding: '2px 0' }}>
+                  <li
+                    key={r.id}
+                    className="row"
+                    style={{
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 6,
+                      flexWrap: 'nowrap',
+                      borderBottom: '1px solid var(--line, #e5e5e5)',
+                      padding: '2px 0',
+                    }}
+                  >
                     <span className="small" style={{ flex: 1, minWidth: 0 }}>
-                      {r.label} <span className="muted">({r.by}, {r.at.slice(0, 10)}: {r.reason})</span>
+                      {r.label}{' '}
+                      <span className="muted">
+                        ({r.by}, {r.at.slice(0, 10)}: {r.reason})
+                      </span>
                     </span>
-                    <button className="btn btn-sm btn-ghost" onClick={() => setPick({ kind: g.kind, id: r.id, label: r.label, back: true })}>
+                    <button
+                      className="btn btn-sm btn-ghost"
+                      onClick={() => setPick({ kind: g.kind, id: r.id, label: r.label, back: true })}
+                    >
                       {tr({ ms: 'Kembalikan', en: 'Put back' })}
                     </button>
                   </li>
@@ -404,9 +510,25 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
           <h3 className="small">{tr({ ms: 'Fail yang anda muat naik ke folder ini', en: 'Files you uploaded to this folder' })}</h3>
           <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 4 }}>
             {myFiles.slice(0, 20).map((f) => (
-              <li key={f.id} className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'nowrap', borderBottom: '1px solid var(--line, #e5e5e5)', padding: '2px 0' }}>
-                <span className="small" style={{ flex: 1, minWidth: 0 }}>{f.title || f.fileName}</span>
-                <button className="btn btn-sm btn-ghost" onClick={() => setPick({ kind: 'file', id: f.id, label: f.title || f.fileName, back: false })}>
+              <li
+                key={f.id}
+                className="row"
+                style={{
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: 6,
+                  flexWrap: 'nowrap',
+                  borderBottom: '1px solid var(--line, #e5e5e5)',
+                  padding: '2px 0',
+                }}
+              >
+                <span className="small" style={{ flex: 1, minWidth: 0 }}>
+                  {f.title || f.fileName}
+                </span>
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => setPick({ kind: 'file', id: f.id, label: f.title || f.fileName, back: false })}
+                >
                   {tr({ ms: 'Ketepikan', en: 'Set aside' })}
                 </button>
               </li>
@@ -425,16 +547,31 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
       {pick && (
         <div className="card small" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <strong>
-            {pick.back ? tr({ ms: 'Kembalikan: ', en: 'Put back: ' }) : pick.kind === 'file' ? tr({ ms: 'Ketepikan: ', en: 'Set aside: ' }) : tr({ ms: 'Keluarkan: ', en: 'Take out: ' })}
+            {pick.back
+              ? tr({ ms: 'Kembalikan: ', en: 'Put back: ' })
+              : pick.kind === 'file'
+                ? tr({ ms: 'Ketepikan: ', en: 'Set aside: ' })
+                : tr({ ms: 'Keluarkan: ', en: 'Take out: ' })}
             {pick.label}
           </strong>
           <label className="field">
             <span className="label">{tr({ ms: `Sebab (sekurang-kurangnya ${min} huruf)`, en: `Reason (at least ${min} letters)` })}</span>
-            <textarea className="input" rows={2} maxLength={300} aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <textarea
+              className="input"
+              rows={2}
+              maxLength={300}
+              aria-label="Reason"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
-            <button className="btn btn-sm btn-primary" disabled={act.busy || reason.trim().length < (pick.kind === 'file' ? 5 : min)} onClick={() => void go()}>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={act.busy || reason.trim().length < (pick.kind === 'file' ? 5 : min)}
+              onClick={() => void go()}
+            >
               {tr({ ms: 'Sahkan', en: 'Confirm' })}
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setPick(null)}>
@@ -447,14 +584,29 @@ function RemovePanel({ screen, tr, contentRef, onClose }: { screen: string; tr: 
   );
 }
 
-function KeyInPanel({ screen, tr, contentRef, onClose }: { screen: string; tr: Tr; contentRef: RefObject<HTMLDivElement>; onClose: () => void }) {
+function KeyInPanel({
+  screen,
+  tr,
+  contentRef,
+  onClose,
+}: {
+  screen: string;
+  tr: Tr;
+  contentRef: RefObject<HTMLDivElement>;
+  onClose: () => void;
+}) {
   const kinds = useRecordKinds();
   const { companyId } = useApp();
   const tools = SCREEN_TOOLS[screen];
   const mine = (tools.records ?? []).filter((k) => kinds.has(k));
   // The open tab's own forms: its Add, New, Record and Request buttons, as they stand.
   const own = [...(contentRef.current?.querySelectorAll('button') ?? [])].filter(
-    (b) => !skip(b) && shown(b) && !b.disabled && KEY_IN_WORDS.test((b.innerText ?? b.textContent ?? '').trim()) && !/report a problem/i.test(b.innerText),
+    (b) =>
+      !skip(b) &&
+      shown(b) &&
+      !b.disabled &&
+      KEY_IN_WORDS.test((b.innerText ?? b.textContent ?? '').trim()) &&
+      !/report a problem/i.test(b.innerText),
   );
   const seen = new Set<string>();
   const ownUnique = own.filter((b) => {
@@ -508,7 +660,19 @@ function KeyInPanel({ screen, tr, contentRef, onClose }: { screen: string; tr: T
   );
 }
 
-function DownloadPanel({ screen, label, tab, tr, contentRef }: { screen: string; label: string; tab: string; tr: Tr; contentRef: RefObject<HTMLDivElement> }) {
+function DownloadPanel({
+  screen,
+  label,
+  tab,
+  tr,
+  contentRef,
+}: {
+  screen: string;
+  label: string;
+  tab: string;
+  tr: Tr;
+  contentRef: RefObject<HTMLDivElement>;
+}) {
   const { me, companyId } = useApp();
   // Not useAction: a download changes nothing, so the screen is not reloaded (that would reset the open tab).
   const [busy, setBusy] = useState(false);
@@ -549,7 +713,12 @@ function DownloadPanel({ screen, label, tab, tr, contentRef }: { screen: string;
     }
     const stamp = { title: `${label}${tab ? ` · ${tab}` : ''}`, ref: done.ref, at: done.at, by: done.by, sensitivity: done.sensitivity };
     const bytes = format === 'xlsx' ? exportXlsx(sheets, stamp) : format === 'csv' ? exportCsv(sheets) : exportPdf(sheets, stamp);
-    const type = format === 'xlsx' ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' : format === 'csv' ? 'text/csv;charset=utf-8' : 'application/pdf';
+    const type =
+      format === 'xlsx'
+        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        : format === 'csv'
+          ? 'text/csv;charset=utf-8'
+          : 'application/pdf';
     const blob = new Blob([bytes as BlobPart], { type });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -579,7 +748,14 @@ function DownloadPanel({ screen, label, tab, tr, contentRef }: { screen: string;
               en: `Confidential data (${EXPORT_SENSITIVITY_LABELS[sensitivity].en}). Why do you need it?`,
             })}
           </span>
-          <textarea className="input" rows={2} maxLength={300} aria-label="Reason for the download" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <textarea
+            className="input"
+            rows={2}
+            maxLength={300}
+            aria-label="Reason for the download"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
       )}
       {error && <ErrorNotice error={error} />}

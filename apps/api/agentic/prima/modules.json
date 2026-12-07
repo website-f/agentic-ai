@@ -9,6 +9,7 @@
   "sop"
  ],
  "common": [
+  "GET alerts/mine",
   "GET archive",
   "GET arisha",
   "GET arisha/draft-form",
@@ -29,6 +30,7 @@
   "GET records/:/form",
   "GET records/kinds",
   "GET records/remove-panel",
+  "GET site-surveys/setup",
   "POST archive/files/:/set-aside",
   "POST arisha",
   "POST arisha/drafts",
@@ -43,6 +45,7 @@
   "POST draft-help/:",
   "POST exports/log",
   "POST me/alert-prefs",
+  "POST me/clock/session-end",
   "POST me/clock/session-start",
   "POST me/confidentiality",
   "POST org/import-loads/:/ok",
@@ -51,6 +54,7 @@
   "POST org/import/:/preview",
   "POST org/inbox/:/close",
   "POST org/inbox/:/read",
+  "POST problems",
   "POST records/:",
   "POST records/:/:/remove",
   "POST records/:/:/restore"
@@ -1763,9 +1767,13 @@
    "POST companies/:/branches"
   ],
   "branchwork": [
+   "GET acting",
    "GET branch-work",
    "GET finance/cash/advances-overdue",
    "GET finance/cash/mine",
+   "GET keys/:",
+   "GET lost-found/:",
+   "GET mandatory-leave",
    "GET me/remote",
    "GET me/work",
    "GET remote",
@@ -1773,10 +1781,17 @@
    "GET work/rebalance",
    "GET work/summary",
    "GET work/team",
+   "POST acting",
+   "POST acting/:/end",
    "POST branch-work/:/check",
    "POST branch-work/:/visit",
    "POST coo-notices/:/:/seen",
    "POST finance/:/controls/:/:",
+   "POST keys/:",
+   "POST keys/item/:/:",
+   "POST lost-found/:",
+   "POST lost-found/item/:/close",
+   "POST mandatory-leave",
    "POST me/remote/apply",
    "POST me/remote/check-in",
    "POST me/remote/plan",
@@ -2097,6 +2112,7 @@
    "POST cms/readiness/:/review"
   ],
   "commercial": [
+   "GET branches",
    "GET companies/:/commercial",
    "GET companies/:/leads",
    "GET companies/:/papers",
@@ -2256,6 +2272,7 @@
    "POST corporate/:/audits",
    "POST corporate/:/changes",
    "POST corporate/:/file",
+   "POST corporate/:/file/check",
    "POST corporate/:/file/start",
    "POST corporate/:/filings",
    "POST corporate/:/legal-matters",
@@ -2266,9 +2283,12 @@
    "POST corporate/filings",
    "POST corporate/filings/:/:",
    "POST corporate/legal-matters/:/:",
+   "POST corporate/panel",
    "POST corporate/panel/:/:",
    "POST corporate/panel/:/money/:",
+   "POST critical-roles/:",
    "POST critical-roles/item/:/:",
+   "POST delegations/:",
    "POST delegations/item/:/:",
    "POST legal-holds/:",
    "POST legal-holds/item/:/release"
@@ -2336,6 +2356,7 @@
    "POST leave/:/vc-record"
   ],
   "doa": [
+   "GET branches",
    "GET ceo/instructions",
    "GET companies/:/commercial",
    "GET companies/:/leads",
@@ -2352,6 +2373,7 @@
    "GET tender-opportunities",
    "GET tender-sources",
    "GET tenders/:/portal-logins",
+   "POST ceo/instructions",
    "POST companies/:/leads",
    "POST companies/:/papers",
    "POST companies/:/quotations",
@@ -2949,7 +2971,6 @@
    "POST it/tickets",
    "POST it/tickets/:/:",
    "POST key-in/:",
-   "POST problems",
    "POST problems/:/reply",
    "POST site-devices/:",
    "POST warranty-claims",
@@ -2971,6 +2992,9 @@
    "POST it/act/:"
   ],
   "items": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET items",
    "GET items/counts/:",
    "GET items/finance",
@@ -2979,10 +3003,15 @@
    "GET items/passport/:",
    "GET items/reports/:",
    "GET items/site/:",
+   "GET key-in",
+   "GET org/chart",
+   "POST inventory/:",
+   "POST it/act/:",
    "POST items/act",
    "POST items/import/read",
    "POST items/resolve",
-   "POST items/scan-check"
+   "POST items/scan-check",
+   "POST key-in/:"
   ],
   "ja": [
    "GET ja"
@@ -3066,7 +3095,8 @@
    "POST meetings/:/prep",
    "POST meetings/:/summary-check",
    "POST registers/:",
-   "POST toolbox/:"
+   "POST toolbox/:",
+   "POST work/tasks/:/review"
   ],
   "members": [],
   "memos": [
@@ -3468,7 +3498,22 @@
    "POST socso/:/status"
   ],
   "posts": [
+   "GET acting",
+   "GET companies/:/office",
+   "GET keys/:",
+   "GET lost-found/:",
+   "GET mandatory-leave",
+   "GET offices",
    "GET org/posts",
+   "POST acting",
+   "POST acting/:/end",
+   "POST companies/:/office/desks",
+   "POST companies/:/office/run-by",
+   "POST keys/:",
+   "POST keys/item/:/:",
+   "POST lost-found/:",
+   "POST lost-found/item/:/close",
+   "POST mandatory-leave",
    "POST org/posts/:"
   ],
   "purchasing": [
@@ -3891,7 +3936,6 @@
   "surveys": [
    "GET site-surveys",
    "GET site-surveys/:",
-   "GET site-surveys/setup",
    "POST site-surveys",
    "POST site-surveys/:/photos",
    "POST site-surveys/:/review"
@@ -3906,9 +3950,13 @@
    "POST websites/:"
   ],
   "work": [
+   "GET acting",
    "GET branch-work",
    "GET finance/cash/advances-overdue",
    "GET finance/cash/mine",
+   "GET keys/:",
+   "GET lost-found/:",
+   "GET mandatory-leave",
    "GET me/remote",
    "GET me/work",
    "GET remote",
@@ -3916,10 +3964,17 @@
    "GET work/rebalance",
    "GET work/summary",
    "GET work/team",
+   "POST acting",
+   "POST acting/:/end",
    "POST branch-work/:/check",
    "POST branch-work/:/visit",
    "POST coo-notices/:/:/seen",
    "POST finance/:/controls/:/:",
+   "POST keys/:",
+   "POST keys/item/:/:",
+   "POST lost-found/:",
+   "POST lost-found/item/:/close",
+   "POST mandatory-leave",
    "POST me/remote/apply",
    "POST me/remote/check-in",
    "POST me/remote/plan",

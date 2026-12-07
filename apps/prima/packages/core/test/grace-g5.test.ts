@@ -5,7 +5,8 @@ import { evaluateClockIn, evaluateClockOut, RULES } from '../src';
 const shift = { start: '2026-11-18T08:00:00+08:00', end: '2026-11-18T20:00:00+08:00' } as never;
 const site = { lat: 3, lng: 101, geofenceM: 100 } as never;
 const at = (t: string) => `2026-11-18T${t}:00+08:00`;
-const clockIn = (t: string) => evaluateClockIn({ shift, site, at: at(t), receivedAt: at(t), lat: 3, lng: 101, face: null, faceEnrolled: false }).flags;
+const clockIn = (t: string) =>
+  evaluateClockIn({ shift, site, at: at(t), receivedAt: at(t), lat: 3, lng: 101, face: null, faceEnrolled: false }).flags;
 
 describe('G5 grace of 10 minutes', () => {
   it('uses 10 minutes for both rules', () => {

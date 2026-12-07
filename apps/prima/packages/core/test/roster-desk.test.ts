@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, MemoryStore, PrimaService, generateDataset, hybridPay, monthDates, rosterPayInput, sha256Hex, type Attendance, type RosterStatus } from '../src';
+import {
+  AccessDenied,
+  MemoryStore,
+  PrimaService,
+  generateDataset,
+  hybridPay,
+  monthDates,
+  rosterPayInput,
+  sha256Hex,
+  type Attendance,
+  type RosterStatus,
+} from '../src';
 
 // Guard roster screens (Part O, Fauzan 13-14 Nov 2026): the approval chain, frozen versions, corrections, absences,
 // breaks, evidence, allowances and the guard's own lump-sum signature. Synthetic mock data only.
@@ -34,7 +45,13 @@ function lines(a: string, b: string, month = MONTH) {
   return monthDates(month).flatMap((date, i) => {
     const on = i % 2 === 0 ? a : b;
     const off = i % 2 === 0 ? b : a;
-    const duty = { personId: on, date, planned: 'WORK_D' as RosterStatus, plannedStart: `${date}T08:00:00+08:00`, plannedEnd: `${date}T20:00:00+08:00` };
+    const duty = {
+      personId: on,
+      date,
+      planned: 'WORK_D' as RosterStatus,
+      plannedStart: `${date}T08:00:00+08:00`,
+      plannedEnd: `${date}T20:00:00+08:00`,
+    };
     return [duty, { personId: off, date, planned: 'OFF_REST' as RosterStatus }];
   });
 }
@@ -52,12 +69,34 @@ describe('guard roster desk (Part O screens)', () => {
     const om = await svc.user('u-om-klang');
     const od = await svc.user('u-opsdir');
     const { a, b } = await people(svc, ds);
-    await svc.saveSiteCoverage(od, SITE, { ...coverage, shifts: [{ code: 'M', start: '07:00', end: '15:00', posts: 1 }, { code: 'A', start: '15:00', end: '23:00', posts: 1 }] });
+    await svc.saveSiteCoverage(od, SITE, {
+      ...coverage,
+      shifts: [
+        { code: 'M', start: '07:00', end: '15:00', posts: 1 },
+        { code: 'A', start: '15:00', end: '23:00', posts: 1 },
+      ],
+    });
     const days = monthDates(MONTH).flatMap((date) => [
-      { personId: a, date, planned: 'WORK_D' as RosterStatus, shiftCode: 'M', plannedStart: `${date}T07:00:00+08:00`, plannedEnd: `${date}T15:00:00+08:00` },
-      { personId: b, date, planned: 'WORK_D' as RosterStatus, shiftCode: 'A', plannedStart: `${date}T15:00:00+08:00`, plannedEnd: `${date}T23:00:00+08:00` },
+      {
+        personId: a,
+        date,
+        planned: 'WORK_D' as RosterStatus,
+        shiftCode: 'M',
+        plannedStart: `${date}T07:00:00+08:00`,
+        plannedEnd: `${date}T15:00:00+08:00`,
+      },
+      {
+        personId: b,
+        date,
+        planned: 'WORK_D' as RosterStatus,
+        shiftCode: 'A',
+        plannedStart: `${date}T15:00:00+08:00`,
+        plannedEnd: `${date}T23:00:00+08:00`,
+      },
     ]);
-    await expect(svc.saveRosterDraft(om, SITE, MONTH, { days: days.map((d, k) => (k === 0 ? { ...d, shiftCode: 'Z' } : d)) })).rejects.toThrow(/not in this site/);
+    await expect(
+      svc.saveRosterDraft(om, SITE, MONTH, { days: days.map((d, k) => (k === 0 ? { ...d, shiftCode: 'Z' } : d)) }),
+    ).rejects.toThrow(/not in this site/);
     const saved = await svc.saveRosterDraft(om, SITE, MONTH, { days });
     expect(saved.findings.filter((f) => f.code === 'UNCOVERED' || f.code === 'OVER_COVERAGE')).toEqual([]);
     expect((await store.list('rosterDays', {})).filter((d) => d.shiftCode === 'A').length).toBe(31);
@@ -156,7 +195,11 @@ describe('guard roster desk (Part O screens)', () => {
     const om = await svc.user('u-om-klang');
     const od = await svc.user('u-opsdir');
     const { a, b, guard } = await people(svc, ds);
-    await svc.saveSiteCoverage(od, SITE, { ...coverage, breakPlan: { minutesPerShift: 120, maxSegmentMinutes: 60, paid: false, permission: 'relief_required' }, breakPermissionRef: 'CLIENT-LETTER-TEST' });
+    await svc.saveSiteCoverage(od, SITE, {
+      ...coverage,
+      breakPlan: { minutesPerShift: 120, maxSegmentMinutes: 60, paid: false, permission: 'relief_required' },
+      breakPermissionRef: 'CLIENT-LETTER-TEST',
+    });
     const v = await svc.saveRosterDraft(om, SITE, MONTH, { days: lines(a, b) });
     await svc.rosterStep(om, v.version.id, 'submit', 'Ready');
     await svc.rosterStep(od, v.version.id, 'publish', 'Checked');
@@ -165,14 +208,40 @@ describe('guard roster desk (Part O screens)', () => {
     const brk = { slot: 'A', start: '2026-12-01T09:00:00+08:00', end: '2026-12-01T10:00:00+08:00', relieved: true, confirm: true };
     await expect(svc.recordRosterBreak(guard, day.id, brk)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.recordRosterBreak(om, day.id, { ...brk, end: '2026-12-01T10:30:00+08:00' })).rejects.toThrow(/at most 60/);
-    await expect(svc.recordRosterBreak(om, day.id, { ...brk, start: '2026-12-01T07:00:00+08:00', end: '2026-12-01T07:30:00+08:00' })).rejects.toThrow(/outside/);
+    await expect(
+      svc.recordRosterBreak(om, day.id, { ...brk, start: '2026-12-01T07:00:00+08:00', end: '2026-12-01T07:30:00+08:00' }),
+    ).rejects.toThrow(/outside/);
     const r = await svc.recordRosterBreak(om, day.id, brk);
     expect(r.confirmedById).toBe(om.id);
-    await expect(svc.recordRosterBreak(om, day.id, { ...brk, start: '2026-12-01T09:30:00+08:00', end: '2026-12-01T10:15:00+08:00' })).rejects.toThrow(/overlaps/);
+    await expect(
+      svc.recordRosterBreak(om, day.id, { ...brk, start: '2026-12-01T09:30:00+08:00', end: '2026-12-01T10:15:00+08:00' }),
+    ).rejects.toThrow(/overlaps/);
 
-    await expect(svc.recordRosterEvidence(od, SITE, { rule: 'weekly_rest', kind: 'jtk_permit', documentRef: '', from: '2026-12-01', to: '2026-12-31' })).rejects.toThrow(/document/);
-    await expect(svc.recordRosterEvidence(om, SITE, { rule: 'weekly_rest', kind: 'jtk_permit', documentRef: 'JTK-TEST', from: '2026-12-01', to: '2026-12-31' })).rejects.toBeInstanceOf(AccessDenied);
-    const e = await svc.recordRosterEvidence(od, SITE, { rule: 'weekly_rest', kind: 'jtk_permit', documentRef: 'JTK-TEST', from: '2026-12-01', to: '2026-12-31' });
+    await expect(
+      svc.recordRosterEvidence(od, SITE, {
+        rule: 'weekly_rest',
+        kind: 'jtk_permit',
+        documentRef: '',
+        from: '2026-12-01',
+        to: '2026-12-31',
+      }),
+    ).rejects.toThrow(/document/);
+    await expect(
+      svc.recordRosterEvidence(om, SITE, {
+        rule: 'weekly_rest',
+        kind: 'jtk_permit',
+        documentRef: 'JTK-TEST',
+        from: '2026-12-01',
+        to: '2026-12-31',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    const e = await svc.recordRosterEvidence(od, SITE, {
+      rule: 'weekly_rest',
+      kind: 'jtk_permit',
+      documentRef: 'JTK-TEST',
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
     expect(e.recordedById).toBe(od.id);
   });
 
@@ -184,7 +253,14 @@ describe('guard roster desk (Part O screens)', () => {
     const coo = await svc.user('u-coo');
     const { a } = await people(svc, ds);
     await svc.saveSiteCoverage(od, SITE, coverage);
-    const al = await svc.proposeGuardAllowance(om, SITE, { personId: a, type: 'transport', basis: 'per_duty', amount: 5, from: '2026-12-01', reason: 'Approved transport memo TEST' });
+    const al = await svc.proposeGuardAllowance(om, SITE, {
+      personId: a,
+      type: 'transport',
+      basis: 'per_duty',
+      amount: 5,
+      from: '2026-12-01',
+      reason: 'Approved transport memo TEST',
+    });
     await expect(svc.decideGuardAllowance(coo, al.id, 'approve', true, 'ok')).rejects.toThrow(/verifies first/);
     await expect(svc.decideGuardAllowance(om, al.id, 'verify', true, 'ok')).rejects.toBeInstanceOf(AccessDenied);
     await svc.decideGuardAllowance(cos, al.id, 'verify', true, 'Checked against memo');
@@ -247,7 +323,11 @@ describe('guard roster desk (Part O screens)', () => {
     const coo = await svc.user('u-coo');
     const ceo = await svc.user('u-fauzan');
     const { a, b, guard } = await people(svc, ds);
-    await svc.saveSiteCoverage(od, SITE, { ...coverage, breakPlan: { minutesPerShift: 60, maxSegmentMinutes: 60, paid: false, permission: 'relief_required' }, breakPermissionRef: 'CLIENT-LETTER-TEST' });
+    await svc.saveSiteCoverage(od, SITE, {
+      ...coverage,
+      breakPlan: { minutesPerShift: 60, maxSegmentMinutes: 60, paid: false, permission: 'relief_required' },
+      breakPermissionRef: 'CLIENT-LETTER-TEST',
+    });
     const v = await svc.saveRosterDraft(om, SITE, MONTH, { days: lines(a, b) });
     await svc.rosterStep(om, v.version.id, 'submit', 'Ready');
     await svc.rosterStep(od, v.version.id, 'publish', 'Checked');
@@ -257,21 +337,49 @@ describe('guard roster desk (Part O screens)', () => {
     const attendance: Attendance[] = [];
     for (const d of duties) {
       await svc.recordRosterActual(om, d.id, 'WORK_D');
-      attendance.push({ id: `att-${d.id}`, companyId: 'co-sasa', siteId: SITE, shiftId: null, personId: a, deviceId: 'dev', clockIn: d.plannedStart, clockOut: d.plannedEnd, lat: null, lng: null, distanceM: null, photo: true, flags: [], locked: true });
+      attendance.push({
+        id: `att-${d.id}`,
+        companyId: 'co-sasa',
+        siteId: SITE,
+        shiftId: null,
+        personId: a,
+        deviceId: 'dev',
+        clockIn: d.plannedStart,
+        clockOut: d.plannedEnd,
+        lat: null,
+        lng: null,
+        distanceM: null,
+        photo: true,
+        flags: [],
+        locked: true,
+      });
     }
     // One confirmed, relieved 60-minute break on the first duty. Only one guard is on the post, so no unpaid break is
     // deducted (D4 T05): the whole 12 hours are paid.
-    await svc.recordRosterBreak(om, duties[0].id, { slot: 'A', start: `${duties[0].date}T12:00:00+08:00`, end: `${duties[0].date}T13:00:00+08:00`, relieved: true, confirm: true });
+    await svc.recordRosterBreak(om, duties[0].id, {
+      slot: 'A',
+      start: `${duties[0].date}T12:00:00+08:00`,
+      end: `${duties[0].date}T13:00:00+08:00`,
+      relieved: true,
+      confirm: true,
+    });
     const ls = await svc.proposeLumpSum(od, SITE, { personId: a, target: 3500, from: MONTH });
     await svc.approveLumpSum(coo, ls.id, 'ok');
     at.now = '2026-12-31T13:01:00.000Z';
     await svc.decideMyLumpSum(guard, ls.id, 'sign');
     const read = async () =>
       rosterPayInput({
-        personId: a, month: MONTH,
-        versions: await store.list('rosterVersions', {}), days: await store.list('rosterDays', {}), attendance,
-        breaks: await store.list('attendanceBreaks', {}), coverage: await store.list('siteCoverage', {}),
-        allowances: [], lumpSums: await store.list('lumpSumAgreements', {}), armedUntil: null, employedDays: 31,
+        personId: a,
+        month: MONTH,
+        versions: await store.list('rosterVersions', {}),
+        days: await store.list('rosterDays', {}),
+        attendance,
+        breaks: await store.list('attendanceBreaks', {}),
+        coverage: await store.list('siteCoverage', {}),
+        allowances: [],
+        lumpSums: await store.list('lumpSumAgreements', {}),
+        armedUntil: null,
+        employedDays: 31,
       })!;
     const input = await read();
     expect(input.duties.length).toBe(16);
@@ -280,7 +388,33 @@ describe('guard roster desk (Part O screens)', () => {
     expect(input.lumpSum).toBeNull(); // signed, but the CEO has not switched it on at the site
     await svc.setLumpSumSwitch(ceo, SITE, true, 'Pilot at this site');
     expect((await read()).lumpSum?.target).toBe(3500);
-    const pay = hybridPay({ month: MONTH, mode: 'roster_hybrid', settings: { basicMonthly: 1700, normalHoursPerDay: 8, workDaysPerWeek: 6, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, otRateBase: 'statutory', otRateRounding: 'exact', restDayExtraTreatment: 'same_as_rest_day', restDayNormalRateBase: 'statutory', restDayOtMultiplier: 2, normalWorkingDaysPerMonth: 26, incompleteMonthMethod: 'working_days' }, days: input.days, duties: input.duties, absDecidedUnpaid: input.absDecidedUnpaid, joinedOn: '2020-01-01', leftOn: null, lumpSum: (await read()).lumpSum });
+    const pay = hybridPay({
+      month: MONTH,
+      mode: 'roster_hybrid',
+      settings: {
+        basicMonthly: 1700,
+        normalHoursPerDay: 8,
+        workDaysPerWeek: 6,
+        otNormalRate: 1.5,
+        otRestDayRate: 2,
+        otPublicHolidayRate: 3,
+        restDayDays: 1,
+        publicHolidayDays: 2,
+        otRateBase: 'statutory',
+        otRateRounding: 'exact',
+        restDayExtraTreatment: 'same_as_rest_day',
+        restDayNormalRateBase: 'statutory',
+        restDayOtMultiplier: 2,
+        normalWorkingDaysPerMonth: 26,
+        incompleteMonthMethod: 'working_days',
+      },
+      days: input.days,
+      duties: input.duties,
+      absDecidedUnpaid: input.absDecidedUnpaid,
+      joinedOn: '2020-01-01',
+      leftOn: null,
+      lumpSum: (await read()).lumpSum,
+    });
     expect(pay.lumpSum?.target).toBe(3500);
     expect(pay.gross).toBeGreaterThanOrEqual(3500);
   });
@@ -289,8 +423,18 @@ describe('guard roster desk (Part O screens)', () => {
     const { svc, ds, store } = setup();
     const om = await svc.user('u-om-klang');
     const od = await svc.user('u-opsdir');
-    await svc.saveSiteCoverage(od, SITE, { ...coverage, shifts: [{ code: 'D', start: '08:00', end: '20:00', posts: 2 }, { code: 'N', start: '20:00', end: '08:00', posts: 2 }], clientLimits: { maxDutyHours: 12, maxDaysInRow: 6 } });
-    const ids = ds.people.filter((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active' && p.hiredOn < '2026-11-01').slice(0, 6).map((p) => p.id);
+    await svc.saveSiteCoverage(od, SITE, {
+      ...coverage,
+      shifts: [
+        { code: 'D', start: '08:00', end: '20:00', posts: 2 },
+        { code: 'N', start: '20:00', end: '08:00', posts: 2 },
+      ],
+      clientLimits: { maxDutyHours: 12, maxDaysInRow: 6 },
+    });
+    const ids = ds.people
+      .filter((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active' && p.hiredOn < '2026-11-01')
+      .slice(0, 6)
+      .map((p) => p.id);
     await expect(svc.proposeRosterMonth(od, SITE, MONTH, { pattern: '5on2off', personIds: ids })).rejects.toBeInstanceOf(AccessDenied);
     const p = await svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '5on2off', personIds: ids });
     expect(p.uncovered).toEqual([]);
@@ -307,12 +451,21 @@ describe('guard roster desk (Part O screens)', () => {
     }
     expect(await store.list('rosterVersions', {})).toEqual([]);
     // The OM's choices (Fauzan, 2 Dec 2026): one guard always at night with Friday rest, teams swap weekly, 4 on / 2 off.
-    const chosen = await svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '6on1off', personIds: ids, teamOf: { [ids[0]]: 'N' }, restDayOf: { [ids[0]]: 5 } });
+    const chosen = await svc.proposeRosterMonth(om, SITE, MONTH, {
+      pattern: '6on1off',
+      personIds: ids,
+      teamOf: { [ids[0]]: 'N' },
+      restDayOf: { [ids[0]]: 5 },
+    });
     const first = chosen.lines.filter((l) => l.personId === ids[0]);
     expect(first.every((l) => l.planned !== 'WORK_D')).toBe(true);
     for (const l of first.filter((x) => x.planned === 'OFF_REST')) expect(new Date(`${l.date}T00:00:00Z`).getUTCDay()).toBe(5);
     const swap = await svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '5on2off', personIds: ids, teams: 'swap_weekly' });
-    const someone = ids.find((id) => swap.lines.some((l) => l.personId === id && l.planned === 'WORK_D') && swap.lines.some((l) => l.personId === id && l.planned === 'WORK_N'));
+    const someone = ids.find(
+      (id) =>
+        swap.lines.some((l) => l.personId === id && l.planned === 'WORK_D') &&
+        swap.lines.some((l) => l.personId === id && l.planned === 'WORK_N'),
+    );
     expect(someone).toBeDefined();
     const four = await svc.proposeRosterMonth(om, SITE, MONTH, { pattern: '4on2off', personIds: ids });
     expect(four.lines.filter((l) => l.personId === ids[0] && l.planned.startsWith('OFF')).length).toBeGreaterThanOrEqual(10);
@@ -324,7 +477,13 @@ describe('guard roster desk (Part O screens)', () => {
     const od = await svc.user('u-opsdir');
     const act = await svc.user('u-act-aud1');
     await svc.saveSiteCoverage(od, SITE, coverage);
-    const e = await svc.recordRosterEvidence(od, SITE, { rule: 'weekly_rest', kind: 'jtk_permit', documentRef: 'JTK-TEST', from: '2026-12-01', to: '2026-12-31' });
+    const e = await svc.recordRosterEvidence(od, SITE, {
+      rule: 'weekly_rest',
+      kind: 'jtk_permit',
+      documentRef: 'JTK-TEST',
+      from: '2026-12-01',
+      to: '2026-12-31',
+    });
     await expect(svc.checkRosterEvidence(od, e.id, 'ok', 'fine')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.checkRosterEvidence(act, e.id, 'query', 'short')).rejects.toThrow(/reason/);
     const c = await svc.checkRosterEvidence(act, e.id, 'ok', 'Permit seen, dates match');

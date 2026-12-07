@@ -67,7 +67,13 @@ export function OpsView() {
             className="btn btn-sm"
             onClick={() => {
               if (r.go.companyId) setCompanyId(r.go.companyId);
-              go(r.go.view === 'sitestock' ? { view: 'sitestock', siteId: r.go.siteId } : r.go.view === 'clients' ? { view: 'clients' } : { view: 'sitehours' });
+              go(
+                r.go.view === 'sitestock'
+                  ? { view: 'sitestock', siteId: r.go.siteId }
+                  : r.go.view === 'clients'
+                    ? { view: 'clients' }
+                    : { view: 'sitehours' },
+              );
             }}
           >
             Open
@@ -77,7 +83,8 @@ export function OpsView() {
       <PageHead
         title={
           <>
-            Operations, {data.region.id === 'all' ? 'nationwide' : me.user.opsTier === 'om' ? data.region.name : `${data.region.name} region`}
+            Operations,{' '}
+            {data.region.id === 'all' ? 'nationwide' : me.user.opsTier === 'om' ? data.region.name : `${data.region.name} region`}
             {data.sector ? `, ${data.sector === 'government' ? 'government' : 'private'}-sector sites` : ''}
           </>
         }
@@ -91,13 +98,15 @@ export function OpsView() {
         actions={
           <>
             {data.regions.length > 1 && (
-              <Named label="Region"><Select className="select op-filter" aria-label="Region" value={data.region.id} onChange={(e) => setRegion(e.target.value)}>
-                {data.regions.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-              </Select></Named>
+              <Named label="Region">
+                <Select className="select op-filter" aria-label="Region" value={data.region.id} onChange={(e) => setRegion(e.target.value)}>
+                  {data.regions.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.name}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
             )}
             {/* P91: sites are added here too, for those who may add them (the form and the server check it). */}
             <SopHelp id="ops" />
@@ -110,8 +119,20 @@ export function OpsView() {
       <StandardsDutiesPanel />
 
       <Stats>
-        <Stat label="On duty now" value={t.onDuty} note={`${t.shiftsToday} shifts today, ${t.sites} sites`} icon={<UserCheckIcon size={16} />} tone="info" />
-        <Stat label="No-shows" value={t.noShow} tone={t.noShow ? 'crit' : 'ok'} note={t.late ? `${t.late} came late` : undefined} icon={<UserMinusIcon size={16} />} />
+        <Stat
+          label="On duty now"
+          value={t.onDuty}
+          note={`${t.shiftsToday} shifts today, ${t.sites} sites`}
+          icon={<UserCheckIcon size={16} />}
+          tone="info"
+        />
+        <Stat
+          label="No-shows"
+          value={t.noShow}
+          tone={t.noShow ? 'crit' : 'ok'}
+          note={t.late ? `${t.late} came late` : undefined}
+          icon={<UserMinusIcon size={16} />}
+        />
         <Stat
           label="Shifts with no guard"
           value={t.unfilledToday}
@@ -177,7 +198,8 @@ export function OpsView() {
         {t.unknownCompanies > 0 && (
           <details className="op-unknown muted small">
             <summary>
-              {t.unknownCompanies} {t.unknownCompanies === 1 ? 'company has' : 'companies have'} no site data in Prima yet, so their numbers are unknown
+              {t.unknownCompanies} {t.unknownCompanies === 1 ? 'company has' : 'companies have'} no site data in Prima yet, so their numbers
+              are unknown
             </summary>
             <p>
               {data.rows
@@ -243,20 +265,44 @@ export function OpsView() {
       {data.sector !== 'government' && <GovOpsMonitorPanel sector="private" />}
       <SitePnlPanel />
       <ProfitControlsPanel />
-      {(me.user.opsTier === 'ogm' || me.user.opsTier === 'ops_director' || me.user.opsTier === 'coo' || (me.user.deputyOf ?? []).some((k) => k === 'c_goodwill' || k === 'c_sasateam')) && <ManagementFeeBillsPanel />}
+      {(me.user.opsTier === 'ogm' ||
+        me.user.opsTier === 'ops_director' ||
+        me.user.opsTier === 'coo' ||
+        (me.user.deputyOf ?? []).some((k) => k === 'c_goodwill' || k === 'c_sasateam')) && <ManagementFeeBillsPanel />}
     </div>
   );
 }
 
-const TONE_LABEL: Record<string, string> = { crit: 'Urgent', warn: 'Follow up', ok: 'Fine', info: 'For information', neutral: 'For information' };
+const TONE_LABEL: Record<string, string> = {
+  crit: 'Urgent',
+  warn: 'Follow up',
+  ok: 'Fine',
+  info: 'For information',
+  neutral: 'For information',
+};
 
 /** P107: the follow-up items' columns (the old row: kind chip, title, site and detail, company, time). */
 const ATTENTION_COLUMNS: DtColumn<Item>[] = [
-  { id: 'kind', label: 'Kind', value: (a) => KIND_LABEL[a.kind], translate: true, render: (a) => <Chip tone={a.tone}>{KIND_LABEL[a.kind]}</Chip>, phone: 'hidden', width: '7rem' },
+  {
+    id: 'kind',
+    label: 'Kind',
+    value: (a) => KIND_LABEL[a.kind],
+    translate: true,
+    render: (a) => <Chip tone={a.tone}>{KIND_LABEL[a.kind]}</Chip>,
+    phone: 'hidden',
+    width: '7rem',
+  },
   { id: 'title', label: 'What', value: (a) => a.title, phone: 'title', render: (a) => <span className="op-title">{a.title}</span> },
   { id: 'detail', label: 'Site and detail', value: (a) => `${a.siteName ? `${a.siteName} · ` : ''}${a.detail}`, phone: 'sub' },
   { id: 'company', label: 'Company', value: (a) => a.companyName, hideBelow: 1100 },
-  { id: 'at', label: 'Time', value: (a) => (a.kind !== 'patrol' ? a.at : ''), sort: 'date', render: (a) => (a.kind !== 'patrol' ? hhmm(a.at) : '–'), width: '6rem' },
+  {
+    id: 'at',
+    label: 'Time',
+    value: (a) => (a.kind !== 'patrol' ? a.at : ''),
+    sort: 'date',
+    render: (a) => (a.kind !== 'patrol' ? hhmm(a.at) : '–'),
+    width: '6rem',
+  },
 ];
 const ATTENTION_FILTERS: DtFilter<Item>[] = [
   { id: 'kind', label: 'Kind', value: (a) => a.kind, options: Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label })) },
@@ -266,7 +312,10 @@ const ATTENTION_FILTERS: DtFilter<Item>[] = [
 
 type Fig = (r: CompanyRow) => number;
 type Detailed = Extract<CompanyRow, { hasDetail: true }>;
-const n = (get: (r: Detailed) => number): Fig => (r) => (r.hasDetail ? get(r) : 0);
+const n =
+  (get: (r: Detailed) => number): Fig =>
+  (r) =>
+    r.hasDetail ? get(r) : 0;
 /** A figure cell coloured when it is not zero (the old <Num>). */
 const fig = (id: string, label: string, get: Fig, tone: (r: CompanyRow) => 'crit' | 'warn', hideBelow?: number): DtColumn<CompanyRow> => ({
   id,
@@ -296,17 +345,50 @@ const COMPANY_COLUMNS: DtColumn<CompanyRow>[] = [
   },
   { id: 'sites', label: 'Sites', value: n((r) => r.sites), sort: 'number', hideBelow: 900, phone: 'hidden' },
   { id: 'onDuty', label: 'On duty', value: n((r) => r.onDuty), sort: 'number' },
-  fig('noShow', 'No-show', n((r) => r.noShow), () => 'crit'),
-  fig('unfilled', 'No guard', n((r) => r.unfilledToday), () => 'warn'),
-  fig('patrol', 'Patrol gaps', n((r) => r.patrolMissedSites), () => 'warn', 900),
-  fig('cases', 'Open cases', n((r) => r.openCases), (r) => (r.hasDetail && r.p1Open ? 'crit' : 'warn'), 900),
-  fig('blocked', 'Not allowed to work (7 days)', n((r) => r.blockedNext7), () => 'crit', 900),
+  fig(
+    'noShow',
+    'No-show',
+    n((r) => r.noShow),
+    () => 'crit',
+  ),
+  fig(
+    'unfilled',
+    'No guard',
+    n((r) => r.unfilledToday),
+    () => 'warn',
+  ),
+  fig(
+    'patrol',
+    'Patrol gaps',
+    n((r) => r.patrolMissedSites),
+    () => 'warn',
+    900,
+  ),
+  fig(
+    'cases',
+    'Open cases',
+    n((r) => r.openCases),
+    (r) => (r.hasDetail && r.p1Open ? 'crit' : 'warn'),
+    900,
+  ),
+  fig(
+    'blocked',
+    'Not allowed to work (7 days)',
+    n((r) => r.blockedNext7),
+    () => 'crit',
+    900,
+  ),
 ];
 
 /** P107: the patrolling officers' columns (the old row: name, employer and sites, salary shares, guards chip). */
 const OFFICER_COLUMNS: DtColumn<Officer>[] = [
   { id: 'name', label: 'Name', value: (p) => p.name, phone: 'title', render: (p) => <span className="op-title">{p.name}</span> },
-  { id: 'employer', label: 'Employer', value: (p) => `${p.employer}${p.alsoFor.length ? `, also works for ${p.alsoFor.join(', ')}` : ''}`, phone: 'sub' },
+  {
+    id: 'employer',
+    label: 'Employer',
+    value: (p) => `${p.employer}${p.alsoFor.length ? `, also works for ${p.alsoFor.join(', ')}` : ''}`,
+    phone: 'sub',
+  },
   { id: 'sites', label: 'Sites', value: (p) => p.sites, sort: 'number' },
   {
     id: 'guards',
@@ -329,7 +411,15 @@ const OFFICER_COLUMNS: DtColumn<Officer>[] = [
   },
 ];
 const OFFICER_FILTERS: DtFilter<Officer>[] = [
-  { id: 'over', label: 'Limit', value: (p) => (p.over ? 'over' : 'within'), options: [{ value: 'over', label: 'Over the limit' }, { value: 'within', label: 'Within the limit' }] },
+  {
+    id: 'over',
+    label: 'Limit',
+    value: (p) => (p.over ? 'over' : 'within'),
+    options: [
+      { value: 'over', label: 'Over the limit' },
+      { value: 'within', label: 'Within the limit' },
+    ],
+  },
   { id: 'employer', label: 'Employer', value: (p) => p.employer },
 ];
 

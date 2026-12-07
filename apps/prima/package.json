@@ -18,12 +18,21 @@
     "dev:web": "npm run dev -w @prima/web",
     "demo:build": "npm run build:demo -w @prima/web",
     "demo:sql-connector": "cd apps/sql-connector && tsc -p tsconfig.json && node dist/src/demo.js",
-    "test:sql-connector": "cd apps/sql-connector && tsc -p tsconfig.json && node --test dist/test/*.test.js"
+    "test:sql-connector": "cd apps/sql-connector && tsc -p tsconfig.json && node --test dist/test/*.test.js",
+    "lint": "eslint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "engines": {
     "node": ">=20"
   },
   "overrides": {
     "multer": "~2.5.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "prettier": "^3.10.2",
+    "typescript-eslint": "^8.74.0"
   }
 }

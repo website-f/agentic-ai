@@ -1,7 +1,17 @@
 // Data and file manager (Fauzan, 23 Nov 2026: "Do also a data and file manager. As staff upload all old data we have,
 // even the hard copy scan to computer"). Synthetic users and files only.
 import { describe, expect, it } from 'vitest';
-import { ARCHIVE_RULE, MemoryArchiveBytes, MemoryStore, PrimaService, archiveMaySee, archiveOwnersOf, archiveSuggest, generateDataset, myt } from '../src';
+import {
+  ARCHIVE_RULE,
+  MemoryArchiveBytes,
+  MemoryStore,
+  PrimaService,
+  archiveMaySee,
+  archiveOwnersOf,
+  archiveSuggest,
+  generateDataset,
+  myt,
+} from '../src';
 
 const NOW = myt('2026-11-23', '10:00');
 const b64 = (bytes: Uint8Array) => Buffer.from(bytes).toString('base64');
@@ -14,7 +24,13 @@ function setup(storage = true) {
   if (storage) svc.archiveBytes = bytes;
   return { ds, svc, bytes, as: (id: string) => svc.user(id) };
 }
-async function add(svc: PrimaService, user: Awaited<ReturnType<PrimaService['user']>>, fileName: string, data: Uint8Array, details: Record<string, unknown> = {}) {
+async function add(
+  svc: PrimaService,
+  user: Awaited<ReturnType<PrimaService['user']>>,
+  fileName: string,
+  data: Uint8Array,
+  details: Record<string, unknown> = {},
+) {
   const s = await svc.archive.start(user, { fileName, size: data.length, ...details });
   for (let i = 0; i < s.parts; i++) await svc.archive.part(user, s.id, i, b64(data.subarray(i * s.partBytes, (i + 1) * s.partBytes)));
   return svc.archive.finish(user, s.id, { checked: true });
@@ -22,13 +38,30 @@ async function add(svc: PrimaService, user: Awaited<ReturnType<PrimaService['use
 
 describe('archive: the rules suggest, the person checks', () => {
   it('suggests the folder, date, reference and title from the name and the words', () => {
-    expect(archiveSuggest('INV_2021-0457_Syarikat_Maju.pdf', 'TAX INVOICE\nInvoice No: INV-2021/0457\nDate: 14/03/2021\nGrand Total RM 3,480.00', 'pdf')).toEqual({
-      folder: 'finance', title: 'INV 2021-0457 Syarikat Maju', docDate: '2021-03-14', ref: null, origin: 'file',
+    expect(
+      archiveSuggest(
+        'INV_2021-0457_Syarikat_Maju.pdf',
+        'TAX INVOICE\nInvoice No: INV-2021/0457\nDate: 14/03/2021\nGrand Total RM 3,480.00',
+        'pdf',
+      ),
+    ).toEqual({
+      folder: 'finance',
+      title: 'INV 2021-0457 Syarikat Maju',
+      docDate: '2021-03-14',
+      ref: null,
+      origin: 'file',
     });
-    expect(archiveSuggest('scan0012.jpg', 'SLIP GAJI\nKWSP 11%\nBulan: Mei 2019', 'image')).toMatchObject({ folder: 'pay', origin: 'scan' });
+    expect(archiveSuggest('scan0012.jpg', 'SLIP GAJI\nKWSP 11%\nBulan: Mei 2019', 'image')).toMatchObject({
+      folder: 'pay',
+      origin: 'scan',
+    });
     expect(archiveSuggest('lesen KDN 2020.pdf', '', 'pdf')).toMatchObject({ folder: 'licences', origin: 'scan', docDate: null });
     expect(archiveSuggest('IMG_0001.png', null, 'image')).toMatchObject({ folder: 'other', title: 'IMG 0001' });
-    expect(archiveSuggest('surat 2018-07-02.docx', 'Ruj. Kami: PW/HQ/18/044\nTuan,', 'word')).toMatchObject({ folder: 'letters', ref: 'PW/HQ/18/044', docDate: '2018-07-02' });
+    expect(archiveSuggest('surat 2018-07-02.docx', 'Ruj. Kami: PW/HQ/18/044\nTuan,', 'word')).toMatchObject({
+      folder: 'letters',
+      ref: 'PW/HQ/18/044',
+      docDate: '2018-07-02',
+    });
   });
 });
 
@@ -38,9 +71,22 @@ describe('archive: putting a file in', () => {
     const fin = await as('u-finance-am');
     const big = new Uint8Array(ARCHIVE_RULE.partBytes + 1000).fill(65);
     big.set(PDF);
-    const r = await add(svc, fin, 'old invoices 2019.pdf', big, { folder: 'finance', docDate: '2019-06-30', words: 'Invoice No INV-1 Syarikat Contoh' });
+    const r = await add(svc, fin, 'old invoices 2019.pdf', big, {
+      folder: 'finance',
+      docDate: '2019-06-30',
+      words: 'Invoice No INV-1 Syarikat Contoh',
+    });
     expect(r.duplicateOf).toBeNull();
-    expect(r.file).toMatchObject({ status: 'filed', size: big.length, kind: 'pdf', folder: 'finance', year: 2019, checked: true, owner: 'dept:finance', mayEdit: true });
+    expect(r.file).toMatchObject({
+      status: 'filed',
+      size: big.length,
+      kind: 'pdf',
+      folder: 'finance',
+      year: 2019,
+      checked: true,
+      owner: 'dept:finance',
+      mayEdit: true,
+    });
     expect(r.file).not.toHaveProperty('key');
     expect(r.file).not.toHaveProperty('words');
     expect(ds.archiveFiles[0].parts).toBe(2);
@@ -76,7 +122,8 @@ describe('archive: putting a file in', () => {
     const { svc, as } = setup();
     const fin = await as('u-finance-am');
     await expect(svc.archive.start(fin, { fileName: 'tool.exe', size: 10 })).rejects.toThrow(/not kept/);
-    for (const n of ['setup.BAT', 'app.apk', 'run.ps1', 'x.js']) await expect(svc.archive.start(fin, { fileName: n, size: 10 })).rejects.toThrow(/not kept/);
+    for (const n of ['setup.BAT', 'app.apk', 'run.ps1', 'x.js'])
+      await expect(svc.archive.start(fin, { fileName: n, size: 10 })).rejects.toThrow(/not kept/);
     await expect(svc.archive.start(fin, { fileName: 'a.pdf', size: ARCHIVE_RULE.maxFileBytes + 1 })).rejects.toThrow(/200 MB/);
     await expect(svc.archive.start(fin, { fileName: 'a.pdf', size: 0 })).rejects.toThrow(/empty/);
     await expect(svc.archive.start(fin, { fileName: 'a.pdf', size: 10, owner: 'company:co-sasa' })).rejects.toThrow();
@@ -128,7 +175,9 @@ describe('archive: who sees what', () => {
     expect(archiveOwnersOf(fin)).toEqual(['dept:finance']);
     expect(archiveOwnersOf(ceo)).toEqual(['dept:leadership']);
     const open = await add(svc, fin, 'bank letter.pdf', PDF, { folder: 'finance' });
-    const pay = await add(svc, transport, 'driver payslips 2020.pdf', new TextEncoder().encode('%PDF-1.4 payslips (mock)'), { folder: 'pay' });
+    const pay = await add(svc, transport, 'driver payslips 2020.pdf', new TextEncoder().encode('%PDF-1.4 payslips (mock)'), {
+      folder: 'pay',
+    });
     expect(pay.file.restricted).toBe(true);
     // Transport does not see Finance's file; Finance does not see Transport's pay file.
     expect((await svc.archive.list(transport)).files.map((f) => f.id)).toEqual([pay.file.id]);
@@ -145,7 +194,9 @@ describe('archive: who sees what', () => {
     await expect(svc.archive.list(await as('u-guard-sasa-1'))).rejects.toThrow();
     await expect(svc.archive.start(await as('u-guard-sasa-1'), { fileName: 'a.pdf', size: 10 })).rejects.toThrow();
     const fin = await as('u-finance-am');
-    expect(archiveMaySee({ ...fin, integration: true } as typeof fin, { owner: 'dept:finance', restricted: false, uploadedById: 'x' })).toBe(false);
+    expect(
+      archiveMaySee({ ...fin, integration: true } as typeof fin, { owner: 'dept:finance', restricted: false, uploadedById: 'x' }),
+    ).toBe(false);
   });
   it("one person cannot finish or add pieces to another person's upload", async () => {
     const { svc, as } = setup();
@@ -161,7 +212,12 @@ describe('archive: correcting and setting aside', () => {
     const { svc, as, ds } = setup();
     const fin = await as('u-finance-am');
     const r = await add(svc, fin, 'a.pdf', PDF);
-    const v = await svc.archive.setDetails(fin, r.file.id, { folder: 'clients', title: 'Contract with Client A (mock)', docDate: '2020-02-29', ref: 'C-1' });
+    const v = await svc.archive.setDetails(fin, r.file.id, {
+      folder: 'clients',
+      title: 'Contract with Client A (mock)',
+      docDate: '2020-02-29',
+      ref: 'C-1',
+    });
     expect(v).toMatchObject({ folder: 'clients', year: 2020, ref: 'C-1' });
     expect(v.history.at(-1)?.what).toMatch(/Changed folder, title, docDate, ref/);
     await expect(svc.archive.setDetails(fin, r.file.id, { docDate: '2020-02-30' })).rejects.toThrow(/real date/);

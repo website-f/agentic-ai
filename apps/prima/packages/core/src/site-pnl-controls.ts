@@ -34,7 +34,9 @@ const NOT_COMPARED = new Set([
 ]);
 
 const linesOf = (st: SitePnlStatement, which: 'all' | 'direct') =>
-  [...st.directCosts.lines, ...(which === 'all' ? st.overhead.lines : [])].filter((l) => l.amount != null && !NOT_COMPARED.has(l.label)) as { label: string; amount: number }[];
+  [...st.directCosts.lines, ...(which === 'all' ? st.overhead.lines : [])].filter(
+    (l) => l.amount != null && !NOT_COMPARED.has(l.label),
+  ) as { label: string; amount: number }[];
 
 const median = (xs: number[]) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -58,24 +60,61 @@ export function costSpikeFlags(st: SitePnlStatement, history: SitePnlStatement[]
   const hist = history.slice(0, c.historyMonths);
   if (hist.length) {
     for (const l of now) {
-      const avg = r2(hist.reduce((n, h) => n + (linesOf(h, 'all').filter((x) => x.label === l.label).reduce((k, x) => k + x.amount, 0)), 0) / hist.length);
+      const avg = r2(
+        hist.reduce(
+          (n, h) =>
+            n +
+            linesOf(h, 'all')
+              .filter((x) => x.label === l.label)
+              .reduce((k, x) => k + x.amount, 0),
+          0,
+        ) / hist.length,
+      );
       if (l.amount > avg * over && l.amount - avg > c.spikeMinRm)
-        out.push({ key: `own:${l.label}`, basis: 'own', line: l.label, amount: l.amount, against: avg, text: `${l.label} RM${l.amount.toFixed(2)} against RM${avg.toFixed(2)} a month over the site's last ${hist.length} closed month${hist.length > 1 ? 's' : ''}` });
+        out.push({
+          key: `own:${l.label}`,
+          basis: 'own',
+          line: l.label,
+          amount: l.amount,
+          against: avg,
+          text: `${l.label} RM${l.amount.toFixed(2)} against RM${avg.toFixed(2)} a month over the site's last ${hist.length} closed month${hist.length > 1 ? 's' : ''}`,
+        });
     }
   }
   const hours = st.clockedHours ?? 0;
   const others = peers.filter((p) => p.siteId !== st.siteId && (p.clockedHours ?? 0) > 0);
   if (hours > 0 && others.length >= c.peerMin) {
     for (const l of linesOf(st, 'direct')) {
-      const med = median(others.map((p) => linesOf(p, 'direct').filter((x) => x.label === l.label).reduce((k, x) => k + x.amount, 0) / p.clockedHours!));
+      const med = median(
+        others.map(
+          (p) =>
+            linesOf(p, 'direct')
+              .filter((x) => x.label === l.label)
+              .reduce((k, x) => k + x.amount, 0) / p.clockedHours!,
+        ),
+      );
       const expected = r2(med * hours);
       if (l.amount / hours > med * over && l.amount - expected > c.spikeMinRm)
-        out.push({ key: `peers:${l.label}`, basis: 'peers', line: l.label, amount: l.amount, against: expected, text: `${l.label} RM${l.amount.toFixed(2)} against RM${expected.toFixed(2)} at the rate per guard-hour of ${others.length} similar sites` });
+        out.push({
+          key: `peers:${l.label}`,
+          basis: 'peers',
+          line: l.label,
+          amount: l.amount,
+          against: expected,
+          text: `${l.label} RM${l.amount.toFixed(2)} against RM${expected.toFixed(2)} at the rate per guard-hour of ${others.length} similar sites`,
+        });
     }
   }
   const contracted = st.contractedHours ?? 0;
   if (contracted > 0 && hours > contracted * over)
-    out.push({ key: 'hours', basis: 'hours', line: 'Guard hours', amount: Math.round(hours), against: Math.round(contracted), text: `${Math.round(hours)} guard hours clocked against ${Math.round(contracted)} the contract asks for` });
+    out.push({
+      key: 'hours',
+      basis: 'hours',
+      line: 'Guard hours',
+      amount: Math.round(hours),
+      against: Math.round(contracted),
+      text: `${Math.round(hours)} guard hours clocked against ${Math.round(contracted)} the contract asks for`,
+    });
   return out;
 }
 
@@ -94,7 +133,14 @@ export function omFuelFlags(oms: { userId: Id; name: string; fuel: number; days:
     const med = median(others.map((x) => x.fuel / x.days));
     const expected = r2(med * o.days);
     if (o.fuel / o.days > med * (1 + c.omCostPct / 100) && o.fuel - expected > c.omCostMinRm)
-      out.set(o.userId, { key: `om_fuel:${o.userId}`, basis: 'om_fuel', line: 'OM fuel', amount: r2(o.fuel), against: expected, text: `${o.name}'s fuel RM${o.fuel.toFixed(2)} against RM${expected.toFixed(2)} at the other OMs' rate per site-day` });
+      out.set(o.userId, {
+        key: `om_fuel:${o.userId}`,
+        basis: 'om_fuel',
+        line: 'OM fuel',
+        amount: r2(o.fuel),
+        against: expected,
+        text: `${o.name}'s fuel RM${o.fuel.toFixed(2)} against RM${expected.toFixed(2)} at the other OMs' rate per site-day`,
+      });
   }
   return out;
 }
@@ -103,13 +149,21 @@ export function omFuelFlags(oms: { userId: Id; name: string; fuel: number; days:
  * The sites ACT checks for a closed month (control 5): every flagged site and actSamplePct% of the others (at least one
  * when there are any), picked at random by Prima when Finance closes the month, so nobody can tell beforehand.
  */
-export function actSample(siteIds: Id[], flagged: Set<Id>, rand: () => number = Math.random, pct: number = RULES.teamCommissionProposed.value.controls.actSamplePct): { siteId: Id; why: 'flagged' | 'random' }[] {
+export function actSample(
+  siteIds: Id[],
+  flagged: Set<Id>,
+  rand: () => number = Math.random,
+  pct: number = RULES.teamCommissionProposed.value.controls.actSamplePct,
+): { siteId: Id; why: 'flagged' | 'random' }[] {
   const rest = siteIds.filter((id) => !flagged.has(id));
   const n = rest.length ? Math.max(1, Math.ceil((rest.length * pct) / 100)) : 0;
   const pool = [...rest];
   const picked: Id[] = [];
   while (picked.length < n && pool.length) picked.push(pool.splice(Math.floor(rand() * pool.length), 1)[0]);
-  return [...siteIds.filter((id) => flagged.has(id)).map((siteId) => ({ siteId, why: 'flagged' as const })), ...picked.map((siteId) => ({ siteId, why: 'random' as const }))];
+  return [
+    ...siteIds.filter((id) => flagged.has(id)).map((siteId) => ({ siteId, why: 'flagged' as const })),
+    ...picked.map((siteId) => ({ siteId, why: 'random' as const })),
+  ];
 }
 
 /** Months from a month, inclusive: '2026-11' and 3 give 2026-11, 2026-12, 2027-01. */

@@ -47,7 +47,6 @@ export interface StaffMonthTotals {
   workedMin: number;
 }
 
-
 /** Office staff work Monday to Friday (pilot hours, rule HR-STAFF-HOURS); Saturday and Sunday are rest days. */
 export function isOfficeRestDay(date: IsoDate): boolean {
   return weekdayOf(date) >= 6;
@@ -129,7 +128,20 @@ export function staffMonthCsv(
     if (d.mark === 'holiday') return 'PH';
     return STAFF_DAY_CODE[d.mark];
   };
-  const head = ['Name', 'Post', 'Company', ...dates.map((d) => d.slice(8)), 'Days clocked', 'Late', 'Left early', 'Break over 1 hour', 'Leave days', 'Home days', 'No record', 'Hours worked'];
+  const head = [
+    'Name',
+    'Post',
+    'Company',
+    ...dates.map((d) => d.slice(8)),
+    'Days clocked',
+    'Late',
+    'Left early',
+    'Break over 1 hour',
+    'Leave days',
+    'Home days',
+    'No record',
+    'Hours worked',
+  ];
   const lines = rows.map((r) => [
     r.name,
     r.title ?? '',

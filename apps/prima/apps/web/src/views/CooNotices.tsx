@@ -35,7 +35,11 @@ export function CooNoticesPanel({ notices }: { notices: CooNoticeRow[] | undefin
                 {n.note ? ` · Reason: ${n.note}` : ''}
               </div>
             </div>
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.seenCooNotice(n.kind, n.recId, n.noticeId), 'Noted.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => void act.run(() => api.seenCooNotice(n.kind, n.recId, n.noticeId), 'Noted.')}
+            >
               Seen
             </button>
           </div>

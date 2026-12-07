@@ -15,7 +15,16 @@ const fresh = () => {
 async function fixedFinding(svc: PrimaService, severity: 'medium' | 'high') {
   const enf = await svc.user('u-act-enf1');
   const cm = await svc.user('u-cm-arsh');
-  const f = await svc.raiseActFinding(enf, { companyId: 'co-arsh', area: 'ARMS', source: 'workflow_audit', title: 'Key log gap', detail: '', severity, evidence: 'Synthetic log pages', ownerUserId: cm.id });
+  const f = await svc.raiseActFinding(enf, {
+    companyId: 'co-arsh',
+    area: 'ARMS',
+    source: 'workflow_audit',
+    title: 'Key log gap',
+    detail: '',
+    severity,
+    evidence: 'Synthetic log pages',
+    ownerUserId: cm.id,
+  });
   await svc.actFindingStep(cm, f.id, 'plan', { rootCause: 'No second signer', solution: 'Two signatures', targetOn: '2026-11-20' });
   await svc.actFindingStep(cm, f.id, 'fixed', { proof: 'Synthetic log with two signatures' });
   return f;
@@ -59,7 +68,9 @@ describe('C6: the ACT Manager second-checks', () => {
     const f = await fixedFinding(svc, 'high');
     await svc.actFindingStep(await svc.user('u-act-aud1'), f.id, 'check', { ok: true, note: 'Seen' });
     await expect(svc.actFindingStep(await svc.user('u-act-mgr'), f.id, 'check', { ok: true, note: 'x' })).rejects.toThrow(/Director/);
-    expect((await svc.actFindingStep(await svc.user('u-audit'), f.id, 'check', { ok: true, note: 'Closed by the Director' })).status).toBe('closed');
+    expect((await svc.actFindingStep(await svc.user('u-audit'), f.id, 'check', { ok: true, note: 'Closed by the Director' })).status).toBe(
+      'closed',
+    );
   });
 });
 

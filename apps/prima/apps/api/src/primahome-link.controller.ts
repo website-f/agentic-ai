@@ -16,7 +16,20 @@
  * Office (signed in): GET /api/primahome/sites/:siteId (the site's link and held list), POST .../held/:way/:id/retry
  * and .../close with a reason. IT and the OM covering the site only.
  */
-import { Body, Controller, Get, HttpCode, NotFoundException, Param, Post, Query, Req, Res, UnauthorizedException, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { RULES, gateKit, usableInKey, type PrimaService, type User } from '@prima/core';
 import type { Request, Response } from 'express';
@@ -103,7 +116,10 @@ export class PrimaHomeFeedController {
       if (!(await svc.primaHomePhoto(u, estateId, m[1]))) throw new NotFoundException();
       const exp = Math.floor(Date.now() / 1000) + RULES.primaHomeGate.value.photoLinkMinutes * 60;
       const q = new URLSearchParams({ k: keyId, e: estateId, x: String(exp), s: photoSig(key.secret, keyId, estateId, m[1], exp) });
-      return { url: `/api/integrations/primahome/v1/photo/${encodeURIComponent(m[1])}?${q.toString()}`, expiresAt: new Date(exp * 1000).toISOString() };
+      return {
+        url: `/api/integrations/primahome/v1/photo/${encodeURIComponent(m[1])}?${q.toString()}`,
+        expiresAt: new Date(exp * 1000).toISOString(),
+      };
     });
   }
 
@@ -124,7 +140,10 @@ export class PrimaHomeFeedController {
       if (!(await svc.primaHomeClip(u, estateId, m[1]))) throw new NotFoundException();
       const exp = Math.floor(Date.now() / 1000) + RULES.cmsClips.value.linkMinutes * 60;
       const q = new URLSearchParams({ k: keyId, e: estateId, x: String(exp), s: clipSig(key.secret, keyId, estateId, m[1], exp) });
-      return { url: `/api/integrations/primahome/v1/clip/${encodeURIComponent(m[1])}?${q.toString()}`, expiresAt: new Date(exp * 1000).toISOString() };
+      return {
+        url: `/api/integrations/primahome/v1/clip/${encodeURIComponent(m[1])}?${q.toString()}`,
+        expiresAt: new Date(exp * 1000).toISOString(),
+      };
     });
   }
 
@@ -137,7 +156,16 @@ export class PrimaHomeFeedController {
     const now = Math.floor(Date.now() / 1000);
     const key = typeof q.k === 'string' ? usableInKey(cfg.inKeys, q.k, Date.now()) : null;
     const max = RULES.cmsClips.value.linkMinutes * 60;
-    if (!key || !Number.isInteger(exp) || exp < now || exp > now + max || typeof q.e !== 'string' || !key.sites.some((x) => x.estateId === q.e) || typeof q.s !== 'string') throw new NotFoundException();
+    if (
+      !key ||
+      !Number.isInteger(exp) ||
+      exp < now ||
+      exp > now + max ||
+      typeof q.e !== 'string' ||
+      !key.sites.some((x) => x.estateId === q.e) ||
+      typeof q.s !== 'string'
+    )
+      throw new NotFoundException();
     const want = Buffer.from(clipSig(key.secret, key.keyId, q.e, id, exp), 'hex');
     const got = Buffer.from(/^[0-9a-f]{64}$/.test(q.s) ? q.s : '', 'hex');
     if (got.length !== want.length || !timingSafeEqual(got, want)) throw new NotFoundException();
@@ -158,7 +186,16 @@ export class PrimaHomeFeedController {
     const now = Math.floor(Date.now() / 1000);
     const key = typeof q.k === 'string' ? usableInKey(cfg.inKeys, q.k, Date.now()) : null;
     const max = RULES.homeFigures.value.reportLinkDays * 86_400;
-    if (!key || !Number.isInteger(exp) || exp < now || exp > now + max || typeof q.e !== 'string' || !key.sites.some((x) => x.estateId === q.e) || typeof q.s !== 'string') throw new NotFoundException();
+    if (
+      !key ||
+      !Number.isInteger(exp) ||
+      exp < now ||
+      exp > now + max ||
+      typeof q.e !== 'string' ||
+      !key.sites.some((x) => x.estateId === q.e) ||
+      typeof q.s !== 'string'
+    )
+      throw new NotFoundException();
     const want = Buffer.from(reportSig(key.secret, key.keyId, q.e, id, exp), 'hex');
     const got = Buffer.from(/^[0-9a-f]{64}$/.test(q.s) ? q.s : '', 'hex');
     if (got.length !== want.length || !timingSafeEqual(got, want)) throw new NotFoundException();
@@ -181,7 +218,16 @@ export class PrimaHomeFeedController {
     const now = Math.floor(Date.now() / 1000);
     const key = typeof q.k === 'string' ? usableInKey(cfg.inKeys, q.k, Date.now()) : null;
     const max = RULES.primaHomeGate.value.photoLinkMinutes * 60;
-    if (!key || !Number.isInteger(exp) || exp < now || exp > now + max || typeof q.e !== 'string' || !key.sites.some((x) => x.estateId === q.e) || typeof q.s !== 'string') throw new NotFoundException();
+    if (
+      !key ||
+      !Number.isInteger(exp) ||
+      exp < now ||
+      exp > now + max ||
+      typeof q.e !== 'string' ||
+      !key.sites.some((x) => x.estateId === q.e) ||
+      typeof q.s !== 'string'
+    )
+      throw new NotFoundException();
     const want = Buffer.from(photoSig(key.secret, key.keyId, q.e, id, exp), 'hex');
     const got = Buffer.from(/^[0-9a-f]{64}$/.test(q.s) ? q.s : '', 'hex');
     if (got.length !== want.length || !timingSafeEqual(got, want)) throw new NotFoundException();
@@ -206,7 +252,12 @@ export function primaHomeReportLink(estateId: string, reportId: string, nowMs = 
   const key = cfg.inKeys.find((k) => k.sites.some((s) => s.estateId === estateId) && usableInKey(cfg.inKeys, k.keyId, nowMs));
   if (!key) return null;
   const exp = Math.floor(nowMs / 1000) + RULES.homeFigures.value.reportLinkDays * 86_400;
-  const q = new URLSearchParams({ k: key.keyId, e: estateId, x: String(exp), s: reportSig(key.secret, key.keyId, estateId, reportId, exp) });
+  const q = new URLSearchParams({
+    k: key.keyId,
+    e: estateId,
+    x: String(exp),
+    s: reportSig(key.secret, key.keyId, estateId, reportId, exp),
+  });
   return `${base}/api/integrations/primahome/v1/report/${encodeURIComponent(reportId)}?${q.toString()}`;
 }
 
@@ -214,7 +265,8 @@ function reportSig(secret: string, keyId: string, estateId: string, reportId: st
   return createHmac('sha256', secret).update(`ps-report-v1\n${keyId}\n${estateId}\n${reportId}\n${exp}`).digest('hex');
 }
 
-const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
+const esc = (v: string) =>
+  v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);
 
 /** The photo link's signature: the calling key's own secret over the key, estate, photo and expiry. */
 function clipSig(secret: string, keyId: string, estateId: string, clipId: string, exp: number): string {

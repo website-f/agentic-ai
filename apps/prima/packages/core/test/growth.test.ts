@@ -36,7 +36,17 @@ const contract = (over: Partial<Contract> & { rate?: number; method?: 'M1' | 'M3
 });
 
 const age = (period: string, total: number): FinAgeing =>
-  ({ period, ar: { current: total, d1to30: 0, d31to60: 0, d61to90: 0, over90: 0 }, ap: { current: 0, d1to30: 0, d31to60: 0, d61to90: 0, over90: 0 }, glAr: total, glAp: 0, source: 'syn.xlsx', note: '', prepared: { by: 'x', at: NOW }, reviewed: { by: 'y', at: NOW } }) as FinAgeing;
+  ({
+    period,
+    ar: { current: total, d1to30: 0, d31to60: 0, d61to90: 0, over90: 0 },
+    ap: { current: 0, d1to30: 0, d31to60: 0, d61to90: 0, over90: 0 },
+    glAr: total,
+    glAp: 0,
+    source: 'syn.xlsx',
+    note: '',
+    prepared: { by: 'x', at: NOW },
+    reviewed: { by: 'y', at: NOW },
+  }) as FinAgeing;
 
 const base = {
   today: TODAY,
@@ -73,7 +83,11 @@ describe('growth panel', () => {
   it('counts a contract that ended last month as a fall, and one ending within 90 days as revenue at risk', () => {
     const g = growthPanel({
       ...base,
-      contracts: [contract({ id: 'c1' }), contract({ id: 'c2', state: 'terminated', endedOn: '2026-10-20' }), contract({ id: 'c3', endOn: '2027-01-15' })],
+      contracts: [
+        contract({ id: 'c1' }),
+        contract({ id: 'c2', state: 'terminated', endedOn: '2026-10-20' }),
+        contract({ id: 'c3', endOn: '2027-01-15' }),
+      ],
     } as never);
     const a = g.rows.find((r) => r.companyId === 'co-a')!;
     expect(a.contractValuePrev).toBe(3660 * 3);
@@ -85,7 +99,11 @@ describe('growth panel', () => {
   it('finds last month under-billed and missing invoices with the Contracts screen rule', () => {
     const g = growthPanel({
       ...base,
-      contracts: [contract({ id: 'c1', clientAccountId: 'acc1' }), contract({ id: 'c2', clientAccountId: 'acc2' }), contract({ id: 'c3', clientAccountId: 'acc3' })],
+      contracts: [
+        contract({ id: 'c1', clientAccountId: 'acc1' }),
+        contract({ id: 'c2', clientAccountId: 'acc2' }),
+        contract({ id: 'c3', clientAccountId: 'acc3' }),
+      ],
       accounts: [
         { id: 'acc1', companyId: 'co-a', invoices: [{ period: '2026-10', amount: 3000 }] },
         { id: 'acc2', companyId: 'co-a', invoices: [{ period: '2026-10', amount: 3660 }] },
@@ -122,9 +140,17 @@ describe('growth panel', () => {
 
   it('shows Unknown, not a green zero, for group figures no company has recorded', () => {
     const none = growthPanel({ ...base, contracts: [] } as never).group;
-    expect([none.ending90Count, none.ending90Monthly, none.pipelineCount, none.pipelineMonthly, none.underBilled, none.underContracts, none.missingInvoices, none.collectionDays, none.unfilled7]).toEqual(
-      Array(9).fill(null),
-    );
+    expect([
+      none.ending90Count,
+      none.ending90Monthly,
+      none.pipelineCount,
+      none.pipelineMonthly,
+      none.underBilled,
+      none.underContracts,
+      none.missingInvoices,
+      none.collectionDays,
+      none.unfilled7,
+    ]).toEqual(Array(9).fill(null));
     expect(none.known).toEqual({ contracts: 0, pipeline: 0, billing: 0, roster: 0, collection: 0, of: 2 });
     // Contracts recorded but none billed the whole of last month: billing is still Unknown, with its own coverage.
     const fresh = growthPanel({ ...base, contracts: [contract({ startOn: '2026-11-01' })] } as never).group;

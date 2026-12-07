@@ -30,7 +30,10 @@ export function SitePick({ value, onChange }: { value: string; onChange: (id: st
     [],
   );
   if (!data) return <Loading what="your sites" />;
-  if (!data.length) return <input className="input" placeholder="ID tapak" aria-label="ID tapak" value={value} onChange={(e) => onChange(e.target.value)} />;
+  if (!data.length)
+    return (
+      <input className="input" placeholder="ID tapak" aria-label="ID tapak" value={value} onChange={(e) => onChange(e.target.value)} />
+    );
   return (
     <Select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Pilih tapak</option>
@@ -71,7 +74,17 @@ type Line = {
   variant?: string | null;
   brand?: string | null;
 };
-type Other = { n: number; text: string; size: string | null; variant: string | null; qty: number; personName: string | null; staffNo: string | null; linked: { itemName: string; by: string } | null; dropped: { reason: string; by: string } | null };
+type Other = {
+  n: number;
+  text: string;
+  size: string | null;
+  variant: string | null;
+  qty: number;
+  personName: string | null;
+  staffNo: string | null;
+  linked: { itemName: string; by: string } | null;
+  dropped: { reason: string; by: string } | null;
+};
 type Row = {
   id: string;
   ref: string;
@@ -92,11 +105,36 @@ type Row = {
   steps: { step: string; by: string; at: string; note: string }[];
   storeStages?: { stage: string; by: string; at: string }[];
   deliveryMethod?: string | null;
-  times?: { order: number | null; receiving: number | null; preparation: number | null; delivery: number | null; readyTargetDays: number | null; readyWorkingDays: number | null; readyLate: boolean; buyingNotice: string | null };
+  times?: {
+    order: number | null;
+    receiving: number | null;
+    preparation: number | null;
+    delivery: number | null;
+    readyTargetDays: number | null;
+    readyWorkingDays: number | null;
+    readyLate: boolean;
+    buyingNotice: string | null;
+  };
   myTurn: boolean;
   waitDays: number;
 };
-type Bulk = { id: string; ref: string; siteName: string; omUserId: string; sentAt: string; counted: { at: string } | null; lines: { n: number; itemName: string; qty: number; personName: string | null; arrived: number | null; damaged: number | null; handedOut: string | null }[] };
+type Bulk = {
+  id: string;
+  ref: string;
+  siteName: string;
+  omUserId: string;
+  sentAt: string;
+  counted: { at: string } | null;
+  lines: {
+    n: number;
+    itemName: string;
+    qty: number;
+    personName: string | null;
+    arrived: number | null;
+    damaged: number | null;
+    handedOut: string | null;
+  }[];
+};
 type Board = {
   rows: Row[];
   byStep: Record<string, number>;
@@ -104,7 +142,11 @@ type Board = {
   overdue: string[];
   minmax: { id: string; siteName: string; supplyName: string; min: number | null; max: number | null; reason: string; by: string }[];
   storeFlags: { id: string; name: string; onHand: number; min: number; max: number | null; flag: string }[];
-  settings: { handOutDays: number; primaOnlyFrom: string | null; contracts: Record<string, { label: string; firstCheck: boolean; bulkCount: boolean; responsible: boolean }> };
+  settings: {
+    handOutDays: number;
+    primaOnlyFrom: string | null;
+    contracts: Record<string, { label: string; firstCheck: boolean; bulkCount: boolean; responsible: boolean }>;
+  };
   labels: Record<string, string>;
   canSet: boolean;
   canStart?: boolean;
@@ -118,8 +160,27 @@ type Options = {
   contract: string;
   contractSet: boolean;
   setting: { label: string; startedBy: string; firstCheck: boolean };
-  items: { id: string; name: string; kind: string; size: string | null; onHand: number; onTheWay: number; min: number; max: number | null; kit?: { name: string; qty: number }[] | null; partOf?: string[] }[];
-  supplies: { id: string; name: string; unit: string; onHand: number | null; daysLeft: number | null; min: number | null; max: number | null }[];
+  items: {
+    id: string;
+    name: string;
+    kind: string;
+    size: string | null;
+    onHand: number;
+    onTheWay: number;
+    min: number;
+    max: number | null;
+    kit?: { name: string; qty: number }[] | null;
+    partOf?: string[];
+  }[];
+  supplies: {
+    id: string;
+    name: string;
+    unit: string;
+    onHand: number | null;
+    daysLeft: number | null;
+    min: number | null;
+    max: number | null;
+  }[];
   equipment: { id: string; name: string; required: number; working: number | null }[];
   form: FormGrid;
 };
@@ -127,9 +188,28 @@ type FormGrid = {
   title: string;
   askedByLabel: string;
   purposes: { key: string; label: string }[];
-  rows: { key: string; name: string; brand: string | null; sizes: string[]; variants: string[]; cells: { key: string; size: string | null; variant: string | null; item: { id: string; name: string; onHand: number; brand: string | null } | null }[] }[];
+  rows: {
+    key: string;
+    name: string;
+    brand: string | null;
+    sizes: string[];
+    variants: string[];
+    cells: {
+      key: string;
+      size: string | null;
+      variant: string | null;
+      item: { id: string; name: string; onHand: number; brand: string | null } | null;
+    }[];
+  }[];
 };
-const PURPOSE_BM: Record<string, string> = { new_site: 'Tender / site baru', year_2_3: 'Tahun ke-2/3', new_worker: 'Pengawal / pekerja baru', csg_tng: 'CSG / TNG', damaged_lost: 'Rosak / hilang', other: 'Lain-lain' };
+const PURPOSE_BM: Record<string, string> = {
+  new_site: 'Tender / site baru',
+  year_2_3: 'Tahun ke-2/3',
+  new_worker: 'Pengawal / pekerja baru',
+  csg_tng: 'CSG / TNG',
+  damaged_lost: 'Rosak / hilang',
+  other: 'Lain-lain',
+};
 
 const send = (op: string) => (i: Record<string, unknown>) => api.siteSuppliesAct(op, i);
 const CONTRACT: Record<string, string> = { KBK: 'KBK', PKK_NEPAL: 'PKK Nepal', PKK: 'PKK Tempatan' };
@@ -161,7 +241,9 @@ const ROW_COLUMNS: DtColumn<Row>[] = [
       <>
         {dateLabel(r.requestedAt.slice(0, 10))}
         <div className="muted small">oleh {r.requestedBy}</div>
-        {r.alsoSentBy.channel ? <div className="muted small">{`juga dihantar melalui ${r.alsoSentBy.channel} ${r.alsoSentBy.ref}`}</div> : null}
+        {r.alsoSentBy.channel ? (
+          <div className="muted small">{`juga dihantar melalui ${r.alsoSentBy.channel} ${r.alsoSentBy.ref}`}</div>
+        ) : null}
       </>
     ),
   },
@@ -193,7 +275,9 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
       <div className="panel-head">
         <h3>Permohonan Pesanan Barang (bekalan tapak)</h3>
         <Help className="muted small">
-          Langkah: OM minta (untuk penyelia atau peronda) · semakan awal (Nepal) · OGM sahkan · stor semak stok · Perolehan putuskan keluar atau beli · stor keluarkan · tapak terima dan kira. Uniform tambahan dibayar dengan resit, bukan dari gaji. Kerosakan atau kehilangan kerana kecuaian atau salah guna (diputuskan pengurus) dicaj pada gaji berikutnya dan disemak HR.
+          Langkah: OM minta (untuk penyelia atau peronda) · semakan awal (Nepal) · OGM sahkan · stor semak stok · Perolehan putuskan keluar
+          atau beli · stor keluarkan · tapak terima dan kira. Uniform tambahan dibayar dengan resit, bukan dari gaji. Kerosakan atau
+          kehilangan kerana kecuaian atau salah guna (diputuskan pengurus) dicaj pada gaji berikutnya dan disemak HR.
         </Help>
         <span className="muted small">
           {Object.entries(data.byStep)
@@ -201,7 +285,12 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
             .join(' · ') || 'Tiada permohonan terbuka'}
         </span>
       </div>
-      {data.channels.length > 1 && <p className="muted small">Tempoh peralihan: borang kertas, e-mel dan SharePoint masih dihantar juga. Prima sahaja bermula {data.settings.primaOnlyFrom ?? '(tarikh belum ditetapkan)'}.</p>}
+      {data.channels.length > 1 && (
+        <p className="muted small">
+          Tempoh peralihan: borang kertas, e-mel dan SharePoint masih dihantar juga. Prima sahaja bermula{' '}
+          {data.settings.primaOnlyFrom ?? '(tarikh belum ditetapkan)'}.
+        </p>
+      )}
       {(canAsk || data.canStart) && <NewRequest />}
       {data.canSet && (
         <OpForm
@@ -253,7 +342,16 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
           {data.minmax.map((m) => (
             <div key={m.id} className="item small">
               {m.siteName}: {m.supplyName} Min {m.min ?? 'belum ditetapkan'}, Max {m.max ?? 'belum ditetapkan'} ({m.reason}, {m.by}){' '}
-              <OpForm title="Putuskan" op="decideMinMax" send={send('decideMinMax')} fixed={{ id: m.id }} fields={[{ k: 'ok', l: 'Lulus', t: 'check' }, { k: 'note', l: 'Catatan' }]} />
+              <OpForm
+                title="Putuskan"
+                op="decideMinMax"
+                send={send('decideMinMax')}
+                fixed={{ id: m.id }}
+                fields={[
+                  { k: 'ok', l: 'Lulus', t: 'check' },
+                  { k: 'note', l: 'Catatan' },
+                ]}
+              />
             </div>
           ))}
         </>
@@ -263,7 +361,8 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
           <h4>Stor: di bawah Min atau melebihi Max</h4>
           {data.storeFlags.map((f) => (
             <div key={f.id} className="item small">
-              {f.name}: {f.onHand} ada · Min {f.min} · Max {f.max ?? 'belum ditetapkan'} <Chip tone="warn">{f.flag === 'below_min' ? 'Bawah Min' : 'Lebih Max'}</Chip>
+              {f.name}: {f.onHand} ada · Min {f.min} · Max {f.max ?? 'belum ditetapkan'}{' '}
+              <Chip tone="warn">{f.flag === 'below_min' ? 'Bawah Min' : 'Lebih Max'}</Chip>
             </div>
           ))}
         </>
@@ -278,7 +377,8 @@ function Detail({ r }: { r: Row }) {
   const [qty, setQty] = useState<Record<number, string>>({});
   const [dec, setDec] = useState<Record<number, { decision: string; unitPrice: string }>>({});
   const [method, setMethod] = useState('');
-  const run = (op: string, i: Record<string, unknown>, done: string) => act.run(() => api.siteSuppliesAct(op, { id: r.id, note, ...i }), done);
+  const run = (op: string, i: Record<string, unknown>, done: string) =>
+    act.run(() => api.siteSuppliesAct(op, { id: r.id, note, ...i }), done);
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
       <table className="table small">
@@ -311,7 +411,17 @@ function Detail({ r }: { r: Row }) {
               </td>
               <td>{l.qty}</td>
               <td>
-                {r.status === 'kelulusan' && r.myTurn ? <input className="input" style={{ width: 60 }} aria-label={`Lulus baris ${l.n}`} value={qty[l.n] ?? String(l.qty)} onChange={(e) => setQty({ ...qty, [l.n]: e.target.value })} /> : (l.confirmedQty ?? '-')}
+                {r.status === 'kelulusan' && r.myTurn ? (
+                  <input
+                    className="input"
+                    style={{ width: 60 }}
+                    aria-label={`Lulus baris ${l.n}`}
+                    value={qty[l.n] ?? String(l.qty)}
+                    onChange={(e) => setQty({ ...qty, [l.n]: e.target.value })}
+                  />
+                ) : (
+                  (l.confirmedQty ?? '-')
+                )}
                 {l.changes.map((c, k) => (
                   <div key={k} className="muted">
                     {c.from} → {c.to}: {c.reason}
@@ -322,13 +432,25 @@ function Detail({ r }: { r: Row }) {
               <td>
                 {r.status === 'diluluskan' && r.myTurn && l.storeCan !== null ? (
                   <>
-                    <Select className="select" aria-label={`Keputusan baris ${l.n}`} value={dec[l.n]?.decision ?? ''} onChange={(e) => setDec({ ...dec, [l.n]: { decision: e.target.value, unitPrice: dec[l.n]?.unitPrice ?? '' } })}>
+                    <Select
+                      className="select"
+                      aria-label={`Keputusan baris ${l.n}`}
+                      value={dec[l.n]?.decision ?? ''}
+                      onChange={(e) => setDec({ ...dec, [l.n]: { decision: e.target.value, unitPrice: dec[l.n]?.unitPrice ?? '' } })}
+                    >
                       <option value="">-</option>
                       <option value="issue">Keluarkan dari stor</option>
                       <option value="buy">Beli</option>
                     </Select>
                     {dec[l.n]?.decision === 'buy' && (
-                      <input className="input" style={{ width: 70 }} placeholder="RM seunit" aria-label={`Harga anggaran baris ${l.n}`} value={dec[l.n]?.unitPrice ?? ''} onChange={(e) => setDec({ ...dec, [l.n]: { decision: 'buy', unitPrice: e.target.value } })} />
+                      <input
+                        className="input"
+                        style={{ width: 70 }}
+                        placeholder="RM seunit"
+                        aria-label={`Harga anggaran baris ${l.n}`}
+                        value={dec[l.n]?.unitPrice ?? ''}
+                        onChange={(e) => setDec({ ...dec, [l.n]: { decision: 'buy', unitPrice: e.target.value } })}
+                      />
                     )}
                   </>
                 ) : l.decision === 'buy' ? (
@@ -339,7 +461,11 @@ function Detail({ r }: { r: Row }) {
                   '-'
                 )}
               </td>
-              <td>{l.issued ? `Dikeluarkan (${l.issued.via === 'delivery' ? 'penghantaran tapak' : l.issued.via === 'bulk' ? 'pukal' : 'serahan'})` : '-'}</td>
+              <td>
+                {l.issued
+                  ? `Dikeluarkan (${l.issued.via === 'delivery' ? 'penghantaran tapak' : l.issued.via === 'bulk' ? 'pukal' : 'serahan'})`
+                  : '-'}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -359,23 +485,35 @@ function Detail({ r }: { r: Row }) {
               {o.size ? ` (${o.size})` : ''}
               {o.variant ? ` · ${o.variant}` : ''} x{o.qty}
               {o.personName ? ` · ${o.personName} (${o.staffNo})` : ''}{' '}
-              {o.linked ? <Chip tone="ok">Dipautkan: {o.linked.itemName}</Chip> : o.dropped ? <Chip tone="info">Tiada di stor: {o.dropped.reason}</Chip> : ['baharu', 'semakan_awal', 'kelulusan', 'diluluskan'].includes(r.status) ? <LinkOther id={r.id} n={o.n} text={o.text} /> : null}
+              {o.linked ? (
+                <Chip tone="ok">Dipautkan: {o.linked.itemName}</Chip>
+              ) : o.dropped ? (
+                <Chip tone="info">Tiada di stor: {o.dropped.reason}</Chip>
+              ) : ['baharu', 'semakan_awal', 'kelulusan', 'diluluskan'].includes(r.status) ? (
+                <LinkOther id={r.id} n={o.n} text={o.text} />
+              ) : null}
             </div>
           ))}
         </div>
       )}
       <div className="muted small">
-        Ringkasan: {r.summary.map((x) => `${x.item}${x.size ? ` (${x.size})` : ''} ${x.qty}${x.guards ? `, ${x.guards} pengawal` : ''}`).join('; ')}
+        Ringkasan:{' '}
+        {r.summary.map((x) => `${x.item}${x.size ? ` (${x.size})` : ''} ${x.qty}${x.guards ? `, ${x.guards} pengawal` : ''}`).join('; ')}
       </div>
       {r.times && (
         <div className="muted small">
-          Masa (jam): pesanan {r.times.order ?? '-'} · penerimaan {r.times.receiving ?? '-'} · penyediaan {r.times.preparation ?? '-'} · penghantaran {r.times.delivery ?? '-'}
-          {r.times.readyTargetDays !== null ? ` · ${r.times.readyWorkingDays ?? 0} daripada ${r.times.readyTargetDays} hari bekerja untuk siap dihantar` : ''}
+          Masa (jam): pesanan {r.times.order ?? '-'} · penerimaan {r.times.receiving ?? '-'} · penyediaan {r.times.preparation ?? '-'} ·
+          penghantaran {r.times.delivery ?? '-'}
+          {r.times.readyTargetDays !== null
+            ? ` · ${r.times.readyWorkingDays ?? 0} daripada ${r.times.readyTargetDays} hari bekerja untuk siap dihantar`
+            : ''}
           {r.times.readyLate ? ' · LEWAT' : ''}
           {r.times.buyingNotice ? ` · ${r.times.buyingNotice}` : ''}
         </div>
       )}
-      {(r.storeStages ?? []).length > 0 && <div className="muted small">Stor: {(r.storeStages ?? []).map((s) => `${STAGE[s.stage] ?? s.stage} (${s.by})`).join(' · ')}</div>}
+      {(r.storeStages ?? []).length > 0 && (
+        <div className="muted small">Stor: {(r.storeStages ?? []).map((s) => `${STAGE[s.stage] ?? s.stage} (${s.by})`).join(' · ')}</div>
+      )}
       <div className="muted small">
         {r.steps.map((s, k) => (
           <div key={k}>
@@ -386,13 +524,29 @@ function Detail({ r }: { r: Row }) {
       </div>
       {r.myTurn && (
         <>
-          <Named label="Catatan"><input className="input" placeholder="Catatan / sebab" aria-label="Catatan" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Catatan">
+            <input
+              className="input"
+              placeholder="Catatan / sebab"
+              aria-label="Catatan"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {r.status === 'baharu' && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('submit', {}, 'Dihantar.')}>Hantar</button>}
+            {r.status === 'baharu' && (
+              <button className="btn btn-sm" disabled={act.busy} onClick={() => run('submit', {}, 'Dihantar.')}>
+                Hantar
+              </button>
+            )}
             {r.status === 'semakan_awal' && (
               <>
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => run('firstCheck', { ok: true }, 'Semakan awal selesai.')}>Lengkap dan sepadan dengan jadual</button>
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => run('firstCheck', { ok: false }, 'Dikembalikan.')}>Kembalikan</button>
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => run('firstCheck', { ok: true }, 'Semakan awal selesai.')}>
+                  Lengkap dan sepadan dengan jadual
+                </button>
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => run('firstCheck', { ok: false }, 'Dikembalikan.')}>
+                  Kembalikan
+                </button>
               </>
             )}
             {r.status === 'kelulusan' && (
@@ -403,19 +557,42 @@ function Detail({ r }: { r: Row }) {
                   onClick={() =>
                     run(
                       'confirm',
-                      { approve: true, changes: r.lines.filter((l) => qty[l.n] !== undefined && Number(qty[l.n]) !== l.qty).map((l) => ({ n: l.n, qty: Number(qty[l.n]), reason: note })) },
+                      {
+                        approve: true,
+                        changes: r.lines
+                          .filter((l) => qty[l.n] !== undefined && Number(qty[l.n]) !== l.qty)
+                          .map((l) => ({ n: l.n, qty: Number(qty[l.n]), reason: note })),
+                      },
                       'Pesanan disahkan.',
                     )
                   }
                 >
                   Sahkan pesanan
                 </button>
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => run('confirm', { approve: false }, 'Ditolak.')}>Tolak</button>
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => run('confirm', { approve: false }, 'Ditolak.')}>
+                  Tolak
+                </button>
               </>
             )}
-            {r.status === 'diluluskan' && r.lines.some((l) => l.storeCan === null) && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('stockCheck', {}, 'Semakan stok direkod.')}>Rekod semakan stok</button>}
+            {r.status === 'diluluskan' && r.lines.some((l) => l.storeCan === null) && (
+              <button className="btn btn-sm" disabled={act.busy} onClick={() => run('stockCheck', {}, 'Semakan stok direkod.')}>
+                Rekod semakan stok
+              </button>
+            )}
             {r.status === 'diluluskan' && !r.lines.some((l) => l.storeCan === null) && (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => run('decide', { lines: Object.entries(dec).map(([n, x]) => ({ n: Number(n), decision: x.decision, unitPrice: Number(x.unitPrice) })) }, 'Keputusan direkod.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() =>
+                  run(
+                    'decide',
+                    {
+                      lines: Object.entries(dec).map(([n, x]) => ({ n: Number(n), decision: x.decision, unitPrice: Number(x.unitPrice) })),
+                    },
+                    'Keputusan direkod.',
+                  )
+                }
+              >
                 Rekod keputusan
               </button>
             )}
@@ -424,24 +601,39 @@ function Detail({ r }: { r: Row }) {
                 .filter((k) => !(r.storeStages ?? []).some((s) => s.stage === k))
                 .slice(0, 1)
                 .map((k) => (
-                  <button key={k} className="btn btn-sm" disabled={act.busy} onClick={() => run('stage', { stage: k }, `${STAGE[k]} direkod.`)}>
+                  <button
+                    key={k}
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() => run('stage', { stage: k }, `${STAGE[k]} direkod.`)}
+                  >
                     {STAGE[k]}
                   </button>
                 ))}
             {r.status === 'tindakan' && (
-              <Named label="Kaedah penghantaran"><Select className="select" aria-label="Kaedah penghantaran" value={method} onChange={(e) => setMethod(e.target.value)}>
-                <option value="">Kaedah penghantaran</option>
-                <option value="own_vehicle">Kenderaan sendiri</option>
-                <option value="courier">Kurier</option>
-                <option value="supplier">Pembekal hantar</option>
-                <option value="collected">Diambil</option>
-              </Select></Named>
+              <Named label="Kaedah penghantaran">
+                <Select className="select" aria-label="Kaedah penghantaran" value={method} onChange={(e) => setMethod(e.target.value)}>
+                  <option value="">Kaedah penghantaran</option>
+                  <option value="own_vehicle">Kenderaan sendiri</option>
+                  <option value="courier">Kurier</option>
+                  <option value="supplier">Pembekal hantar</option>
+                  <option value="collected">Diambil</option>
+                </Select>
+              </Named>
             )}
-            {r.status === 'tindakan' && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('issue', method ? { method } : {}, 'Dikeluarkan.')}>Keluarkan baris yang sedia</button>}
+            {r.status === 'tindakan' && (
+              <button className="btn btn-sm" disabled={act.busy} onClick={() => run('issue', method ? { method } : {}, 'Dikeluarkan.')}>
+                Keluarkan baris yang sedia
+              </button>
+            )}
           </div>
         </>
       )}
-      {r.status === 'tindakan' && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('close', {}, 'Siap.')}>Tutup (Siap)</button>}
+      {r.status === 'tindakan' && (
+        <button className="btn btn-sm" disabled={act.busy} onClick={() => run('close', {}, 'Siap.')}>
+          Tutup (Siap)
+        </button>
+      )}
       <button
         className="btn btn-sm"
         disabled={act.busy}
@@ -473,7 +665,16 @@ function Detail({ r }: { r: Row }) {
       {r.status === 'tindakan' &&
         r.lines
           .filter((l) => l.decision === 'issue' && !l.issued && !l.released)
-          .map((l) => <OpForm key={l.n} title={`Lepaskan simpanan baris ${l.n} (OGM)`} op="release" send={send('release')} fixed={{ id: r.id, n: l.n }} fields={[{ k: 'reason', l: 'Sebab' }]} />)}
+          .map((l) => (
+            <OpForm
+              key={l.n}
+              title={`Lepaskan simpanan baris ${l.n} (OGM)`}
+              op="release"
+              send={send('release')}
+              fixed={{ id: r.id, n: l.n }}
+              fields={[{ k: 'reason', l: 'Sebab' }]}
+            />
+          ))}
     </div>
   );
 }
@@ -488,8 +689,32 @@ function LinkOther({ id, n, text }: { id: string; n: number; text: string }) {
   const [reason, setReason] = useState('');
   return (
     <span style={{ display: 'inline-flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-      <Named label={`Cari barang stor untuk ${text}`}><input className="input" style={{ width: 120 }} aria-label={`Cari barang stor untuk ${text}`} value={q} onChange={(e) => setQ(e.target.value)} /></Named>
-      <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(async () => setFound(((await api.inventoryAct('balance', { q })) as { rows: { itemId: string; itemCode: string; description: string; sqty: number }[] }).rows), 'Senarai stor dimuatkan.')}>
+      <Named label={`Cari barang stor untuk ${text}`}>
+        <input
+          className="input"
+          style={{ width: 120 }}
+          aria-label={`Cari barang stor untuk ${text}`}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </Named>
+      <button
+        className="btn btn-sm"
+        disabled={act.busy}
+        onClick={() =>
+          act.run(
+            async () =>
+              setFound(
+                (
+                  (await api.inventoryAct('balance', { q })) as {
+                    rows: { itemId: string; itemCode: string; description: string; sqty: number }[];
+                  }
+                ).rows,
+              ),
+            'Senarai stor dimuatkan.',
+          )
+        }
+      >
         Cari
       </button>
       {found && (
@@ -509,13 +734,32 @@ function LinkOther({ id, n, text }: { id: string; n: number; text: string }) {
           <label className="small">
             <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} /> Ingat untuk borang
           </label>
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.siteSuppliesAct('linkOther', { id, n, stockItemId: pick, remember }), 'Dipautkan kepada barang stor.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() =>
+              act.run(() => api.siteSuppliesAct('linkOther', { id, n, stockItemId: pick, remember }), 'Dipautkan kepada barang stor.')
+            }
+          >
             Pautkan
           </button>
         </>
       )}
-      <Named label={`Sebab tiada di stor: ${text}`}><input className="input" style={{ width: 140 }} placeholder="Tiada di stor: sebab" aria-label={`Sebab tiada di stor: ${text}`} value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
-      <button className="btn btn-sm" disabled={act.busy || !reason} onClick={() => act.run(() => api.siteSuppliesAct('linkOther', { id, n, drop: true, reason }), 'Direkod: tiada di stor.')}>
+      <Named label={`Sebab tiada di stor: ${text}`}>
+        <input
+          className="input"
+          style={{ width: 140 }}
+          placeholder="Tiada di stor: sebab"
+          aria-label={`Sebab tiada di stor: ${text}`}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Named>
+      <button
+        className="btn btn-sm"
+        disabled={act.busy || !reason}
+        onClick={() => act.run(() => api.siteSuppliesAct('linkOther', { id, n, drop: true, reason }), 'Direkod: tiada di stor.')}
+      >
         Tiada di stor
       </button>
     </span>
@@ -531,7 +775,9 @@ function BulkLine({ b, overdue }: { b: Bulk; overdue: boolean }) {
   const [signed, setSigned] = useState(false);
   return (
     <div className="item small">
-      <strong>{b.ref}</strong> {b.siteName} · dihantar {dateLabel(b.sentAt.slice(0, 10))} {b.counted ? <Chip tone="ok">Dikira</Chip> : <Chip tone="warn">Belum dikira</Chip>} {overdue && <Chip tone="crit">Belum diserahkan</Chip>}
+      <strong>{b.ref}</strong> {b.siteName} · dihantar {dateLabel(b.sentAt.slice(0, 10))}{' '}
+      {b.counted ? <Chip tone="ok">Dikira</Chip> : <Chip tone="warn">Belum dikira</Chip>}{' '}
+      {overdue && <Chip tone="crit">Belum diserahkan</Chip>}
       {b.lines.map((l) => (
         <div key={l.n}>
           {l.itemName} x{l.qty}
@@ -540,15 +786,51 @@ function BulkLine({ b, overdue }: { b: Bulk; overdue: boolean }) {
           {!b.counted && (
             <>
               {' '}
-              <Named label={`Tiba ${l.itemName}`}><input className="input" style={{ width: 60 }} placeholder="Tiba" aria-label={`Tiba ${l.itemName}`} value={counts[l.n]?.arrived ?? ''} onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: e.target.value, damaged: counts[l.n]?.damaged ?? '0' } })} /></Named>
-              <Named label={`Rosak ${l.itemName}`}><input className="input" style={{ width: 60 }} placeholder="Rosak" aria-label={`Rosak ${l.itemName}`} value={counts[l.n]?.damaged ?? ''} onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: counts[l.n]?.arrived ?? '', damaged: e.target.value } })} /></Named>
+              <Named label={`Tiba ${l.itemName}`}>
+                <input
+                  className="input"
+                  style={{ width: 60 }}
+                  placeholder="Tiba"
+                  aria-label={`Tiba ${l.itemName}`}
+                  value={counts[l.n]?.arrived ?? ''}
+                  onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: e.target.value, damaged: counts[l.n]?.damaged ?? '0' } })}
+                />
+              </Named>
+              <Named label={`Rosak ${l.itemName}`}>
+                <input
+                  className="input"
+                  style={{ width: 60 }}
+                  placeholder="Rosak"
+                  aria-label={`Rosak ${l.itemName}`}
+                  value={counts[l.n]?.damaged ?? ''}
+                  onChange={(e) => setCounts({ ...counts, [l.n]: { arrived: counts[l.n]?.arrived ?? '', damaged: e.target.value } })}
+                />
+              </Named>
             </>
           )}
           {b.counted && l.personName && !l.handedOut && (
             <>
               {' '}
-              <Named label="Peronda"><input className="input" style={{ width: 140 }} placeholder="ID peronda (pilihan)" aria-label="Peronda" value={po} onChange={(e) => setPo(e.target.value)} /></Named>
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.siteSuppliesAct('handOut', { id: b.id, n: l.n, ...(po ? { patrolPersonId: po } : {}) }), 'Diserahkan. Pengawal menandatangani di telefon anda (Barang saya).')}>
+              <Named label="Peronda">
+                <input
+                  className="input"
+                  style={{ width: 140 }}
+                  placeholder="ID peronda (pilihan)"
+                  aria-label="Peronda"
+                  value={po}
+                  onChange={(e) => setPo(e.target.value)}
+                />
+              </Named>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() =>
+                  act.run(
+                    () => api.siteSuppliesAct('handOut', { id: b.id, n: l.n, ...(po ? { patrolPersonId: po } : {}) }),
+                    'Diserahkan. Pengawal menandatangani di telefon anda (Barang saya).',
+                  )
+                }
+              >
                 Serah kepada pengawal
               </button>
             </>
@@ -559,14 +841,39 @@ function BulkLine({ b, overdue }: { b: Bulk; overdue: boolean }) {
       {!b.counted && (
         <>
           <ProofPicker site={null} refText="Gambar barang yang tiba" items={proof} onChange={setProof} documentsOnly />
-          <Named label="Catatan kiraan"><input className="input" placeholder="Catatan (wajib jika kurang atau rosak)" aria-label="Catatan kiraan" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Catatan kiraan">
+            <input
+              className="input"
+              placeholder="Catatan (wajib jika kurang atau rosak)"
+              aria-label="Catatan kiraan"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <label className="small">
-            <input type="checkbox" checked={signed} onChange={(e) => setSigned(e.target.checked)} /> Salinan tapak DO ditandatangani (gambar dilampirkan)
+            <input type="checkbox" checked={signed} onChange={(e) => setSigned(e.target.checked)} /> Salinan tapak DO ditandatangani (gambar
+            dilampirkan)
           </label>
           <button
             className="btn btn-sm"
             disabled={act.busy}
-            onClick={() => act.run(() => api.siteSuppliesAct('bulkCount', { id: b.id, proof, note, doSigned: signed, lines: b.lines.map((l) => ({ n: l.n, arrived: Number(counts[l.n]?.arrived ?? 0), damaged: Number(counts[l.n]?.damaged ?? 0) })) }), 'Kiraan direkod.')}
+            onClick={() =>
+              act.run(
+                () =>
+                  api.siteSuppliesAct('bulkCount', {
+                    id: b.id,
+                    proof,
+                    note,
+                    doSigned: signed,
+                    lines: b.lines.map((l) => ({
+                      n: l.n,
+                      arrived: Number(counts[l.n]?.arrived ?? 0),
+                      damaged: Number(counts[l.n]?.damaged ?? 0),
+                    })),
+                  }),
+                'Kiraan direkod.',
+              )
+            }
           >
             Rekod kiraan di tapak
           </button>
@@ -576,8 +883,34 @@ function BulkLine({ b, overdue }: { b: Bulk; overdue: boolean }) {
   );
 }
 
-type Draft = { stockItemId: string; qty: string; staffNo: string; supplyId: string; equipmentId: string; purpose: string; area: string; size: string; receiptNo: string; amount: string; maxReason: string; variant?: string; formKey?: string };
-const empty = (): Draft => ({ stockItemId: '', qty: '1', staffNo: '', supplyId: '', equipmentId: '', purpose: '', area: '', size: '', receiptNo: '', amount: '', maxReason: '' });
+type Draft = {
+  stockItemId: string;
+  qty: string;
+  staffNo: string;
+  supplyId: string;
+  equipmentId: string;
+  purpose: string;
+  area: string;
+  size: string;
+  receiptNo: string;
+  amount: string;
+  maxReason: string;
+  variant?: string;
+  formKey?: string;
+};
+const empty = (): Draft => ({
+  stockItemId: '',
+  qty: '1',
+  staffNo: '',
+  supplyId: '',
+  equipmentId: '',
+  purpose: '',
+  area: '',
+  size: '',
+  receiptNo: '',
+  amount: '',
+  maxReason: '',
+});
 type OtherDraft = { text: string; qty: string; staffNo: string; size: string; variant: string; formKey: string };
 
 /**
@@ -593,8 +926,25 @@ function FormFill({ form, onAdd }: { form: FormGrid; onAdd: (lines: Draft[], oth
     <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 4 }} data-anchor="form-fill">
       <strong>{form.title}</strong>
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Untuk pengawal / pekerja (no. staf)"><input className="input" style={{ width: 150 }} placeholder="No. staf (kosong = untuk tapak)" aria-label="Untuk pengawal / pekerja (no. staf)" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} /></Named>
-        <Named label="Cari perkara"><input className="input" style={{ width: 140 }} aria-label="Cari perkara" value={filter} onChange={(e) => setFilter(e.target.value)} /></Named>
+        <Named label="Untuk pengawal / pekerja (no. staf)">
+          <input
+            className="input"
+            style={{ width: 150 }}
+            placeholder="No. staf (kosong = untuk tapak)"
+            aria-label="Untuk pengawal / pekerja (no. staf)"
+            value={staffNo}
+            onChange={(e) => setStaffNo(e.target.value)}
+          />
+        </Named>
+        <Named label="Cari perkara">
+          <input
+            className="input"
+            style={{ width: 140 }}
+            aria-label="Cari perkara"
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+          />
+        </Named>
       </div>
       <div style={{ maxHeight: 360, overflowY: 'auto' }}>
         <table className="table small">
@@ -615,12 +965,24 @@ function FormFill({ form, onAdd }: { form: FormGrid; onAdd: (lines: Draft[], oth
                   {r.cells.map((c) => {
                     const label = [c.size, c.variant].filter(Boolean).join(' ') || 'Kuantiti';
                     return (
-                      <label key={c.key} className="small" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }} title={c.item ? `${c.item.name} · stor ${c.item.onHand}` : 'Tiada barang stor lagi: dihantar sebagai Lain-lain'}>
+                      <label
+                        key={c.key}
+                        className="small"
+                        style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center' }}
+                        title={c.item ? `${c.item.name} · stor ${c.item.onHand}` : 'Tiada barang stor lagi: dihantar sebagai Lain-lain'}
+                      >
                         <span>
                           {label}
                           {c.item ? '' : ' *'}
                         </span>
-                        <input className="input" style={{ width: 48 }} inputMode="numeric" aria-label={`${r.name} ${label}`} value={qty[c.key] ?? ''} onChange={(e) => setQty({ ...qty, [c.key]: e.target.value })} />
+                        <input
+                          className="input"
+                          style={{ width: 48 }}
+                          inputMode="numeric"
+                          aria-label={`${r.name} ${label}`}
+                          value={qty[c.key] ?? ''}
+                          onChange={(e) => setQty({ ...qty, [c.key]: e.target.value })}
+                        />
                         {c.item ? <span className="muted">stor {c.item.onHand}</span> : null}
                       </label>
                     );
@@ -641,8 +1003,25 @@ function FormFill({ form, onAdd }: { form: FormGrid; onAdd: (lines: Draft[], oth
             for (const c of r.cells) {
               const q = Number(qty[c.key] ?? 0);
               if (!(q > 0)) continue;
-              if (c.item) lines.push({ ...empty(), stockItemId: c.item.id, qty: String(q), staffNo, size: c.size ?? '', variant: c.variant ?? '', formKey: c.key });
-              else others.push({ text: `${r.name}${c.size ? ` ${c.size}` : ''}${c.variant ? ` ${c.variant}` : ''}`, qty: String(q), staffNo, size: c.size ?? '', variant: c.variant ?? '', formKey: c.key });
+              if (c.item)
+                lines.push({
+                  ...empty(),
+                  stockItemId: c.item.id,
+                  qty: String(q),
+                  staffNo,
+                  size: c.size ?? '',
+                  variant: c.variant ?? '',
+                  formKey: c.key,
+                });
+              else
+                others.push({
+                  text: `${r.name}${c.size ? ` ${c.size}` : ''}${c.variant ? ` ${c.variant}` : ''}`,
+                  qty: String(q),
+                  staffNo,
+                  size: c.size ?? '',
+                  variant: c.variant ?? '',
+                  formKey: c.key,
+                });
             }
           onAdd(lines, others);
           setQty({});
@@ -683,21 +1062,40 @@ function NewRequest() {
       <strong>Permohonan Pesanan Barang</strong>
       <div style={{ display: 'flex', gap: 6 }}>
         <SupplySitePick value={siteId} onChange={setSiteId} />
-        <button className="btn btn-sm" disabled={act.busy || !siteId} onClick={() => act.run(async () => setOpt((await api.siteSuppliesAct('options', { siteId })) as Options), 'Senarai dimuatkan.')}>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || !siteId}
+          onClick={() => act.run(async () => setOpt((await api.siteSuppliesAct('options', { siteId })) as Options), 'Senarai dimuatkan.')}
+        >
           Muat tapak
         </button>
       </div>
       {opt && (
         <>
           <div className="small">
-            {opt.site.name}: <Chip tone="info">{opt.setting.label}</Chip> {!opt.contractSet && <span className="muted">(jenis kontrak belum ditetapkan; tetapkan di bawah jika salah)</span>}
+            {opt.site.name}: <Chip tone="info">{opt.setting.label}</Chip>{' '}
+            {!opt.contractSet && <span className="muted">(jenis kontrak belum ditetapkan; tetapkan di bawah jika salah)</span>}
           </div>
-          <OpForm title="Tetapkan jenis kontrak tapak" op="siteType" send={send('siteType')} fixed={{ siteId: opt.site.id }} fields={[{ k: 'contract', l: 'Jenis', t: 'select', o: ['KBK', 'PKK_NEPAL', 'PKK'] }, { k: 'reason', l: 'Sebab' }]} />
+          <OpForm
+            title="Tetapkan jenis kontrak tapak"
+            op="siteType"
+            send={send('siteType')}
+            fixed={{ siteId: opt.site.id }}
+            fields={[
+              { k: 'contract', l: 'Jenis', t: 'select', o: ['KBK', 'PKK_NEPAL', 'PKK'] },
+              { k: 'reason', l: 'Sebab' },
+            ]}
+          />
           {opt.asOffice && (
             <>
               <label className="small">
                 OM yang menerima di tapak{' '}
-                <Select className="select" aria-label="OM yang menerima" value={receiverUserId} onChange={(e) => setReceiver(e.target.value)}>
+                <Select
+                  className="select"
+                  aria-label="OM yang menerima"
+                  value={receiverUserId}
+                  onChange={(e) => setReceiver(e.target.value)}
+                >
                   <option value="">Pilih OM</option>
                   {(opt.receivers ?? []).map((u) => (
                     <option key={u.id} value={u.id}>
@@ -706,13 +1104,26 @@ function NewRequest() {
                   ))}
                 </Select>
               </label>
-              {!(opt.receivers ?? []).length && <span className="muted small">Tiada OM untuk tapak ini lagi. Tetapkan OM tapak dahulu.</span>}
+              {!(opt.receivers ?? []).length && (
+                <span className="muted small">Tiada OM untuk tapak ini lagi. Tetapkan OM tapak dahulu.</span>
+              )}
             </>
           )}
           <label className="small">
-            <input type="checkbox" checked={forNewSite} onChange={(e) => setNewSite(e.target.checked)} /> Barang untuk tapak baharu (mula operasi)
+            <input type="checkbox" checked={forNewSite} onChange={(e) => setNewSite(e.target.checked)} /> Barang untuk tapak baharu (mula
+            operasi)
           </label>
-          {!opt.asOffice && opt.setting.startedBy !== 'om' && <Named label="Dimulakan oleh"><input className="input" placeholder={opt.setting.startedBy === 'supervisor' ? 'Nama penyelia yang meminta' : 'Nama peronda yang meminta'} aria-label="Dimulakan oleh" value={startedByName} onChange={(e) => setStarted(e.target.value)} /></Named>}
+          {!opt.asOffice && opt.setting.startedBy !== 'om' && (
+            <Named label="Dimulakan oleh">
+              <input
+                className="input"
+                placeholder={opt.setting.startedBy === 'supervisor' ? 'Nama penyelia yang meminta' : 'Nama peronda yang meminta'}
+                aria-label="Dimulakan oleh"
+                value={startedByName}
+                onChange={(e) => setStarted(e.target.value)}
+              />
+            </Named>
+          )}
           <div className="small" role="radiogroup" aria-label="Tujuan permohonan">
             <strong>Tujuan permohonan: </strong>
             {opt.form.purposes.map((p) => (
@@ -720,7 +1131,11 @@ function NewRequest() {
                 <input type="radio" name="purposeKind" checked={purposeKind === p.key} onChange={() => setPurposeKind(p.key)} /> {p.label}
               </label>
             ))}
-            {purposeKind === 'other' && <Named label="Tujuan lain"><input className="input" aria-label="Tujuan lain" value={purposeOther} onChange={(e) => setPurposeOther(e.target.value)} /></Named>}
+            {purposeKind === 'other' && (
+              <Named label="Tujuan lain">
+                <input className="input" aria-label="Tujuan lain" value={purposeOther} onChange={(e) => setPurposeOther(e.target.value)} />
+              </Named>
+            )}
           </div>
           <label className="small">
             <input type="checkbox" checked={showForm} onChange={(e) => setShowForm(e.target.checked)} /> Isi ikut borang kertas
@@ -734,24 +1149,54 @@ function NewRequest() {
               }}
             />
           )}
-          {others.map((o, k) => !o.formKey ? null : (
-            <div key={`o${k}`} className="item small">
-              Lain-lain: {o.text} x{o.qty}
-              {o.staffNo ? ` · ${o.staffNo}` : ''}{' '}
-              <button className="btn btn-sm" onClick={() => setOthers(others.filter((_, j) => j !== k))}>
-                Buang
-              </button>
-            </div>
-          ))}
-          <button className="btn btn-sm" onClick={() => setOthers([...others, { text: '', qty: '1', staffNo: '', size: '', variant: '', formKey: '' }])}>
+          {others.map((o, k) =>
+            !o.formKey ? null : (
+              <div key={`o${k}`} className="item small">
+                Lain-lain: {o.text} x{o.qty}
+                {o.staffNo ? ` · ${o.staffNo}` : ''}{' '}
+                <button className="btn btn-sm" onClick={() => setOthers(others.filter((_, j) => j !== k))}>
+                  Buang
+                </button>
+              </div>
+            ),
+          )}
+          <button
+            className="btn btn-sm"
+            onClick={() => setOthers([...others, { text: '', qty: '1', staffNo: '', size: '', variant: '', formKey: '' }])}
+          >
             Tambah Lain-lain (tuliskan)
           </button>
           {others.map((o, k) =>
             o.formKey ? null : (
               <div key={`oe${k}`} style={{ display: 'flex', gap: 4 }}>
-                <Named label={`Lain-lain ${k + 1}`}><input className="input" placeholder="Barang (tuliskan)" aria-label={`Lain-lain ${k + 1}`} value={o.text} onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, text: e.target.value } : x)))} /></Named>
-                <Named label={`Kuantiti Lain-lain ${k + 1}`}><input className="input" style={{ width: 60 }} aria-label={`Kuantiti Lain-lain ${k + 1}`} value={o.qty} onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, qty: e.target.value } : x)))} /></Named>
-                <Named label={`No staf Lain-lain ${k + 1}`}><input className="input" style={{ width: 110 }} placeholder="No. staf (pilihan)" aria-label={`No staf Lain-lain ${k + 1}`} value={o.staffNo} onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, staffNo: e.target.value } : x)))} /></Named>
+                <Named label={`Lain-lain ${k + 1}`}>
+                  <input
+                    className="input"
+                    placeholder="Barang (tuliskan)"
+                    aria-label={`Lain-lain ${k + 1}`}
+                    value={o.text}
+                    onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, text: e.target.value } : x)))}
+                  />
+                </Named>
+                <Named label={`Kuantiti Lain-lain ${k + 1}`}>
+                  <input
+                    className="input"
+                    style={{ width: 60 }}
+                    aria-label={`Kuantiti Lain-lain ${k + 1}`}
+                    value={o.qty}
+                    onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, qty: e.target.value } : x)))}
+                  />
+                </Named>
+                <Named label={`No staf Lain-lain ${k + 1}`}>
+                  <input
+                    className="input"
+                    style={{ width: 110 }}
+                    placeholder="No. staf (pilihan)"
+                    aria-label={`No staf Lain-lain ${k + 1}`}
+                    value={o.staffNo}
+                    onChange={(e) => setOthers(others.map((x, j) => (j === k ? { ...x, staffNo: e.target.value } : x)))}
+                  />
+                </Named>
                 <button className="btn btn-sm" onClick={() => setOthers(others.filter((_, j) => j !== k))}>
                   Buang
                 </button>
@@ -762,50 +1207,135 @@ function NewRequest() {
             const item = opt.items.find((x) => x.id === l.stockItemId);
             return (
               <div key={k} className="item small" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                <Named label={`Barang ${k + 1}`}><Select className="select" aria-label={`Barang ${k + 1}`} value={l.stockItemId} onChange={(e) => set(k, { stockItemId: e.target.value })}>
-                  <option value="">Barang</option>
-                  {opt.items.map((x) => (
-                    <option key={x.id} value={x.id}>
-                      {x.name}
-                      {x.size ? ` (${x.size})` : ''}
-                      {x.kit ? ` · SET: ${x.kit.map((p) => `${p.qty} ${p.name}`).join(', ')}` : ` · stor ${x.onHand} · dalam perjalanan ${x.onTheWay}`}
-                      {x.partOf?.length ? ` · bahagian ${x.partOf.join(', ')}` : ''}
-                    </option>
-                  ))}
-                </Select></Named>
-                <Named label={`Kuantiti ${k + 1}`}><input className="input" style={{ width: 60 }} title={item?.kit ? 'Bilangan set' : undefined} aria-label={`Kuantiti ${k + 1}`} value={l.qty} onChange={(e) => set(k, { qty: e.target.value })} /></Named>
-                <Named label={`No staf ${k + 1}`}><input className="input" style={{ width: 110 }} placeholder="No. staf (pengawal)" aria-label={`No staf ${k + 1}`} value={l.staffNo} onChange={(e) => set(k, { staffNo: e.target.value })} /></Named>
-                {opt.contract === 'KBK' && (
-                  <Named label={`Bekalan tapak ${k + 1}`}><Select className="select" aria-label={`Bekalan tapak ${k + 1}`} value={l.supplyId || (l.equipmentId ? `eq:${l.equipmentId}` : '')} onChange={(e) => (e.target.value.startsWith('eq:') ? set(k, { equipmentId: e.target.value.slice(3), supplyId: '' }) : set(k, { supplyId: e.target.value, equipmentId: '' }))}>
-                    <option value="">Bekalan / peralatan tapak</option>
-                    {opt.supplies.map((x) => (
+                <Named label={`Barang ${k + 1}`}>
+                  <Select
+                    className="select"
+                    aria-label={`Barang ${k + 1}`}
+                    value={l.stockItemId}
+                    onChange={(e) => set(k, { stockItemId: e.target.value })}
+                  >
+                    <option value="">Barang</option>
+                    {opt.items.map((x) => (
                       <option key={x.id} value={x.id}>
-                        {x.name} · ada {x.onHand ?? '?'} · {x.daysLeft ?? '?'} hari · Min {x.min ?? 'belum ditetapkan'} · Max {x.max ?? 'belum ditetapkan'}
+                        {x.name}
+                        {x.size ? ` (${x.size})` : ''}
+                        {x.kit
+                          ? ` · SET: ${x.kit.map((p) => `${p.qty} ${p.name}`).join(', ')}`
+                          : ` · stor ${x.onHand} · dalam perjalanan ${x.onTheWay}`}
+                        {x.partOf?.length ? ` · bahagian ${x.partOf.join(', ')}` : ''}
                       </option>
                     ))}
-                    {opt.equipment.map((x) => (
-                      <option key={x.id} value={`eq:${x.id}`}>
-                        {x.name} · perlu {x.required} · berfungsi {x.working ?? '?'}
-                      </option>
-                    ))}
-                  </Select></Named>
+                  </Select>
+                </Named>
+                <Named label={`Kuantiti ${k + 1}`}>
+                  <input
+                    className="input"
+                    style={{ width: 60 }}
+                    title={item?.kit ? 'Bilangan set' : undefined}
+                    aria-label={`Kuantiti ${k + 1}`}
+                    value={l.qty}
+                    onChange={(e) => set(k, { qty: e.target.value })}
+                  />
+                </Named>
+                <Named label={`No staf ${k + 1}`}>
+                  <input
+                    className="input"
+                    style={{ width: 110 }}
+                    placeholder="No. staf (pengawal)"
+                    aria-label={`No staf ${k + 1}`}
+                    value={l.staffNo}
+                    onChange={(e) => set(k, { staffNo: e.target.value })}
+                  />
+                </Named>
+                {opt.contract === 'KBK' && (
+                  <Named label={`Bekalan tapak ${k + 1}`}>
+                    <Select
+                      className="select"
+                      aria-label={`Bekalan tapak ${k + 1}`}
+                      value={l.supplyId || (l.equipmentId ? `eq:${l.equipmentId}` : '')}
+                      onChange={(e) =>
+                        e.target.value.startsWith('eq:')
+                          ? set(k, { equipmentId: e.target.value.slice(3), supplyId: '' })
+                          : set(k, { supplyId: e.target.value, equipmentId: '' })
+                      }
+                    >
+                      <option value="">Bekalan / peralatan tapak</option>
+                      {opt.supplies.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name} · ada {x.onHand ?? '?'} · {x.daysLeft ?? '?'} hari · Min {x.min ?? 'belum ditetapkan'} · Max{' '}
+                          {x.max ?? 'belum ditetapkan'}
+                        </option>
+                      ))}
+                      {opt.equipment.map((x) => (
+                        <option key={x.id} value={`eq:${x.id}`}>
+                          {x.name} · perlu {x.required} · berfungsi {x.working ?? '?'}
+                        </option>
+                      ))}
+                    </Select>
+                  </Named>
                 )}
-                <Named label={`Tujuan ${k + 1}`}><input className="input" placeholder="Tujuan" aria-label={`Tujuan ${k + 1}`} value={l.purpose} onChange={(e) => set(k, { purpose: e.target.value })} /></Named>
-                <Named label={`Kawasan ${k + 1}`}><input className="input" style={{ width: 100 }} placeholder="Kawasan" aria-label={`Kawasan ${k + 1}`} value={l.area} onChange={(e) => set(k, { area: e.target.value })} /></Named>
+                <Named label={`Tujuan ${k + 1}`}>
+                  <input
+                    className="input"
+                    placeholder="Tujuan"
+                    aria-label={`Tujuan ${k + 1}`}
+                    value={l.purpose}
+                    onChange={(e) => set(k, { purpose: e.target.value })}
+                  />
+                </Named>
+                <Named label={`Kawasan ${k + 1}`}>
+                  <input
+                    className="input"
+                    style={{ width: 100 }}
+                    placeholder="Kawasan"
+                    aria-label={`Kawasan ${k + 1}`}
+                    value={l.area}
+                    onChange={(e) => set(k, { area: e.target.value })}
+                  />
+                </Named>
                 {item?.kind === 'UNIFORM' && l.staffNo && (
                   <>
-                    <Named label={`Resit ${k + 1}`}><input className="input" style={{ width: 100 }} placeholder="Resit (helai ke-4 ke atas)" aria-label={`Resit ${k + 1}`} value={l.receiptNo} onChange={(e) => set(k, { receiptNo: e.target.value })} /></Named>
-                    <Named label={`Amaun ${k + 1}`}><input className="input" style={{ width: 70 }} placeholder="RM" aria-label={`Amaun ${k + 1}`} value={l.amount} onChange={(e) => set(k, { amount: e.target.value })} /></Named>
+                    <Named label={`Resit ${k + 1}`}>
+                      <input
+                        className="input"
+                        style={{ width: 100 }}
+                        placeholder="Resit (helai ke-4 ke atas)"
+                        aria-label={`Resit ${k + 1}`}
+                        value={l.receiptNo}
+                        onChange={(e) => set(k, { receiptNo: e.target.value })}
+                      />
+                    </Named>
+                    <Named label={`Amaun ${k + 1}`}>
+                      <input
+                        className="input"
+                        style={{ width: 70 }}
+                        placeholder="RM"
+                        aria-label={`Amaun ${k + 1}`}
+                        value={l.amount}
+                        onChange={(e) => set(k, { amount: e.target.value })}
+                      />
+                    </Named>
                   </>
                 )}
-                <Named label={`Sebab Max ${k + 1}`}><input className="input" style={{ width: 120 }} placeholder="Sebab melebihi Max" aria-label={`Sebab Max ${k + 1}`} value={l.maxReason} onChange={(e) => set(k, { maxReason: e.target.value })} /></Named>
+                <Named label={`Sebab Max ${k + 1}`}>
+                  <input
+                    className="input"
+                    style={{ width: 120 }}
+                    placeholder="Sebab melebihi Max"
+                    aria-label={`Sebab Max ${k + 1}`}
+                    value={l.maxReason}
+                    onChange={(e) => set(k, { maxReason: e.target.value })}
+                  />
+                </Named>
               </div>
             );
           })}
           <button className="btn btn-sm" onClick={() => setLines([...lines, empty()])}>
             Tambah baris
           </button>
-          <Named label="Catatan"><textarea className="input" aria-label="Catatan" value={notes} onChange={(e) => setNotes(e.target.value)} /></Named>
+          <Named label="Catatan">
+            <textarea className="input" aria-label="Catatan" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </Named>
           <label className="small">
             Juga dihantar melalui{' '}
             <Select className="select" aria-label="Juga dihantar melalui" value={alsoSentBy} onChange={(e) => setAlso(e.target.value)}>
@@ -815,8 +1345,20 @@ function NewRequest() {
               <option value="sharepoint">SharePoint</option>
             </Select>
           </label>
-          {alsoSentBy && <Named label="Rujukan saluran"><input className="input" placeholder="No. item SharePoint / rujukan" aria-label="Rujukan saluran" value={alsoSentRef} onChange={(e) => setAlsoRef(e.target.value)} /></Named>}
-          {alsoSentBy === 'paper' && <ProofPicker site={null} refText="Gambar borang kertas" items={paper} onChange={setPaper} documentsOnly />}
+          {alsoSentBy && (
+            <Named label="Rujukan saluran">
+              <input
+                className="input"
+                placeholder="No. item SharePoint / rujukan"
+                aria-label="Rujukan saluran"
+                value={alsoSentRef}
+                onChange={(e) => setAlsoRef(e.target.value)}
+              />
+            </Named>
+          )}
+          {alsoSentBy === 'paper' && (
+            <ProofPicker site={null} refText="Gambar borang kertas" items={paper} onChange={setPaper} documentsOnly />
+          )}
           <button
             className="btn"
             disabled={act.busy}
@@ -835,7 +1377,16 @@ function NewRequest() {
                       paperPhoto: paper,
                       purposeKind: purposeKind || null,
                       purposeOther,
-                      others: others.filter((o) => o.text.trim()).map((o) => ({ text: o.text, qty: Number(o.qty), staffNo: o.staffNo, size: o.size, variant: o.variant, formKey: o.formKey })),
+                      others: others
+                        .filter((o) => o.text.trim())
+                        .map((o) => ({
+                          text: o.text,
+                          qty: Number(o.qty),
+                          staffNo: o.staffNo,
+                          size: o.size,
+                          variant: o.variant,
+                          formKey: o.formKey,
+                        })),
                       lines: lines
                         .filter((l) => l.stockItemId)
                         .map((l) => ({
@@ -871,17 +1422,27 @@ function NewRequest() {
  * SitePick above stays for the equipment screens; the supplies form uses the server's own scoped list.
  */
 function SupplySitePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  const { data } = useLoad(() => api.siteSuppliesAct('sites', {}).catch(() => []) as Promise<{ id: string; name: string; sector: string | null }[]>, []);
-  if (!data || !data.length) return <Named label="ID tapak"><input className="input" aria-label="ID tapak" value={value} onChange={(e) => onChange(e.target.value)} /></Named>;
+  const { data } = useLoad(
+    () => api.siteSuppliesAct('sites', {}).catch(() => []) as Promise<{ id: string; name: string; sector: string | null }[]>,
+    [],
+  );
+  if (!data || !data.length)
+    return (
+      <Named label="ID tapak">
+        <input className="input" aria-label="ID tapak" value={value} onChange={(e) => onChange(e.target.value)} />
+      </Named>
+    );
   return (
-    <Named label="Tapak"><Select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Pilih tapak</option>
-      {data.map((x) => (
-        <option key={x.id} value={x.id}>
-          {x.name}
-          {x.sector === 'government' ? ' · kerajaan (stor Goodwill)' : x.sector === 'private' ? ' · swasta' : ''}
-        </option>
-      ))}
-    </Select></Named>
+    <Named label="Tapak">
+      <Select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">Pilih tapak</option>
+        {data.map((x) => (
+          <option key={x.id} value={x.id}>
+            {x.name}
+            {x.sector === 'government' ? ' · kerajaan (stor Goodwill)' : x.sector === 'private' ? ' · swasta' : ''}
+          </option>
+        ))}
+      </Select>
+    </Named>
   );
 }

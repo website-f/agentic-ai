@@ -134,11 +134,7 @@ export function supplierRecord(supplierId: Id, requests: PurRequest[], today: st
 }
 
 /** The Purchase Order as lines of a plain PDF: supplier, delivery, lines, amount and who approved it. */
-export function purOrderPdfLines(
-  r: PurRequest,
-  buyer: string,
-  supplier: { name: string; ssmNo: string } | null,
-): string[] {
+export function purOrderPdfLines(r: PurRequest, buyer: string, supplier: { name: string; ssmNo: string } | null): string[] {
   const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const est = r.lines.reduce((n, l) => n + l.qty * l.unitPrice, 0);
   const po = r.po!;
@@ -165,6 +161,6 @@ export function purOrderPdfLines(
     `Ordered by: ${po.by}`,
     '',
     'Please quote the PO number on your delivery order and invoice, and send a validated e-Invoice (MyInvois).',
-    'Goods are checked on arrival; damaged or wrong items are returned at the supplier\'s cost.',
+    "Goods are checked on arrival; damaged or wrong items are returned at the supplier's cost.",
   ];
 }

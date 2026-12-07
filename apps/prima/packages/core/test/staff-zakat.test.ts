@@ -11,11 +11,20 @@ function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
   const svc = new PrimaService(new MemoryStore(ds), () => NOW);
   ds.staffPayRuns = ds.staffPayRuns.filter((r) => r.id !== `sp-${GROUP_EMPLOYER_ID}-${P}`);
-  for (const p of ds.people.filter((x) => x.companyId === GROUP_EMPLOYER_ID && !x.bank)) p.bank = { bank: 'Maybank', accountMasked: '****0001' };
+  for (const p of ds.people.filter((x) => x.companyId === GROUP_EMPLOYER_ID && !x.bank))
+    p.bank = { bank: 'Maybank', accountMasked: '****0001' };
   // A central staff member who is not in HR, Finance or an approver.
   const staff = ds.users.find((u) => {
     const p = u.personId && ds.people.find((x) => x.id === u.personId);
-    return p && p.role === 'office' && p.status === 'active' && p.companyId === GROUP_EMPLOYER_ID && !['u-pwvsb-hr', 'u-cos', 'u-vchair', 'u-fd', 'u-fauzan'].includes(u.id) && !u.financeRole && (p.basicPay ?? 0) > 3000;
+    return (
+      p &&
+      p.role === 'office' &&
+      p.status === 'active' &&
+      p.companyId === GROUP_EMPLOYER_ID &&
+      !['u-pwvsb-hr', 'u-cos', 'u-vchair', 'u-fd', 'u-fauzan'].includes(u.id) &&
+      !u.financeRole &&
+      (p.basicPay ?? 0) > 3000
+    );
   })!;
   return { ds, svc, staffId: staff.id, personId: staff.personId! };
 }
@@ -33,7 +42,9 @@ describe('zakat by salary deduction, chosen by the staff member', () => {
     const hr = await svc.user('u-pwvsb-hr');
     await svc.setMyZakat(hr, { body: 'Zakat Kedah', percent: 3 });
     expect(ds.people.find((p) => p.id === personId)!.zakat!.body).toBe('Zakat Selangor');
-    await expect(svc.setMyZakat(await svc.user('u-guard-sasa-1'), { body: 'Zakat Kedah', percent: 3 })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.setMyZakat(await svc.user('u-guard-sasa-1'), { body: 'Zakat Kedah', percent: 3 })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     await svc.setMyZakat(me, { body: null });
     const v = await svc.myZakat(me);
     expect(v.choice).toBeNull();
@@ -60,17 +71,20 @@ describe('zakat by salary deduction, chosen by the staff member', () => {
     expect((await svc.staffPayRun(fd, run.id)).totals.zakatByBody).toEqual({ 'Zakat Selangor': zakat });
     for (const kind of ['zakat', 'sql', 'bank', 'epf', 'socso', 'pcb'] as const)
       await expect(svc.staffPayExport(fd, run.id, kind)).rejects.toThrow(/draft-only/);
-    const stored = ds.staffPayRuns.find(r => r.id === run.id)!;
+    const stored = ds.staffPayRuns.find((r) => r.id === run.id)!;
     expect(stored.stage).toBe('draft');
     // An old/imported advanced stage cannot bypass the policy gate.
     stored.stage = 'submitted';
-    await expect(svc.staffPayStep(await svc.user('u-cos'), run.id, 'approve', {note:'Reviewed draft'})).rejects.toThrow(/draft-only/);
+    await expect(svc.staffPayStep(await svc.user('u-cos'), run.id, 'approve', { note: 'Reviewed draft' })).rejects.toThrow(/draft-only/);
     stored.stage = 'approved';
-    await expect(svc.staffPayStep(await svc.user('u-coo'), run.id, 'coo_approve', {note:'Reviewed draft'})).rejects.toThrow(/draft-only/);
+    await expect(svc.staffPayStep(await svc.user('u-coo'), run.id, 'coo_approve', { note: 'Reviewed draft' })).rejects.toThrow(
+      /draft-only/,
+    );
     stored.stage = 'coo_approved';
-    await expect(svc.staffPayStep(await svc.user('u-fin-t1-de1'), run.id, 'pay', {bankRef:'MUST-NOT-PAY',pcbChecked:true,paidOn:TODAY})).rejects.toThrow(/draft-only/);
+    await expect(
+      svc.staffPayStep(await svc.user('u-fin-t1-de1'), run.id, 'pay', { bankRef: 'MUST-NOT-PAY', pcbChecked: true, paidOn: TODAY }),
+    ).rejects.toThrow(/draft-only/);
     expect(stored.paid).toBeNull();
     stored.stage = 'draft';
-
   });
 });

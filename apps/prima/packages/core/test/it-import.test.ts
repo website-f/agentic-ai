@@ -16,11 +16,22 @@ const TICKETS = [
   'UAT no channel\tUAT Staff C\t\tP1\t\t\t',
   'UAT bad person\tUAT Staff D\tphone\tP1\t\t\tSomeone Else',
 ].join('\n');
-const JOBS = ['Job,Doer,Due date,Urgency,Technical', '"UAT patch, laptops",u-it-ex2,2026-11-03,P2,yes', 'UAT check wifi,IT Lead (mock),31-10-2026,low,no'].join('\n');
+const JOBS = [
+  'Job,Doer,Due date,Urgency,Technical',
+  '"UAT patch, laptops",u-it-ex2,2026-11-03,P2,yes',
+  'UAT check wifi,IT Lead (mock),31-10-2026,low,no',
+].join('\n');
 const OTHERS = ['u-it-mgr', 'u-it-lead', 'u-coo', 'u-fd', 'u-audit'];
 
 /** Preview as the CEO, then the approval input bound to that preview. */
-async function previewed(svc: PrimaService, kind: 'tickets' | 'jobs', text: string, source: string, batchId: string, skipRows: number[] = []) {
+async function previewed(
+  svc: PrimaService,
+  kind: 'tickets' | 'jobs',
+  text: string,
+  source: string,
+  batchId: string,
+  skipRows: number[] = [],
+) {
   const p = await svc.itImportPreview(await svc.user('u-fauzan'), { kind, text, source });
   return { p, input: { kind, text, source, batchId, previewToken: p.previewToken, skipRows } };
 }
@@ -28,9 +39,15 @@ async function previewed(svc: PrimaService, kind: 'tickets' | 'jobs', text: stri
 describe('CEO batch import of open IT work', () => {
   it('reads pasted Excel rows and CSV with quoted commas, and only real dates', () => {
     const cells = (t: string) => parseItImportTable(t).records.map((r) => r.cells);
-    expect(cells('a\tb\n1\t2\n\n')).toEqual([['a', 'b'], ['1', '2']]);
+    expect(cells('a\tb\n1\t2\n\n')).toEqual([
+      ['a', 'b'],
+      ['1', '2'],
+    ]);
     const csv = 'a,b\n"x, y","say ""hi"""';
-    expect(cells(csv)).toEqual([['a', 'b'], ['x, y', 'say "hi"']]);
+    expect(cells(csv)).toEqual([
+      ['a', 'b'],
+      ['x, y', 'say "hi"'],
+    ]);
     expect(parseItImportTable(csv).problems).toEqual([]);
     expect(readItImportDate('31/10/2026')).toBe('2026-10-31');
     expect(readItImportDate('2026-02-30')).toBeNull();
@@ -64,7 +81,14 @@ describe('CEO batch import of open IT work', () => {
       const u = await svc.user(id);
       await expect(svc.itImportPreview(u, { kind: 'tickets', text: TICKETS, source: 'UAT file' })).rejects.toThrow(/Not allowed/);
       await expect(
-        svc.itImportApprove(u, { kind: 'tickets', text: TICKETS, source: 'UAT file', batchId: 'batch-0001', previewToken: 'a'.repeat(64), skipRows: [] }),
+        svc.itImportApprove(u, {
+          kind: 'tickets',
+          text: TICKETS,
+          source: 'UAT file',
+          batchId: 'batch-0001',
+          previewToken: 'a'.repeat(64),
+          skipRows: [],
+        }),
       ).rejects.toThrow(/Not allowed/);
     }
   });
@@ -88,7 +112,14 @@ describe('CEO batch import of open IT work', () => {
     await expect(svc.itImportApprove(ceo, { ...input, previewToken: 'b'.repeat(64) })).rejects.toThrow(changed);
     await expect(svc.itImportApprove(ceo, { ...input, previewToken: 'not a token' })).rejects.toThrow(/Preview the batch again/);
     // IT logs the same request by hand after the preview: row 2 is now a repeat, so the preview no longer holds.
-    await svc.logItTicket(await svc.user('u-it-lead'), { raisedFor: 'UAT Staff A', channel: 'teams', category: 'DEVICE', priority: 'P2', title: 'UAT printer jam', detail: '' });
+    await svc.logItTicket(await svc.user('u-it-lead'), {
+      raisedFor: 'UAT Staff A',
+      channel: 'teams',
+      category: 'DEVICE',
+      priority: 'P2',
+      title: 'UAT printer jam',
+      detail: '',
+    });
     await expect(svc.itImportApprove(ceo, input)).rejects.toThrow(changed);
     expect(((await svc.itBoard(ceo)).tickets ?? []).filter((t) => t.ticket.importBatchId === 'batch-bind-01')).toHaveLength(0);
   });
@@ -111,7 +142,14 @@ describe('CEO batch import of open IT work', () => {
   it('keeps sheet row numbers across blank rows and multi-line cells', async () => {
     const { svc } = fresh();
     const ceo = await svc.user('u-fauzan');
-    const text = ['Title,Requester,Channel,Urgency,Detail', 'UAT one,UAT Staff A,Teams,P2,', '', '"UAT two",UAT Staff B,email,P3,"line 1', 'line 2"', 'UAT three,UAT Staff C,phone,P1,'].join('\n');
+    const text = [
+      'Title,Requester,Channel,Urgency,Detail',
+      'UAT one,UAT Staff A,Teams,P2,',
+      '',
+      '"UAT two",UAT Staff B,email,P3,"line 1',
+      'line 2"',
+      'UAT three,UAT Staff C,phone,P1,',
+    ].join('\n');
     const p = await svc.itImportPreview(ceo, { kind: 'tickets', text, source: 'UAT csv' });
     expect(p.problems).toEqual([]);
     expect(p.rows.map((r) => r.row)).toEqual([2, 4, 5]);
@@ -124,7 +162,13 @@ describe('CEO batch import of open IT work', () => {
     const { svc } = fresh();
     const ceo = await svc.user('u-fauzan');
     const head = 'Title,Requester,Channel,Urgency';
-    const bad = [head, 'UAT 5" screen,UAT Staff A,Teams,P2', '"UAT quoted" extra,UAT Staff B,Teams,P2', 'UAT patch, laptops,UAT Staff C,Teams,P2', 'UAT fine,UAT Staff D,Teams,P2'].join('\n');
+    const bad = [
+      head,
+      'UAT 5" screen,UAT Staff A,Teams,P2',
+      '"UAT quoted" extra,UAT Staff B,Teams,P2',
+      'UAT patch, laptops,UAT Staff C,Teams,P2',
+      'UAT fine,UAT Staff D,Teams,P2',
+    ].join('\n');
     const q = await svc.itImportPreview(ceo, { kind: 'tickets', text: bad, source: 'UAT csv' });
     expect(q.rows[0].errors[0]).toMatch(/quote mark sits inside a cell/);
     expect(q.rows[1].errors[0]).toMatch(/Text follows a closing quote/);
@@ -132,7 +176,11 @@ describe('CEO batch import of open IT work', () => {
     expect(q.rows[3].errors).toEqual([]);
     expect(q.ready).toBe(1);
 
-    const open = await svc.itImportPreview(ceo, { kind: 'tickets', text: `${head}\n"UAT never closed,UAT Staff A,Teams,P2\nUAT x,UAT Staff B,Teams,P2`, source: 'UAT csv' });
+    const open = await svc.itImportPreview(ceo, {
+      kind: 'tickets',
+      text: `${head}\n"UAT never closed,UAT Staff A,Teams,P2\nUAT x,UAT Staff B,Teams,P2`,
+      source: 'UAT csv',
+    });
     expect(open.problems[0]).toMatch(/opened on row 2 is never closed/);
     expect(open.ready).toBe(0);
 
@@ -141,7 +189,9 @@ describe('CEO batch import of open IT work', () => {
     expect(t.p.problems[0]).toMatch(/both read as title/);
     expect(t.p.ready).toBe(0);
     await expect(svc.itImportApprove(ceo, t.input)).rejects.toThrow(/both read as title/);
-    expect((await svc.itImportPreview(ceo, { kind: 'tickets', text: head, source: 'UAT csv' })).problems).toContain('There are no rows under the heading row.');
+    expect((await svc.itImportPreview(ceo, { kind: 'tickets', text: head, source: 'UAT csv' })).problems).toContain(
+      'There are no rows under the heading row.',
+    );
   });
 
   it('approves once: creates the ready rows, leaves out the rest, never imports a batch twice', async () => {
@@ -210,7 +260,13 @@ describe('CEO batch import of open IT work: second review', () => {
     const { svc } = fresh();
     const ceo = await svc.user('u-fauzan');
     const long = 'x'.repeat(121);
-    const text = ['Title,Requester,Channel,Urgency,Detail', `UAT ${long},UAT Staff A,Teams,P2,`, `UAT ok,${'y'.repeat(81)},Teams,P2,`, `UAT ok two,UAT Staff C,Teams,P2,${'z'.repeat(1001)}`, 'UAT fine,UAT Staff D,Teams,P2,short'].join('\n');
+    const text = [
+      'Title,Requester,Channel,Urgency,Detail',
+      `UAT ${long},UAT Staff A,Teams,P2,`,
+      `UAT ok,${'y'.repeat(81)},Teams,P2,`,
+      `UAT ok two,UAT Staff C,Teams,P2,${'z'.repeat(1001)}`,
+      'UAT fine,UAT Staff D,Teams,P2,short',
+    ].join('\n');
     const p = await svc.itImportPreview(ceo, { kind: 'tickets', text, source: 'UAT csv' });
     expect(p.rows[0].errors.join(' ')).toMatch(/Title is 125 characters; the most is 120/);
     expect(p.rows[1].errors.join(' ')).toMatch(/Requester is 81 characters; the most is 80/);
@@ -220,18 +276,37 @@ describe('CEO batch import of open IT work: second review', () => {
     await expect(svc.itImportPreview(ceo, { kind: 'tickets', text, source: 's'.repeat(201) })).rejects.toThrow(/too long; the most is 200/);
     // Over the API's action route, too long is refused, never cut: a long source, batch ID or token is not shortened to fit.
     await expect(svc.itAct(ceo, 'importPreview', { kind: 'tickets', text, source: 's'.repeat(201) })).rejects.toThrow(/too long/);
-    await expect(svc.itAct(ceo, 'importApprove', { kind: 'tickets', text, source: 'UAT csv', batchId: 'b'.repeat(81), previewToken: p.previewToken, skipRows: [] })).rejects.toThrow(
-      /Preview the batch again/,
-    );
-    await expect(svc.itAct(ceo, 'importApprove', { kind: 'tickets', text, source: 'UAT csv', batchId: 'batch-long-01', previewToken: `${p.previewToken}0`, skipRows: [] })).rejects.toThrow(
-      /Preview the batch again/,
-    );
+    await expect(
+      svc.itAct(ceo, 'importApprove', {
+        kind: 'tickets',
+        text,
+        source: 'UAT csv',
+        batchId: 'b'.repeat(81),
+        previewToken: p.previewToken,
+        skipRows: [],
+      }),
+    ).rejects.toThrow(/Preview the batch again/);
+    await expect(
+      svc.itAct(ceo, 'importApprove', {
+        kind: 'tickets',
+        text,
+        source: 'UAT csv',
+        batchId: 'batch-long-01',
+        previewToken: `${p.previewToken}0`,
+        skipRows: [],
+      }),
+    ).rejects.toThrow(/Preview the batch again/);
   });
 
   it('returns the original receipt on a retry, and refuses a retry that leaves out different rows', async () => {
     const { svc } = fresh();
     const ceo = await svc.user('u-fauzan');
-    const text = ['Title\tRequester\tChannel\tUrgency', 'UAT a\tUAT Staff A\tTeams\tP2', 'UAT b\tUAT Staff B\tTeams\tP2', 'UAT c\tUAT Staff C\t\tP2'].join('\n');
+    const text = [
+      'Title\tRequester\tChannel\tUrgency',
+      'UAT a\tUAT Staff A\tTeams\tP2',
+      'UAT b\tUAT Staff B\tTeams\tP2',
+      'UAT c\tUAT Staff C\t\tP2',
+    ].join('\n');
     const { input } = await previewed(svc, 'tickets', text, 'UAT sheet', 'batch-receipt-01', [3, 3]);
     const r = await svc.itImportApprove(ceo, input);
     expect(r.created).toHaveLength(1);

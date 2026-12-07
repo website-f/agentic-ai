@@ -90,14 +90,35 @@ describe('API over HTTP with Microsoft sign-in', () => {
   it('tells the website to use Microsoft sign-in with the API scope, and keeps the test sign-in off', async () => {
     const r = await call('/api/auth/config');
     assert.equal(r.status, 200);
-    assert.deepEqual(r.body, { microsoft: { tenantId: TENANT, clientId: SPA, scope: `api://${API}/access_as_user` }, devLogin: false, guardPhone: false, office: false, siteDevice: false, signInCheck: false });
+    assert.deepEqual(r.body, {
+      microsoft: { tenantId: TENANT, clientId: SPA, scope: `api://${API}/access_as_user` },
+      devLogin: false,
+      guardPhone: false,
+      office: false,
+      siteDevice: false,
+      signInCheck: false,
+    });
     assert.equal((await call('/api/auth/users')).status, 403);
-    assert.equal((await call('/api/auth/dev-login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"userId":"u-fauzan"}' })).status, 403);
+    assert.equal(
+      (
+        await call('/api/auth/dev-login', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: '{"userId":"u-fauzan"}',
+        })
+      ).status,
+      403,
+    );
   });
 
   it('refuses a file whose contents are not what its label says, before any screen sees it (security review, 30 Nov 2026)', async () => {
     const page = Buffer.from('<html><script>alert(1)</script></html>').toString('base64');
-    const r = await call('/api/me', { method: 'POST', as: token(CEO), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ proof: [{ name: 'slip.pdf', data: `data:application/pdf;base64,${page}` }] }) });
+    const r = await call('/api/me', {
+      method: 'POST',
+      as: token(CEO),
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ proof: [{ name: 'slip.pdf', data: `data:application/pdf;base64,${page}` }] }),
+    });
     assert.equal(r.status, 400);
     assert.match(r.body.message, /says it is a PDF but its contents are not/);
     assert.doesNotMatch(r.text, /script/);
@@ -166,19 +187,28 @@ describe('API over HTTP with Microsoft sign-in', () => {
     assert.equal(preview.status, 201);
     assert.equal(preview.body.ready, 1);
     const approve = { ...input, previewToken: preview.body.previewToken };
-    const edited = await call('/api/it/act/importApprove', { as: token(CEO), ...json({ ...approve, text: text.replace('printer', 'scanner') }) });
+    const edited = await call('/api/it/act/importApprove', {
+      as: token(CEO),
+      ...json({ ...approve, text: text.replace('printer', 'scanner') }),
+    });
     assert.equal(edited.status, 400, 'rows changed after the preview are refused');
     const [a, b] = await Promise.all([1, 2].map(() => call('/api/it/act/importApprove', { as: token(CEO), ...json(approve) })));
     assert.deepEqual([a.status, b.status], [201, 201]);
     assert.deepEqual([a.body.already, b.body.already].sort(), [false, true]);
     assert.deepEqual(a.body.created, b.body.created);
     assert.deepEqual(a.body.skipped, b.body.skipped, 'the retry returns the original receipt');
-    assert.deepEqual(a.body.skipped.map((s: { row: number }) => s.row), [3]);
+    assert.deepEqual(
+      a.body.skipped.map((s: { row: number }) => s.row),
+      [3],
+    );
     assert.equal(a.body.created.length, 1);
     const retry = await call('/api/it/act/importApprove', { as: token(LEAD), ...json(approve) });
     assert.equal(retry.status, 403, 'a retry of an imported batch is still the CEO only');
     assert.doesNotMatch(retry.text, /IT-\d{4}/);
-    const reused = await call('/api/it/act/importApprove', { as: token(CEO), ...json({ ...approve, text: text.replace('printer', 'scanner') }) });
+    const reused = await call('/api/it/act/importApprove', {
+      as: token(CEO),
+      ...json({ ...approve, text: text.replace('printer', 'scanner') }),
+    });
     assert.equal(reused.status, 400, 'the same batch ID with different rows is refused');
     const board = await call('/api/it', { as: token(LEAD) });
     const rows = board.body.tickets.filter((t: { ticket: { importBatchId?: string } }) => t.ticket.importBatchId === 'batch-http-0001');
@@ -188,7 +218,10 @@ describe('API over HTTP with Microsoft sign-in', () => {
 
   it('lets only the Prima website call the API from a browser', async () => {
     const pre = (origin: string) =>
-      call('/api/me', { method: 'OPTIONS', headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization' } });
+      call('/api/me', {
+        method: 'OPTIONS',
+        headers: { origin, 'access-control-request-method': 'GET', 'access-control-request-headers': 'authorization' },
+      });
     assert.equal((await pre(WEB)).headers.get('access-control-allow-origin'), WEB);
     assert.equal((await pre('https://evil.example')).headers.get('access-control-allow-origin'), null);
   });
@@ -214,7 +247,10 @@ describe('API over HTTP with Microsoft sign-in', () => {
     try {
       const got = await Promise.all(Array.from({ length: 5 }, () => call('/api/me', { as: token(CEO) })));
       assert.equal(calls, 1, 'one shared fetch');
-      assert.deepEqual(got.map((r) => r.status), [503, 503, 503, 503, 503]);
+      assert.deepEqual(
+        got.map((r) => r.status),
+        [503, 503, 503, 503, 503],
+      );
       for (const r of got) assert.doesNotMatch(r.text, /eyJ|Bearer/);
     } finally {
       resetEntraSetup();
@@ -232,13 +268,11 @@ describe('API over HTTP with Microsoft sign-in', () => {
 });
 
 describe('request limit', () => {
-  const runner =
-    (limit: ReturnType<typeof rateLimit>) =>
-    (path: string, ip: string, auth?: string) =>
-      new Promise<number>((resolve) => {
-        const res = { setHeader: () => undefined, status: (s: number) => ({ json: () => resolve(s) }) };
-        limit({ path, ip, headers: auth ? { authorization: auth } : {} } as never, res as never, () => resolve(200));
-      });
+  const runner = (limit: ReturnType<typeof rateLimit>) => (path: string, ip: string, auth?: string) =>
+    new Promise<number>((resolve) => {
+      const res = { setHeader: () => undefined, status: (s: number) => ({ json: () => resolve(s) }) };
+      limit({ path, ip, headers: auth ? { authorization: auth } : {} } as never, res as never, () => resolve(200));
+    });
 
   it('answers 429 after the limit and starts again in the next minute, but never limits health checks', async () => {
     let t = 0;
@@ -255,7 +289,15 @@ describe('request limit', () => {
     const t = 0;
     // Only 'Bearer a' and 'Bearer b' pass the signature check; anything else is unverified.
     const verified: Record<string, string> = { 'Bearer a': 'dev:u-a', 'Bearer b': 'dev:u-b' };
-    const go = runner(rateLimit(3, 60_000, () => t, 7, (h) => verified[h] ?? null));
+    const go = runner(
+      rateLimit(
+        3,
+        60_000,
+        () => t,
+        7,
+        (h) => verified[h] ?? null,
+      ),
+    );
     const run = (auth?: string, ip = '9.9.9.9') => go('/api/home', ip, auth);
     // Two staff in one office (one public address): each verified person has their own 3.
     assert.deepEqual([await run('Bearer a'), await run('Bearer a'), await run('Bearer a'), await run('Bearer a')], [200, 200, 200, 429]);
@@ -287,7 +329,17 @@ describe('request limit', () => {
       else process.env.DEV_TOKEN_SECRET = saved.s;
     }
     // A failing identity check counts as unverified, never as an error.
-    const broken = runner(rateLimit(1, 60_000, () => t, 7, () => { throw new Error('keys unavailable'); }));
+    const broken = runner(
+      rateLimit(
+        1,
+        60_000,
+        () => t,
+        7,
+        () => {
+          throw new Error('keys unavailable');
+        },
+      ),
+    );
     assert.deepEqual([await broken('/api/home', '5.5.5.5', 'Bearer a'), await broken('/api/home', '5.5.5.5', 'Bearer b')], [200, 429]);
   });
 });
@@ -299,7 +351,16 @@ describe('request limit with signed Microsoft tokens through the whole app', () 
   let app: INestApplication;
   let base: string;
   const saved = { ...process.env };
-  const KEYS = ['ENTRA_TENANT_ID', 'ENTRA_SPA_CLIENT_ID', 'ENTRA_API_CLIENT_ID', 'WEB_ORIGIN', 'ALLOW_DEV_LOGIN', 'RATE_LIMIT_PER_MIN', 'RATE_IDENTIFY_CONCURRENCY', 'RATE_IDENTIFY_QUEUE'];
+  const KEYS = [
+    'ENTRA_TENANT_ID',
+    'ENTRA_SPA_CLIENT_ID',
+    'ENTRA_API_CLIENT_ID',
+    'WEB_ORIGIN',
+    'ALLOW_DEV_LOGIN',
+    'RATE_LIMIT_PER_MIN',
+    'RATE_IDENTIFY_CONCURRENCY',
+    'RATE_IDENTIFY_QUEUE',
+  ];
   let keyCalls = 0;
   let delayMs = 0;
   const me = async (tok: string) => (await fetch(`${base}/api/me`, { headers: { authorization: `Bearer ${tok}` } })).status;

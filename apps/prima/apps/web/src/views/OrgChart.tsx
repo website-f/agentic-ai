@@ -1,5 +1,14 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import { CaretRightIcon, TreeStructureIcon, UserSwitchIcon, UsersThreeIcon, WarningIcon, ArrowsClockwiseIcon, UserIcon, ArrowsOutSimpleIcon } from '@phosphor-icons/react';
+import {
+  CaretRightIcon,
+  TreeStructureIcon,
+  UserSwitchIcon,
+  UsersThreeIcon,
+  WarningIcon,
+  ArrowsClockwiseIcon,
+  UserIcon,
+  ArrowsOutSimpleIcon,
+} from '@phosphor-icons/react';
 import { useApp, useRouteTab } from '../App';
 import { office, type OfficeCompany, type OfficeMember } from '../api/office';
 import { EmailSignin, MemberDrawer } from './office/Members';
@@ -129,7 +138,11 @@ function Screen({ c }: { c: Chart }) {
         </Drawer>
       )}
       {unitForm && (
-        <Drawer title={unitForm.unit ? `Rename ${unitForm.unit.label}` : 'Add a department'} sub={unitForm.unit ? 'Its people, head and rights stay' : 'Then put people in it, and name its head'} onClose={() => setUnitForm(null)}>
+        <Drawer
+          title={unitForm.unit ? `Rename ${unitForm.unit.label}` : 'Add a department'}
+          sub={unitForm.unit ? 'Its people, head and rights stay' : 'Then put people in it, and name its head'}
+          onClose={() => setUnitForm(null)}
+        >
           <UnitForm c={c} unit={unitForm.unit} onDone={() => setUnitForm(null)} />
         </Drawer>
       )}
@@ -145,7 +158,20 @@ function Screen({ c }: { c: Chart }) {
   if (tab === 'chart')
     return (
       <div className="page org">
-        <OrgCanvas c={c} byId={byId} kids={children} unitName={unitName} onMove={setMoving} onAddUnder={setAdding} onPlace={(who, boss) => setPlacing({ who, boss })} onUnit={(unit, who) => setUnitEdit({ unit, who })} onUnitEdit={(unit) => setUnitForm({ unit })} onPerson={setOpened} onQuick={(userId, name) => setQuick({ userId, name })} onBack={() => setTab('details')}>
+        <OrgCanvas
+          c={c}
+          byId={byId}
+          kids={children}
+          unitName={unitName}
+          onMove={setMoving}
+          onAddUnder={setAdding}
+          onPlace={(who, boss) => setPlacing({ who, boss })}
+          onUnit={(unit, who) => setUnitEdit({ unit, who })}
+          onUnitEdit={(unit) => setUnitForm({ unit })}
+          onPerson={setOpened}
+          onQuick={(userId, name) => setQuick({ userId, name })}
+          onBack={() => setTab('details')}
+        >
           {drawers}
         </OrgCanvas>
       </div>
@@ -170,8 +196,8 @@ function Screen({ c }: { c: Chart }) {
         )}
         <FoldNotice id="org.how" tone="info" summary="How the lines work">
           <p>
-            Who reports to whom. Work, help, team memos, claim checks, time slips and leave go to the manager shown here. A head puts staff under themselves or under
-            someone in their own line, with a reason; a move between heads goes to the HR Director.
+            Who reports to whom. Work, help, team memos, claim checks, time slips and leave go to the manager shown here. A head puts staff
+            under themselves or under someone in their own line, with a reason; a move between heads goes to the HR Director.
           </p>
           <p>{c.whole ? 'You see the whole group.' : 'You see your own line: the people above you and everyone under you.'}</p>
         </FoldNotice>
@@ -190,13 +216,22 @@ function Screen({ c }: { c: Chart }) {
         <Stat label="People on the chart" value={c.people.length} icon={<UsersThreeIcon size={18} />} />
         <Stat label="Directly under you" value={mine.length} icon={<UserIcon size={18} />} />
         <Stat label="Lines set by a head" value={setCount} tone="info" icon={<UserSwitchIcon size={18} />} />
-        <Stat label="Assumed lines" value={assumed} tone={assumed ? 'warn' : 'ok'} icon={<WarningIcon size={18} />} onClick={assumed ? showAssumed : undefined} />
+        <Stat
+          label="Assumed lines"
+          value={assumed}
+          tone={assumed ? 'warn' : 'ok'}
+          icon={<WarningIcon size={18} />}
+          onClick={assumed ? showAssumed : undefined}
+        />
       </Stats>
       <button type="button" className="org-open-chart" onClick={() => setTab('chart')}>
         <TreeStructureIcon size={34} aria-hidden="true" />
         <span className="org-open-chart-text">
           <strong>The chart, full page</strong>
-          <span className="muted small">Boxes and lines for everyone you may see. Drag to move, zoom in and out, find a person, change a line or put someone under a head.</span>
+          <span className="muted small">
+            Boxes and lines for everyone you may see. Drag to move, zoom in and out, find a person, change a line or put someone under a
+            head.
+          </span>
         </span>
         <span className="btn btn-primary">
           Open the chart
@@ -226,7 +261,7 @@ function PeopleTable({ c, byId, unitName, control, onMove }: NodeProps & { contr
       render: (p) => <PersonCell name={p.name} sub={p.title} size={32} />,
       phone: 'title',
     },
-    { id: 'manager', label: 'Manager', value: (p) => (p.managerId ? byId.get(p.managerId)?.name ?? '' : '') || '–' },
+    { id: 'manager', label: 'Manager', value: (p) => (p.managerId ? (byId.get(p.managerId)?.name ?? '') : '') || '–' },
     {
       id: 'how',
       label: 'Reporting line',
@@ -242,14 +277,32 @@ function PeopleTable({ c, byId, unitName, control, onMove }: NodeProps & { contr
       id: 'heads',
       label: 'Head of',
       value: (p) => p.heads.map((k) => unitName.get(k) ?? k).join(', '),
-      render: (p) => (p.heads.length ? <span className="org-heads">{p.heads.map((k) => unitName.get(k) ?? k).join(', ')}</span> : <span className="muted">–</span>),
+      render: (p) =>
+        p.heads.length ? (
+          <span className="org-heads">{p.heads.map((k) => unitName.get(k) ?? k).join(', ')}</span>
+        ) : (
+          <span className="muted">–</span>
+        ),
       hideBelow: 1100,
     },
   ];
   const filters: DtFilter<Person>[] = [
-    { id: 'how', label: 'Reporting line', value: (p) => p.how, options: (Object.keys(HOW) as Person['how'][]).map((k) => ({ value: k, label: HOW[k].text })) },
+    {
+      id: 'how',
+      label: 'Reporting line',
+      value: (p) => p.how,
+      options: (Object.keys(HOW) as Person['how'][]).map((k) => ({ value: k, label: HOW[k].text })),
+    },
     { id: 'manager', label: 'Manager', value: (p) => p.managerId ?? '', optionLabel: (id) => byId.get(id)?.name ?? id },
-    { id: 'head', label: 'Heads a unit', value: (p) => (p.heads.length ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Heads a unit' }, { value: 'no', label: 'Not a head' }] },
+    {
+      id: 'head',
+      label: 'Heads a unit',
+      value: (p) => (p.heads.length ? 'yes' : 'no'),
+      options: [
+        { value: 'yes', label: 'Heads a unit' },
+        { value: 'no', label: 'Not a head' },
+      ],
+    },
   ];
   return (
     <Card title="People" sub="Everyone on the chart you may see, with their manager and how the line is set." flush>
@@ -308,7 +361,15 @@ function Units({ c, onName }: { c: Chart; onName: (u: Unit) => void }) {
     },
   ];
   const filters: DtFilter<Unit>[] = [
-    { id: 'head', label: 'Head', value: (u) => (u.heads.length ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Has a head' }, { value: 'no', label: 'No head' }] },
+    {
+      id: 'head',
+      label: 'Head',
+      value: (u) => (u.heads.length ? 'yes' : 'no'),
+      options: [
+        { value: 'yes', label: 'Has a head' },
+        { value: 'no', label: 'No head' },
+      ],
+    },
   ];
   return (
     <Card
@@ -316,7 +377,9 @@ function Units({ c, onName }: { c: Chart; onName: (u: Unit) => void }) {
       sub={
         <>
           <span>A unit&apos;s head sees the unit&apos;s items and is the manager of its staff who have no other line.</span>{' '}
-          <span>{c.canNameHeads ? 'You can name the head and deputy; nobody names themselves.' : 'The CEO or the HR Director names heads.'}</span>
+          <span>
+            {c.canNameHeads ? 'You can name the head and deputy; nobody names themselves.' : 'The CEO or the HR Director names heads.'}
+          </span>
         </>
       }
       flush
@@ -346,7 +409,8 @@ function MoveForm({ p, c, onDone, to: preset }: { p: Person; c: Chart; onDone: (
   const [until, setUntil] = useState('');
   const listed = c.managerChoices.filter((m) => m.id !== p.id);
   // P137: the box dropped on is offered even when it is not among the usual heads (the server checks it).
-  const choices = preset && !listed.some((m) => m.id === preset.id) ? [{ id: preset.id, name: preset.name, title: preset.title }, ...listed] : listed;
+  const choices =
+    preset && !listed.some((m) => m.id === preset.id) ? [{ id: preset.id, name: preset.name, title: preset.title }, ...listed] : listed;
   return (
     <div className="org-form">
       <ErrorNotice error={act.error} />
@@ -373,7 +437,11 @@ function MoveForm({ p, c, onDone, to: preset }: { p: Person; c: Chart; onDone: (
         <button
           className="btn btn-primary"
           disabled={act.busy || !to || reason.trim().length < 3}
-          onClick={() => act.run(() => api.orgSetLine({ userId: p.id, managerId: to, reason, until: until || null }), 'Line saved.').then((r) => r && onDone())}
+          onClick={() =>
+            act
+              .run(() => api.orgSetLine({ userId: p.id, managerId: to, reason, until: until || null }), 'Line saved.')
+              .then((r) => r && onDone())
+          }
         >
           Save
         </button>
@@ -381,7 +449,11 @@ function MoveForm({ p, c, onDone, to: preset }: { p: Person; c: Chart; onDone: (
           <button
             className="btn"
             disabled={act.busy || reason.trim().length < 3}
-            onClick={() => act.run(() => api.orgSetLine({ userId: p.id, managerId: null, reason }), 'Back to the line from the job.').then((r) => r && onDone())}
+            onClick={() =>
+              act
+                .run(() => api.orgSetLine({ userId: p.id, managerId: null, reason }), 'Back to the line from the job.')
+                .then((r) => r && onDone())
+            }
           >
             Back to the line from the job
           </button>
@@ -392,7 +464,21 @@ function MoveForm({ p, c, onDone, to: preset }: { p: Person; c: Chart; onDone: (
 }
 
 // The Prima departments an office account may have (the office's own list; apps/api prima/client.PRIMA_DEPARTMENTS).
-const OFFICE_DEPARTMENTS = ['transport', 'procurement', 'hr', 'finance', 'chief_of_staff', 'it', 'legal', 'audit', 'operations', 'asset', 'pdpa', 'fwm', 'cms'];
+const OFFICE_DEPARTMENTS = [
+  'transport',
+  'procurement',
+  'hr',
+  'finance',
+  'chief_of_staff',
+  'it',
+  'legal',
+  'audit',
+  'operations',
+  'asset',
+  'pdpa',
+  'fwm',
+  'cms',
+];
 
 function csrfToken(): string {
   const m = document.cookie.match(/(?:^|;\s*)agentic_csrf=([^;]+)/);
@@ -417,7 +503,8 @@ function UnitPersonForm({ c, unit, who: preset, onDone }: { c: Chart; unit: Unit
   const save = async () => {
     if (as === 'head') return api.orgSetHead({ unit: unit.key, headId: who, deputyId: unit.deputy?.id ?? null, reason });
     if (as === 'deputy') return api.orgSetHead({ unit: unit.key, headId: namedHead, deputyId: who, reason });
-    if (!who.startsWith('u-off-')) throw new Error(`${person?.name ?? 'This person'} has a Prima-only account: change their department in Accounts and access.`);
+    if (!who.startsWith('u-off-'))
+      throw new Error(`${person?.name ?? 'This person'} has a Prima-only account: change their department in Accounts and access.`);
     const r = await fetch(`/api/members/${encodeURIComponent(who.slice('u-off-'.length))}`, {
       method: 'PATCH',
       credentials: 'same-origin',
@@ -470,7 +557,11 @@ function UnitPersonForm({ c, unit, who: preset, onDone }: { c: Chart; unit: Unit
         <button
           className="btn btn-primary"
           disabled={act.busy || !who || (as !== 'member' && reason.trim().length < 3)}
-          onClick={() => act.run(save, as === 'member' ? 'Moved into the department.' : as === 'head' ? 'Head named.' : 'Deputy named.').then((r) => r !== undefined && onDone())}
+          onClick={() =>
+            act
+              .run(save, as === 'member' ? 'Moved into the department.' : as === 'head' ? 'Head named.' : 'Deputy named.')
+              .then((r) => r !== undefined && onDone())
+          }
         >
           Save
         </button>
@@ -506,17 +597,34 @@ function UnitForm({ c, unit, onDone }: { c: Chart; unit: Unit | null; onDone: ()
       <ErrorNotice error={act.error} />
       <label className="field">
         <span>Department name</span>
-        <input className="input" value={label} onChange={(e) => setLabel(e.target.value)} maxLength={80} placeholder="For example: Corporate Communications" autoFocus />
+        <input
+          className="input"
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          maxLength={80}
+          placeholder="For example: Corporate Communications"
+          autoFocus
+        />
       </label>
       {taken && <p className="muted small">There is already a department with this name.</p>}
-      {unit?.standardLabel && unit.standardLabel !== unit.label && <p className="muted small">{`Prima's own name: ${unit.standardLabel}`}</p>}
+      {unit?.standardLabel && unit.standardLabel !== unit.label && (
+        <p className="muted small">{`Prima's own name: ${unit.standardLabel}`}</p>
+      )}
       <div className="org-form-actions">
-        <button className="btn btn-primary" disabled={act.busy || !ok} onClick={() => act.run(save, (m) => m).then((r) => r !== undefined && onDone())}>
+        <button
+          className="btn btn-primary"
+          disabled={act.busy || !ok}
+          onClick={() => act.run(save, (m) => m).then((r) => r !== undefined && onDone())}
+        >
           {unit ? 'Save the name' : 'Add the department'}
         </button>
         {unit?.custom &&
           (removing ? (
-            <button className="btn btn-danger" disabled={act.busy} onClick={() => act.run(remove, (m) => m).then((r) => r !== undefined && onDone())}>
+            <button
+              className="btn btn-danger"
+              disabled={act.busy}
+              onClick={() => act.run(remove, (m) => m).then((r) => r !== undefined && onDone())}
+            >
               Yes, take it away
             </button>
           ) : (
@@ -534,7 +642,11 @@ function UnitForm({ c, unit, onDone }: { c: Chart; unit: Unit | null; onDone: ()
 async function renameOfficeDepartments(key: string, before: string, standard: string | null, after: string): Promise<number> {
   try {
     const companies = await office.companies();
-    const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    const slugOf = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '');
     const names = new Set([before, standard ?? before].map((s) => s.toLowerCase()));
     const slugs = new Set([slugOf(before), slugOf(standard ?? before), key.replace(/_/g, '-')]);
     let n = 0;
@@ -576,14 +688,19 @@ function PersonPanel({ c, p, onClose }: { c: Chart; p: Person; onClose: () => vo
     await new Promise((res) => setTimeout(res, 2500));
     return null;
   };
-  const toggle = (u: Unit, inIt: boolean) => api.orgSetUnit({ action: 'members', unit: u.key, ...(inIt ? { remove: [p.id] } : { add: [p.id] }) });
+  const toggle = (u: Unit, inIt: boolean) =>
+    api.orgSetUnit({ action: 'members', unit: u.key, ...(inIt ? { remove: [p.id] } : { add: [p.id] }) });
   if (account && officeId) return <OfficeAccount userId={officeId} name={p.name} onClose={() => setAccount(false)} />;
   return (
     <Drawer title={p.name} sub={p.title} onClose={onClose}>
       <div className="org-form">
         <ErrorNotice error={act.error} />
         {(heads.length > 0 || deputy.length > 0) && (
-          <p className="muted small">{[heads.length ? `Head of ${heads.join(', ')}` : '', deputy.length ? `Deputy of ${deputy.join(', ')}` : ''].filter(Boolean).join(' · ')}</p>
+          <p className="muted small">
+            {[heads.length ? `Head of ${heads.join(', ')}` : '', deputy.length ? `Deputy of ${deputy.join(', ')}` : '']
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
         )}
         <h3 className="org-form-title">Role, company and access</h3>
         {officeId ? (
@@ -594,13 +711,19 @@ function PersonPanel({ c, p, onClose }: { c: Chart; p: Person; onClose: () => vo
             <button className="btn" onClick={() => openMember(go, officeId)}>
               Open profile
             </button>
-            <button className="btn btn-ghost" onClick={() => window.open(`/settings/members/${encodeURIComponent(officeId)}`, '_blank', 'noopener')}>
+            <button
+              className="btn btn-ghost"
+              onClick={() => window.open(`/settings/members/${encodeURIComponent(officeId)}`, '_blank', 'noopener')}
+            >
               Every other setting
             </button>
           </div>
         ) : (
           <>
-            <p className="muted small">An account Prima keeps itself: its name, title and company access change in Accounts and access (approved by the HR Director or the CEO).</p>
+            <p className="muted small">
+              An account Prima keeps itself: its name, title and company access change in Accounts and access (approved by the HR Director
+              or the CEO).
+            </p>
             <div className="org-form-actions">
               <button className="btn" onClick={() => go({ view: 'accounts' })}>
                 Open Accounts and access
@@ -619,7 +742,11 @@ function PersonPanel({ c, p, onClose }: { c: Chart; p: Person; onClose: () => vo
                 </option>
               ))}
             </Select>
-            <button className="btn" disabled={act.busy || !dept || dept === own} onClick={() => act.run(moveDept, 'Moved into the department.')}>
+            <button
+              className="btn"
+              disabled={act.busy || !dept || dept === own}
+              onClick={() => act.run(moveDept, 'Moved into the department.')}
+            >
               Move
             </button>
           </div>
@@ -635,7 +762,12 @@ function PersonPanel({ c, p, onClose }: { c: Chart; p: Person; onClose: () => vo
                 return (
                   <li key={u.key}>
                     <label>
-                      <input type="checkbox" checked={inIt} disabled={act.busy || !c.canEditUnits} onChange={() => act.run(() => toggle(u, inIt), inIt ? `Taken out of ${u.label}.` : `Added to ${u.label}.`)} />
+                      <input
+                        type="checkbox"
+                        checked={inIt}
+                        disabled={act.busy || !c.canEditUnits}
+                        onChange={() => act.run(() => toggle(u, inIt), inIt ? `Taken out of ${u.label}.` : `Added to ${u.label}.`)}
+                      />
                       {u.label}
                     </label>
                   </li>
@@ -676,7 +808,14 @@ function OfficeAccount({ userId, name, onClose }: { userId: string; name: string
       {emailing ? (
         <EmailSignin member={member} onClose={() => setEmailing(false)} />
       ) : (
-        <MemberDrawer member={member} members={data.data.members} companies={companies} onClose={onClose} onEmail={() => setEmailing(true)} onProfile={() => openMember(go, userId)} />
+        <MemberDrawer
+          member={member}
+          members={data.data.members}
+          companies={companies}
+          onClose={onClose}
+          onEmail={() => setEmailing(true)}
+          onProfile={() => openMember(go, userId)}
+        />
       )}
     </PowersCtx.Provider>
   );
@@ -691,7 +830,9 @@ function AddUnderForm({ boss, c, byId, onDone }: { boss: Person; c: Chart; byId:
   // Not the head themselves, nor anyone above them (no loops), nor someone already directly under them.
   const above = new Set<string>();
   for (let at = boss.managerId, n = 0; at && n < 40; at = byId.get(at)?.managerId ?? null, n++) above.add(at);
-  const choices = c.people.filter((p) => p.canMove && p.id !== boss.id && !above.has(p.id) && p.managerId !== boss.id).sort((a, b) => a.name.localeCompare(b.name));
+  const choices = c.people
+    .filter((p) => p.canMove && p.id !== boss.id && !above.has(p.id) && p.managerId !== boss.id)
+    .sort((a, b) => a.name.localeCompare(b.name));
   return (
     <div className="org-form">
       <ErrorNotice error={act.error} />
@@ -714,12 +855,18 @@ function AddUnderForm({ boss, c, byId, onDone }: { boss: Person; c: Chart; byId:
         <span>Until (leave empty if it is for good)</span>
         <input className="input" type="date" aria-label="Until" value={until} onChange={(e) => setUntil(e.target.value)} />
       </label>
-      <p className="muted small">New staff are added in Accounts and access (or People); they then show here and can be put under a head.</p>
+      <p className="muted small">
+        New staff are added in Accounts and access (or People); they then show here and can be put under a head.
+      </p>
       <div className="org-form-actions">
         <button
           className="btn btn-primary"
           disabled={act.busy || !who || reason.trim().length < 3}
-          onClick={() => act.run(() => api.orgSetLine({ userId: who, managerId: boss.id, reason, until: until || null }), 'Line saved.').then((r) => r && onDone())}
+          onClick={() =>
+            act
+              .run(() => api.orgSetLine({ userId: who, managerId: boss.id, reason, until: until || null }), 'Line saved.')
+              .then((r) => r && onDone())
+          }
         >
           Save
         </button>
@@ -733,7 +880,10 @@ function Bring({ c }: { c: Chart }) {
   const [who, setWho] = useState('');
   const [reason, setReason] = useState('');
   return (
-    <Card title="Put staff under me" sub="People in your line or your unit whom you can bring directly under you. Their work, help and team memos come to you from then on.">
+    <Card
+      title="Put staff under me"
+      sub="People in your line or your unit whom you can bring directly under you. Their work, help and team memos come to you from then on."
+    >
       <div className="org-bring">
         <ErrorNotice error={act.error} />
         <Select className="input" aria-label="Staff member" value={who} onChange={(e) => setWho(e.target.value)} searchable>
@@ -748,7 +898,11 @@ function Bring({ c }: { c: Chart }) {
         <button
           className="btn btn-primary"
           disabled={act.busy || !who || reason.trim().length < 3}
-          onClick={() => act.run(() => api.orgSetLine({ userId: who, managerId: c.meId, reason }), 'Now under you.').then((r) => r && (setWho(''), setReason('')))}
+          onClick={() =>
+            act
+              .run(() => api.orgSetLine({ userId: who, managerId: c.meId, reason }), 'Now under you.')
+              .then((r) => r && (setWho(''), setReason('')))
+          }
         >
           Put under me
         </button>
@@ -802,7 +956,14 @@ function HeadForm({ c, unit, onDone }: { c: Chart; unit: Unit; onDone: () => voi
         <button
           className="btn btn-primary"
           disabled={act.busy || reason.trim().length < 3}
-          onClick={() => act.run(() => api.orgSetHead({ unit: unit.key, headId: head || null, deputyId: deputy || null, reason, until: until || null }), 'Saved.').then((r) => r && onDone())}
+          onClick={() =>
+            act
+              .run(
+                () => api.orgSetHead({ unit: unit.key, headId: head || null, deputyId: deputy || null, reason, until: until || null }),
+                'Saved.',
+              )
+              .then((r) => r && onDone())
+          }
         >
           Save
         </button>

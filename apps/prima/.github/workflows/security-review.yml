@@ -1,0 +1,52 @@
+# AI security review on every pull request (fix plan item 1, Fauzan, 6 Dec 2026: "an AI security review step he reads
+# before merge"). It reads the pull request's changes and leaves its findings as comments on the pull request; Fauzan
+# reads them before he merges. It changes no code, approves nothing and merges nothing.
+# Off until the repository secret CLAUDE_API_KEY is set (Settings > Secrets and variables > Actions): without it the job
+# says so and passes. The action is pinned to one reviewed commit.
+name: AI security review
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: security-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  security-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # A fork's pull request never gets the key.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Is the review key set?
+        id: key
+        env:
+          KEY: ${{ secrets.CLAUDE_API_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "on=true" >> "$GITHUB_OUTPUT"; else
+            echo "on=false" >> "$GITHUB_OUTPUT"
+            echo "### AI security review is off: set the repository secret CLAUDE_API_KEY to turn it on." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.on == 'true'
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 2
+      - uses: anthropics/claude-code-security-review@0c6a49f1fa56a1d472575da86a94dbc1edb78eda
+        if: steps.key.outputs.on == 'true'
+        with:
+          comment-pr: true
+          upload-results: true
+          claude-api-key: ${{ secrets.CLAUDE_API_KEY }}
+          claude-model: claude-opus-5-5
+          exclude-directories: exports,docs/archive,apps/web/dist,apps/web/dist-demo
+          custom-security-scan-instructions: |
+            Prima is a multi-company staff, payroll and security operations app. Pay special attention to: a company
+            seeing another company's data (row walls in db/modules/*.sql, company checks in packages/core/src), a person
+            approving their own request, money or pay steps without a second person, routes in apps/api/src without the
+            sign-in guard, secrets or personal data in code, and SQL built from text.

@@ -119,7 +119,13 @@ export function CorporateView() {
                   <PlusIcon size={16} /> Add filing
                 </button>
               )}
-              {data.canFile.length > 0 && <ImportButton kind="corpFiling" label="Import filings" choices={data.canFile.map((c): [string, string] => [c.id, c.name])} />}
+              {data.canFile.length > 0 && (
+                <ImportButton
+                  kind="corpFiling"
+                  label="Import filings"
+                  choices={data.canFile.map((c): [string, string] => [c.id, c.name])}
+                />
+              )}
             </>
           ) : (
             <SopHelp id={CORP_SOP[tab]} />
@@ -127,12 +133,13 @@ export function CorporateView() {
         }
       >
         <Help className="notice" data-tone="info">
-          Prima opens each company's file, its annual return and financial statements 90 days before they are due, and its audit at each year end, from the
-          company record. Deadlines follow the Companies Act 2016 and are for the secretaries to confirm.
+          Prima opens each company's file, its annual return and financial statements 90 days before they are due, and its audit at each
+          year end, from the company record. Deadlines follow the Companies Act 2016 and are for the secretaries to confirm.
         </Help>
         {data.cover && (
           <p className="notice" data-tone="warn">
-            The Deputy Chief of Staff is on approved leave today, so you stand in for Corporate Admin. Each step you take says so in the audit trail.
+            The Deputy Chief of Staff is on approved leave today, so you stand in for Corporate Admin. Each step you take says so in the
+            audit trail.
           </p>
         )}
       </PageHead>
@@ -302,7 +309,12 @@ function Filings({ data, onAdd }: { data: CorpBoard; onAdd: () => void }) {
         searchText={(r) => r.filing.basis}
         onView={(r) => setOpenId(r.filing.id)}
         rowTone={(r) => (r.tone === 'crit' ? 'crit' : r.tone === 'warn' ? 'warn' : undefined)}
-        actions={(r) => [{ label: (r.can.prepare || r.can.lodge || r.can.receipt) && r.filing.status !== 'acknowledged' ? 'Next step' : 'Open', onClick: () => setOpenId(r.filing.id) }]}
+        actions={(r) => [
+          {
+            label: (r.can.prepare || r.can.lodge || r.can.receipt) && r.filing.status !== 'acknowledged' ? 'Next step' : 'Open',
+            onClick: () => setOpenId(r.filing.id),
+          },
+        ]}
         empty={
           <Empty
             title="Nothing open."
@@ -314,7 +326,9 @@ function Filings({ data, onAdd }: { data: CorpBoard; onAdd: () => void }) {
               ) : undefined
             }
           >
-            {data.canFile.length > 0 ? 'Add each annual return, set of financial statements or other SSM lodgement with its due date.' : undefined}
+            {data.canFile.length > 0
+              ? 'Add each annual return, set of financial statements or other SSM lodgement with its due date.'
+              : undefined}
           </Empty>
         }
       />
@@ -356,7 +370,15 @@ const FILING_COLUMNS: DtColumn<FilingRow>[] = [
   { id: 'status', label: 'Status', value: (r) => r.label, translate: true, render: (r) => <Chip tone={r.tone}>{r.label}</Chip> },
 ];
 const FILING_FILTERS: DtFilter<FilingRow>[] = [
-  { id: 'show', label: 'Show', value: (r) => (r.tone === 'ok' ? 'done' : 'open'), options: [{ value: 'open', label: 'Open' }, { value: 'done', label: 'Completed' }] },
+  {
+    id: 'show',
+    label: 'Show',
+    value: (r) => (r.tone === 'ok' ? 'done' : 'open'),
+    options: [
+      { value: 'open', label: 'Open' },
+      { value: 'done', label: 'Completed' },
+    ],
+  },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
   { id: 'status', label: 'Status', value: (r) => r.label },
   { id: 'kind', label: 'Type', value: (r) => r.filing.kind, optionLabel: (k) => FILING_KIND[k as CorpFilingKind] ?? k },
@@ -384,7 +406,13 @@ function OpenFiling({ data, done }: { data: CorpBoard; done: () => void }) {
       </label>
       <label className="field">
         <span className="label">What must be filed</span>
-        <input className="input" aria-label="What must be filed" value={title} placeholder="For example: change of registered address" onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="input"
+          aria-label="What must be filed"
+          value={title}
+          placeholder="For example: change of registered address"
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Due date</span>
@@ -449,7 +477,9 @@ function FilingLine({ f: row }: { f: FilingRow }) {
         </div>
         <div className="gv-item-state">
           {row.fs && f.status !== 'acknowledged' && f.status !== 'lodged' && (
-            <Chip tone={row.fs.auditSigned ? 'ok' : 'neutral'}>{row.fs.auditSigned ? `Audit signed ${dateLabel(row.fs.auditSignedOn!)}: ready to circulate` : 'Audit not signed yet'}</Chip>
+            <Chip tone={row.fs.auditSigned ? 'ok' : 'neutral'}>
+              {row.fs.auditSigned ? `Audit signed ${dateLabel(row.fs.auditSignedOn!)}: ready to circulate` : 'Audit not signed yet'}
+            </Chip>
           )}
           <Chip tone={row.tone}>{row.label}</Chip>
         </div>
@@ -465,16 +495,22 @@ function FilingLine({ f: row }: { f: FilingRow }) {
         <div className="gv-box">
           <div className="gv-inline">
             {(f.status !== 'open' || (row.role === 'secretary' && row.can.lodge)) && (
-              <Named label="Reference"><input
-                className="input"
-                aria-label="Reference"
-                placeholder={f.status === 'lodged' ? 'SSM receipt number' : 'MBRS lodgement reference from the secretary'}
-                value={ref}
-                onChange={(e) => setRef(e.target.value)}
-              /></Named>
+              <Named label="Reference">
+                <input
+                  className="input"
+                  aria-label="Reference"
+                  placeholder={f.status === 'lodged' ? 'SSM receipt number' : 'MBRS lodgement reference from the secretary'}
+                  value={ref}
+                  onChange={(e) => setRef(e.target.value)}
+                />
+              </Named>
             )}
             {row.can.prepare && (
-              <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.corpFilingStep(f.id, 'prepare', {}), 'Marked prepared.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy}
+                onClick={() => act.run(() => api.corpFilingStep(f.id, 'prepare', {}), 'Marked prepared.')}
+              >
                 Papers ready for the secretary
               </button>
             )}
@@ -521,7 +557,12 @@ const CHANGE_COLUMNS: DtColumn<ChangeRow>[] = [
   },
 ];
 const CHANGE_FILTERS: DtFilter<ChangeRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.change.status, optionLabel: (v) => CHANGE_STATUS[v as ChangeRow['change']['status']]?.[1] ?? v },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => r.change.status,
+    optionLabel: (v) => CHANGE_STATUS[v as ChangeRow['change']['status']]?.[1] ?? v,
+  },
   { id: 'kind', label: 'What changes', value: (r) => r.change.kind, optionLabel: (v) => CHANGE[v as CorpChangeKind] ?? v },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
 ];
@@ -544,8 +585,9 @@ function Changes({ data, onAdd }: { data: CorpBoard; onAdd: () => void }) {
     >
       <div className="gv-card-intro">
         <p>
-          The company manager asks, the Deputy Chief of Staff approves for PWVSB with a reason and the signed clause (the Chief of Staff monitors), then the
-          board acts and head office Corporate Admin files with SSM within {data.rule.changeFileDays} days. Statutory deadlines are never held back.
+          The company manager asks, the Deputy Chief of Staff approves for PWVSB with a reason and the signed clause (the Chief of Staff
+          monitors), then the board acts and head office Corporate Admin files with SSM within {data.rule.changeFileDays} days. Statutory
+          deadlines are never held back.
         </p>
       </div>
       {!data.changes.length && (
@@ -573,7 +615,9 @@ function Changes({ data, onAdd }: { data: CorpBoard; onAdd: () => void }) {
           searchText={(r) => `${r.change.detail} ${r.change.pwvsb?.by ?? ''} ${r.change.board?.resolutionRef ?? ''}`}
           onView={(r) => setOpenId(r.change.id)}
           rowTone={(r) => (r.change.status === 'rejected' ? 'crit' : r.change.status === 'awaiting_pwvsb' ? 'warn' : undefined)}
-          actions={(r) => [{ label: r.canDecide ? 'Decide' : r.canRecordBoard ? 'Record resolution' : 'Open', onClick: () => setOpenId(r.change.id) }]}
+          actions={(r) => [
+            { label: r.canDecide ? 'Decide' : r.canRecordBoard ? 'Record resolution' : 'Open', onClick: () => setOpenId(r.change.id) },
+          ]}
         />
       )}
       {open && (
@@ -638,7 +682,13 @@ function ChangeLine({ c: row }: { c: ChangeRow }) {
             </label>
             <label className="field">
               <span className="label">Reason</span>
-              <input className="input" aria-label="Reason" placeholder="Reason (always required)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="Reason (always required)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </label>
           </div>
           <div className="gv-form-foot">
@@ -665,7 +715,13 @@ function ChangeLine({ c: row }: { c: ChangeRow }) {
           <div className="gv-form">
             <label className="field">
               <span className="label">Resolution reference</span>
-              <input className="input" aria-label="Resolution" placeholder="Board resolution reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Resolution"
+                placeholder="Board resolution reference"
+                value={ref}
+                onChange={(e) => setRef(e.target.value)}
+              />
             </label>
             <label className="field">
               <span className="label">Effective date</span>
@@ -725,11 +781,23 @@ function ChangeForm({ companies, onDone }: { companies: CorpBoard['canRaise']; o
       </label>
       <label className="field">
         <span className="label">Change</span>
-        <input className="input" aria-label="Change" placeholder="For example, appoint a new director" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Change"
+          placeholder="For example, appoint a new director"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Details</span>
-        <textarea className="textarea" aria-label="Details" placeholder="Details (optional)" value={detail} onChange={(e) => setDetail(e.target.value)} />
+        <textarea
+          className="textarea"
+          aria-label="Details"
+          placeholder="Details (optional)"
+          value={detail}
+          onChange={(e) => setDetail(e.target.value)}
+        />
         <span className="help">The Deputy Chief of Staff decides it for PWVSB; nobody decides a change they asked for.</span>
       </label>
       {tried && missing && (
@@ -816,7 +884,9 @@ function FilingForm({ companies, onDone }: { companies: CorpBoard['canFile']; on
       <label className="field">
         <span className="label">Deadline rule</span>
         <input className="input" aria-label="Deadline rule" value={basis} onChange={(e) => setBasis(e.target.value)} />
-        <span className="help">The company secretary confirms the date. Prima never lodges with SSM; it keeps the steps and the receipt.</span>
+        <span className="help">
+          The company secretary confirms the date. Prima never lodges with SSM; it keeps the steps and the receipt.
+        </span>
       </label>
       {tried && missing && (
         <p className="help" role="alert">
@@ -847,7 +917,12 @@ const COMPANY_COLUMNS: DtColumn<CompanyRow>[] = [
     id: 'reg',
     label: 'Registration',
     value: (c) => c.profile.regNo,
-    render: (c) => (c.profile.regNo ? <span className="mono small">{c.profile.regNo}</span> : <span className="muted small">SSM number not keyed in</span>),
+    render: (c) =>
+      c.profile.regNo ? (
+        <span className="mono small">{c.profile.regNo}</span>
+      ) : (
+        <span className="muted small">SSM number not keyed in</span>
+      ),
     phone: 'sub',
   },
   {
@@ -855,7 +930,12 @@ const COMPANY_COLUMNS: DtColumn<CompanyRow>[] = [
     label: 'Incorporated',
     value: (c) => c.profile.incorporatedOn,
     sort: 'date',
-    render: (c) => (c.profile.incorporatedOn ? dateLabel(c.profile.incorporatedOn) : <span className="muted small">Not keyed in (no annual return can be opened)</span>),
+    render: (c) =>
+      c.profile.incorporatedOn ? (
+        dateLabel(c.profile.incorporatedOn)
+      ) : (
+        <span className="muted small">Not keyed in (no annual return can be opened)</span>
+      ),
     hideBelow: 1100,
   },
   { id: 'fye', label: 'Year ends', value: (c) => MONTHS[(c.profile.fyeMonth || 12) - 1], hideBelow: 1200 },
@@ -863,10 +943,25 @@ const COMPANY_COLUMNS: DtColumn<CompanyRow>[] = [
   { id: 'aud', label: 'Auditor', value: (c) => c.profile.auditor || 'Auditor not keyed in' },
   { id: 'dir', label: 'Directors', value: (c) => c.profile.directors.length, sort: 'number' },
   { id: 'filer', label: 'Filing executive', value: (c) => c.filingExec?.name ?? '', hideBelow: 1280 },
-  { id: 'open', label: 'Filings', value: (c) => c.open, sort: 'number', align: 'left', render: (c) => <Chip tone={c.worst}>{c.open ? `${c.open} open` : 'In order'}</Chip> },
+  {
+    id: 'open',
+    label: 'Filings',
+    value: (c) => c.open,
+    sort: 'number',
+    align: 'left',
+    render: (c) => <Chip tone={c.worst}>{c.open ? `${c.open} open` : 'In order'}</Chip>,
+  },
 ];
 const COMPANY_FILTERS: DtFilter<CompanyRow>[] = [
-  { id: 'filings', label: 'Filings', value: (c) => (c.open ? 'open' : 'ok'), options: [{ value: 'open', label: 'Open filings' }, { value: 'ok', label: 'In order' }] },
+  {
+    id: 'filings',
+    label: 'Filings',
+    value: (c) => (c.open ? 'open' : 'ok'),
+    options: [
+      { value: 'open', label: 'Open filings' },
+      { value: 'ok', label: 'In order' },
+    ],
+  },
   { id: 'auditor', label: 'Auditor', value: (c) => c.profile.auditor },
 ];
 
@@ -896,7 +991,15 @@ function Companies({ data }: { data: CorpBoard }) {
       )}
       {!data.companies.length && <Empty title="No companies." />}
       {data.companies.length > 0 && (
-        <DataTable details label="Companies" stateKey="board.corporate.companies" rows={data.companies} rowKey={(c) => c.profile.id} columns={COMPANY_COLUMNS} filters={COMPANY_FILTERS} />
+        <DataTable
+          details
+          label="Companies"
+          stateKey="board.corporate.companies"
+          rows={data.companies}
+          rowKey={(c) => c.profile.id}
+          columns={COMPANY_COLUMNS}
+          filters={COMPANY_FILTERS}
+        />
       )}
     </Card>
   );
@@ -912,8 +1015,8 @@ function FilingExecForm({ data, done }: { data: CorpBoard; done: () => void }) {
   return (
     <div className="gv-stack-sm" aria-label="Name the filing executive">
       <p className="muted small">
-        Name one Chief of Staff office executive to record filing steps (papers ready, lodged, SSM receipt). They never approve a change or check a company
-        file, and they need a company access line for each company.
+        Name one Chief of Staff office executive to record filing steps (papers ready, lodged, SSM receipt). They never approve a change or
+        check a company file, and they need a company access line for each company.
       </p>
       <label className="field">
         <span className="label">Company</span>
@@ -947,7 +1050,14 @@ function FilingExecForm({ data, done }: { data: CorpBoard; done: () => void }) {
         <button
           className="btn btn-primary"
           disabled={act.busy || !reason.trim()}
-          onClick={() => act.run(async () => { await api.setCorpFilingExec({ companyId, userId: userId || null, reason }); return true; }, 'Saved.').then((r) => r && done())}
+          onClick={() =>
+            act
+              .run(async () => {
+                await api.setCorpFilingExec({ companyId, userId: userId || null, reason });
+                return true;
+              }, 'Saved.')
+              .then((r) => r && done())
+          }
         >
           Save
         </button>

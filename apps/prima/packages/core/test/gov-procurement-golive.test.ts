@@ -12,9 +12,17 @@ function fresh() {
 }
 
 let slipN = 0;
-const slip = () => ({ kind: 'document' as const, name: 'Issue slip.jpg', data: `data:image/jpeg;base64,${Buffer.from(`synthetic slip ${++slipN}`).toString('base64')}` });
+const slip = () => ({
+  kind: 'document' as const,
+  name: 'Issue slip.jpg',
+  data: `data:image/jpeg;base64,${Buffer.from(`synthetic slip ${++slipN}`).toString('base64')}`,
+});
 
-const photo = () => ({ kind: 'document' as const, name: 'Guard with item.jpg', data: `data:image/jpeg;base64,${Buffer.from(`synthetic photo ${++slipN}`).toString('base64')}` });
+const photo = () => ({
+  kind: 'document' as const,
+  name: 'Guard with item.jpg',
+  data: `data:image/jpeg;base64,${Buffer.from(`synthetic photo ${++slipN}`).toString('base64')}`,
+});
 
 // A synthetic PNG large enough to count as a drawn signature (the size check only; the screen checks the ink).
 const sig = (n: number) => `data:image/png;base64,${Buffer.from(`synthetic signature ${n} `.repeat(40)).toString('base64')}`;
@@ -24,7 +32,8 @@ function witness(ds: Dataset, companyId: string, notIds: (string | null | undefi
   return { staffNo: p.staffNo, pin: demoPin(p.staffNo) };
 }
 
-const patrolOf = (ds: Dataset, companyId: string) => ds.people.find((p) => p.companyId === companyId && p.status === 'active' && p.role === 'patrol_officer')!;
+const patrolOf = (ds: Dataset, companyId: string) =>
+  ds.people.find((p) => p.companyId === companyId && p.status === 'active' && p.role === 'patrol_officer')!;
 
 const site = (over: Record<string, unknown>) => ({
   code: 'GOV-T1',
@@ -68,12 +77,20 @@ describe('Government Operations go-live: the OGM keeps government sites, seven r
     expect(row.sector).toBe('government');
     await svc.saveRecord(ogm, 'site', row.id, 'co-sasa', site({ state: 'Perak', code: 'GOV-OGM1', name: 'Renamed synthetic office' }));
     expect((await store.get('sites', row.id))!.name).toBe('Renamed synthetic office');
-    await expect(svc.saveRecord(ogm, 'site', null, 'co-sasa', site({ state: 'Perak', code: 'PRV-1', sector: 'private' }))).rejects.toThrow(/government sites only/);
+    await expect(svc.saveRecord(ogm, 'site', null, 'co-sasa', site({ state: 'Perak', code: 'PRV-1', sector: 'private' }))).rejects.toThrow(
+      /government sites only/,
+    );
     const priv = (await store.list('sites', { companyId: 'co-sasa' })).find((s) => (s.sector ?? 'private') === 'private')!;
-    await expect(svc.saveRecord(ogm, 'site', priv.id, 'co-sasa', site({ state: 'Perak', sector: 'government' }))).rejects.toThrow(/government sites only/);
+    await expect(svc.saveRecord(ogm, 'site', priv.id, 'co-sasa', site({ state: 'Perak', sector: 'government' }))).rejects.toThrow(
+      /government sites only/,
+    );
     // Neither the Operations Director nor an OM gets the site form.
-    await expect(svc.saveRecord(await svc.user('u-opsdir'), 'site', null, 'co-sasa', site({ state: 'Perak', code: 'X1' }))).rejects.toThrow();
-    await expect(svc.saveRecord(await svc.user('u-om-klang'), 'site', null, 'co-sasa', site({ state: 'Selangor', code: 'X2' }))).rejects.toThrow();
+    await expect(
+      svc.saveRecord(await svc.user('u-opsdir'), 'site', null, 'co-sasa', site({ state: 'Perak', code: 'X1' })),
+    ).rejects.toThrow();
+    await expect(
+      svc.saveRecord(await svc.user('u-om-klang'), 'site', null, 'co-sasa', site({ state: 'Selangor', code: 'X2' })),
+    ).rejects.toThrow();
   });
 
   it('has seven regions with Perak, Sarawak and Sabah on their own', async () => {
@@ -128,12 +145,24 @@ describe('Procurement go-live: opening stock and issue slips', () => {
     const ex = await svc.user('u-proc-exec');
     const sk = await svc.user('u-proc-store1');
     // Store items belong to Goodwill Empire's store only.
-    await expect(svc.saveRecord(ex, 'stockItem', null, 'co-arsh', { sku: 'UNI-X', name: 'Synthetic shirt', kind: 'UNIFORM', reorderAt: 5, onHand: 1 })).rejects.toThrow();
-    await svc.saveRecord(ex, 'stockItem', null, GOV_OPS_COMPANY_ID, { sku: 'UNI-T1', name: 'Synthetic shirt', kind: 'UNIFORM', size: 'M', consumable: false, reorderAt: 5, onHand: 20 });
+    await expect(
+      svc.saveRecord(ex, 'stockItem', null, 'co-arsh', { sku: 'UNI-X', name: 'Synthetic shirt', kind: 'UNIFORM', reorderAt: 5, onHand: 1 }),
+    ).rejects.toThrow();
+    await svc.saveRecord(ex, 'stockItem', null, GOV_OPS_COMPANY_ID, {
+      sku: 'UNI-T1',
+      name: 'Synthetic shirt',
+      kind: 'UNIFORM',
+      size: 'M',
+      consumable: false,
+      reorderAt: 5,
+      onHand: 20,
+    });
     const item = (await store.list('stockItems', { companyId: [GOV_OPS_COMPANY_ID] })).find((i) => i.sku === 'UNI-T1')!;
     expect(item.opening).toMatchObject({ qty: 20, byId: 'u-proc-exec', confirmed: null });
     const person = ds.people.find((p) => p.companyId === 'co-arsh' && p.status === 'active')!;
-    await expect(svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: item.id, personId: person.id, qty: 1, slip: [slip()] })).rejects.toThrow(/opening stock is not confirmed/);
+    await expect(svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: item.id, personId: person.id, qty: 1, slip: [slip()] })).rejects.toThrow(
+      /opening stock is not confirmed/,
+    );
     await expect(svc.stockCount(ex, item.id, 20, witness(ds, GOV_OPS_COMPANY_ID, [ex.personId]))).rejects.toThrow(/another storekeeper/);
     const counted = await svc.stockCount(sk, item.id, 18, witness(ds, GOV_OPS_COMPANY_ID, [sk.personId]));
     expect(counted.onHand).toBe(18);
@@ -149,12 +178,16 @@ describe('Procurement go-live: opening stock and issue slips', () => {
     const sk = await svc.user('u-proc-store2');
     const withAccount = new Set(ds.users.map((u) => u.personId).filter(Boolean));
     const guard = ds.people.find((p) => p.companyId === 'co-arsh' && p.status === 'active' && !withAccount.has(p.id))!;
-    await expect(svc.stockIssue(sk, 'co-arsh', { itemId: 'stk-co-arsh-7', personId: guard.id, qty: 1 })).rejects.toThrow(/no Prima account/);
+    await expect(svc.stockIssue(sk, 'co-arsh', { itemId: 'stk-co-arsh-7', personId: guard.id, qty: 1 })).rejects.toThrow(
+      /no Prima account/,
+    );
     const i = await svc.stockIssue(sk, 'co-arsh', { itemId: 'stk-co-arsh-7', personId: guard.id, qty: 1, slip: [slip()] });
     expect(i.acknowledged).toBe(true);
     expect(i.slipDocIds).toHaveLength(1);
     expect(ds.evidenceDocs.some((d) => d.id === i.slipDocIds![0])).toBe(true);
-    const staff = ds.users.find((u) => u.personId && ds.people.some((p) => p.id === u.personId && p.companyId === 'co-arsh' && p.status === 'active'))!;
+    const staff = ds.users.find(
+      (u) => u.personId && ds.people.some((p) => p.id === u.personId && p.companyId === 'co-arsh' && p.status === 'active'),
+    )!;
     const j = await svc.stockIssue(sk, 'co-arsh', { itemId: 'stk-co-arsh-7', personId: staff.personId!, qty: 1, slip: [slip()] });
     expect(j.acknowledged).toBe(false);
   });
@@ -167,7 +200,9 @@ describe('Procurement go-live: opening stock and issue slips', () => {
     const guard = ds.people.find((p) => p.companyId === 'co-arsh' && p.status === 'active' && !withAccount.has(p.id))!;
     item.onHand = 1;
     await svc.stockIssue(sk, 'co-arsh', { itemId: item.id, personId: guard.id, qty: 1, slip: [slip()] });
-    await expect(svc.stockIssue(sk, 'co-arsh', { itemId: item.id, personId: guard.id, qty: 1, slip: [slip()] })).rejects.toThrow(/Only 0 in the store/);
+    await expect(svc.stockIssue(sk, 'co-arsh', { itemId: item.id, personId: guard.id, qty: 1, slip: [slip()] })).rejects.toThrow(
+      /Only 0 in the store/,
+    );
   });
 
   it("bills each company from Goodwill's store: rental for items held at month end, sale in the month, never a guessed price", async () => {
@@ -178,11 +213,42 @@ describe('Procurement go-live: opening stock and issue slips', () => {
     const sk = await svc.user('u-proc-store1');
     // Only the Inventory Manager sets prices.
     await expect(
-      svc.saveRecord(ex, 'stockItem', null, GOV_OPS_COMPANY_ID, { sku: 'RAD-1', name: 'Synthetic radio', kind: 'DEVICE', reorderAt: 1, onHand: 0, charge: 'rental', rentalMonthly: 30 }),
+      svc.saveRecord(ex, 'stockItem', null, GOV_OPS_COMPANY_ID, {
+        sku: 'RAD-1',
+        name: 'Synthetic radio',
+        kind: 'DEVICE',
+        reorderAt: 1,
+        onHand: 0,
+        charge: 'rental',
+        rentalMonthly: 30,
+      }),
     ).rejects.toThrow(/Inventory Manager/);
-    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, { sku: 'RAD-1', name: 'Synthetic radio', kind: 'DEVICE', reorderAt: 1, onHand: 0, charge: 'rental', rentalMonthly: 30 });
-    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, { sku: 'UNI-2', name: 'Synthetic cap', kind: 'UNIFORM', reorderAt: 1, onHand: 0, charge: 'sale', salePrice: 12.5 });
-    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, { sku: 'UNI-3', name: 'Synthetic belt', kind: 'UNIFORM', reorderAt: 1, onHand: 0, charge: 'sale' });
+    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, {
+      sku: 'RAD-1',
+      name: 'Synthetic radio',
+      kind: 'DEVICE',
+      reorderAt: 1,
+      onHand: 0,
+      charge: 'rental',
+      rentalMonthly: 30,
+    });
+    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, {
+      sku: 'UNI-2',
+      name: 'Synthetic cap',
+      kind: 'UNIFORM',
+      reorderAt: 1,
+      onHand: 0,
+      charge: 'sale',
+      salePrice: 12.5,
+    });
+    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, {
+      sku: 'UNI-3',
+      name: 'Synthetic belt',
+      kind: 'UNIFORM',
+      reorderAt: 1,
+      onHand: 0,
+      charge: 'sale',
+    });
     const items = await store.list('stockItems', { companyId: [GOV_OPS_COMPANY_ID] });
     for (const it of items) it.onHand = 10;
     const byName = (n: string) => items.find((i) => i.name === n)!;
@@ -190,24 +256,42 @@ describe('Procurement go-live: opening stock and issue slips', () => {
     const guardA = ds.people.find((p) => p.companyId === 'co-arsh' && p.status === 'active' && !withAccount.has(p.id))!;
     const guardS = ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active' && !withAccount.has(p.id))!;
     const om = await svc.user('u-om-klang');
-    const via = (personId: string) => ({ omUserId: om.id, patrolPersonId: patrolOf(ds, ds.people.find((p) => p.id === personId)!.companyId).id });
+    const via = (personId: string) => ({
+      omUserId: om.id,
+      patrolPersonId: patrolOf(ds, ds.people.find((p) => p.id === personId)!.companyId).id,
+    });
     const deliver = async (id: string) => {
       await svc.handoverStep(om, id, 'om', { received: true });
       await svc.handoverStep(om, id, 'patrol', { received: true, slip: [slip()] });
       return svc.handoverStep(om, id, 'guard', { received: true, slip: [slip()], photo: [photo()] });
     };
-    const i1 = await svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: byName('Synthetic radio').id, personId: guardA.id, qty: 2, ...via(guardA.id) });
+    const i1 = await svc.stockIssue(sk, GOV_OPS_COMPANY_ID, {
+      itemId: byName('Synthetic radio').id,
+      personId: guardA.id,
+      qty: 2,
+      ...via(guardA.id),
+    });
     expect(i1.billTo).toBe('co-arsh');
-    const i2 = await svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: byName('Synthetic cap').id, personId: guardS.id, qty: 3, ...via(guardS.id) });
-    const i3 = await svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: byName('Synthetic belt').id, personId: guardS.id, qty: 1, ...via(guardS.id) });
+    const i2 = await svc.stockIssue(sk, GOV_OPS_COMPANY_ID, {
+      itemId: byName('Synthetic cap').id,
+      personId: guardS.id,
+      qty: 3,
+      ...via(guardS.id),
+    });
+    const i3 = await svc.stockIssue(sk, GOV_OPS_COMPANY_ID, {
+      itemId: byName('Synthetic belt').id,
+      personId: guardS.id,
+      qty: 1,
+      ...via(guardS.id),
+    });
     // Still on its way to the guard: not billed yet.
     await svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: byName('Synthetic radio').id, personId: guardS.id, qty: 1, ...via(guardS.id) });
     for (const i of [i1, i2, i3]) await deliver(i.id);
     // A Goodwill staff member is not a company guard to bill.
     const staff = ds.people.find((p) => p.companyId === GOV_OPS_COMPANY_ID)!;
-    await expect(svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: byName('Synthetic cap').id, personId: staff.id, qty: 1, omUserId: om.id })).rejects.toThrow(
-      /company Goodwill serves/,
-    );
+    await expect(
+      svc.stockIssue(sk, GOV_OPS_COMPANY_ID, { itemId: byName('Synthetic cap').id, personId: staff.id, qty: 1, omUserId: om.id }),
+    ).rejects.toThrow(/company Goodwill serves/);
     const board = await svc.purBoard(ex);
     const now = board.billing.find((b) => b.month === TODAY.slice(0, 7))!;
     const arsh = now.companies.find((c) => c.companyId === 'co-arsh')!;
@@ -228,11 +312,21 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     const { ds, store, svc } = fresh();
     const { GOV_OPS_COMPANY_ID } = await import('../src');
     const mgr = { ...(await svc.user('u-proc-exec')), procRole: 'manager' as const };
-    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, { sku: 'RAD-9', name: 'Synthetic radio', kind: 'DEVICE', reorderAt: 1, onHand: 0, charge: 'rental', rentalMonthly: 30 });
+    await svc.saveRecord(mgr, 'stockItem', null, GOV_OPS_COMPANY_ID, {
+      sku: 'RAD-9',
+      name: 'Synthetic radio',
+      kind: 'DEVICE',
+      reorderAt: 1,
+      onHand: 0,
+      charge: 'rental',
+      rentalMonthly: 30,
+    });
     const item = (await store.list('stockItems', { companyId: [GOV_OPS_COMPANY_ID] })).find((i) => i.name === 'Synthetic radio')!;
     item.onHand = 10;
     const withAccount = new Set(ds.users.map((u) => u.personId).filter(Boolean));
-    const guard = ds.people.find((p) => p.companyId === 'co-arsh' && p.status === 'active' && p.role === 'guard' && !withAccount.has(p.id))!;
+    const guard = ds.people.find(
+      (p) => p.companyId === 'co-arsh' && p.status === 'active' && p.role === 'guard' && !withAccount.has(p.id),
+    )!;
     const po = patrolOf(ds, 'co-arsh');
     return {
       ds,
@@ -249,16 +343,20 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     };
   }
 
-  it('makes the storekeeper name a government OM and the patrolling officer of the guard\'s company', async () => {
+  it("makes the storekeeper name a government OM and the patrolling officer of the guard's company", async () => {
     const { ds, svc, G, item, guard, po, sk, om } = await setup();
     const base = { itemId: item.id, personId: guard.id, qty: 1 };
     await expect(svc.stockIssue(sk, G, base)).rejects.toThrow(/government Operations Manager/);
-    await expect(svc.stockIssue(sk, G, { ...base, omUserId: 'u-fauzan', patrolPersonId: po.id })).rejects.toThrow(/government Operations Manager/);
+    await expect(svc.stockIssue(sk, G, { ...base, omUserId: 'u-fauzan', patrolPersonId: po.id })).rejects.toThrow(
+      /government Operations Manager/,
+    );
     // A private-side OM does not carry Goodwill items.
     const priv = await svc.user('u-om-johor');
     (priv as { opsSector?: string }).opsSector = 'private';
     await svc['store'].update('users', priv.id, { opsSector: 'private' });
-    await expect(svc.stockIssue(sk, G, { ...base, omUserId: priv.id, patrolPersonId: po.id })).rejects.toThrow(/government Operations Manager/);
+    await expect(svc.stockIssue(sk, G, { ...base, omUserId: priv.id, patrolPersonId: po.id })).rejects.toThrow(
+      /government Operations Manager/,
+    );
     await expect(svc.stockIssue(sk, G, { ...base, omUserId: om.id })).rejects.toThrow(/patrolling officer of/);
     const otherPo = patrolOf(ds, 'co-sasa');
     await expect(svc.stockIssue(sk, G, { ...base, omUserId: om.id, patrolPersonId: otherPo.id })).rejects.toThrow(/patrolling officer of/);
@@ -275,7 +373,9 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     expect(pass.toPassOn.map((r) => [r.issue.id, r.next, r.canAct])).toEqual([[i.id, 'om', true]]);
     expect((await svc.myItems(otherOm)).toPassOn).toEqual([]);
     // Out of order.
-    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, slip: [slip()] })).rejects.toThrow(/confirms receiving the item from the store first/);
+    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, slip: [slip()] })).rejects.toThrow(
+      /confirms receiving the item from the store first/,
+    );
     await expect(svc.handoverStep(om, i.id, 'guard', { received: true, slip: [slip()] })).rejects.toThrow(/from the store first/);
     // Nobody else confirms the OM's receipt: not another OM, not the OGM, not the storekeeper.
     await expect(svc.handoverStep(otherOm, i.id, 'om', { received: true })).rejects.toThrow(/named Operations Manager/);
@@ -283,7 +383,9 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     await expect(svc.handoverStep(sk, i.id, 'om', { received: true })).rejects.toThrow(/named Operations Manager/);
     await svc.handoverStep(om, i.id, 'om', { received: true });
     await expect(svc.handoverStep(om, i.id, 'om', { received: true })).rejects.toThrow(/already confirmed/);
-    await expect(svc.handoverStep(om, i.id, 'guard', { received: true, slip: [slip()] })).rejects.toThrow(/acknowledges the item before it reaches/);
+    await expect(svc.handoverStep(om, i.id, 'guard', { received: true, slip: [slip()] })).rejects.toThrow(
+      /acknowledges the item before it reaches/,
+    );
     await expect(svc.handoverStep(om, i.id, 'patrol', { received: true })).rejects.toThrow(/signs on the screen, or attach the slip/);
     await svc.handoverStep(om, i.id, 'patrol', { received: true, slip: [slip()] });
     await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, slip: [slip()] })).rejects.toThrow(/already acknowledged/);
@@ -293,7 +395,11 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     await expect(svc.handoverStep(om, i.id, 'guard', { received: true })).rejects.toThrow(/signs on the screen, or attach the slip/);
     // The guard's receipt also needs a photo of the guard holding the item: a picture, not the slip again (Fauzan, 2 Nov 2026).
     await expect(svc.handoverStep(om, i.id, 'guard', { received: true, slip: [slip()] })).rejects.toThrow(/photo of .* holding the item/);
-    const pdf = { kind: 'document' as const, name: 'x.pdf', data: `data:application/pdf;base64,${Buffer.from('synthetic pdf').toString('base64')}` };
+    const pdf = {
+      kind: 'document' as const,
+      name: 'x.pdf',
+      data: `data:application/pdf;base64,${Buffer.from('synthetic pdf').toString('base64')}`,
+    };
     await expect(svc.handoverStep(om, i.id, 'guard', { received: true, slip: [slip()], photo: [pdf] })).rejects.toThrow(/JPEG or PNG/);
     const same = slip();
     await expect(svc.handoverStep(om, i.id, 'guard', { received: true, slip: [same], photo: [same] })).rejects.toThrow(/different picture/);
@@ -307,7 +413,9 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     await expect(svc.handoverStep(om, i.id, 'guard', { received: true, slip: [slip()] })).rejects.toThrow(/already acknowledged/);
     const audit = (await store.list('audit', {})).filter((a) => a.entityId === i.id).map((a) => a.action);
     expect(audit).toEqual(['store.issue', 'store.handover.om', 'store.handover.patrol', 'store.handover.guard']);
-    expect((await store.list('audit', {})).find((a) => a.entityId === i.id && a.action === 'store.handover.guard')!.summary).toMatch(/recorded by/);
+    expect((await store.list('audit', {})).find((a) => a.entityId === i.id && a.action === 'store.handover.guard')!.summary).toMatch(
+      /recorded by/,
+    );
   });
 
   it('records a problem at any step for the store, and an item for a patrolling officer skips the patrol step', async () => {
@@ -319,7 +427,9 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     expect(d.disputed?.note).toMatch(/Box arrived empty/);
     expect((await svc.purBoard(await svc.user('u-proc-exec'))).kpis.disputed).toBe(1);
     await svc.handoverStep(om, i.id, 'om', { received: true });
-    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, slip: [slip()] })).rejects.toThrow(/straight to the patrolling officer/);
+    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, slip: [slip()] })).rejects.toThrow(
+      /straight to the patrolling officer/,
+    );
     const done = await svc.handoverStep(om, i.id, 'guard', { received: true, slip: [slip()], photo: [photo()] });
     expect(done.acknowledged).toBe(true);
     expect(done.disputed).toBeNull();
@@ -335,12 +445,16 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     expect(board.people.find((p) => p.id === po.id)?.role).toBe('patrol_officer');
   });
 
-  it('accepts a signature drawn on the OM\'s screen instead of the slip and photo', async () => {
+  it("accepts a signature drawn on the OM's screen instead of the slip and photo", async () => {
     const { svc, store, G, item, guard, po, sk, om } = await setup();
     const i = await svc.stockIssue(sk, G, { itemId: item.id, personId: guard.id, qty: 1, omUserId: om.id, patrolPersonId: po.id });
     await svc.handoverStep(om, i.id, 'om', { received: true });
-    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, signature: 'data:image/jpeg;base64,AAAA' })).rejects.toThrow(/did not come through/);
-    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, signature: 'data:image/png;base64,AAAA' })).rejects.toThrow(/signature is empty/);
+    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, signature: 'data:image/jpeg;base64,AAAA' })).rejects.toThrow(
+      /did not come through/,
+    );
+    await expect(svc.handoverStep(om, i.id, 'patrol', { received: true, signature: 'data:image/png;base64,AAAA' })).rejects.toThrow(
+      /signature is empty/,
+    );
     const p = await svc.handoverStep(om, i.id, 'patrol', { received: true, signature: sig(1) });
     expect(p.handover!.patrol!.step!.signatureDocId).toMatch(/^doc-/);
     // The same signature image cannot be reused for the guard.
@@ -358,7 +472,11 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     const { svc, store, G, item, guard, po, sk, om, otherOm, ogm } = await setup();
     const i = await svc.stockIssue(sk, G, { itemId: item.id, personId: guard.id, qty: 1, omUserId: om.id, patrolPersonId: po.id });
     await svc.handoverStep(om, i.id, 'om', { received: true });
-    await svc.handoverStep(om, i.id, 'patrol', { received: true, signature: sig(11), place: { lat: 3.1234567, lng: 101.7, accuracyM: 12.4 } });
+    await svc.handoverStep(om, i.id, 'patrol', {
+      received: true,
+      signature: sig(11),
+      place: { lat: 3.1234567, lng: 101.7, accuracyM: 12.4 },
+    });
     const g = await svc.handoverStep(om, i.id, 'guard', { received: true, signature: sig(12), place: { lat: 999, lng: 0 } });
     expect(g.handover!.patrol!.step!.place).toEqual({ lat: 3.123457, lng: 101.7, accuracyM: 12 });
     expect(g.handover!.guard!.place).toBeUndefined();
@@ -369,7 +487,11 @@ describe('Government Operations go-live: every Goodwill item is acknowledged by 
     let p = await svc.deliveryProof(sk, i.id);
     expect(p.delivered).toBe(true);
     expect(p.allIntact).toBe(true);
-    expect(p.steps.map((s) => [s.step, s.done])).toEqual([['om', true], ['patrol', true], ['guard', true]]);
+    expect(p.steps.map((s) => [s.step, s.done])).toEqual([
+      ['om', true],
+      ['patrol', true],
+      ['guard', true],
+    ]);
     expect(p.audit.map((a) => a.action)).toEqual(['store.issue', 'store.handover.om', 'store.handover.patrol', 'store.handover.guard']);
     // The OGM and the OM who carried it see it; another OM and a company manager do not.
     await svc.deliveryProof(ogm, i.id);

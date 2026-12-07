@@ -19,7 +19,13 @@ export interface OnvifMessage {
 }
 
 const attr = (tag: string, name: string) => new RegExp(`\\b${name}\\s*=\\s*"([^"]*)"`, 'i').exec(tag)?.[1] ?? null;
-const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+const unesc = (s: string) =>
+  s
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
 
 function items(block: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
@@ -42,7 +48,13 @@ export function parseOnvif(xml: string): OnvifMessage[] {
     const source = /<(?:\w+:)?Source\b[^>]*>([\s\S]*?)<\/(?:\w+:)?Source>/i.exec(block)?.[1];
     const data = /<(?:\w+:)?Data\b[^>]*>([\s\S]*?)<\/(?:\w+:)?Data>/i.exec(block)?.[1];
     if (!topic) continue;
-    out.push({ topic, utcTime: attr(msgTag, 'UtcTime'), operation: attr(msgTag, 'PropertyOperation'), source: items(source), data: items(data) });
+    out.push({
+      topic,
+      utcTime: attr(msgTag, 'UtcTime'),
+      operation: attr(msgTag, 'PropertyOperation'),
+      source: items(source),
+      data: items(data),
+    });
   }
   return out;
 }
@@ -75,7 +87,12 @@ export interface OnvifResult {
 }
 
 /** The events from one forwarded notification, for a camera or recorder in the directory. */
-export function onvifEvents(cameraId: string, xml: string, dir: DirectoryIndex, receivedAt = new Date().toISOString()): OnvifResult | { refused: string } {
+export function onvifEvents(
+  cameraId: string,
+  xml: string,
+  dir: DirectoryIndex,
+  receivedAt = new Date().toISOString(),
+): OnvifResult | { refused: string } {
   const dev = dir.devices.get(cameraId);
   if (!dev || (dev.kind !== 'camera' && dev.kind !== 'recorder')) return { refused: `camera ${cameraId} not in the directory` };
   if (typeof xml !== 'string' || xml.length > 200_000) return { refused: 'notification missing or too large' };
@@ -97,10 +114,32 @@ export function onvifEvents(cameraId: string, xml: string, dir: DirectoryIndex, 
     }
     const at = m.utcTime && !Number.isNaN(Date.parse(m.utcTime)) ? new Date(m.utcTime).toISOString() : receivedAt;
     const channel = m.source.VideoSourceConfigurationToken ?? m.source.VideoSourceToken ?? m.source.Source ?? m.source.Rule ?? '';
-    const detail = { topic: m.topic.slice(0, 120), channel: channel.slice(0, 60) || null, rule: (m.source.Rule ?? '').slice(0, 60) || null };
+    const detail = {
+      topic: m.topic.slice(0, 120),
+      channel: channel.slice(0, 60) || null,
+      rule: (m.source.Rule ?? '').slice(0, 60) || null,
+    };
     const base = { companyId: site.companyId, siteId: site.id, deviceId: dev.id, source: 'onvif', occurredAt: at, receivedAt };
-    if ('restore' in c) events.push(makeEvent({ ...base, id: stableId('onvif', dev.id, m.topic, at, 'restore'), kind: 'ALARM_RESTORED', summary: `Camera ${dev.id} at ${site.name}: back to normal (${c.restore})`, detail }));
-    else events.push(makeEvent({ ...base, id: stableId('onvif', dev.id, m.topic, at, channel), kind: c.kind, summary: `Camera ${dev.id} at ${site.name}: ${c.what}`, detail }));
+    if ('restore' in c)
+      events.push(
+        makeEvent({
+          ...base,
+          id: stableId('onvif', dev.id, m.topic, at, 'restore'),
+          kind: 'ALARM_RESTORED',
+          summary: `Camera ${dev.id} at ${site.name}: back to normal (${c.restore})`,
+          detail,
+        }),
+      );
+    else
+      events.push(
+        makeEvent({
+          ...base,
+          id: stableId('onvif', dev.id, m.topic, at, channel),
+          kind: c.kind,
+          summary: `Camera ${dev.id} at ${site.name}: ${c.what}`,
+          detail,
+        }),
+      );
   }
   return { events, ignored };
 }

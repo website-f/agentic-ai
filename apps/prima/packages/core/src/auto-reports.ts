@@ -60,7 +60,11 @@ export interface AutoReportPrefs {
 }
 
 /** Apply the Director Office's layout and the owner's own choices to the parts Prima worked out. */
-export function applyLayout(fresh: AutoReportSection[], layout: AutoReportLayout | null, prefs: AutoReportPrefs | null): AutoReportSection[] {
+export function applyLayout(
+  fresh: AutoReportSection[],
+  layout: AutoReportLayout | null,
+  prefs: AutoReportPrefs | null,
+): AutoReportSection[] {
   let out: AutoReportSection[];
   if (!layout) out = fresh.map((s) => ({ ...s, source: 'prima' as const }));
   else {
@@ -73,19 +77,24 @@ export function applyLayout(fresh: AutoReportSection[], layout: AutoReportLayout
     }
     // A part Prima began to make after the layout was set is shown, as optional.
     for (const s of fresh) if (!listed.has(s.title)) out.push({ ...s, source: 'prima' });
-    for (const a of layout.added) out.push({ title: a.title, lines: [], source: 'added', must: a.must || undefined, hint: a.hint || undefined });
+    for (const a of layout.added)
+      out.push({ title: a.title, lines: [], source: 'added', must: a.must || undefined, hint: a.hint || undefined });
   }
   if (prefs) {
     const hide = new Set(prefs.hidden);
     out = out.map((s) => (!s.must && hide.has(s.title) ? { ...s, hidden: true } : s));
-    if (!layout || layout.ownParts) for (const t of prefs.own) if (!out.some((s) => s.title === t)) out.push({ title: t, lines: [], source: 'own' });
+    if (!layout || layout.ownParts)
+      for (const t of prefs.own) if (!out.some((s) => s.title === t)) out.push({ title: t, lines: [], source: 'own' });
   }
   return out;
 }
 
 /** The owner's choices as they stand on a report, to carry to next month. */
 export function prefsOf(sections: AutoReportSection[]): AutoReportPrefs {
-  return { hidden: sections.filter((s) => s.hidden).map((s) => s.title), own: sections.filter((s) => s.source === 'own').map((s) => s.title) };
+  return {
+    hidden: sections.filter((s) => s.hidden).map((s) => s.title),
+    own: sections.filter((s) => s.source === 'own').map((s) => s.title),
+  };
 }
 
 /** Must-have parts with nothing in them (no figures from Prima and no words from the owner). */
@@ -142,7 +151,8 @@ export function monthName(ym: string): string {
 }
 /** A weekly report's days: its first and last day, written YYYY-MM-DD..YYYY-MM-DD where a month would go. */
 const SPAN = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
-const monthEnd = (m: string) => `${m}-${String(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
+const monthEnd = (m: string) =>
+  `${m}-${String(new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate()).padStart(2, '0')}`;
 /** The first and last day of a month (YYYY-MM) or of a span of days (YYYY-MM-DD..YYYY-MM-DD). */
 export function spanOf(p: string): { from: IsoDate; to: IsoDate } {
   const w = SPAN.exec(p);
@@ -210,7 +220,11 @@ async function dutyLines(read: ReadRows, s: Scope, siteIds?: Id[]): Promise<stri
   const from = spanOf(s.month).from;
   const before = plusDays(spanOf(s.month).to, 1);
   const shifts = await read('shifts', { companyId: s.companyIds }, { field: 'date', from, before });
-  const att = await read('attendance', { companyId: s.companyIds }, { field: 'clockIn', from: plusDays(from, -1), before: plusDays(before, 1) });
+  const att = await read(
+    'attendance',
+    { companyId: s.companyIds },
+    { field: 'clockIn', from: plusDays(from, -1), before: plusDays(before, 1) },
+  );
   if (!shifts || !att) return null;
   const sites = siteIds ? new Set(siteIds) : null;
   const planned = shifts.filter((x) => x.status === 'published' && x.personId && (!sites || sites.has(x.siteId)));
@@ -232,7 +246,11 @@ async function caseLines(read: ReadRows, s: Scope, siteIds?: Id[]): Promise<stri
   const mine = cases.filter((c) => !sites || (c.siteId && sites.has(c.siteId)));
   const opened = mine.filter((c) => inMonth(c.openedAt, s.month));
   const sev = (v: string) => opened.filter((c) => c.severity === v).length;
-  const closedIn = mine.filter((c) => (c.status === 'closed' || c.status === 'resolved') && c.events.some((e) => inMonth(e.at, s.month) && /clos|resol/i.test(`${e.action} ${e.note ?? ''}`))).length;
+  const closedIn = mine.filter(
+    (c) =>
+      (c.status === 'closed' || c.status === 'resolved') &&
+      c.events.some((e) => inMonth(e.at, s.month) && /clos|resol/i.test(`${e.action} ${e.note ?? ''}`)),
+  ).length;
   const end = `${lastDay(s.month)}T23:59:59`;
   const openAtEnd = mine.filter((c) => c.openedAt <= end && c.status !== 'closed' && c.status !== 'resolved').length;
   return [
@@ -277,7 +295,11 @@ async function moneyLines(read: ReadRows, s: Scope): Promise<string[] | null> {
     out.push(`Staff claims paid: ${n(paid.length)}, ${rm(paid.reduce((t, c) => t + (c.allowed || 0), 0))}`);
   } else out.push(`Staff claims: ${NA}`);
   if (pur) {
-    const approved = pur.filter((p) => p.approvals.some((a) => inMonth((a as { at?: string }).at, s.month)) && ['approved', 'ordered', 'received', 'posted'].includes(p.status));
+    const approved = pur.filter(
+      (p) =>
+        p.approvals.some((a) => inMonth((a as { at?: string }).at, s.month)) &&
+        ['approved', 'ordered', 'received', 'posted'].includes(p.status),
+    );
     out.push(`Purchases approved: ${n(approved.length)}, ${rm(approved.reduce((t, p) => t + (p.total || 0), 0))}`);
   } else out.push(`Purchases: ${NA}`);
   out.push('Profit and loss, bank balances and aged debtors are kept in SQL Account: attach them with Upload or key in the totals.');
@@ -300,7 +322,10 @@ async function tenderLines(read: ReadRows, s: Scope, marketingOnly = false): Pro
   const won = pool.filter((x) => x.outcome?.status === 'won' && inMonth(x.outcome.at, s.month)).length;
   const lost = pool.filter((x) => x.outcome?.status === 'lost' && inMonth(x.outcome.at, s.month)).length;
   const closing = pool.filter((x) => x.closesOn > lastDay(s.month) && x.closesOn <= plusDays(lastDay(s.month), 30) && !x.submission).length;
-  return [`Tenders submitted: ${n(sent)}; won: ${n(won)}; lost: ${n(lost)}`, `Tenders closing in the next 30 days not yet submitted: ${n(closing)}`];
+  return [
+    `Tenders submitted: ${n(sent)}; won: ${n(won)}; lost: ${n(lost)}`,
+    `Tenders closing in the next 30 days not yet submitted: ${n(closing)}`,
+  ];
 }
 
 /** Licences, permits and insurance ending in the 90 days after the month. */
@@ -309,11 +334,20 @@ async function datesDueLines(read: ReadRows, s: Scope): Promise<string[] | null>
   const until = plusDays(end, 90);
   const out: string[] = [];
   const lic = await read('licences', { companyId: s.companyIds });
-  if (lic) out.push(`Company licences ending in the next 90 days: ${n(lic.filter((l) => (l as { expiresOn?: string | null }).expiresOn && (l as { expiresOn: string }).expiresOn > end && (l as { expiresOn: string }).expiresOn <= until).length)}`);
+  if (lic)
+    out.push(
+      `Company licences ending in the next 90 days: ${n(lic.filter((l) => (l as { expiresOn?: string | null }).expiresOn && (l as { expiresOn: string }).expiresOn > end && (l as { expiresOn: string }).expiresOn <= until).length)}`,
+    );
   const cred = await read('credentials', { companyId: s.companyIds });
-  if (cred) out.push(`Staff permits and cards ending in the next 90 days: ${n(cred.filter((c) => c.expiresOn && c.expiresOn > end && c.expiresOn <= until).length)}`);
+  if (cred)
+    out.push(
+      `Staff permits and cards ending in the next 90 days: ${n(cred.filter((c) => c.expiresOn && c.expiresOn > end && c.expiresOn <= until).length)}`,
+    );
   const ins = await read('insurancePolicies', { companyId: s.companyIds });
-  if (ins) out.push(`Insurance policies ending in the next 90 days: ${n(ins.filter((p) => p.status !== 'cancelled' && p.expiresOn > end && p.expiresOn <= until).length)}`);
+  if (ins)
+    out.push(
+      `Insurance policies ending in the next 90 days: ${n(ins.filter((p) => p.status !== 'cancelled' && p.expiresOn > end && p.expiresOn <= until).length)}`,
+    );
   return out.length ? out : null;
 }
 
@@ -330,7 +364,9 @@ async function workLines(read: ReadRows, month: string, userIds: Id[]): Promise<
   const tasks = await read('workTasks', { userId: userIds });
   if (!tasks) return null;
   const end = `${lastDay(month)}T23:59:59`;
-  const done = tasks.filter((t) => (t.status === 'done' || t.status === 'accepted') && inMonth(t.evidence?.at ?? t.review?.at ?? null, month)).length;
+  const done = tasks.filter(
+    (t) => (t.status === 'done' || t.status === 'accepted') && inMonth(t.evidence?.at ?? t.review?.at ?? null, month),
+  ).length;
   const open = tasks.filter((t) => t.createdAt <= end && (t.status === 'open' || t.status === 'returned'));
   const late = open.filter((t) => t.dueAt < end).length;
   return [`Work done in the month: ${n(done)}`, `Work still open at month end: ${n(open.length)}`, `Of which overdue: ${n(late)}`];
@@ -340,7 +376,12 @@ async function meetingLines(read: ReadRows, month: string, department: string | 
   const meetings = await read('meetings');
   if (!meetings) return null;
   const ids = companyIds ? new Set(companyIds) : null;
-  const m = meetings.filter((x) => inMonth(x.start, month) && x.status === 'held' && (department ? x.department === department : ids ? !!x.companyId && ids.has(x.companyId) : true));
+  const m = meetings.filter(
+    (x) =>
+      inMonth(x.start, month) &&
+      x.status === 'held' &&
+      (department ? x.department === department : ids ? !!x.companyId && ids.has(x.companyId) : true),
+  );
   return [`Meetings held: ${n(m.length)}; minutes in: ${n(m.filter((x) => x.minutes).length)}`];
 }
 
@@ -360,7 +401,9 @@ async function departmentFigures(read: ReadRows, dept: string, s: Scope): Promis
       await block(out, async () => {
         const pc = await read('payChanges', { companyId: s.companyIds });
         if (!pc) return null;
-        return [`Pay changes verified: ${n(pc.filter((p) => p.status === 'verified' && inMonth(p.decidedAt, m)).length)}; still waiting: ${n(pc.filter((p) => p.status === 'pending').length)}`];
+        return [
+          `Pay changes verified: ${n(pc.filter((p) => p.status === 'verified' && inMonth(p.decidedAt, m)).length)}; still waiting: ${n(pc.filter((p) => p.status === 'pending').length)}`,
+        ];
       });
       break;
     case 'arms_control':
@@ -371,7 +414,10 @@ async function departmentFigures(read: ReadRows, dept: string, s: Scope): Promis
         const onReg = fa.filter((f) => !f.offRegister);
         const issued = mv.filter((x) => inMonth(x.issuedAt, m));
         const late = issued.filter((x) => !x.returnedAt || x.returnedAt > x.dueBack).length;
-        return [`Firearms on the register: ${n(onReg.length)}; missing: ${n(onReg.filter((f) => f.missingSince).length)}`, `Firearms issued in the month: ${n(issued.length)}; returned late or not yet: ${n(late)}`];
+        return [
+          `Firearms on the register: ${n(onReg.length)}; missing: ${n(onReg.filter((f) => f.missingSince).length)}`,
+          `Firearms issued in the month: ${n(issued.length)}; returned late or not yet: ${n(late)}`,
+        ];
       });
       break;
     case 'chief_of_staff':
@@ -414,7 +460,9 @@ async function departmentFigures(read: ReadRows, dept: string, s: Scope): Promis
       await block(out, async () => {
         const r = await read('fwRenewals', { companyId: s.companyIds });
         if (!r) return null;
-        return [`Permit renewals submitted: ${n(r.filter((x) => inMonth(x.submittedOn, m)).length)}; finished: ${n(r.filter((x) => inMonth(x.doneAt, m)).length)}`];
+        return [
+          `Permit renewals submitted: ${n(r.filter((x) => inMonth(x.submittedOn, m)).length)}; finished: ${n(r.filter((x) => inMonth(x.doneAt, m)).length)}`,
+        ];
       });
       await block(out, () => datesDueLines(read, s));
       break;
@@ -422,7 +470,9 @@ async function departmentFigures(read: ReadRows, dept: string, s: Scope): Promis
       await block(out, async () => {
         const r = await read('pdpaRequests', { companyId: s.companyIds });
         if (!r) return null;
-        return [`Data requests received: ${n(r.filter((x) => inMonth(x.receivedOn, m)).length)}; closed: ${n(r.filter((x) => inMonth(x.closed?.at, m)).length)}; open past due: ${n(r.filter((x) => x.status === 'open' && x.dueOn <= lastDay(m)).length)}`];
+        return [
+          `Data requests received: ${n(r.filter((x) => inMonth(x.receivedOn, m)).length)}; closed: ${n(r.filter((x) => inMonth(x.closed?.at, m)).length)}; open past due: ${n(r.filter((x) => x.status === 'open' && x.dueOn <= lastDay(m)).length)}`,
+        ];
       });
       break;
     case 'transport':
@@ -443,7 +493,9 @@ async function departmentFigures(read: ReadRows, dept: string, s: Scope): Promis
       await block(out, async () => {
         const w = await read('amWorkOrders');
         if (!w) return null;
-        return [`Repair and maintenance jobs raised: ${n(w.filter((x) => inMonth(x.raisedOn, m)).length)}; done: ${n(w.filter((x) => inMonth(x.doneOn, m)).length)}; open: ${n(w.filter((x) => x.status !== 'done').length)}`];
+        return [
+          `Repair and maintenance jobs raised: ${n(w.filter((x) => inMonth(x.raisedOn, m)).length)}; done: ${n(w.filter((x) => inMonth(x.doneOn, m)).length)}; open: ${n(w.filter((x) => x.status !== 'done').length)}`,
+        ];
       });
       break;
     case 'finance':
@@ -467,7 +519,9 @@ async function departmentFigures(read: ReadRows, dept: string, s: Scope): Promis
       await block(out, async () => {
         const a = await read('itAssets');
         if (!a) return null;
-        return [`Devices in use: ${n(a.filter((x) => x.status === 'in_use').length)}; in repair: ${n(a.filter((x) => x.status === 'repair').length)}; lost or stolen: ${n(a.filter((x) => x.status === 'lost' || x.status === 'stolen').length)}`];
+        return [
+          `Devices in use: ${n(a.filter((x) => x.status === 'in_use').length)}; in repair: ${n(a.filter((x) => x.status === 'repair').length)}; lost or stolen: ${n(a.filter((x) => x.status === 'lost' || x.status === 'stolen').length)}`,
+        ];
       });
       break;
     case 'legal':
@@ -555,7 +609,9 @@ export async function buildDepartmentReport(read: ReadRows, i: DepartmentInput):
     const people = await read('people');
     if (!people) return null;
     const pids = new Set(people.filter((p) => names.has(p.name)).map((p) => p.id));
-    const m = lr.filter((l) => pids.has(l.personId) && l.status === 'approved' && (inMonth(l.from, i.scope.month) || inMonth(l.to, i.scope.month)));
+    const m = lr.filter(
+      (l) => pids.has(l.personId) && l.status === 'approved' && (inMonth(l.from, i.scope.month) || inMonth(l.to, i.scope.month)),
+    );
     return [`Leave taken by department staff: ${n(m.reduce((t, l) => t + (l.days || 0), 0))} days`];
   });
   const compliance: string[] = [];
@@ -563,7 +619,9 @@ export async function buildDepartmentReport(read: ReadRows, i: DepartmentInput):
     const f = await read('actFindings');
     if (!f) return null;
     const own = f.filter((x) => ids.includes(x.ownerUserId));
-    return [`ACT findings on this department: ${n(own.filter((x) => x.status !== 'closed').length)} open, ${n(own.filter((x) => x.status === 'closed' && x.checks.some((c) => inMonth(c.at, i.scope.month))).length)} closed in the month`];
+    return [
+      `ACT findings on this department: ${n(own.filter((x) => x.status !== 'closed').length)} open, ${n(own.filter((x) => x.status === 'closed' && x.checks.some((c) => inMonth(c.at, i.scope.month))).length)} closed in the month`,
+    ];
   });
   if (['fwm', 'hr', 'chief_of_staff', 'legal'].includes(i.dept)) await block(compliance, () => datesDueLines(read, i.scope));
   const improve: string[] = [];
@@ -571,7 +629,9 @@ export async function buildDepartmentReport(read: ReadRows, i: DepartmentInput):
     const im = await read('actImprovements');
     if (!im) return null;
     const own = im.filter((x) => ids.includes(x.ownerUserId));
-    return [`Improvements done in the month: ${n(own.filter((x) => inMonth(x.result?.at, i.scope.month)).length)}; still in progress: ${n(own.filter((x) => !x.result).length)}`];
+    return [
+      `Improvements done in the month: ${n(own.filter((x) => inMonth(x.result?.at, i.scope.month)).length)}; still in progress: ${n(own.filter((x) => !x.result).length)}`,
+    ];
   });
   const meetings: string[] = [];
   await block(meetings, () => meetingLines(read, i.scope.month, i.dept, null));
@@ -603,7 +663,11 @@ export async function buildDepartmentReport(read: ReadRows, i: DepartmentInput):
 }
 
 /** A company's monthly report to the Director Office. The report list names it; the blocks follow its name. */
-export async function buildCompanyReport(read: ReadRows, def: { id: string; name: string; detail: string }, scope: Scope): Promise<AutoReportSection[]> {
+export async function buildCompanyReport(
+  read: ReadRows,
+  def: { id: string; name: string; detail: string },
+  scope: Scope,
+): Promise<AutoReportSection[]> {
   const text = `${def.id} ${def.name} ${def.detail}`.toLowerCase();
   const wants = (w: string[]) => w.some((x) => text.includes(x));
   const sec = async (title: string, ...fs: (() => Promise<string[] | null>)[]) => {
@@ -626,12 +690,21 @@ export async function buildCompanyReport(read: ReadRows, def: { id: string; name
         const runs = await read('staffPayRuns', { companyId: scope.companyIds });
         if (!runs) return null;
         const paid = runs.filter((r) => inMonth(r.paid?.paidOn, scope.month));
-        return [`Staff payroll paid in the month: ${n(paid.length)} run(s)`, 'EPF, SOCSO, EIS and PCB receipts: attach the payment slips with Upload.'];
+        return [
+          `Staff payroll paid in the month: ${n(paid.length)} run(s)`,
+          'EPF, SOCSO, EIS and PCB receipts: attach the payment slips with Upload.',
+        ];
       }),
     );
   }
   if (all) {
-    out.push(await sec('Operations: duty, no-shows, visits', () => dutyLines(read, scope), () => visitLines(read, scope)));
+    out.push(
+      await sec(
+        'Operations: duty, no-shows, visits',
+        () => dutyLines(read, scope),
+        () => visitLines(read, scope),
+      ),
+    );
     out.push(await sec('Incidents and cases', () => caseLines(read, scope)));
     out.push(await sec('Clients', () => clientLines(read, scope)));
     out.push(await sec('Tenders', () => tenderLines(read, scope)));
@@ -642,7 +715,11 @@ export async function buildCompanyReport(read: ReadRows, def: { id: string; name
 }
 
 /** The monthly service report for one client: its sites only. */
-export async function buildClientReport(read: ReadRows, client: { id: Id; name: string; siteIds: Id[]; companyId: Id }, scope: Scope): Promise<AutoReportSection[]> {
+export async function buildClientReport(
+  read: ReadRows,
+  client: { id: Id; name: string; siteIds: Id[]; companyId: Id },
+  scope: Scope,
+): Promise<AutoReportSection[]> {
   const sec = async (title: string, ...fs: (() => Promise<string[] | null>)[]) => {
     const lines: string[] = [];
     for (const f of fs) await block(lines, f);
@@ -678,8 +755,17 @@ export async function buildGroupReport(read: ReadRows, scope: Scope, depts: stri
     return { title, lines };
   };
   return [
-    await sec('People across the group', () => peopleLines(read, scope), () => leaveLines(read, scope)),
-    await sec('Operations', () => dutyLines(read, scope), () => caseLines(read, scope), () => visitLines(read, scope)),
+    await sec(
+      'People across the group',
+      () => peopleLines(read, scope),
+      () => leaveLines(read, scope),
+    ),
+    await sec(
+      'Operations',
+      () => dutyLines(read, scope),
+      () => caseLines(read, scope),
+      () => visitLines(read, scope),
+    ),
     await sec('Clients', () => clientLines(read, scope)),
     await sec('Money recorded in Prima', () => moneyLines(read, scope)),
     await sec('Tenders', () => tenderLines(read, scope)),
@@ -708,7 +794,10 @@ export const GROUP_WEEKLY_ID = 'group-ceo-weekly';
 
 /** The figures say "the month"; a weekly report says "the week". */
 function weekWords(sections: AutoReportSection[]): AutoReportSection[] {
-  return sections.map((x) => ({ ...x, lines: x.lines.map((l) => l.replace(/\bthe month\b/g, 'the week').replace(/\bmonth end\b/g, 'week end')) }));
+  return sections.map((x) => ({
+    ...x,
+    lines: x.lines.map((l) => l.replace(/\bthe month\b/g, 'the week').replace(/\bmonth end\b/g, 'week end')),
+  }));
 }
 
 const secOf = async (title: string, ...fs: (() => Promise<string[] | null>)[]): Promise<AutoReportSection> => {
@@ -766,13 +855,19 @@ async function escalatedLines(read: ReadRows, s: Scope): Promise<string[] | null
   const cases = await read('cases', { companyId: s.companyIds });
   if (!cases) return null;
   const esc = cases.filter((c) => c.status === 'escalated');
-  return [`Cases escalated and not closed: ${n(esc.length)} (P1 ${esc.filter((c) => c.severity === 'P1').length}, P2 ${esc.filter((c) => c.severity === 'P2').length})`];
+  return [
+    `Cases escalated and not closed: ${n(esc.length)} (P1 ${esc.filter((c) => c.severity === 'P1').length}, P2 ${esc.filter((c) => c.severity === 'P2').length})`,
+  ];
 }
 
 /** A company's weekly report to the Director Office: sites, manpower, no-shows, incidents and client complaints. */
 export async function buildWeeklyCompanyReport(read: ReadRows, scope: Scope): Promise<AutoReportSection[]> {
   return weekWords([
-    await secOf('Sites and manpower', () => sitesLines(read, scope), () => dutyLines(read, scope)),
+    await secOf(
+      'Sites and manpower',
+      () => sitesLines(read, scope),
+      () => dutyLines(read, scope),
+    ),
     await secOf('Incidents and cases', () => caseLines(read, scope)),
     await secOf('Client complaints', () => complaintLines(read, scope)),
     await secOf('Supervision visits', () => visitLines(read, scope)),
@@ -785,16 +880,45 @@ export async function buildWeeklyDepartmentReport(read: ReadRows, i: Omit<Depart
   const out: AutoReportSection[] = [];
   if (i.dept === 'hr') {
     out.push(await secOf('Papers blocking guards, KDN and CSG', () => guardPaperLines(read, i.scope)));
-    out.push(await secOf('Joiners, leavers and leave', () => peopleLines(read, i.scope), () => leaveLines(read, i.scope)));
+    out.push(
+      await secOf(
+        'Joiners, leavers and leave',
+        () => peopleLines(read, i.scope),
+        () => leaveLines(read, i.scope),
+      ),
+    );
   } else if (i.dept === 'operations') {
-    out.push(await secOf('Duty and patrol gaps', () => dutyLines(read, i.scope), () => visitLines(read, i.scope)));
-    out.push(await secOf('Cases and escalations', () => caseLines(read, i.scope), () => escalatedLines(read, i.scope)));
+    out.push(
+      await secOf(
+        'Duty and patrol gaps',
+        () => dutyLines(read, i.scope),
+        () => visitLines(read, i.scope),
+      ),
+    );
+    out.push(
+      await secOf(
+        'Cases and escalations',
+        () => caseLines(read, i.scope),
+        () => escalatedLines(read, i.scope),
+      ),
+    );
     out.push(await secOf('Staffing', () => peopleLines(read, i.scope)));
   } else {
     const figures = await departmentFigures(read, i.dept, i.scope);
     out.push({ title: 'This week in figures', lines: figures.length ? figures : [KEY_IN] });
   }
-  out.push(await secOf('Work done and open', () => workLines(read, i.scope.month, i.staff.map((u) => u.id)), () => meetingLines(read, i.scope.month, i.dept, null)));
+  out.push(
+    await secOf(
+      'Work done and open',
+      () =>
+        workLines(
+          read,
+          i.scope.month,
+          i.staff.map((u) => u.id),
+        ),
+      () => meetingLines(read, i.scope.month, i.dept, null),
+    ),
+  );
   out.push({ title: 'Notes from the department', lines: [] });
   return weekWords(out);
 }
@@ -802,8 +926,17 @@ export async function buildWeeklyDepartmentReport(read: ReadRows, i: Omit<Depart
 /** The weekly group report for the CEO from the Director Office. `week` is the week's report period (YYYY-Www). */
 export async function buildWeeklyGroupReport(read: ReadRows, scope: Scope, week: string): Promise<AutoReportSection[]> {
   return weekWords([
-    await secOf('Operations', () => dutyLines(read, scope), () => caseLines(read, scope), () => escalatedLines(read, scope)),
-    await secOf('People', () => peopleLines(read, scope), () => guardPaperLines(read, scope)),
+    await secOf(
+      'Operations',
+      () => dutyLines(read, scope),
+      () => caseLines(read, scope),
+      () => escalatedLines(read, scope),
+    ),
+    await secOf(
+      'People',
+      () => peopleLines(read, scope),
+      () => guardPaperLines(read, scope),
+    ),
     await secOf('Clients', () => complaintLines(read, scope)),
     await secOf('Tenders', () => tenderLines(read, scope)),
     await secOf('Licences, permits and insurance due', () => datesDueLines(read, scope)),
@@ -812,7 +945,9 @@ export async function buildWeeklyGroupReport(read: ReadRows, scope: Scope, week:
       if (!auto) return null;
       const made = auto.filter((a) => a.period === week && a.defId !== GROUP_WEEKLY_ID);
       const sent = made.filter((a) => a.sent);
-      return [`Weekly reports Prima made: ${n(made.length)}; sent: ${n(sent.length)}; sent by Prima without a check: ${n(sent.filter((a) => !a.sent!.checked).length)}`];
+      return [
+        `Weekly reports Prima made: ${n(made.length)}; sent: ${n(sent.length)}; sent by Prima without a check: ${n(sent.filter((a) => !a.sent!.checked).length)}`,
+      ];
     }),
     { title: 'Decisions or help needed from the CEO', lines: [] },
   ]);
@@ -825,7 +960,9 @@ function header(r: AutoReport): string[] {
     r.name,
     `${r.scopeName} - ${monthName(r.period)}${r.span ? ` (${r.span.from} to ${r.span.to})` : ''}`,
     `Made by Prima from its own records on ${r.madeAt.slice(0, 10)} (version ${r.version}). Due ${r.due}.`,
-    r.sent ? `Sent by ${r.sent.by} on ${r.sent.at.slice(0, 10)}${r.sent.checked ? '' : ' (sent by Prima on the due day, not checked by the owner)'}.` : 'Not sent yet.',
+    r.sent
+      ? `Sent by ${r.sent.by} on ${r.sent.at.slice(0, 10)}${r.sent.checked ? '' : ' (sent by Prima on the due day, not checked by the owner)'}.`
+      : 'Not sent yet.',
     '',
   ];
 }
@@ -833,19 +970,24 @@ function header(r: AutoReport): string[] {
 /** The report as a printable PDF (data URI). */
 export function autoReportPdf(r: AutoReport): { name: string; data: string } {
   const lines = header(r);
-  r.sections.filter((s) => !s.hidden).forEach((s, i) => {
-    lines.push(`${i + 1}. ${s.title}`);
-    for (const l of s.lines) lines.push(`   - ${l}`);
-    if (s.note) lines.push(`   Note: ${s.note}`);
-    if (s.hint && !s.note) lines.push(`   Wanted: ${s.hint}`);
-    if (!s.lines.length && !s.note) lines.push(s.must ? '   (must have: nothing keyed in)' : '   (nothing keyed in)');
-    lines.push('');
-  });
+  r.sections
+    .filter((s) => !s.hidden)
+    .forEach((s, i) => {
+      lines.push(`${i + 1}. ${s.title}`);
+      for (const l of s.lines) lines.push(`   - ${l}`);
+      if (s.note) lines.push(`   Note: ${s.note}`);
+      if (s.hint && !s.note) lines.push(`   Wanted: ${s.hint}`);
+      if (!s.lines.length && !s.note) lines.push(s.must ? '   (must have: nothing keyed in)' : '   (nothing keyed in)');
+      lines.push('');
+    });
   if (r.extras.length) lines.push(`Papers attached: ${r.extras.map((x) => x.name).join(', ')}`);
   const bytes = simplePdf(lines);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
-  return { name: `${r.name} ${r.scopeName} ${r.period}.pdf`.replace(/[^A-Za-z0-9 ._-]+/g, '').slice(0, 120), data: `data:application/pdf;base64,${btoa(bin)}` };
+  return {
+    name: `${r.name} ${r.scopeName} ${r.period}.pdf`.replace(/[^A-Za-z0-9 ._-]+/g, '').slice(0, 120),
+    data: `data:application/pdf;base64,${btoa(bin)}`,
+  };
 }
 
 /** The report as a spreadsheet (CSV): one row per line. */

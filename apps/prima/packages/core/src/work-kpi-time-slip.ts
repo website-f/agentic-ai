@@ -1,5 +1,4 @@
-import { registerWorkKpiAdapter } from "./work-kpi";
-
+import { registerWorkKpiAdapter } from './work-kpi';
 
 /**
  * Time slips on the Work KPIs screen (rule HR-TIME-SLIP; Fauzan, 5 Nov 2026: "Kpi will be done for all").
@@ -17,7 +16,10 @@ registerWorkKpiAdapter({
   limits: {
     hr: {
       unknown: ['When each HR person saw a time slip notice: Prima keeps who saw it, not when'],
-      notTimed: ['Decisions on time slips (company or department head, or HR)', 'Settling time slip hours after the make-up period (done by Prima, not a person)'],
+      notTimed: [
+        'Decisions on time slips (company or department head, or HR)',
+        'Settling time slip hours after the make-up period (done by Prima, not a person)',
+      ],
     },
   },
   collect() {

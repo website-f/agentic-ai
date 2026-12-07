@@ -45,7 +45,17 @@ const contract = (id: string, siteIds: string[], method: 'M1' | 'M2' | 'M3' | 'F
       version: 1,
       effectiveFrom: '2025-01-01',
       billingMethod: method,
-      posts: [{ postId: null, label: 'Main gate', guards: 1, hoursPerDay: 12, armed: false, rate: 10, ...(method === 'M2' ? { contractedHours: 300 } : {}) }],
+      posts: [
+        {
+          postId: null,
+          label: 'Main gate',
+          guards: 1,
+          hoursPerDay: 12,
+          armed: false,
+          rate: 10,
+          ...(method === 'M2' ? { contractedHours: 300 } : {}),
+        },
+      ],
       fixedFee: method === 'FIXED' ? 9000 : null,
       sla: { replaceAbsentMinutes: 30, incidentReportHours: 2, monthlyReportByDay: 10 },
       penalties: '',
@@ -72,7 +82,17 @@ describe('Finance rules confirmed by Fauzan, 11 Nov 2026', () => {
     expect(RULES.financeForecast13.value.payDay).toBe(29);
     expect(RULES.insurancePremiumDays.value).toEqual({ firstDays: 30, secondDays: 14 });
     expect('maxDailyRate' in RULES.financeDailyCash.value).toBe(false);
-    for (const r of [RULES.financePayments, RULES.financeControls, RULES.financeMoneyIn, RULES.financeYearEnd, RULES.financeDailyCash, RULES.financeIntercompany, RULES.financeForecast13, RULES.financeCash, RULES.insurancePremiumDays]) {
+    for (const r of [
+      RULES.financePayments,
+      RULES.financeControls,
+      RULES.financeMoneyIn,
+      RULES.financeYearEnd,
+      RULES.financeDailyCash,
+      RULES.financeIntercompany,
+      RULES.financeForecast13,
+      RULES.financeCash,
+      RULES.insurancePremiumDays,
+    ]) {
       expect(r.label).toBe('Policy');
       expect(r.source).toContain('Fauzan, 11 Nov 2026');
     }
@@ -100,14 +120,22 @@ describe('Finance rules confirmed by Fauzan, 11 Nov 2026', () => {
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const [fd, lead] = await Promise.all([svc.user('u-fd'), svc.user('u-fin-t1-lead')]);
     await expect(svc.finance.setSettings(lead, { values: { icExplainMax: 2000 }, comment: 'Try' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.finance.setSettings(fd, { values: { icExplainMax: 2000 }, comment: 'Backdated', effectiveFrom: '2026-10-01' })).rejects.toThrow(/backdated/);
-    await svc.finance.setSettings(fd, { values: { icExplainMax: 2000, ceoNoticeFrom: 150000 }, comment: 'From December', effectiveFrom: '2026-12-01' });
+    await expect(
+      svc.finance.setSettings(fd, { values: { icExplainMax: 2000 }, comment: 'Backdated', effectiveFrom: '2026-10-01' }),
+    ).rejects.toThrow(/backdated/);
+    await svc.finance.setSettings(fd, {
+      values: { icExplainMax: 2000, ceoNoticeFrom: 150000 },
+      comment: 'From December',
+      effectiveFrom: '2026-12-01',
+    });
     expect((await svc.finance.settings()).icExplainMax).toBe(1000);
     const view = await svc.finance.settingsView(fd);
     expect(view.upcoming?.set.effectiveFrom).toBe('2026-12-01');
     expect(view.upcoming?.values.icExplainMax).toBe(2000);
     // A later change cannot take effect before the one already set.
-    await expect(svc.finance.setSettings(fd, { values: { staffPayDay: 28 }, comment: 'Earlier' })).rejects.toThrow(/already takes effect on 2026-12-01/);
+    await expect(svc.finance.setSettings(fd, { values: { staffPayDay: 28 }, comment: 'Earlier' })).rejects.toThrow(
+      /already takes effect on 2026-12-01/,
+    );
     const row = ds.finStatus.find((f) => f.companyId === 'pwvsb')!;
     expect(finSettingsOf(row, '2026-12-01').icExplainMax).toBe(2000);
     expect(finSettingsOf(row, '2026-11-30').icExplainMax).toBe(1000);
@@ -131,7 +159,9 @@ describe('Finance rules confirmed by Fauzan, 11 Nov 2026', () => {
       writtenOff: null,
     };
     expect(finRetentionUpdateBy(d)).toBe('2026-03-12');
-    expect(finRetentionUpdateBy({ ...d, updates: [{ ...sign('u-a', '2026-05-02T02:00:00.000Z'), note: 'Final account with JKR' }] })).toBe('2026-07-02');
+    expect(finRetentionUpdateBy({ ...d, updates: [{ ...sign('u-a', '2026-05-02T02:00:00.000Z'), note: 'Final account with JKR' }] })).toBe(
+      '2026-07-02',
+    );
     expect(finRetentionUpdateBy({ ...d, status: 'refunded' })).toBeNull();
     expect(finRetentionUpdateBy({ ...d, kind: 'deposit' })).toBeNull();
   });
@@ -154,7 +184,15 @@ describe('F1 unbilled sites', () => {
     client: 'x',
     period: '2026-09',
     expected: null,
-    invoice: { no: `IV-${contractId}`, date: '2026-09-30', amount, note: '', by: 'DE1', byId: 'u-fin-t1-de1', at: '2026-10-01T02:00:00.000Z' },
+    invoice: {
+      no: `IV-${contractId}`,
+      date: '2026-09-30',
+      amount,
+      note: '',
+      by: 'DE1',
+      byId: 'u-fin-t1-de1',
+      at: '2026-10-01T02:00:00.000Z',
+    },
     none: null,
     history: [],
   });
@@ -182,10 +220,43 @@ describe('F1 unbilled sites', () => {
   });
 
   it('a site with guard hours and an invoice and a sign-off is not flagged; a cleared flag shows as cleared', () => {
-    const clients = [{ id: 'acc-b', companyId: C, siteIds: ['s-b'], name: 'Mock client', workAcks: [{ period: '2026-09', at: NOW, by: 'OM', docId: 'd1', signer: 'Client admin', signedOn: '2026-10-02', outcome: 'satisfied', comment: 'No comment written', action: '' }] }] as unknown as ClientAccount[];
-    const r = finUnbilledSites({ ...base, sites: [sites[1]], hours: [{ siteId: 's-b', hours: 300, guards: 1 }], billing: [inv('ct-b', 3000)], clients });
+    const clients = [
+      {
+        id: 'acc-b',
+        companyId: C,
+        siteIds: ['s-b'],
+        name: 'Mock client',
+        workAcks: [
+          {
+            period: '2026-09',
+            at: NOW,
+            by: 'OM',
+            docId: 'd1',
+            signer: 'Client admin',
+            signedOn: '2026-10-02',
+            outcome: 'satisfied',
+            comment: 'No comment written',
+            action: '',
+          },
+        ],
+      },
+    ] as unknown as ClientAccount[];
+    const r = finUnbilledSites({
+      ...base,
+      sites: [sites[1]],
+      hours: [{ siteId: 's-b', hours: 300, guards: 1 }],
+      billing: [inv('ct-b', 3000)],
+      clients,
+    });
     expect(r.rows[0].flags).toEqual([]);
-    const r2 = finUnbilledSites({ ...base, sites: [sites[1]], hours: [{ siteId: 's-b', hours: 300, guards: 1 }], billing: [], clients, clears: [{ key: '2026-09:s-b:not_invoiced', reason: 'Free month in contract', sign: sign('u-fin-t1-dep') }] });
+    const r2 = finUnbilledSites({
+      ...base,
+      sites: [sites[1]],
+      hours: [{ siteId: 's-b', hours: 300, guards: 1 }],
+      billing: [],
+      clients,
+      clears: [{ key: '2026-09:s-b:not_invoiced', reason: 'Free month in contract', sign: sign('u-fin-t1-dep') }],
+    });
     expect(r2.rows[0].flags[0].cleared?.reason).toBe('Free month in contract');
     expect(r2.open).toBe(0);
   });
@@ -195,11 +266,28 @@ describe('F1 unbilled sites', () => {
     const site = { ...ds.sites.find((s) => s.companyId === 'co-sasa')!, id: 's-synth-1', companyId: C, name: 'Synthetic site' };
     ds.sites.push(site);
     ds.contracts.push(contract('ct-synth', [site.id], 'M1'));
-    ds.attendance.push({ id: 'att-synth-1', companyId: C, siteId: site.id, shiftId: null, personId: 'p-synth', deviceId: 'dev', clockIn: '2026-09-05T00:00:00.000Z', clockOut: '2026-09-05T12:00:00.000Z', lat: null, lng: null, distanceM: null, photo: false, flags: [], locked: true });
+    ds.attendance.push({
+      id: 'att-synth-1',
+      companyId: C,
+      siteId: site.id,
+      shiftId: null,
+      personId: 'p-synth',
+      deviceId: 'dev',
+      clockIn: '2026-09-05T00:00:00.000Z',
+      clockOut: '2026-09-05T12:00:00.000Z',
+      lat: null,
+      lng: null,
+      distanceM: null,
+      photo: false,
+      flags: [],
+      locked: true,
+    });
     const f = ds.finStatus.find((x) => x.companyId === C)!;
     f.billing = [inv('ct-synth', 50)];
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
-    const [de1, dep, om, cmSasa, lead2] = await Promise.all(['u-fin-t1-de1', 'u-fin-t1-dep', 'u-om-klang', 'u-cm-sasa', 'u-fin-t2-lead'].map((id) => svc.user(id)));
+    const [de1, dep, om, cmSasa, lead2] = await Promise.all(
+      ['u-fin-t1-de1', 'u-fin-t1-dep', 'u-om-klang', 'u-cm-sasa', 'u-fin-t2-lead'].map((id) => svc.user(id)),
+    );
     const view = await svc.unbilledSites(dep, '2026-09');
     const row = view.companies.find((c) => c.companyId === C)!.rows.find((r) => r.siteId === site.id)!;
     expect(row.flags.map((x) => x.kind)).toContain('under_billed');
@@ -212,7 +300,9 @@ describe('F1 unbilled sites', () => {
     await expect(svc.unbilledSites(om, '2026-09')).rejects.toBeInstanceOf(AccessDenied);
     expect((await svc.unbilledSites(cmSasa, '2026-09')).companies.every((c) => c.companyId === 'co-sasa')).toBe(true);
     await svc.clearUnbilledFlag(dep, { ...input, reason: 'Agreed discount for September' });
-    const after = (await svc.unbilledSites(dep, '2026-09')).companies.find((c) => c.companyId === C)!.rows.find((r) => r.siteId === site.id)!;
+    const after = (await svc.unbilledSites(dep, '2026-09')).companies
+      .find((c) => c.companyId === C)!
+      .rows.find((r) => r.siteId === site.id)!;
     expect(after.flags.find((x) => x.kind === 'under_billed')?.cleared?.sign.byId).toBe('u-fin-t1-dep');
     await expect(svc.clearUnbilledFlag(dep, { ...input, reason: 'Agreed discount for September' })).rejects.toThrow(/already cleared/);
   });
@@ -222,18 +312,52 @@ describe('F1 unbilled sites', () => {
     const site = { ...ds.sites.find((s) => s.companyId === 'co-sasa')!, id: 's-synth-2', companyId: C, name: 'Synthetic site 2' };
     ds.sites.push(site);
     ds.contracts.push(contract('ct-synth2', [site.id], 'M1'));
-    ds.attendance.push({ id: 'att-synth-2', companyId: C, siteId: site.id, shiftId: null, personId: 'p-synth', deviceId: 'dev', clockIn: '2026-09-05T00:00:00.000Z', clockOut: '2026-09-05T12:00:00.000Z', lat: null, lng: null, distanceM: null, photo: false, flags: [], locked: true });
-    ds.finStatus.find((x) => x.companyId === C)!.billing = [{ ...inv('ct-synth2', 50), invoice: { ...inv('ct-synth2', 50).invoice, byId: 'u-fin-t1-dep' } }];
+    ds.attendance.push({
+      id: 'att-synth-2',
+      companyId: C,
+      siteId: site.id,
+      shiftId: null,
+      personId: 'p-synth',
+      deviceId: 'dev',
+      clockIn: '2026-09-05T00:00:00.000Z',
+      clockOut: '2026-09-05T12:00:00.000Z',
+      lat: null,
+      lng: null,
+      distanceM: null,
+      photo: false,
+      flags: [],
+      locked: true,
+    });
+    ds.finStatus.find((x) => x.companyId === C)!.billing = [
+      { ...inv('ct-synth2', 50), invoice: { ...inv('ct-synth2', 50).invoice, byId: 'u-fin-t1-dep' } },
+    ];
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const dep = await svc.user('u-fin-t1-dep');
-    await expect(svc.clearUnbilledFlag(dep, { companyId: C, period: '2026-09', siteId: site.id, kind: 'under_billed', reason: 'Agreed discount for September' })).rejects.toThrow(/recorded the invoice/);
+    await expect(
+      svc.clearUnbilledFlag(dep, {
+        companyId: C,
+        period: '2026-09',
+        siteId: site.id,
+        kind: 'under_billed',
+        reason: 'Agreed discount for September',
+      }),
+    ).rejects.toThrow(/recorded the invoice/);
   });
 });
 
 describe('F2 profit per site against a target', () => {
   it('no target set: nothing flagged; a site under target is flagged with why', () => {
     expect(finSiteTargetFor(undefined, C)).toBeNull();
-    const s = { revenue: 10000, marginPct: 8, clockedHours: 400, contractedHours: 366, costs: [{ label: 'Guard pay', amount: 8000 }, { label: 'Uniform', amount: null }] };
+    const s = {
+      revenue: 10000,
+      marginPct: 8,
+      clockedHours: 400,
+      contractedHours: 366,
+      costs: [
+        { label: 'Guard pay', amount: 8000 },
+        { label: 'Uniform', amount: null },
+      ],
+    };
     expect(finSiteBelowTarget(s, null)).toBeNull();
     const t = { group: { pct: 15, set: sign() }, companies: { [C]: { pct: 10, set: sign() } }, history: [] };
     expect(finSiteTargetFor(t, C)).toEqual({ pct: 10, from: 'company' });
@@ -251,16 +375,41 @@ describe('F2 profit per site against a target', () => {
     ds.sites.push(site);
     ds.contracts.push(contract('ct-synth-p', [site.id], 'FIXED'));
     const ptpl = ds.people.find((p) => p.role === 'guard')!;
-    const guard = { ...ptpl, id: 'p-synth-g', companyId: C, staffNo: 'SYN-001', basicPay: 2600, nationality: 'MY' as const, dob: '1990-01-01' };
+    const guard = {
+      ...ptpl,
+      id: 'p-synth-g',
+      companyId: C,
+      staffNo: 'SYN-001',
+      basicPay: 2600,
+      nationality: 'MY' as const,
+      dob: '1990-01-01',
+    };
     ds.people.push(guard);
     // 10 days of 8 hours in September (no overtime).
     for (let d = 1; d <= 10; d++) {
       const day = `2026-09-${String(d).padStart(2, '0')}`;
-      ds.attendance.push({ id: `att-p-${d}`, companyId: C, siteId: site.id, shiftId: null, personId: guard.id, deviceId: 'dev', clockIn: `${day}T00:00:00.000Z`, clockOut: `${day}T08:00:00.000Z`, lat: null, lng: null, distanceM: null, photo: false, flags: [], locked: true });
+      ds.attendance.push({
+        id: `att-p-${d}`,
+        companyId: C,
+        siteId: site.id,
+        shiftId: null,
+        personId: guard.id,
+        deviceId: 'dev',
+        clockIn: `${day}T00:00:00.000Z`,
+        clockOut: `${day}T08:00:00.000Z`,
+        lat: null,
+        lng: null,
+        distanceM: null,
+        photo: false,
+        flags: [],
+        locked: true,
+      });
     }
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const [fd, lead, coo, om] = await Promise.all(['u-fd', 'u-fin-t1-lead', 'u-coo', 'u-om-klang'].map((id) => svc.user(id)));
-    await expect(svc.setSiteTarget(lead, { companyId: null, pct: 12, reason: 'Group target for the year' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.setSiteTarget(lead, { companyId: null, pct: 12, reason: 'Group target for the year' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     await expect(svc.setSiteTarget(fd, { companyId: null, pct: 12, reason: 'short' })).rejects.toThrow(/Say why/);
     await expect(svc.siteProfit(om, '2026-09')).rejects.toBeInstanceOf(AccessDenied);
     let v = await svc.siteProfit(fd, '2026-09');
@@ -290,13 +439,40 @@ describe('F2 profit per site against a target', () => {
 
 describe('F3 one page a month for the CEO', () => {
   it('a SQL figure older than 48 hours is Unknown; red only for the five things', () => {
-    const x = { companyId: C, company: 'Mock', sqlLastAt: '2026-10-28T00:00:00.000Z', cash: 1000, firstShortWeek: '2026-11-16', due30: 10, over90: 5, daysToCollect: 40, banks: [{ reconciledTo: '2026-09-30' }, { reconciledTo: null }], closeStatus: 'open', openExceptions: 3, unbilledSites: 0, belowTarget: 0, packReviewed: null };
+    const x = {
+      companyId: C,
+      company: 'Mock',
+      sqlLastAt: '2026-10-28T00:00:00.000Z',
+      cash: 1000,
+      firstShortWeek: '2026-11-16',
+      due30: 10,
+      over90: 5,
+      daysToCollect: 40,
+      banks: [{ reconciledTo: '2026-09-30' }, { reconciledTo: null }],
+      closeStatus: 'open',
+      openExceptions: 3,
+      unbilledSites: 0,
+      belowTarget: 0,
+      packReviewed: null,
+    };
     const stale = finCeoRow(x, '2026-09', TODAY, NOW);
     expect(stale.cash).toBeNull();
     expect(stale.over90).toBeNull();
     expect(stale.daysToCollect).toBeNull();
     expect(stale.red.sort()).toEqual(['bankRec', 'cash', 'close']);
-    const fresh = finCeoRow({ ...x, sqlLastAt: '2026-10-31T00:00:00.000Z', firstShortWeek: '2027-01-04', banks: [{ reconciledTo: '2026-09-30' }], closeStatus: 'approved', unbilledSites: 2 }, '2026-09', TODAY, NOW);
+    const fresh = finCeoRow(
+      {
+        ...x,
+        sqlLastAt: '2026-10-31T00:00:00.000Z',
+        firstShortWeek: '2027-01-04',
+        banks: [{ reconciledTo: '2026-09-30' }],
+        closeStatus: 'approved',
+        unbilledSites: 2,
+      },
+      '2026-09',
+      TODAY,
+      NOW,
+    );
     expect(fresh.cash).toBe(1000);
     expect(fresh.red).toEqual(['unbilled']);
   });
@@ -304,7 +480,9 @@ describe('F3 one page a month for the CEO', () => {
   it('the CEO, the FD and the Chairman see the group; a team its own; an OM and a company manager are refused', async () => {
     const ds = generateDataset({ today: TODAY, now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
-    const [ceo, chair, lead1, om, cm] = await Promise.all(['u-fauzan', 'u-chair', 'u-fin-t1-lead', 'u-om-klang', 'u-cm-sasa'].map((id) => svc.user(id)));
+    const [ceo, chair, lead1, om, cm] = await Promise.all(
+      ['u-fauzan', 'u-chair', 'u-fin-t1-lead', 'u-om-klang', 'u-cm-sasa'].map((id) => svc.user(id)),
+    );
     const all = await svc.ceoFinanceSummary(ceo);
     expect(all.rows.length).toBeGreaterThan(3);
     expect((await svc.ceoFinanceSummary(chair)).rows.length).toBe(all.rows.length);

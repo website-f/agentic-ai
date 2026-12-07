@@ -1,28 +1,28 @@
 import { staffZakatPreview, staffZakatInputKey } from './staff-zakat-guards';
 import { boardEpfBorne, type BoardPaySettings } from './board-pay';
-import { RULES } from "./rules";
-import { minimumWageFor } from "./hr-payroll-checks";
-import { minimumWageShort } from "./hr-payroll-checks";
-import { DEFAULT_STATUTORY } from "./statutory";
-import { otherShare } from "./statutory";
-import type { StatutorySettings } from "./statutory";
-import { ageOn } from "./time";
-import { addDays } from "./time";
-import { weekday } from "./time";
-import type { IsoDate } from "./types";
-import type { AllowanceType } from "./types";
-import type { LeaveRequest } from "./types";
-import type { Nationality } from "./types";
-import type { PayAccount } from "./types";
-import type { Person } from "./types";
-import type { StaffClaim } from "./types";
-import type { StaffPayLine } from "./types";
-import { perkesoShare } from "./statutory-tables";
-import { statShare } from "./statutory-tables";
-import { statTableFor } from "./statutory-tables";
-import type { StatTable } from "./statutory-tables";
-import type { StatTableId } from "./statutory-tables";
-
+import { RULES } from './rules';
+import { minimumWageFor } from './hr-payroll-checks';
+import { minimumWageShort } from './hr-payroll-checks';
+import { minimumWageLaw, minimumWageNote } from './minimum-wage';
+import { DEFAULT_STATUTORY } from './statutory';
+import { otherShare } from './statutory';
+import type { StatutorySettings } from './statutory';
+import { ageOn } from './time';
+import { addDays } from './time';
+import { weekday } from './time';
+import type { IsoDate } from './types';
+import type { AllowanceType } from './types';
+import type { LeaveRequest } from './types';
+import type { Nationality } from './types';
+import type { PayAccount } from './types';
+import type { Person } from './types';
+import type { StaffClaim } from './types';
+import type { StaffPayLine } from './types';
+import { perkesoShare } from './statutory-tables';
+import { statShare } from './statutory-tables';
+import { statTableFor } from './statutory-tables';
+import type { StatTable } from './statutory-tables';
+import type { StatTableId } from './statutory-tables';
 
 /**
  * Staff payroll sums (Fauzan, 27 Oct 2026: guards are paid from the JA Group app; Prima builds payroll for staff).
@@ -37,7 +37,12 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  * worked on the top of the band and rounded up to the next ringgit. Employer 13% up to RM5,000 and 12% above;
  * employee 11%. From age 60 the employee pays nothing and the employer 4%. Foreign workers 2% each.
  */
-export function epfShare(wage: number, age: number, nationality: Nationality, st: StatutorySettings = DEFAULT_STATUTORY): { ee: number; er: number } {
+export function epfShare(
+  wage: number,
+  age: number,
+  nationality: Nationality,
+  st: StatutorySettings = DEFAULT_STATUTORY,
+): { ee: number; er: number } {
   const e = st.epf;
   if (wage <= 0) return { ee: 0, er: 0 };
   const up = (n: number) => (e.bands ? Math.ceil(Math.max(0, n - 1e-9)) : r2(n));
@@ -84,7 +89,12 @@ export function lindungShare(
 }
 
 /** EIS (SIP): 0.2% each on wages up to RM6,000, Malaysians aged 18 to 59; by the published wage bands (P128). */
-export function eisShare(wage: number, age: number, nationality: Nationality, st: StatutorySettings = DEFAULT_STATUTORY): { ee: number; er: number } {
+export function eisShare(
+  wage: number,
+  age: number,
+  nationality: Nationality,
+  st: StatutorySettings = DEFAULT_STATUTORY,
+): { ee: number; er: number } {
   const e = st.eis;
   if ((e.malaysiansOnly && nationality !== 'MY') || age < e.minAge || age >= e.maxAge) return { ee: 0, er: 0 };
   const p = perkesoShare(wage, e.erRate, e.eeRate, e.wageCap);
@@ -184,7 +194,16 @@ export function isBoardPayment(name: string): boolean {
  * paid by the company, not taken from their pay. "No need to pay or op out as directors no need socso": no SOCSO, EIS
  * or LINDUNG is worked out for them, and there is no choice to record.
  */
-export const BOARD_PAY_POSTS = ['chairman', 'vice_chairman', 'ceo', 'coo', 'act_director', 'finance_director', 'asset_director', 'ops_director'] as const;
+export const BOARD_PAY_POSTS = [
+  'chairman',
+  'vice_chairman',
+  'ceo',
+  'coo',
+  'act_director',
+  'finance_director',
+  'asset_director',
+  'ops_director',
+] as const;
 
 export interface StaffPayInput {
   basic: number;
@@ -220,7 +239,6 @@ export interface StaffPayInput {
   socsoOff?: boolean;
 }
 
-
 export function staffPaySums(i: StaffPayInput) {
   const st = i.statutory ?? DEFAULT_STATUTORY;
   const allowances = r2(i.allowances.reduce((n, a) => n + a.amount, 0));
@@ -230,14 +248,17 @@ export function staffPaySums(i: StaffPayInput) {
   const unpaidDeduction = r2((i.basic / i.unpaidDivisor) * i.unpaidDays);
   const gross = r2(i.basic + allowances - unpaidDeduction);
   // A board payment to a director is never EPF wages (Fauzan, 29 Nov 2026), even on an older line ticked for EPF.
-  const outside = (k: 'epf' | 'socso' | 'pcb') => r2(i.allowances.filter((a) => a[k] === false || (k === 'epf' && isBoardPayment(a.label))).reduce((n, a) => n + a.amount, 0));
+  const outside = (k: 'epf' | 'socso' | 'pcb') =>
+    r2(i.allowances.filter((a) => a[k] === false || (k === 'epf' && isBoardPayment(a.label))).reduce((n, a) => n + a.amount, 0));
   const epfWage = r2(gross - outside('epf'));
   const socsoWage = r2(gross - outside('socso'));
   const taxable = r2(gross - outside('pcb'));
   const epf = epfShare(epfWage, i.age, i.nationality, st);
   const socso = i.socsoOff ? { ee: 0, er: 0 } : socsoShare(socsoWage, i.age, st);
   const eis = i.socsoOff ? { ee: 0, er: 0 } : eisShare(socsoWage, i.age, i.nationality, st);
-  const lindung = i.socsoOff ? { ee: 0, rate: 0, status: 'opted_out' as const } : lindungShare(socsoWage, i.period, i.nationality, i.lindungOptedOut, st);
+  const lindung = i.socsoOff
+    ? { ee: 0, rate: 0, status: 'opted_out' as const }
+    : lindungShare(socsoWage, i.period, i.nationality, i.lindungOptedOut, st);
   const others = otherShares(st, gross, 0, i.age, i.nationality);
   const othersEe = r2(others.reduce((n, o) => n + o.ee, 0));
   // Board pay: the EPF employee share is still the member's share at KWSP, but the company pays it.
@@ -245,7 +266,7 @@ export function staffPaySums(i: StaffPayInput) {
   // LHDN counts an employee share the employer pays as the employee's income (gap round, 29 Nov 2026), so the PCB
   // estimate is worked on it too. The real PCB still comes from e-PCB.
   const pcbBeforeZakat = i.pcbEntered ?? pcbEstimate(r2(taxable + epfEeBorne), epf.ee, socso.ee + eis.ee, i.period);
-  const zakat = r2(Math.max(0, gross) * Math.max(0, i.zakatPercent ?? 0) / 100);
+  const zakat = r2((Math.max(0, gross) * Math.max(0, i.zakatPercent ?? 0)) / 100);
   const pcb = r2(Math.max(0, pcbBeforeZakat - zakat));
   const deductions = r2(epf.ee - epfEeBorne + socso.ee + lindung.ee + eis.ee + pcb + zakat + othersEe + Math.max(0, i.recoveries ?? 0));
   return {
@@ -306,7 +327,17 @@ export function staffPayInputsKey(p: Person, period: string, types: AllowanceTyp
     const t = a.typeId ? types?.find((x) => x.id === a.typeId) : undefined;
     return [a.typeId ?? '', a.label, a.amount, t ? [t.epf, t.socso, t.pcb, t.hrd].map(Number).join('') : ''];
   });
-  return JSON.stringify([p.basicPay ?? 0, allowances, from, to, unpaidDays, p.nationality, p.dob ?? '', p.lindungOptOut ?? null, staffZakatInputKey(p)]);
+  return JSON.stringify([
+    p.basicPay ?? 0,
+    allowances,
+    from,
+    to,
+    unpaidDays,
+    p.nationality,
+    p.dob ?? '',
+    p.lindungOptOut ?? null,
+    staffZakatInputKey(p),
+  ]);
 }
 
 /** Effective contribution inputs, excluding version IDs, reasons and law-reference wording.
@@ -316,12 +347,15 @@ export function staffPayStatutoryKey(settings: StatutorySettings = DEFAULT_STATU
   const stable = (value: unknown): unknown => {
     if (Array.isArray(value)) return value.map(stable);
     if (value && typeof value === 'object')
-      return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, stable(v)]));
+      return Object.fromEntries(
+        Object.entries(value)
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([k, v]) => [k, stable(v)]),
+      );
     return value;
   };
   return JSON.stringify(stable({ ...inputs, others: [...inputs.others].sort((a, b) => a.code.localeCompare(b.code)) }));
 }
-
 
 /** One staff member's line for the month, from their record, approved unpaid leave and approved claims not paid yet. */
 /** Office working days from one day to another: Monday to Friday, without the public holidays given. */
@@ -338,7 +372,14 @@ export function staffWorkingDays(from: IsoDate, to: IsoDate, holidays?: Set<IsoD
  * Prima's part-month figure (C1): (basic and fixed allowances) / the month's working days x working days employed,
  * capped at the month (Fauzan, 14 Nov 2026: divide by that month's working days, not 26).
  */
-export function staffPartMonthPay(basic: number, fixed: number, from: IsoDate, to: IsoDate, divisor: number, holidays?: Set<IsoDate>): NonNullable<StaffPayLine['partPay']> {
+export function staffPartMonthPay(
+  basic: number,
+  fixed: number,
+  from: IsoDate,
+  to: IsoDate,
+  divisor: number,
+  holidays?: Set<IsoDate>,
+): NonNullable<StaffPayLine['partPay']> {
   const days = staffWorkingDays(from, to, holidays);
   const r2 = (n: number) => Math.round(n * 100) / 100;
   const b = Math.min(basic, r2((basic / divisor) * days));
@@ -374,6 +415,8 @@ export function buildStaffPayLine(args: {
   allowanceFlagAbove?: number;
   /** HR's allowance list, for each allowance's EPF, SOCSO, PCB and HRD ticks. */
   types?: AllowanceType[];
+  /** The employer's yearly sales (gross income under Finance > tax size), for the minimum wage step; none recorded: below the line. */
+  employerSales?: number | null;
   /** The CEO's statutory settings for the month. */
   statutory?: StatutorySettings;
   /** Public holidays in the person's state, for the part-month working days (none given: none counted). */
@@ -407,7 +450,11 @@ export function buildStaffPayLine(args: {
   // allowances) / the working days in that month, paid = daily rate x working days employed (Saturdays, Sundays and
   // public holidays not counted), never more than the full month. HR may still enter its own figure, which replaces Prima's.
   const monthDays = Math.max(1, staffWorkingDays(start, end, args.holidays));
-  const partPay = partMonth ? (kp && !kp.auto ? kp : staffPartMonthPay(p.basicPay ?? 0, fullFixed, partMonth.from, partMonth.to, monthDays, args.holidays)) : null;
+  const partPay = partMonth
+    ? kp && !kp.auto
+      ? kp
+      : staffPartMonthPay(p.basicPay ?? 0, fullFixed, partMonth.from, partMonth.to, monthDays, args.holidays)
+    : null;
   const typed = (a: { label: string; amount: number; typeId?: string }, fixed: boolean) => {
     const t = a.typeId ? args.types?.find((x) => x.id === a.typeId) : undefined;
     const ticks = t ? { epf: t.epf, socso: t.socso, pcb: t.pcb, hrd: t.hrd } : {};
@@ -423,13 +470,42 @@ export function buildStaffPayLine(args: {
   }
   const allowanceLines = [
     ...fixedLines,
-    ...extra.filter((a) => a.typeId !== 'cms-ot' && a.typeId !== STAFF_PAY_ARREARS && a.typeId !== STAFF_PAY_BONUS).map((a) => typed(a, false)),
+    ...extra
+      .filter((a) => a.typeId !== 'cms-ot' && a.typeId !== STAFF_PAY_ARREARS && a.typeId !== STAFF_PAY_BONUS)
+      .map((a) => typed(a, false)),
     // Arrears of wages are wages for EPF and SOCSO, and taxable; HRD levy counts basic and fixed allowances only.
-    ...(args.arrears ?? []).map((a) => ({ label: a.label, amount: a.amount, fixed: false, typeId: STAFF_PAY_ARREARS, epf: true, socso: true, pcb: true, hrd: false })),
+    ...(args.arrears ?? []).map((a) => ({
+      label: a.label,
+      amount: a.amount,
+      fixed: false,
+      typeId: STAFF_PAY_ARREARS,
+      epf: true,
+      socso: true,
+      pcb: true,
+      hrd: false,
+    })),
     // A bonus is EPF wages and taxable (additional remuneration); SOCSO and EIS wages exclude it, and so does HRD levy.
-    ...(args.bonus ?? []).map((a) => ({ label: a.label, amount: a.amount, fixed: false, typeId: STAFF_PAY_BONUS, epf: true, socso: false, pcb: true, hrd: false })),
+    ...(args.bonus ?? []).map((a) => ({
+      label: a.label,
+      amount: a.amount,
+      fixed: false,
+      typeId: STAFF_PAY_BONUS,
+      epf: true,
+      socso: false,
+      pcb: true,
+      hrd: false,
+    })),
     // Overtime pay is not EPF wages (EPF Act s.2, "wages" excludes overtime); SOCSO and EIS count it.
-    ...(args.overtime ?? []).map((o) => ({ label: o.label, amount: o.amount, fixed: false, typeId: 'cms-ot', epf: false, socso: true, pcb: true, hrd: false })),
+    ...(args.overtime ?? []).map((o) => ({
+      label: o.label,
+      amount: o.amount,
+      fixed: false,
+      typeId: 'cms-ot',
+      epf: false,
+      socso: true,
+      pcb: true,
+      hrd: false,
+    })),
   ];
   const unpaidDays = args.leaves
     .filter((l) => l.personId === p.id && l.kind === 'UNPAID' && l.status === 'approved' && l.from.slice(0, 7) === period)
@@ -484,17 +560,27 @@ export function buildStaffPayLine(args: {
   if (account.problem) flags.push(`${account.problem}: cannot go in the bank file`);
   flags.push(...account.flags);
   if (!(p.basicPay ?? 0)) flags.push('No basic pay on record');
-  if (args.lastBasic != null && args.lastBasic !== (p.basicPay ?? 0) && !partMonth) flags.push(`Basic pay changed from RM${args.lastBasic.toFixed(2)} last month`);
-  if (p.bank && args.lastBank && args.lastBank !== p.bank.accountMasked) flags.push(`Salary account changed since last month (was ${args.lastBank})`);
-  else if (p.bank && p.bankChangedOn?.slice(0, 7) === period)
-    flags.push(`Salary account changed on ${p.bankChangedOn}`);
+  if (args.lastBasic != null && args.lastBasic !== (p.basicPay ?? 0) && !partMonth)
+    flags.push(`Basic pay changed from RM${args.lastBasic.toFixed(2)} last month`);
+  if (p.bank && args.lastBank && args.lastBank !== p.bank.accountMasked)
+    flags.push(`Salary account changed since last month (was ${args.lastBank})`);
+  else if (p.bank && p.bankChangedOn?.slice(0, 7) === period) flags.push(`Salary account changed on ${p.bankChangedOn}`);
   for (const a of args.arrears ?? [])
-    flags.push(`${a.label}: RM${a.amount.toFixed(2)} paid as arrears (approved after payday); check the PCB in e-PCB as additional remuneration`);
+    flags.push(
+      `${a.label}: RM${a.amount.toFixed(2)} paid as arrears (approved after payday); check the PCB in e-PCB as additional remuneration`,
+    );
   for (const a of args.bonus ?? [])
     flags.push(`${a.label}: RM${a.amount.toFixed(2)} from the yearly pay review; check the PCB in e-PCB as additional remuneration`);
   const big = args.allowanceFlagAbove ?? Infinity;
   for (const a of extra.filter((x) => x.amount > big)) flags.push(`One-off allowance above RM${big}: ${a.label} RM${a.amount.toFixed(2)}`);
-  for (const a of allowanceLines.filter((x) => args.types && x.typeId && x.typeId !== STAFF_PAY_ARREARS && x.typeId !== STAFF_PAY_BONUS && !args.types.some((t) => t.id === x.typeId)))
+  for (const a of allowanceLines.filter(
+    (x) =>
+      args.types &&
+      x.typeId &&
+      x.typeId !== STAFF_PAY_ARREARS &&
+      x.typeId !== STAFF_PAY_BONUS &&
+      !args.types.some((t) => t.id === x.typeId),
+  ))
     flags.push(`Allowance "${a.label}" is not on HR's allowance list: counted for EPF, SOCSO, PCB and HRD`);
   const off = allowanceLines.filter((a) => a.epf === false || a.socso === false || a.pcb === false || a.hrd === false);
   if (off.length)
@@ -509,11 +595,19 @@ export function buildStaffPayLine(args: {
           : `Part month ${partMonth.from} to ${partMonth.to}: pay entered by ${partPay.by} (basic RM${partPay.basic.toFixed(2)}, fixed allowances RM${partPay.allowances.toFixed(2)}): ${partPay.note}`
         : `Part month ${partMonth.from} to ${partMonth.to}: HR enters the pay for the days worked before this month can be submitted`,
     );
-  if (p.movedFrom && p.hiredOn.slice(0, 7) === period) flags.push(`Transferred in on ${p.hiredOn}: the old employer pays up to the day before`);
-  if (p.movedTo && p.leaving && p.leaving.lastDayOn.slice(0, 7) === period) flags.push(`Transferred out after ${p.leaving.lastDayOn}: the new employer pays from the day after`);
+  if (p.movedFrom && p.hiredOn.slice(0, 7) === period)
+    flags.push(`Transferred in on ${p.hiredOn}: the old employer pays up to the day before`);
+  if (p.movedTo && p.leaving && p.leaving.lastDayOn.slice(0, 7) === period)
+    flags.push(`Transferred out after ${p.leaving.lastDayOn}: the new employer pays from the day after`);
   if (age >= 60) flags.push('Aged 60 or over: EPF and SOCSO at the older rates, no EIS');
   // Minimum Wages Order 2024 (slice 3D): HR corrects the basic pay; Prima never pays less on its own.
-  if (!partMonth && minimumWageShort(basic, period) > 0) flags.push(`Basic pay RM${basic.toFixed(2)} is below the minimum wage of RM${minimumWageFor(period).toFixed(2)}`);
+  if (!partMonth && minimumWageShort(basic, period, args.employerSales) > 0)
+    flags.push(`Basic pay RM${basic.toFixed(2)} is below the minimum wage of RM${minimumWageFor(period, args.employerSales).toFixed(2)}`);
+  else if (!partMonth && basic > 0) {
+    const note = minimumWageNote(period, args.employerSales);
+    const next = minimumWageLaw().next;
+    if (note && next && basic < next.amount) flags.push(note);
+  }
   if (p.nationality === 'MY' && p.lindungOptOut == null && sums.lindungStatus === 'deducted')
     flags.push('LINDUNG 24 Jam deducted: opt-out choice not recorded');
   const statutoryAndZakat = Math.round((sums.deductions - recovered) * 100) / 100;

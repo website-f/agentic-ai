@@ -77,6 +77,7 @@ was done and seen. The last record of each kind counts.
 | --- | --- | --- | --- |
 | `SITE_DEVICE_SIGNIN=on` with `SITE_DEVICE_SECRET` | Production API settings | IT, with Fauzan's go | off |
 | Rollout `site_devices` (`PRIMA_ROLLOUTS`) | Production API settings | the CEO's go, set by IT | off |
+| `GUARD_PHONE=on` with `GUARD_PHONE_SECRET`, rollout `guard_phones` (`PRIMA_ROLLOUTS`) | Production API settings | IT (Key Vault secret); Fauzan's go given 7 Dec 2026 ("on now everywhere") | on at first setup |
 | Site phone for the site | Sites > site > Site phone | the OM asks, the IT Manager or IT Lead approves (never their own) | none |
 | `PRIMAHOME_LINK=on` with the keys | Production API settings | IT, with Fauzan's go | off |
 | Site tied to the estate (02) | Sites > site > Prima Home | the OM asks, the company manager decides | none |

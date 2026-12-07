@@ -10,12 +10,23 @@ import type { FieldSpec, RecordKind } from './records';
 
 // Agentic Office: the office's import also takes item lists and other kinds that are not record forms; the data
 // manager suggests only the record forms, as upstream built it.
-const RECORD_IMPORT_KINDS: readonly RecordKind[] = IMPORTABLE_KINDS.filter((k): k is RecordKind => Object.prototype.hasOwnProperty.call(RECORD_KINDS, k));
+const RECORD_IMPORT_KINDS: readonly RecordKind[] = IMPORTABLE_KINDS.filter((k): k is RecordKind =>
+  Object.prototype.hasOwnProperty.call(RECORD_KINDS, k),
+);
 
 export type Confidence = 'sure' | 'unsure' | 'none';
 
-const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]/g, '');
-const words = (s: string) => s.toLowerCase().replace(/([a-z])([A-Z])/g, '$1 $2').split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]/g, '');
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length > 1);
 
 /** Malay and common spreadsheet words for field words, so "Nama Tapak" finds a site name and "Tarikh Tamat" an end date. */
 const SYNONYMS: Record<string, string[]> = {
@@ -116,7 +127,15 @@ export function suggestImportMapping(table: string[][], chosenKind?: RecordKind)
     }
     const columns: ColumnSuggestion[] = header.map((h, i) => {
       const got = pick.get(i);
-      if (!got) return { index: i, header: h, fieldKey: null, fieldLabel: null, confidence: 'none', why: 'No field matches this heading; place it yourself or leave it out.' };
+      if (!got)
+        return {
+          index: i,
+          header: h,
+          fieldKey: null,
+          fieldLabel: null,
+          confidence: 'none',
+          why: 'No field matches this heading; place it yourself or leave it out.',
+        };
       return {
         index: i,
         header: h,
@@ -152,8 +171,13 @@ function rowFlags(table: string[][], columns: ColumnSuggestion[]) {
     else seen.set(key, row);
     for (const c of columns) {
       if (!c.fieldKey) continue;
-      const spec = Object.values(RECORD_KINDS).flatMap((r) => r.fields).find((f) => f.key === c.fieldKey);
-      if (spec && !shapeFits(spec, valueShape(cells[c.index] ?? ''))) problems.push(`${c.header}: does not look like a ${spec.type === 'date' ? 'date' : spec.type === 'number' ? 'number' : spec.label.toLowerCase()}.`);
+      const spec = Object.values(RECORD_KINDS)
+        .flatMap((r) => r.fields)
+        .find((f) => f.key === c.fieldKey);
+      if (spec && !shapeFits(spec, valueShape(cells[c.index] ?? '')))
+        problems.push(
+          `${c.header}: does not look like a ${spec.type === 'date' ? 'date' : spec.type === 'number' ? 'number' : spec.label.toLowerCase()}.`,
+        );
     }
     if (problems.length) out.push({ row, problems: problems.slice(0, 5) });
   });
@@ -178,7 +202,18 @@ export function bulkHelperAiBrief(table: string[][]) {
 
 // ---------- File manager ----------
 
-export type FilingKind = 'AGREEMENT' | 'AGREEMENT_STAMPED' | 'VETTING_CERT' | 'PERMIT' | 'PASSPORT' | 'FOMEMA' | 'CSG' | 'KDN_CARD' | 'CONTRACT' | 'PHOTO' | 'OTHER';
+export type FilingKind =
+  | 'AGREEMENT'
+  | 'AGREEMENT_STAMPED'
+  | 'VETTING_CERT'
+  | 'PERMIT'
+  | 'PASSPORT'
+  | 'FOMEMA'
+  | 'CSG'
+  | 'KDN_CARD'
+  | 'CONTRACT'
+  | 'PHOTO'
+  | 'OTHER';
 
 export const BULK_FILING_LABEL: Record<FilingKind, { label: string; place: string; direct: boolean }> = {
   AGREEMENT: { label: 'Employment agreement, signed', place: 'HR file: hiring papers', direct: true },
@@ -218,14 +253,19 @@ export function suggestFiling(fileNames: string[], people: { id: string; name: s
     const kind = (KIND_WORDS.find(([, re]) => re.test(name))?.[0] ?? 'OTHER') as FilingKind;
     const flat = norm(base);
     // The longest staff number found inside the name wins, so SS-00012 is never read as SS-0001.
-    let person = [...byStaff.entries()].filter(([k]) => k.length >= 4 && flat.includes(k)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? null;
+    let person =
+      [...byStaff.entries()].filter(([k]) => k.length >= 4 && flat.includes(k)).sort((a, b) => b[0].length - a[0].length)[0]?.[1] ?? null;
     let how: 'staff number' | 'name' | null = person ? 'staff number' : null;
     if (!person) {
       const n = norm(base);
       const hits = people.filter((p) => p.name && norm(p.name).length >= 6 && n.includes(norm(p.name)));
-      if (hits.length === 1) { person = hits[0]; how = 'name'; }
+      if (hits.length === 1) {
+        person = hits[0];
+        how = 'name';
+      }
     }
-    const confidence: Confidence = person && how === 'staff number' && kind !== 'OTHER' ? 'sure' : person || kind !== 'OTHER' ? 'unsure' : 'none';
+    const confidence: Confidence =
+      person && how === 'staff number' && kind !== 'OTHER' ? 'sure' : person || kind !== 'OTHER' ? 'unsure' : 'none';
     return {
       file: name,
       kind,

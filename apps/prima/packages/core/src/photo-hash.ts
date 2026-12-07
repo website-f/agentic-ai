@@ -47,7 +47,9 @@ export interface HashedPhoto {
  * lens, a dark room) has a hash of zeros or ones and is left out, as it would match every other flat picture.
  */
 export function similarPhotoPairs(photos: HashedPhoto[], maxBits = 4, limit = 200): { a: HashedPhoto; b: HashedPhoto; bits: number }[] {
-  const usable = photos.filter((p) => PHOTO_HASH.test(p.phash) && p.phash !== '0000000000000000' && p.phash !== 'ffffffffffffffff').slice(-3000);
+  const usable = photos
+    .filter((p) => PHOTO_HASH.test(p.phash) && p.phash !== '0000000000000000' && p.phash !== 'ffffffffffffffff')
+    .slice(-3000);
   const out: { a: HashedPhoto; b: HashedPhoto; bits: number }[] = [];
   for (let i = 0; i < usable.length; i++)
     for (let j = i + 1; j < usable.length; j++) {

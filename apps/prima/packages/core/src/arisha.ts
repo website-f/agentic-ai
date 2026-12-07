@@ -1,4 +1,10 @@
-import { arishaMayConsult, arishaMayReadContext, arishaMayPrepareFinance, arishaRecordKindsFor, type ArishaPilotUser } from './arisha-policy';
+import {
+  arishaMayConsult,
+  arishaMayReadContext,
+  arishaMayPrepareFinance,
+  arishaRecordKindsFor,
+  type ArishaPilotUser,
+} from './arisha-policy';
 import type { ArishaContextSummary } from './arisha-context';
 import { RECORD_KINDS, checkRecordValues, type RecordKind, type RecordValues } from './records';
 
@@ -64,18 +70,29 @@ export const ARISHA_TOOLS: ArishaToolSpec[] = [
   },
   {
     name: 'executive_summary',
-    description: 'Read bounded numeric metrics for a permitted context and current company grants. Returns observedAt, coverage limitations, warnings and exact source reference IDs. Source update time may be unknown. This is not runtime monitoring or complete organizational certification. Cite only returned source IDs and explicitly state missing coverage.',
-    inputSchema: { type: 'object', properties: { context: { type: 'string', enum: ['operations', 'compliance', 'finance-papers'] }, companyId: { type: 'string' } }, required: ['context'] },
+    description:
+      'Read bounded numeric metrics for a permitted context and current company grants. Returns observedAt, coverage limitations, warnings and exact source reference IDs. Source update time may be unknown. This is not runtime monitoring or complete organizational certification. Cite only returned source IDs and explicitly state missing coverage.',
+    inputSchema: {
+      type: 'object',
+      properties: { context: { type: 'string', enum: ['operations', 'compliance', 'finance-papers'] }, companyId: { type: 'string' } },
+      required: ['context'],
+    },
   },
   {
     name: 'finance_papers',
-    description: 'Read permitted company IDs, or existing finance paper IDs, packs and statuses for one permitted company. No labels, balances, bank details or free-text records are sent to the model. A paper must still be todo before preparation can be proposed.',
+    description:
+      'Read permitted company IDs, or existing finance paper IDs, packs and statuses for one permitted company. No labels, balances, bank details or free-text records are sent to the model. A paper must still be todo before preparation can be proposed.',
     inputSchema: { type: 'object', properties: { companyId: { type: 'string' } }, required: [] },
   },
   {
     name: 'prepare_finance_paper',
-    description: 'Prepare a LOCAL proposal to mark one existing audit/tax paper as prepared. Call finance_papers for current IDs first. Never persists, pays, approves, reviews or sends a paper. A human must explicitly submit, review and save using existing authority. No other status or action is allowed.',
-    inputSchema: { type: 'object', properties: { companyId: { type: 'string' }, pack: { type: 'string', enum: ['audit', 'tax'] }, itemId: { type: 'string' } }, required: ['companyId', 'pack', 'itemId'] },
+    description:
+      'Prepare a LOCAL proposal to mark one existing audit/tax paper as prepared. Call finance_papers for current IDs first. Never persists, pays, approves, reviews or sends a paper. A human must explicitly submit, review and save using existing authority. No other status or action is allowed.',
+    inputSchema: {
+      type: 'object',
+      properties: { companyId: { type: 'string' }, pack: { type: 'string', enum: ['audit', 'tax'] }, itemId: { type: 'string' } },
+      required: ['companyId', 'pack', 'itemId'],
+    },
   },
 ];
 
@@ -87,12 +104,20 @@ export const ARISHA_TOOLS: ArishaToolSpec[] = [
 export function arishaToolsFor(user: ArishaPilotUser): ArishaToolSpec[] {
   if (!arishaMayConsult(user)) return [];
   const contexts = ['operations', 'compliance', 'finance-papers'].filter((context) => arishaMayReadContext(user, context));
-  return ARISHA_TOOLS.filter((tool) =>
-    (tool.name === 'executive_summary' && contexts.length > 0) ||
-    tool.name === 'task_guide' ||
-    ((tool.name === 'record_form' || tool.name === 'prepare_record') && arishaRecordKindsFor(user).length > 0) ||
-    ((tool.name === 'finance_papers' || tool.name === 'prepare_finance_paper') && arishaMayPrepareFinance(user))
-  ).map((tool) => tool.name === 'executive_summary' ? { ...tool, inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, context: { type: 'string', enum: contexts } } } } : tool);
+  return ARISHA_TOOLS.filter(
+    (tool) =>
+      (tool.name === 'executive_summary' && contexts.length > 0) ||
+      tool.name === 'task_guide' ||
+      ((tool.name === 'record_form' || tool.name === 'prepare_record') && arishaRecordKindsFor(user).length > 0) ||
+      ((tool.name === 'finance_papers' || tool.name === 'prepare_finance_paper') && arishaMayPrepareFinance(user)),
+  ).map((tool) =>
+    tool.name === 'executive_summary'
+      ? {
+          ...tool,
+          inputSchema: { ...tool.inputSchema, properties: { ...tool.inputSchema.properties, context: { type: 'string', enum: contexts } } },
+        }
+      : tool,
+  );
 }
 
 /** The record forms Arisha can fill, one line each, for her brief. */
@@ -123,7 +148,9 @@ export function arishaFormView(f: {
       type: x.type,
       required: !!x.required,
       help: x.help,
-      choices: (x.type === 'select' ? x.options : x.type === 'ref' ? f.options[x.key] : undefined)?.slice(0, 60).map(([value, label]) => ({ value, label })),
+      choices: (x.type === 'select' ? x.options : x.type === 'ref' ? f.options[x.key] : undefined)
+        ?.slice(0, 60)
+        .map(([value, label]) => ({ value, label })),
     })),
   };
 }
@@ -139,4 +166,3 @@ export function arishaPrepare(input: Record<string, unknown>): ArishaDraft {
   if (problems.length) throw new Error(problems.join(' '));
   return { kind, companyId, values, summary: String(input.summary ?? spec.label).slice(0, 200) };
 }
-

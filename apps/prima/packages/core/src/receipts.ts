@@ -1,11 +1,21 @@
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { StaffClaimKind } from "./types";
-
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { StaffClaimKind } from './types';
 
 /** What kind of spending a receipt looks like (the claim kinds, plus travel parts and anything else). */
 export type ReceiptKind = StaffClaimKind | 'TOLL' | 'PARKING' | 'HOTEL' | 'FUEL' | 'OTHER';
-export const RECEIPT_KINDS: ReceiptKind[] = ['MEDICAL', 'DENTAL', 'OPTICAL', 'CHECKUP', 'TOLL', 'PARKING', 'HOTEL', 'FUEL', 'IT_EQUIPMENT', 'OTHER'];
+export const RECEIPT_KINDS: ReceiptKind[] = [
+  'MEDICAL',
+  'DENTAL',
+  'OPTICAL',
+  'CHECKUP',
+  'TOLL',
+  'PARKING',
+  'HOTEL',
+  'FUEL',
+  'IT_EQUIPMENT',
+  'OTHER',
+];
 
 /** What a reader found on a receipt. Every field may be missing; nothing here is trusted until the staff member confirms it. */
 export interface ReceiptRead {
@@ -92,7 +102,12 @@ export function receiptKindOf(textIn: string): ReceiptKind | null {
   if (/hotel|inn\b|resort|penginapan|check-?in/.test(t)) return 'HOTEL';
   if (/petrol|shell|petronas|caltex|bhp|petron|ron ?9[57]|diesel/.test(t)) return 'FUEL';
   // IT equipment or software, small consumables included (Merdeka circular MN/CIR/IT/003/2026 point 3).
-  if (/laptop|komputer|computer|\bmouse\b|tetikus|keyboard|papan kekunci|kabel|cable|\busb\b|printer|pencetak|toner|monitor|router|software|perisian|licen[cs]e|lesen perisian|\bssd\b|hard ?disk|charger|pengecas|webcam|headset/.test(t)) return 'IT_EQUIPMENT';
+  if (
+    /laptop|komputer|computer|\bmouse\b|tetikus|keyboard|papan kekunci|kabel|cable|\busb\b|printer|pencetak|toner|monitor|router|software|perisian|licen[cs]e|lesen perisian|\bssd\b|hard ?disk|charger|pengecas|webcam|headset/.test(
+      t,
+    )
+  )
+    return 'IT_EQUIPMENT';
   return null;
 }
 
@@ -114,7 +129,10 @@ export function parseReceiptText(text: string, now: IsoDateTime, by: ReceiptRead
       .filter((n) => n > 0 && n < 1_000_000);
   let amount: number | null = null;
   for (const l of lines)
-    if (/total|jumlah|amount due|grand|net amount|amaun|bayaran/i.test(l) && !/sub-?total|tax|cukai|sst|gst|discount|diskaun|change|baki/i.test(l))
+    if (
+      /total|jumlah|amount due|grand|net amount|amaun|bayaran/i.test(l) &&
+      !/sub-?total|tax|cukai|sst|gst|discount|diskaun|change|baki/i.test(l)
+    )
       amount = money(l).at(-1) ?? amount;
   if (amount == null) {
     const all = lines.flatMap(money);
@@ -182,10 +200,17 @@ export function receiptClaimBy(date: IsoDate, maxAgeDays: number): IsoDate {
 export function cleanPhoneRead(v: unknown, now: IsoDateTime, today: IsoDate): ReceiptRead | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
-  const date = typeof o.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date <= today && o.date >= '2000-01-01' ? o.date : null;
+  const date =
+    typeof o.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date <= today && o.date >= '2000-01-01' ? o.date : null;
   const n = typeof o.amount === 'number' && Number.isFinite(o.amount) ? Math.round(o.amount * 100) / 100 : null;
   const amount = n != null && n > 0 && n < 1_000_000 ? n : null;
-  const merchant = typeof o.merchant === 'string' ? o.merchant.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 80) || null : null;
+  const merchant =
+    typeof o.merchant === 'string'
+      ? o.merchant
+          .replace(/[\u0000-\u001f]/g, ' ')
+          .trim()
+          .slice(0, 80) || null
+      : null;
   const kind = RECEIPT_KINDS.find((k) => k === o.kind) ?? null;
   if (date == null && amount == null) return null;
   const c = typeof o.confidence === 'number' && Number.isFinite(o.confidence) ? o.confidence : 0;
@@ -196,7 +221,19 @@ export function cleanPhoneRead(v: unknown, now: IsoDateTime, today: IsoDate): Re
 export function phoneMarksOf(v: unknown): { marks?: import('./receipt-marks').PhoneMarks } {
   if (!v || typeof v !== 'object') return {};
   const o = v as Record<string, unknown>;
-  const str = (x: unknown, n: number) => (typeof x === 'string' && x.trim() ? x.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n) : null);
-  const marks = { cameraAt: str(o.cameraAt, 19), software: str(o.software, 80), savedAt: str(o.savedAt, 19), qr: str(o.qr, 400), number: str(o.number, 20) };
+  const str = (x: unknown, n: number) =>
+    typeof x === 'string' && x.trim()
+      ? x
+          .replace(/[\u0000-\u001f]/g, ' ')
+          .trim()
+          .slice(0, n)
+      : null;
+  const marks = {
+    cameraAt: str(o.cameraAt, 19),
+    software: str(o.software, 80),
+    savedAt: str(o.savedAt, 19),
+    qr: str(o.qr, 400),
+    number: str(o.number, 20),
+  };
   return Object.values(marks).some((x) => x) ? { marks } : {};
 }

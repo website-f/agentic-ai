@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { plainRefusal } from './refusal';
 import type { DataMode, ExpiryStatus, Finding, Severity } from '@prima/core';
 import { activateDrawer } from './drawer-focus';
 import { useBackClose } from './back-close';
@@ -261,7 +262,7 @@ export function ErrorNotice({ error }: { error: { message: string; findings: Pic
   const e = typeof error === 'string' ? { message: error, findings: [] } : error;
   return (
     <div className="notice" data-tone="crit" role="alert">
-      {e.findings.length ? <Findings items={e.findings} /> : e.message}
+      {e.findings.length ? <Findings items={e.findings} /> : plainRefusal(e.message)}
     </div>
   );
 }

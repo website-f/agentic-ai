@@ -22,7 +22,11 @@ describe('N17 HR lists', () => {
     const ds = generateDataset({ today: '2026-11-18', now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const hr = await svc.user('u-pwvsb-hr');
-    await svc.hrLists.set(hr, 'guard_courses', { from: '2026-01-01', reason: 'Synthetic 2026 list', items: [{ name: 'Course A', needed: 'required', byWhen: 'within 1 year' }] });
+    await svc.hrLists.set(hr, 'guard_courses', {
+      from: '2026-01-01',
+      reason: 'Synthetic 2026 list',
+      items: [{ name: 'Course A', needed: 'required', byWhen: 'within 1 year' }],
+    });
     await svc.hrLists.set(hr, 'guard_courses', {
       from: '2027-01-01',
       reason: 'Synthetic 2027 list',
@@ -49,12 +53,17 @@ describe('N17 HR lists', () => {
     const hr = await svc.user('u-pwvsb-hr');
     const item = { clause: '1.1', item: 'Clinic visit', covered: 'Yes', note: '' };
     for (const id of ['u-cm-sasa', 'u-cos']) {
-      await expect(svc.hrLists.set(await svc.user(id), 'claim_clauses', { from: '2026-01-01', reason: 'x'.repeat(5), items: [item] }), id).rejects.toThrow(/Not allowed|HR Administrator/);
+      await expect(
+        svc.hrLists.set(await svc.user(id), 'claim_clauses', { from: '2026-01-01', reason: 'x'.repeat(5), items: [item] }),
+        id,
+      ).rejects.toThrow(/Not allowed|HR Administrator/);
     }
     await expect(svc.hrLists.view(await svc.user('u-cm-sasa'))).rejects.toThrow();
     await expect(svc.hrLists.set(hr, 'claim_clauses', { from: '2026-01-01', reason: '', items: [item] })).rejects.toThrow(/reason/);
     await expect(svc.hrLists.set(hr, 'claim_clauses', { from: 'next year', reason: 'Synthetic', items: [item] })).rejects.toThrow(/date/);
-    await expect(svc.hrLists.set(hr, 'discipline_steps', { from: '2026-01-01', reason: 'Synthetic', items: [] })).rejects.toThrow(/1 to 60/);
+    await expect(svc.hrLists.set(hr, 'discipline_steps', { from: '2026-01-01', reason: 'Synthetic', items: [] })).rejects.toThrow(
+      /1 to 60/,
+    );
     await svc.hrLists.set(hr, 'claim_clauses', { from: '2026-01-01', reason: 'Synthetic', items: [item] });
     const guard = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard')!;
     const p = await svc.guardProfile(await svc.user('u-cm-sasa'), guard.id);
@@ -67,12 +76,25 @@ describe('claim limits from HR claim clauses (Fauzan, 3 Dec 2026)', () => {
     const ds = generateDataset({ today: '2026-11-18', now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const staff = ds.people.find((p) => p.role === 'office')!;
-    const head = (k: string) => (svc as unknown as { claimHeadroom(p: unknown, k: string, d: string): Promise<number> }).claimHeadroom(staff, k, '2026-11-18');
+    const head = (k: string) =>
+      (svc as unknown as { claimHeadroom(p: unknown, k: string, d: string): Promise<number> }).claimHeadroom(staff, k, '2026-11-18');
     expect(await head('MEDICAL')).toBeLessThanOrEqual(RULES.staffClaims.value.medicalPerYear);
     expect(await head('CHECKUP')).toBe(Infinity);
     const hr = await svc.user('u-pwvsb-hr');
-    await expect(svc.hrLists.set(hr, 'claim_clauses', { from: '2026-01-01', reason: 'Synthetic', items: [{ clause: '1', item: 'x', covered: 'Yes', claim: 'gym', limitRm: 1 }] })).rejects.toThrow(/medical, dental, optical or check-up/);
-    await expect(svc.hrLists.set(hr, 'claim_clauses', { from: '2026-01-01', reason: 'Synthetic', items: [{ clause: '1', item: 'x', covered: 'Yes', limitRm: 1 }] })).rejects.toThrow(/which claim/);
+    await expect(
+      svc.hrLists.set(hr, 'claim_clauses', {
+        from: '2026-01-01',
+        reason: 'Synthetic',
+        items: [{ clause: '1', item: 'x', covered: 'Yes', claim: 'gym', limitRm: 1 }],
+      }),
+    ).rejects.toThrow(/medical, dental, optical or check-up/);
+    await expect(
+      svc.hrLists.set(hr, 'claim_clauses', {
+        from: '2026-01-01',
+        reason: 'Synthetic',
+        items: [{ clause: '1', item: 'x', covered: 'Yes', limitRm: 1 }],
+      }),
+    ).rejects.toThrow(/which claim/);
     await svc.hrLists.set(hr, 'claim_clauses', {
       from: '2026-01-01',
       reason: 'Synthetic limits',
@@ -82,7 +104,12 @@ describe('claim limits from HR claim clauses (Fauzan, 3 Dec 2026)', () => {
         { clause: '3.1', item: 'Yearly check-up', covered: 'Yes', claim: 'check-up', limitRm: 250 },
       ],
     });
-    const used = (await svc.store.list('staffClaims', { personId: staff.id })).filter((c) => ['MEDICAL', 'DENTAL'].includes(c.kind) && c.date.startsWith('2026') && !['rejected', 'returned', 'withdrawn'].includes(c.status)).reduce((n, c) => n + c.allowed, 0);
+    const used = (await svc.store.list('staffClaims', { personId: staff.id }))
+      .filter(
+        (c) =>
+          ['MEDICAL', 'DENTAL'].includes(c.kind) && c.date.startsWith('2026') && !['rejected', 'returned', 'withdrawn'].includes(c.status),
+      )
+      .reduce((n, c) => n + c.allowed, 0);
     expect(await head('MEDICAL')).toBe(Math.max(0, 1500 - used));
     expect(await head('DENTAL')).toBe(Math.max(0, 1500 - used));
     expect(await head('OPTICAL')).toBeLessThanOrEqual(300);

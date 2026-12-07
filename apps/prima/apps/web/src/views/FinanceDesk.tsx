@@ -23,6 +23,7 @@ import { FoldNotice } from '../fold';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/finance.css';
 import { KeyIn } from '../KeyIn';
+import { rm } from '../money';
 
 /**
  * Finance Phase 2 (31 Oct 2026). Payments, the month-end close and the bank and payment packs. SQL Account keeps the
@@ -33,7 +34,6 @@ import { KeyIn } from '../KeyIn';
 type Co = FinDesk['companies'][number];
 type Pay = Co['payments'][number];
 
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const PAY: Record<Pay['status'], [Tone, string]> = {
   prepared: ['warn', 'To review'],
   reviewed: ['warn', 'To approve'],
@@ -95,7 +95,9 @@ export function PaymentsTab({ desk }: { desk: FinDesk }) {
   };
   const all = desk.companies.flatMap((c) => c.payments.map((p) => ({ c, p })));
   const mine = all.filter(({ p }) => p.may.some((m) => m !== 'cancel'));
-  const others = all.filter((x) => !mine.includes(x)).sort((a, b) => (a.p.status === 'released' ? 1 : 0) - (b.p.status === 'released' ? 1 : 0));
+  const others = all
+    .filter((x) => !mine.includes(x))
+    .sort((a, b) => (a.p.status === 'released' ? 1 : 0) - (b.p.status === 'released' ? 1 : 0));
   const sel = all.find((x) => x.p.id === open) ?? null;
   const canAdd = desk.companies.some((c) => c.canAct);
   const returned = all.filter(({ p }) => p.status === 'returned').length;
@@ -105,9 +107,27 @@ export function PaymentsTab({ desk }: { desk: FinDesk }) {
     <>
       <Stats>
         <Stat label="Waiting for you" value={mine.length} tone={mine.length ? 'warn' : 'ok'} icon={<HourglassMediumIcon size={18} />} />
-        <Stat label="Returned" value={returned} tone={returned ? 'crit' : 'ok'} note="Back with the preparer" icon={<ArrowUUpLeftIcon size={18} />} />
-        <Stat label="To release" value={toRelease} tone={toRelease ? 'info' : 'ok'} note="Approved, not yet paid in the bank portal" icon={<PaperPlaneTiltIcon size={18} />} />
-        <Stat label="Bank accounts short this week" value={short} tone={short ? 'crit' : 'ok'} note="For approved payments" icon={<BankIcon size={18} />} />
+        <Stat
+          label="Returned"
+          value={returned}
+          tone={returned ? 'crit' : 'ok'}
+          note="Back with the preparer"
+          icon={<ArrowUUpLeftIcon size={18} />}
+        />
+        <Stat
+          label="To release"
+          value={toRelease}
+          tone={toRelease ? 'info' : 'ok'}
+          note="Approved, not yet paid in the bank portal"
+          icon={<PaperPlaneTiltIcon size={18} />}
+        />
+        <Stat
+          label="Bank accounts short this week"
+          value={short}
+          tone={short ? 'crit' : 'ok'}
+          note="For approved payments"
+          icon={<BankIcon size={18} />}
+        />
       </Stats>
       <Card
         title="Waiting for you"
@@ -132,8 +152,9 @@ export function PaymentsTab({ desk }: { desk: FinDesk }) {
       <FoldNotice id="fin.pay.rule" tone="info" summary="Prima approves; the bank portal pays.">
         <p>
           One person never approves and releases the same payment. Approval is by subject (only the FD, the CEO and the COO approve
-          anything): Finance payments by the Finance Director or the CEO; payments for the departments the COO monitors by the COO or the CEO. Team leaders and
-          deputies review; Finance releases. The CEO is also reminded of payments of {rm(desk.rule.ceoNoticeFrom)} or more.
+          anything): Finance payments by the Finance Director or the CEO; payments for the departments the COO monitors by the COO or the
+          CEO. Team leaders and deputies review; Finance releases. The CEO is also reminded of payments of {rm(desk.rule.ceoNoticeFrom)} or
+          more.
         </p>
       </FoldNotice>
       {sel && <PaymentDrawer key={`${sel.p.id}-${editing}`} c={sel.c} p={sel.p} startEdit={editing} onClose={() => setOpen(null)} />}
@@ -153,7 +174,13 @@ const COVER: Record<ReturnType<typeof coverOf>, string> = {
 };
 // P107: a table (search, company and cover filters, sortable amounts) in place of the plain table; amounts as before.
 const CASH_COLUMNS: DtColumn<CashLine>[] = [
-  { id: 'company', label: 'Company', value: ({ c }) => c.companyName, render: ({ c }) => <span className="fin-strong">{c.companyName}</span>, phone: 'title' },
+  {
+    id: 'company',
+    label: 'Company',
+    value: ({ c }) => c.companyName,
+    render: ({ c }) => <span className="fin-strong">{c.companyName}</span>,
+    phone: 'title',
+  },
   { id: 'bank', label: 'Bank', value: ({ x }) => x.bank, phone: 'sub' },
   {
     id: 'balance',
@@ -191,7 +218,12 @@ const CASH_COLUMNS: DtColumn<CashLine>[] = [
 ];
 const CASH_FILTERS: DtFilter<CashLine>[] = [
   { id: 'company', label: 'Company', value: ({ c }) => c.companyName },
-  { id: 'cover', label: 'Cover', value: ({ x }) => coverOf(x), options: (Object.keys(COVER) as (keyof typeof COVER)[]).map((k) => ({ value: k, label: COVER[k] })) },
+  {
+    id: 'cover',
+    label: 'Cover',
+    value: ({ x }) => coverOf(x),
+    options: (Object.keys(COVER) as (keyof typeof COVER)[]).map((k) => ({ value: k, label: COVER[k] })),
+  },
 ];
 
 function CashPanel({ desk }: { desk: FinDesk }) {
@@ -225,15 +257,48 @@ const monthOf = (iso: string) => dateLabel(`${iso.slice(0, 7)}-01`).replace(/^\d
  * P107: the payment lists as tables (search, status, company, team and approver filters, sortable due date and amount;
  * cards on a phone) in place of the payment lines. A row opens the payment; a returned one keeps its Edit button.
  */
-function PayTable({ stateKey, rows, onOpen, byMonth, empty }: { stateKey: string; rows: PayRow[]; onOpen: (id: string, edit?: boolean) => void; byMonth?: boolean; empty: React.ReactNode }) {
+function PayTable({
+  stateKey,
+  rows,
+  onOpen,
+  byMonth,
+  empty,
+}: {
+  stateKey: string;
+  rows: PayRow[];
+  onOpen: (id: string, edit?: boolean) => void;
+  byMonth?: boolean;
+  empty: React.ReactNode;
+}) {
   const columns: DtColumn<PayRow>[] = [
-    { id: 'payee', label: 'Payee', value: ({ p }) => p.payee, render: ({ p }) => <span className="fin-strong">{p.payee}</span>, phone: 'title' },
+    {
+      id: 'payee',
+      label: 'Payee',
+      value: ({ p }) => p.payee,
+      render: ({ p }) => <span className="fin-strong">{p.payee}</span>,
+      phone: 'title',
+    },
     { id: 'company', label: 'Company', value: ({ c }) => c.companyName, phone: 'sub' },
-    { id: 'team', label: 'Team', value: ({ c }) => c.team, sort: 'number', align: 'left', render: ({ c }) => teamLabel(c.team), hideBelow: 1400, phone: 'hidden' },
+    {
+      id: 'team',
+      label: 'Team',
+      value: ({ c }) => c.team,
+      sort: 'number',
+      align: 'left',
+      render: ({ c }) => teamLabel(c.team),
+      hideBelow: 1400,
+      phone: 'hidden',
+    },
     { id: 'ref', label: 'Reference', value: ({ p }) => p.sqlRef, hideBelow: 1100, phone: 'hidden' },
     { id: 'due', label: 'Due', value: ({ p }) => p.dueOn, sort: 'date' },
     { id: 'needs', label: 'Final approval by', value: ({ p }) => NEEDS[p.needs], translate: true, hideBelow: 1200 },
-    { id: 'amount', label: 'Amount', value: ({ p }) => p.amount, sort: 'money', render: ({ p }) => <span className="fin-strong">{rm(p.amount)}</span> },
+    {
+      id: 'amount',
+      label: 'Amount',
+      value: ({ p }) => p.amount,
+      sort: 'money',
+      render: ({ p }) => <span className="fin-strong">{rm(p.amount)}</span>,
+    },
     {
       id: 'status',
       label: 'Status',
@@ -249,7 +314,12 @@ function PayTable({ stateKey, rows, onOpen, byMonth, empty }: { stateKey: string
     },
   ];
   const filters: DtFilter<PayRow>[] = [
-    { id: 'status', label: 'Status', value: ({ p }) => p.status, options: (Object.keys(PAY) as Pay['status'][]).map((s) => ({ value: s, label: PAY[s][1] })) },
+    {
+      id: 'status',
+      label: 'Status',
+      value: ({ p }) => p.status,
+      options: (Object.keys(PAY) as Pay['status'][]).map((s) => ({ value: s, label: PAY[s][1] })),
+    },
     { id: 'company', label: 'Company', value: ({ c }) => c.companyName },
     { id: 'team', label: 'Team', value: ({ c }) => String(c.team), optionLabel: teamLabel },
     { id: 'needs', label: 'Final approval by', value: ({ p }) => NEEDS[p.needs] },
@@ -268,7 +338,11 @@ function PayTable({ stateKey, rows, onOpen, byMonth, empty }: { stateKey: string
       rowTone={({ p }) => (p.status === 'returned' ? 'crit' : undefined)}
       rowEnd={({ p }) =>
         p.may.includes('resubmit') ? (
-          <button className="btn btn-sm btn-primary fin-pay-edit" aria-label={`Edit returned payment to ${p.payee}`} onClick={() => onOpen(p.id, true)}>
+          <button
+            className="btn btn-sm btn-primary fin-pay-edit"
+            aria-label={`Edit returned payment to ${p.payee}`}
+            onClick={() => onOpen(p.id, true)}
+          >
             Edit
           </button>
         ) : null
@@ -313,7 +387,13 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
         <div className="list fin-dl">
           <div className="list-item">
             <span>Status</span>
-            <Chip tone={PAY[p.status][0]}>{p.status === 'reviewed' && p.approvalMethod === 'teams' ? 'Waiting for approval in Teams' : p.status === 'reviewed' && p.approvalMethod === 'sharepoint' ? 'Waiting for approval in SharePoint' : PAY[p.status][1]}</Chip>
+            <Chip tone={PAY[p.status][0]}>
+              {p.status === 'reviewed' && p.approvalMethod === 'teams'
+                ? 'Waiting for approval in Teams'
+                : p.status === 'reviewed' && p.approvalMethod === 'sharepoint'
+                  ? 'Waiting for approval in SharePoint'
+                  : PAY[p.status][1]}
+            </Chip>
           </div>
           <div className="list-item">
             <span>Purpose</span>
@@ -349,7 +429,9 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
             <div className="list-item">
               <span>Teams approval read by Prima</span>
               <span>
-                <Chip tone={p.teams.verdict === 'approved' ? 'ok' : p.teams.verdict === 'rejected' ? 'crit' : 'warn'}>{p.teams.verdict.replace('_', ' ')}</Chip>
+                <Chip tone={p.teams.verdict === 'approved' ? 'ok' : p.teams.verdict === 'rejected' ? 'crit' : 'warn'}>
+                  {p.teams.verdict.replace('_', ' ')}
+                </Chip>
                 {p.teams.failures.length > 0 && <span className="muted small"> {p.teams.failures.join('; ')}</span>}
               </span>
             </div>
@@ -376,8 +458,8 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
           </div>
           {p.budget && p.budget.over > 0 && (
             <p className="notice" data-tone="warn">
-              This payment takes {LINE_LABEL[p.budget.line]} over its approved {p.budget.year} budget by {rm(p.budget.over)}. Say why in your comment if you
-              review or approve it. Prima only warns; it never blocks or approves.
+              This payment takes {LINE_LABEL[p.budget.line]} over its approved {p.budget.year} budget by {rm(p.budget.over)}. Say why in
+              your comment if you review or approve it. Prima only warns; it never blocks or approves.
             </p>
           )}
           <div className="list-item">
@@ -459,7 +541,8 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
           </div>
         ) : (
           <div className="empty">
-            Not linked. If the request went through SharePoint and Teams, link it here so the approvers' decisions and comments sit with the payment.
+            Not linked. If the request went through SharePoint and Teams, link it here so the approvers' decisions and comments sit with the
+            payment.
           </div>
         )}
         {p.may.includes('link') && <LinkApproval c={c} p={p} />}
@@ -484,18 +567,28 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
       </section>
       {p.may.some((a) => a !== 'link') && (
         <section className="panel fin-pad">
-          <FinGuide id={p.may.includes('release') ? 'fin.payment.release' : p.may.includes('approve') ? 'fin.payment.approve' : 'fin.payment.review'} />
+          <FinGuide
+            id={
+              p.may.includes('release') ? 'fin.payment.release' : p.may.includes('approve') ? 'fin.payment.approve' : 'fin.payment.review'
+            }
+          />
           <ErrorNotice error={act.error} />
           {p.may.includes('release') && (
             <>
               {p.payeeId && (
                 <>
                   <p className="notice" data-tone="warn">
-                    Before you release: read the account the bank portal will pay. Type its last 4 digits and the account name it shows. Prima stops the release
-                    if they differ from {p.payee}'s verified details.
+                    Before you release: read the account the bank portal will pay. Type its last 4 digits and the account name it shows.
+                    Prima stops the release if they differ from {p.payee}'s verified details.
                   </p>
                   <Field label="Last 4 digits the bank portal shows">
-                    <input className="input" inputMode="numeric" maxLength={4} value={last4} onChange={(e) => setLast4(e.target.value.replace(/\D/g, ''))} />
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={last4}
+                      onChange={(e) => setLast4(e.target.value.replace(/\D/g, ''))}
+                    />
                   </Field>
                   <Field label="Account name the bank portal shows">
                     <input className="input" value={acctName} onChange={(e) => setAcctName(e.target.value)} />
@@ -830,7 +923,11 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
         </Select>
       </Field>
       <Field label="Approved in (one only, never both)">
-        <select className="select" value={f.approvalMethod || desk.settings.approvalMethod} onChange={(e) => set('approvalMethod')(e.target.value)}>
+        <select
+          className="select"
+          value={f.approvalMethod || desk.settings.approvalMethod}
+          onChange={(e) => set('approvalMethod')(e.target.value)}
+        >
           <option value="prima">Prima</option>
           {desk.teamsReady && <option value="teams">Teams</option>}
           <option value="sharepoint">SharePoint form (link the approved request)</option>
@@ -928,7 +1025,12 @@ function LinkApproval({ c, p }: { c: Co; p: Pay }) {
       {ds.map((d, i) => (
         <div key={i} className="fin-subcard">
           <div className="row">
-            <input className="input" placeholder="Approver's name" value={d.approver} onChange={(e) => setD(i, 'approver', e.target.value)} />
+            <input
+              className="input"
+              placeholder="Approver's name"
+              value={d.approver}
+              onChange={(e) => setD(i, 'approver', e.target.value)}
+            />
             <select className="select" value={d.decision} onChange={(e) => setD(i, 'decision', e.target.value)}>
               <option value="approved">Approved</option>
               <option value="rejected">Rejected</option>
@@ -947,13 +1049,18 @@ function LinkApproval({ c, p }: { c: Co; p: Pay }) {
         </div>
       ))}
       <div className="row">
-        <button className="btn btn-sm" onClick={() => setDs((x) => [...x, { approver: '', decision: 'approved', comment: '', decidedOn: '' }])}>
+        <button
+          className="btn btn-sm"
+          onClick={() => setDs((x) => [...x, { approver: '', decision: 'approved', comment: '', decidedOn: '' }])}
+        >
           Add an approver's decision
         </button>
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy || url.trim().length < 10 || requestRef.trim().length < 2 || blank}
-          onClick={() => act.run(() => api.finPaymentStep(c.companyId, p.id, 'link', { system, url, requestRef, decisions: ds }), 'Approval linked.')}
+          onClick={() =>
+            act.run(() => api.finPaymentStep(c.companyId, p.id, 'link', { system, url, requestRef, decisions: ds }), 'Approval linked.')
+          }
         >
           {p.external ? 'Update link' : 'Link approval'}
         </button>
@@ -976,7 +1083,13 @@ function closeSteps(status: string) {
 
 /** P107: the companies' closes as a table (search, status and team filters, pages; cards on a phone). */
 const CLOSE_COLUMNS: DtColumn<Co>[] = [
-  { id: 'company', label: 'Company', value: (c) => c.companyName, render: (c) => <span className="fin-strong">{c.companyName}</span>, phone: 'title' },
+  {
+    id: 'company',
+    label: 'Company',
+    value: (c) => c.companyName,
+    render: (c) => <span className="fin-strong">{c.companyName}</span>,
+    phone: 'title',
+  },
   { id: 'team', label: 'Team', value: (c) => c.team, sort: 'number', align: 'left', render: (c) => teamLabel(c.team), phone: 'sub' },
   { id: 'fix', label: 'To fix', value: (c) => c.close.check.blockers.length, sort: 'number' },
   { id: 'explain', label: 'To explain', value: (c) => c.close.check.exceptions.filter((e) => !e.explained).length, sort: 'number' },
@@ -1001,7 +1114,12 @@ const CLOSE_COLUMNS: DtColumn<Co>[] = [
   },
 ];
 const CLOSE_FILTERS: DtFilter<Co>[] = [
-  { id: 'status', label: 'Status', value: (c) => c.close.status, options: Object.keys(CLOSE).map((s) => ({ value: s, label: CLOSE[s][1] })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (c) => c.close.status,
+    options: Object.keys(CLOSE).map((s) => ({ value: s, label: CLOSE[s][1] })),
+  },
   { id: 'team', label: 'Team', value: (c) => String(c.team), optionLabel: teamLabel },
 ];
 
@@ -1016,15 +1134,40 @@ export function CloseTab({ desk }: { desk: FinDesk }) {
   return (
     <>
       <Stats>
-        <Stat label="Open" value={by('open')} tone={by('open') ? 'warn' : 'ok'} note="Team to prepare" icon={<ListChecksIcon size={18} />} />
-        <Stat label="To review" value={by('prepared')} tone={by('prepared') ? 'warn' : 'ok'} note="Deputy or leader" icon={<HourglassMediumIcon size={18} />} />
-        <Stat label="Waiting for approval" value={by('reviewed')} tone={by('reviewed') ? 'info' : 'ok'} note="Finance Director or the CEO" icon={<SealCheckIcon size={18} />} />
-        <Stat label="Approved financials" value={by('approved')} tone="ok" note={`of ${desk.companies.length}`} icon={<CheckCircleIcon size={18} />} />
+        <Stat
+          label="Open"
+          value={by('open')}
+          tone={by('open') ? 'warn' : 'ok'}
+          note="Team to prepare"
+          icon={<ListChecksIcon size={18} />}
+        />
+        <Stat
+          label="To review"
+          value={by('prepared')}
+          tone={by('prepared') ? 'warn' : 'ok'}
+          note="Deputy or leader"
+          icon={<HourglassMediumIcon size={18} />}
+        />
+        <Stat
+          label="Waiting for approval"
+          value={by('reviewed')}
+          tone={by('reviewed') ? 'info' : 'ok'}
+          note="Finance Director or the CEO"
+          icon={<SealCheckIcon size={18} />}
+        />
+        <Stat
+          label="Approved financials"
+          value={by('approved')}
+          tone="ok"
+          note={`of ${desk.companies.length}`}
+          icon={<CheckCircleIcon size={18} />}
+        />
       </Stats>
       <FoldNotice id="fin.close.rule" tone="info" summary="What a closed month needs">
         <p>
-          Closing {desk.period}: SQL Account closed, every bank account reconciled with its report attached, FS-01, FS-02 and FS-06 at RM0.00 and every other
-          exception explained. The team prepares, the deputy or leader reviews, and the Finance Director or the CEO approves the financials.
+          Closing {desk.period}: SQL Account closed, every bank account reconciled with its report attached, FS-01, FS-02 and FS-06 at
+          RM0.00 and every other exception explained. The team prepares, the deputy or leader reviews, and the Finance Director or the CEO
+          approves the financials.
         </p>
       </FoldNotice>
       <Card title={`Close ${desk.period}`} sub="Press a company for its checklist" flush>
@@ -1050,7 +1193,8 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
   const [why, setWhy] = useState<Record<string, string>>({});
   const ck = c.close.check;
   const may = c.close.may;
-  const run = (a: FinCloseAction, input: Record<string, unknown>, msg: string) => act.run(() => api.finCloseStep(c.companyId, a, input), msg);
+  const run = (a: FinCloseAction, input: Record<string, unknown>, msg: string) =>
+    act.run(() => api.finCloseStep(c.companyId, a, input), msg);
   const attached = (bankId: string) => c.close.record?.bankRecRefs.find((r) => r.bankId === bankId) ?? null;
   return (
     <Drawer title={`${c.companyName}: close ${period}`} sub={CLOSE[c.close.status][1]} onClose={onClose}>
@@ -1181,12 +1325,20 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
           </Field>
           <div className="row">
             {may.includes('prepare') && (
-              <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => run('prepare', { comment }, 'Sent for review.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy}
+                onClick={() => run('prepare', { comment }, 'Sent for review.')}
+              >
                 Send for review
               </button>
             )}
             {may.includes('review') && (
-              <button className="btn btn-sm btn-primary" disabled={act.busy || !comment.trim()} onClick={() => run('review', { comment }, 'Reviewed.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy || !comment.trim()}
+                onClick={() => run('review', { comment }, 'Reviewed.')}
+              >
                 Mark reviewed
               </button>
             )}
@@ -1209,7 +1361,11 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
               </button>
             )}
             {may.includes('reopen') && (
-              <button className="btn btn-sm" disabled={act.busy || comment.trim().length < 10} onClick={() => run('reopen', { comment }, 'Close reopened.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || comment.trim().length < 10}
+                onClick={() => run('reopen', { comment }, 'Close reopened.')}
+              >
                 Reopen
               </button>
             )}
@@ -1300,7 +1456,9 @@ export function FinPackPanel({
                       <button
                         className="btn btn-sm"
                         disabled={act.busy || (needsNote && !(notes[i.id] ?? '').trim())}
-                        onClick={() => act.run(() => api.setFinPack(companyId, pack, i.id, next[0], notes[i.id]), `${next[1].replace('Mark ', '')}.`)}
+                        onClick={() =>
+                          act.run(() => api.setFinPack(companyId, pack, i.id, next[0], notes[i.id]), `${next[1].replace('Mark ', '')}.`)
+                        }
                       >
                         {next[1]}
                       </button>

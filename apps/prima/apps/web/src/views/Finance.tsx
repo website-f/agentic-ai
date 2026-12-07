@@ -28,6 +28,7 @@ import { FinanceKpiTab } from './FinanceKpi';
 import { FinanceDashboardTab } from './FinanceDashboard';
 import { ImportButton } from './ImportDrawer';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
+import { rm } from '../money';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/finance.css';
@@ -43,7 +44,8 @@ import { CeoSummaryTab, FinanceSitesTab } from './FinanceMonitor';
  */
 
 type Row = FinBoard['rows'][number];
-type Tab = 'teams' | 'payments' | 'close' | 'checks' | 'banks' | 'books' | 'papers' | 'settings' | 'kpi' | 'dashboard' | 'summary' | 'sites';
+type Tab =
+  'teams' | 'payments' | 'close' | 'checks' | 'banks' | 'books' | 'papers' | 'settings' | 'kpi' | 'dashboard' | 'summary' | 'sites';
 /**
  * P121: a link may open a tab (#finance/payments) or one section of Checks (#finance/checks-bank). A tab this person
  * does not have falls back to the overview.
@@ -96,7 +98,20 @@ const AREAS: [Area, string, ReactNode][] = [
   ['setup', 'Settings', <GearIcon key="i" size={18} aria-hidden="true" />],
 ];
 /** Within an area, the tabs in the order people use them. */
-const ORDER: Tab[] = ['teams', 'dashboard', 'summary', 'sites', 'kpi', 'payments', 'checks', 'close', 'banks', 'books', 'papers', 'settings'];
+const ORDER: Tab[] = [
+  'teams',
+  'dashboard',
+  'summary',
+  'sites',
+  'kpi',
+  'payments',
+  'checks',
+  'close',
+  'banks',
+  'books',
+  'papers',
+  'settings',
+];
 
 const TONE: Record<Row['tone'], [Tone, string]> = {
   crit: ['crit', 'Act now'],
@@ -113,7 +128,6 @@ const PACK: Record<FinPackStatus, [Tone, string]> = {
 /** Data entry prepares, the deputy also reviews, the team leader and the Finance Director also send. */
 const mayFor = (role: FinBoard['financeRole']): FinPackStatus[] =>
   role === 'leader' || role === 'director' ? ['prepared', 'reviewed', 'sent'] : role === 'deputy' ? ['prepared', 'reviewed'] : ['prepared'];
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function FinanceView() {
   const { me } = useApp();
@@ -144,7 +158,10 @@ export function FinanceView() {
   const row = data.rows.find((r) => r.status.companyId === open) ?? null;
   const payCos = desk ? desk.companies.filter((c) => c.canAct) : [];
   // A bank account is added by the team leader, the Finance Director or the CEO (the server checks it too).
-  const bankCos = desk && ['ceo', 'director', 'leader'].includes(desk.actor.kind) ? payCos.map((c) => ({ companyId: c.companyId, companyName: c.companyName })) : [];
+  const bankCos =
+    desk && ['ceo', 'director', 'leader'].includes(desk.actor.kind)
+      ? payCos.map((c) => ({ companyId: c.companyId, companyName: c.companyName }))
+      : [];
   const paperCos = data.rows.filter((r) => r.canSet).map((r) => ({ companyId: r.status.companyId, companyName: r.companyName }));
   const tabs: [Tab, string][] = [
     ['teams', 'Overview'],
@@ -152,7 +169,10 @@ export function FinanceView() {
       ? ([
           ['dashboard', 'Dashboard'],
           // F3: the CEO's one page (CEO, FD, Chairman, Vice Chairman, a Finance team for its companies).
-          ...(desk.actor.kind !== 'coo' && (desk.actor.kind !== 'viewer' || ['chairman', 'vice_chairman'].includes(me.user.leadership ?? '')) ? ([['summary', 'Monthly page']] as [Tab, string][]) : []),
+          ...(desk.actor.kind !== 'coo' &&
+          (desk.actor.kind !== 'viewer' || ['chairman', 'vice_chairman'].includes(me.user.leadership ?? ''))
+            ? ([['summary', 'Monthly page']] as [Tab, string][])
+            : []),
           // F1 and F2: unbilled sites and profit per site.
           ...(desk.actor.kind !== 'viewer' ? ([['sites', 'Sites billed and profit']] as [Tab, string][]) : []),
           ['payments', 'Payments'],
@@ -195,29 +215,33 @@ export function FinanceView() {
           <>
             <SopHelp id="finance" />
             {payCos.length > 0 || bankCos.length > 0 || paperCos.length > 0 ? (
-            <>
-              {paperCos.length > 0 && (
-                <button className="btn" onClick={() => setAdding('paper')}>
-                  <PlusIcon size={16} aria-hidden="true" />
-                  Add paper
-                </button>
-              )}
-              {bankCos.length > 0 && (
-                <button className="btn" onClick={() => setAdding('bank')}>
-                  <PlusIcon size={16} aria-hidden="true" />
-                  Add bank account
-                </button>
-              )}
-              {bankCos.length > 0 && (
-                <ImportButton kind="finBankAccount" label="Import bank accounts" choices={bankCos.map((c): [string, string] => [c.companyId, c.companyName])} />
-              )}
-              {payCos.length > 0 && (
-                <button className="btn btn-primary" onClick={() => setAdding('payment')}>
-                  <PlusIcon size={16} weight="bold" aria-hidden="true" />
-                  New payment
-                </button>
-              )}
-            </>
+              <>
+                {paperCos.length > 0 && (
+                  <button className="btn" onClick={() => setAdding('paper')}>
+                    <PlusIcon size={16} aria-hidden="true" />
+                    Add paper
+                  </button>
+                )}
+                {bankCos.length > 0 && (
+                  <button className="btn" onClick={() => setAdding('bank')}>
+                    <PlusIcon size={16} aria-hidden="true" />
+                    Add bank account
+                  </button>
+                )}
+                {bankCos.length > 0 && (
+                  <ImportButton
+                    kind="finBankAccount"
+                    label="Import bank accounts"
+                    choices={bankCos.map((c): [string, string] => [c.companyId, c.companyName])}
+                  />
+                )}
+                {payCos.length > 0 && (
+                  <button className="btn btn-primary" onClick={() => setAdding('payment')}>
+                    <PlusIcon size={16} weight="bold" aria-hidden="true" />
+                    New payment
+                  </button>
+                )}
+              </>
             ) : null}
           </>
         }
@@ -225,8 +249,9 @@ export function FinanceView() {
         {/* P128: the page's explanation folds under the test-data line (one line until opened). */}
         <FoldNotice id="fin.about" tone="info" summary="Test data: SQL Account is not connected yet.">
           <p>
-            The books stay in SQL Account. This shows whether each company&apos;s books are complete, reconciled and closed for {dateLabel(data.lastEnd)}, and
-            the papers for the auditor and the tax agent. A company with no figures from SQL Account for {data.rule.staleHours} hours shows as unknown.
+            The books stay in SQL Account. This shows whether each company&apos;s books are complete, reconciled and closed for{' '}
+            {dateLabel(data.lastEnd)}, and the papers for the auditor and the tax agent. A company with no figures from SQL Account for{' '}
+            {data.rule.staleHours} hours shows as unknown.
           </p>
         </FoldNotice>
         <nav className="fin-nav" aria-label="Finance">
@@ -294,7 +319,9 @@ export function FinanceView() {
           {data.rows.length === 0 ? (
             <Card title="No company books yet" flush>
               <Empty title="No company has Finance books in Prima yet.">
-                {data.role === 'lead' ? 'Start each company\'s books in Settings, under "Companies with no Finance books".' : 'The Finance Director starts each company\'s books.'}
+                {data.role === 'lead'
+                  ? 'Start each company\'s books in Settings, under "Companies with no Finance books".'
+                  : "The Finance Director starts each company's books."}
               </Empty>
             </Card>
           ) : (
@@ -357,7 +384,11 @@ export function FinanceView() {
       )}
       {adding === 'payment' && desk && <NewPayment desk={desk} onClose={() => setAdding(null)} />}
       {adding === 'bank' && (
-        <Drawer title="Add bank account" sub="A company's own bank account, kept on its books. Only the last 4 digits are kept." onClose={() => setAdding(null)}>
+        <Drawer
+          title="Add bank account"
+          sub="A company's own bank account, kept on its books. Only the last 4 digits are kept."
+          onClose={() => setAdding(null)}
+        >
           <AddBankAccount companies={bankCos} onDone={() => setAdding(null)} />
         </Drawer>
       )}
@@ -413,7 +444,13 @@ function Teams({ data, onOpen }: { data: FinBoard; onOpen: (id: string) => void 
   const leader = new Map(data.teams.map((t) => [t.team, t.leader]));
   const rows = data.teams.flatMap((t) => data.rows.filter((r) => r.status.team === t.team).sort((a, b) => RANK[a.tone] - RANK[b.tone]));
   const columns: DtColumn<Row>[] = [
-    { id: 'company', label: 'Company', value: (r) => r.companyName, render: (r) => <span className="fin-strong">{r.companyName}</span>, phone: 'title' },
+    {
+      id: 'company',
+      label: 'Company',
+      value: (r) => r.companyName,
+      render: (r) => <span className="fin-strong">{r.companyName}</span>,
+      phone: 'title',
+    },
     {
       id: 'team',
       label: 'Team',
@@ -428,7 +465,13 @@ function Teams({ data, onOpen }: { data: FinBoard; onOpen: (id: string) => void 
       ),
       phone: 'sub',
     },
-    { id: 'wrong', label: 'What is wrong', value: (r) => reasons(r).join(', '), sort: false, render: (r) => <Details items={reasons(r)} /> },
+    {
+      id: 'wrong',
+      label: 'What is wrong',
+      value: (r) => reasons(r).join(', '),
+      sort: false,
+      render: (r) => <Details items={reasons(r)} />,
+    },
     stateColumn,
   ];
   const filters: DtFilter<Row>[] = [
@@ -464,7 +507,13 @@ function Banks({ data, onOpen }: { data: FinBoard; onOpen: (id: string) => void 
   // P107: one row per bank account (the company on each row), in place of a company cell spanning its accounts.
   const lines: BankLine[] = data.rows.flatMap((r) => r.banksBehind.map((b) => ({ r, b })));
   const columns: DtColumn<BankLine>[] = [
-    { id: 'company', label: 'Company', value: ({ r }) => r.companyName, render: ({ r }) => <span className="fin-strong">{r.companyName}</span>, phone: 'title' },
+    {
+      id: 'company',
+      label: 'Company',
+      value: ({ r }) => r.companyName,
+      render: ({ r }) => <span className="fin-strong">{r.companyName}</span>,
+      phone: 'title',
+    },
     { id: 'bank', label: 'Bank account', value: ({ b }) => `${b.bank} ${b.accountMasked}`, phone: 'sub' },
     {
       id: 'reconciled',
@@ -474,15 +523,31 @@ function Banks({ data, onOpen }: { data: FinBoard; onOpen: (id: string) => void 
       render: ({ b }) => (b.reconciledTo ? `reconciled to ${dateLabel(b.reconciledTo)}` : 'never reconciled'),
     },
     { id: 'open', label: 'Open items', value: ({ b }) => b.openItems, sort: 'number' },
-    { id: 'diff', label: 'Difference', value: ({ b }) => b.statementBalance - b.glBalance, sort: 'money', render: ({ b }) => rm(b.statementBalance - b.glBalance) },
-    { id: 'state', label: 'Status', value: ({ r }) => TONE[r.tone][1], translate: true, render: ({ r }) => <Chip tone={TONE[r.tone][0]}>{TONE[r.tone][1]}</Chip> },
+    {
+      id: 'diff',
+      label: 'Difference',
+      value: ({ b }) => b.statementBalance - b.glBalance,
+      sort: 'money',
+      render: ({ b }) => rm(b.statementBalance - b.glBalance),
+    },
+    {
+      id: 'state',
+      label: 'Status',
+      value: ({ r }) => TONE[r.tone][1],
+      translate: true,
+      render: ({ r }) => <Chip tone={TONE[r.tone][0]}>{TONE[r.tone][1]}</Chip>,
+    },
   ];
   const filters: DtFilter<BankLine>[] = [
     { id: 'company', label: 'Company', value: ({ r }) => r.companyName },
     { id: 'state', label: 'Status', value: ({ r }) => r.tone, options: TONE_OPTIONS },
   ];
   return (
-    <Card title={`Not reconciled to ${dateLabel(data.lastEnd)}`} sub={`Reconcile in SQL Account by the ${data.rule.reconcileByDay}th`} flush>
+    <Card
+      title={`Not reconciled to ${dateLabel(data.lastEnd)}`}
+      sub={`Reconcile in SQL Account by the ${data.rule.reconcileByDay}th`}
+      flush
+    >
       <DataTable
         label="Bank accounts not reconciled"
         stateKey="fin.banks"
@@ -509,9 +574,29 @@ function Books({ data, onOpen }: { data: FinBoard; onOpen: (id: string) => void 
     ].filter(Boolean);
   // P107: a table (search, state and SQL-figures filters, sortable dates) in place of the list of company lines.
   const columns: DtColumn<Row>[] = [
-    { id: 'company', label: 'Company', value: (r) => r.companyName, render: (r) => <span className="fin-strong">{r.companyName}</span>, phone: 'title' },
-    { id: 'wrong', label: 'What is wrong', value: (r) => detail(r).join(', '), sort: false, render: (r) => <Details items={detail(r)} />, phone: 'sub' },
-    { id: 'closed', label: 'Closed to', value: (r) => r.status.closedTo, sort: 'date', render: (r) => (r.status.closedTo ? dateLabel(r.status.closedTo) : 'Never'), hideBelow: 1100 },
+    {
+      id: 'company',
+      label: 'Company',
+      value: (r) => r.companyName,
+      render: (r) => <span className="fin-strong">{r.companyName}</span>,
+      phone: 'title',
+    },
+    {
+      id: 'wrong',
+      label: 'What is wrong',
+      value: (r) => detail(r).join(', '),
+      sort: false,
+      render: (r) => <Details items={detail(r)} />,
+      phone: 'sub',
+    },
+    {
+      id: 'closed',
+      label: 'Closed to',
+      value: (r) => r.status.closedTo,
+      sort: 'date',
+      render: (r) => (r.status.closedTo ? dateLabel(r.status.closedTo) : 'Never'),
+      hideBelow: 1100,
+    },
     {
       id: 'sql',
       label: 'Last SQL figures',
@@ -535,7 +620,11 @@ function Books({ data, onOpen }: { data: FinBoard; onOpen: (id: string) => void 
     },
   ];
   return (
-    <Card title={`Closing and posting for ${dateLabel(data.lastEnd)}`} sub={`Close by the ${data.rule.closeByDay}th · FS-01, FS-02 and FS-06 must be RM0.00`} flush>
+    <Card
+      title={`Closing and posting for ${dateLabel(data.lastEnd)}`}
+      sub={`Close by the ${data.rule.closeByDay}th · FS-01, FS-02 and FS-06 must be RM0.00`}
+      flush
+    >
       <DataTable
         label="Closing and posting"
         stateKey="fin.books"
@@ -561,7 +650,13 @@ function Papers({ data, onOpen, onAdd }: { data: FinBoard; onOpen: (id: string) 
     .sort((a, b) => a.i.dueOn.localeCompare(b.i.dueOn));
   // P107: a table (search, for, team and state filters, pages) in place of the plain table; a row opens the company.
   const columns: DtColumn<PaperLine>[] = [
-    { id: 'paper', label: 'Paper', value: ({ i }) => i.label, render: ({ i }) => <span className="fin-strong">{i.label}</span>, phone: 'title' },
+    {
+      id: 'paper',
+      label: 'Paper',
+      value: ({ i }) => i.label,
+      render: ({ i }) => <span className="fin-strong">{i.label}</span>,
+      phone: 'title',
+    },
     {
       id: 'company',
       label: 'Company',
@@ -574,7 +669,13 @@ function Papers({ data, onOpen, onAdd }: { data: FinBoard; onOpen: (id: string) 
       phone: 'sub',
     },
     { id: 'for', label: 'For', value: ({ i }) => paperFor(i), translate: true },
-    { id: 'due', label: 'Due', value: ({ i }) => i.dueOn, sort: 'date', render: ({ i }) => <span className="fin-nowrap">due {dateLabel(i.dueOn)}</span> },
+    {
+      id: 'due',
+      label: 'Due',
+      value: ({ i }) => i.dueOn,
+      sort: 'date',
+      render: ({ i }) => <span className="fin-nowrap">due {dateLabel(i.dueOn)}</span>,
+    },
     {
       id: 'state',
       label: 'Status',
@@ -598,7 +699,10 @@ function Papers({ data, onOpen, onAdd }: { data: FinBoard; onOpen: (id: string) 
       id: 'state',
       label: 'Status',
       value: ({ i, late }) => (late ? 'overdue' : i.status),
-      options: [{ value: 'overdue', label: 'Overdue' }, ...(Object.keys(PACK) as FinPackStatus[]).map((s) => ({ value: s, label: PACK[s][1] }))],
+      options: [
+        { value: 'overdue', label: 'Overdue' },
+        ...(Object.keys(PACK) as FinPackStatus[]).map((s) => ({ value: s, label: PACK[s][1] })),
+      ],
     },
   ];
   return (
@@ -623,7 +727,11 @@ function Papers({ data, onOpen, onAdd }: { data: FinBoard; onOpen: (id: string) 
         columns={columns}
         filters={filters}
         onRowClick={({ r }) => onOpen(r.status.companyId)}
-        empty={<Empty title="Nothing due.">{onAdd ? 'When the auditor or the tax agent asks for something, add it with its due date.' : undefined}</Empty>}
+        empty={
+          <Empty title="Nothing due.">
+            {onAdd ? 'When the auditor or the tax agent asks for something, add it with its due date.' : undefined}
+          </Empty>
+        }
       />
     </Card>
   );
@@ -690,7 +798,9 @@ function CompanyDrawer({
           />
         )}
         {f.banks.length === 0 && !addingBank && (
-          <Empty title="No bank accounts on the books yet.">{canAddBank ? 'Add each account the company pays from or is paid into.' : undefined}</Empty>
+          <Empty title="No bank accounts on the books yet.">
+            {canAddBank ? 'Add each account the company pays from or is paid into.' : undefined}
+          </Empty>
         )}
         {f.banks.length > 0 && (
           <table className="fin-table">
@@ -733,7 +843,9 @@ function CompanyDrawer({
               <span>
                 <span className="fin-strong">{t.id}</span> {t.label}
               </span>
-              <Chip tone={t.diff == null ? 'unknown' : Math.abs(t.diff) < 0.005 ? 'ok' : 'crit'}>{t.diff == null ? 'Not run' : rm(t.diff)}</Chip>
+              <Chip tone={t.diff == null ? 'unknown' : Math.abs(t.diff) < 0.005 ? 'ok' : 'crit'}>
+                {t.diff == null ? 'Not run' : rm(t.diff)}
+              </Chip>
             </div>
           ))}
         </div>
@@ -786,9 +898,33 @@ function CompanyDrawer({
       <FinPackPanel title="For the tax agent" companyId={f.companyId} pack="tax" items={f.tax} canSet={r.canSet} may={may} meId={me} />
       {d && (
         <>
-          <FinPackPanel title={`Bank pack, ${desk!.period}`} companyId={f.companyId} pack="bank" items={d.bank} canSet={d.canAct} may={may} meId={me} />
-          <FinPackPanel title={`Payment pack, ${desk!.period}`} companyId={f.companyId} pack="payment" items={d.payment} canSet={d.canAct} may={may} meId={me} />
-          <FinPackPanel title={`Monthly audit file, ${desk!.period}`} companyId={f.companyId} pack="monthly" items={d.monthly} canSet={d.canAct} may={may} meId={me} />
+          <FinPackPanel
+            title={`Bank pack, ${desk!.period}`}
+            companyId={f.companyId}
+            pack="bank"
+            items={d.bank}
+            canSet={d.canAct}
+            may={may}
+            meId={me}
+          />
+          <FinPackPanel
+            title={`Payment pack, ${desk!.period}`}
+            companyId={f.companyId}
+            pack="payment"
+            items={d.payment}
+            canSet={d.canAct}
+            may={may}
+            meId={me}
+          />
+          <FinPackPanel
+            title={`Monthly audit file, ${desk!.period}`}
+            companyId={f.companyId}
+            pack="monthly"
+            items={d.monthly}
+            canSet={d.canAct}
+            may={may}
+            meId={me}
+          />
         </>
       )}
     </Drawer>
@@ -800,7 +936,10 @@ function KeyNumbers({ onGo }: { onGo: () => void }) {
   const { data } = useLoad(() => api.finDashboard().catch(() => null), []);
   if (!data || !data.rows.length) return null;
   // P80: under RM1,000 is shown in full (RM0, RM450), not as "RM0k".
-  const k = (n: number) => (Math.abs(n) < 1000 ? `RM${Math.round(n).toLocaleString('en-MY')}` : `RM${(n / 1000).toLocaleString('en-MY', { maximumFractionDigits: 0 })}k`);
+  const k = (n: number) =>
+    Math.abs(n) < 1000
+      ? `RM${Math.round(n).toLocaleString('en-MY')}`
+      : `RM${(n / 1000).toLocaleString('en-MY', { maximumFractionDigits: 0 })}k`;
   // No statement or ageing for the month is unknown, never zero.
   const cashUnknown = data.rows.filter((r) => r.cash == null).length;
   const ageUnknown = data.rows.filter((r) => r.over90 == null).length;
@@ -921,7 +1060,17 @@ type FormCo = { companyId: string; companyName: string };
  * P78: a company bank account added to its books (the team leader, the Finance Director or the CEO). Only the last four
  * digits are kept; balances and the reconciliation come from SQL Account and the bank statements afterwards.
  */
-function AddBankAccount({ companies, fixed, onDone, onCancel }: { companies: FormCo[]; fixed?: string; onDone: () => void; onCancel?: () => void }) {
+function AddBankAccount({
+  companies,
+  fixed,
+  onDone,
+  onCancel,
+}: {
+  companies: FormCo[];
+  fixed?: string;
+  onDone: () => void;
+  onCancel?: () => void;
+}) {
   const act = useAction();
   const [f, setF] = useState({ companyId: fixed ?? companies[0]?.companyId ?? '', bank: '', last4: '', purpose: 'operating' });
   const [tried, setTried] = useState(false);
@@ -956,8 +1105,20 @@ function AddBankAccount({ companies, fixed, onDone, onCancel }: { companies: For
       <FormField label="Bank" error={tried ? bad.bank : undefined}>
         <input className="input" value={f.bank} onChange={set('bank')} aria-invalid={tried && !!bad.bank} placeholder="Maybank" />
       </FormField>
-      <FormField label="Account number, last 4 digits" help="Never the full number: Prima keeps only these." error={tried ? bad.last4 : undefined}>
-        <input className="input" inputMode="numeric" maxLength={4} value={f.last4} onChange={set('last4')} aria-invalid={tried && !!bad.last4} placeholder="1234" />
+      <FormField
+        label="Account number, last 4 digits"
+        help="Never the full number: Prima keeps only these."
+        error={tried ? bad.last4 : undefined}
+      >
+        <input
+          className="input"
+          inputMode="numeric"
+          maxLength={4}
+          value={f.last4}
+          onChange={set('last4')}
+          aria-invalid={tried && !!bad.last4}
+          placeholder="1234"
+        />
       </FormField>
       <FormField label="Used for">
         <select className="select" value={f.purpose} onChange={set('purpose')}>
@@ -981,7 +1142,17 @@ function AddBankAccount({ companies, fixed, onDone, onCancel }: { companies: For
 }
 
 /** P78: a paper the auditor or the tax agent asked for, added with its due date by the company's team, the FD or the CEO. */
-function AddPaper({ companies, fixed, onDone, onCancel }: { companies: FormCo[]; fixed?: string; onDone: () => void; onCancel?: () => void }) {
+function AddPaper({
+  companies,
+  fixed,
+  onDone,
+  onCancel,
+}: {
+  companies: FormCo[];
+  fixed?: string;
+  onDone: () => void;
+  onCancel?: () => void;
+}) {
   const act = useAction();
   const [f, setF] = useState({ companyId: fixed ?? companies[0]?.companyId ?? '', pack: 'audit', label: '', dueOn: '' });
   const [tried, setTried] = useState(false);
@@ -1020,7 +1191,13 @@ function AddPaper({ companies, fixed, onDone, onCancel }: { companies: FormCo[];
         </select>
       </FormField>
       <FormField label="What the paper is" error={tried ? bad.label : undefined}>
-        <input className="input" value={f.label} onChange={set('label')} aria-invalid={tried && !!bad.label} placeholder="Schedule of other receivables" />
+        <input
+          className="input"
+          value={f.label}
+          onChange={set('label')}
+          aria-invalid={tried && !!bad.label}
+          placeholder="Schedule of other receivables"
+        />
       </FormField>
       <FormField label="Due" error={tried ? bad.dueOn : undefined}>
         <input className="input" type="date" value={f.dueOn} onChange={set('dueOn')} aria-invalid={tried && !!bad.dueOn} />

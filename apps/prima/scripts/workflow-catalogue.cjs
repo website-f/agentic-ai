@@ -11,7 +11,11 @@ if (!src) {
   process.exit(1);
 }
 const d = JSON.parse(fs.readFileSync(src, 'utf8'));
-const str = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const str = (v, n) =>
+  String(v ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, n);
 const workflows = d.workflows.map((w) => ({
   code: str(w.c, 20),
   area: str(w.a, 10),

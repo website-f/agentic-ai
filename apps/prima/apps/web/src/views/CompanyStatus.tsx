@@ -23,7 +23,8 @@ export function CompanyStatusPanel() {
       <div className="panel-head">
         <h2>Company status</h2>
         <span className="muted small">
-          {data.counts.live} live · {data.counts.not_live} not yet live · {data.counts.paused} paused · {data.counts.closing} closing · {data.counts.closed} closed
+          {data.counts.live} live · {data.counts.not_live} not yet live · {data.counts.paused} paused · {data.counts.closing} closing ·{' '}
+          {data.counts.closed} closed
         </span>
       </div>
       <p className="muted small">A paused, closing or closed company takes no new tender, quotation, proposal or contract.</p>
@@ -76,8 +77,21 @@ function Row({ row }: { row: CompanyStatuses['rows'][number] }) {
               {i.done ? '✓' : '○'} {i.label}: <span className="muted">{i.detail}</span>
               {open && row.canTick && !i.auto && !i.done && (
                 <span className="row" style={{ gap: 6, display: 'inline-flex', marginLeft: 6 }}>
-                  <input className="input" style={{ maxWidth: 180 }} aria-label={`Reference for ${i.label}`} placeholder="Reference" value={refs[i.key] ?? ''} onChange={(e) => setRefs({ ...refs, [i.key]: e.target.value })} />
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.companyStatusAct(row.id, 'tick', { tick: i.key, ref: refs[i.key] ?? '' }), 'Step confirmed.')}>
+                  <input
+                    className="input"
+                    style={{ maxWidth: 180 }}
+                    aria-label={`Reference for ${i.label}`}
+                    placeholder="Reference"
+                    value={refs[i.key] ?? ''}
+                    onChange={(e) => setRefs({ ...refs, [i.key]: e.target.value })}
+                  />
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() =>
+                      act.run(() => api.companyStatusAct(row.id, 'tick', { tick: i.key, ref: refs[i.key] ?? '' }), 'Step confirmed.')
+                    }
+                  >
                     Confirm
                   </button>
                 </span>
@@ -104,12 +118,20 @@ function Row({ row }: { row: CompanyStatuses['rows'][number] }) {
             </Named>
           )}
           {row.canSet && (
-            <button className="btn btn-primary btn-sm" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.companyStatusAct(row.id, 'set', { status: to, reason }), 'Status changed.')}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy || reason.trim().length < 10}
+              onClick={() => act.run(() => api.companyStatusAct(row.id, 'set', { status: to, reason }), 'Status changed.')}
+            >
               Set status
             </button>
           )}
           {row.canClose && (
-            <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 3} onClick={() => act.run(() => api.companyStatusAct(row.id, 'close', { reason }), 'Company closed.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || reason.trim().length < 3}
+              onClick={() => act.run(() => api.companyStatusAct(row.id, 'close', { reason }), 'Company closed.')}
+            >
               Close the company
             </button>
           )}

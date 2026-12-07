@@ -22,7 +22,12 @@ const KEY_LABEL: Record<(typeof KEYS)[number], string> = {
   socsoEe: 'SOCSO employee',
   lindungEe: 'LINDUNG 24 Jam',
 };
-const TONE: Record<Charge['status'], 'warn' | 'info' | 'ok' | 'neutral'> = { issued: 'warn', paid: 'info', received: 'ok', cancelled: 'neutral' };
+const TONE: Record<Charge['status'], 'warn' | 'info' | 'ok' | 'neutral'> = {
+  issued: 'warn',
+  paid: 'info',
+  received: 'ok',
+  cancelled: 'neutral',
+};
 
 function rm(n: number): string {
   return `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -45,8 +50,8 @@ export function FwStatView() {
         <div>
           <h1>Nepali EPF and SOCSO</h1>
           <p>
-            The company holding the worker's permit pays EPF and SOCSO. The company or branch that used the worker repays that amount every month, for the days
-            it used the worker. The salary is paid by the company or branch that uses the worker.
+            The company holding the worker's permit pays EPF and SOCSO. The company or branch that used the worker repays that amount every
+            month, for the days it used the worker. The salary is paid by the company or branch that uses the worker.
           </p>
         </div>
         <div className="k-head-actions">
@@ -55,9 +60,18 @@ export function FwStatView() {
       </div>
       <Kpis>
         <Kpi label="To repay" value={toRepay.length} tone={toRepay.length ? 'warn' : 'ok'} note="Debit notes waiting for your transfer" />
-        <Kpi label="Late" value={data.overdue} tone={data.overdue ? 'crit' : 'ok'} note={`Not repaid within ${data.rule.value.repayDays} days`} />
-        {data.financeOwners.length > 0 && <Kpi label="To check in" value={toCheck.length} tone={toCheck.length ? 'warn' : 'ok'} note="Repaid, match to the bank" />}
-        {data.financeOwners.length > 0 && <Kpi label="Months to charge" value={data.toCharge.length} tone={data.toCharge.length ? 'warn' : 'ok'} />}
+        <Kpi
+          label="Late"
+          value={data.overdue}
+          tone={data.overdue ? 'crit' : 'ok'}
+          note={`Not repaid within ${data.rule.value.repayDays} days`}
+        />
+        {data.financeOwners.length > 0 && (
+          <Kpi label="To check in" value={toCheck.length} tone={toCheck.length ? 'warn' : 'ok'} note="Repaid, match to the bank" />
+        )}
+        {data.financeOwners.length > 0 && (
+          <Kpi label="Months to charge" value={data.toCharge.length} tone={data.toCharge.length ? 'warn' : 'ok'} />
+        )}
       </Kpis>
       {data.financeOwners.length > 0 && (
         <section className="panel">
@@ -84,7 +98,8 @@ export function FwStatView() {
                   {p.workerName} · {p.staffNo}
                 </div>
                 <div className="muted small">
-                  Permit: {p.ownerName} · used by {userOf(p)} from {dateLabel(p.from)} · salary paid by the {p.salaryPaidBy === 'branch' ? 'branch' : 'company'}
+                  Permit: {p.ownerName} · used by {userOf(p)} from {dateLabel(p.from)} · salary paid by the{' '}
+                  {p.salaryPaidBy === 'branch' ? 'branch' : 'company'}
                 </div>
               </div>
             ))}
@@ -115,9 +130,7 @@ function DueRow({ d }: { d: Due }) {
           <div style={{ fontWeight: 600 }}>
             {d.period} · {userOf(d)}
           </div>
-          <div className="muted small">
-            {`${d.workers} Nepali worker${d.workers === 1 ? '' : 's'} of ${d.ownerName}`}
-          </div>
+          <div className="muted small">{`${d.workers} Nepali worker${d.workers === 1 ? '' : 's'} of ${d.ownerName}`}</div>
         </div>
         {!open && (
           <button className="btn btn-sm" onClick={() => setOpen(true)}>
@@ -130,11 +143,26 @@ function DueRow({ d }: { d: Due }) {
   );
 }
 
-type Row = { personId: string; staffNo: string; workerName: string; daysUsed: number; daysInMonth: number; wage: string; paid: Record<(typeof KEYS)[number], string>; expected: FwStatDraftRow['expected']; kwspRef: string; perkesoRef: string; note: string };
+type Row = {
+  personId: string;
+  staffNo: string;
+  workerName: string;
+  daysUsed: number;
+  daysInMonth: number;
+  wage: string;
+  paid: Record<(typeof KEYS)[number], string>;
+  expected: FwStatDraftRow['expected'];
+  kwspRef: string;
+  perkesoRef: string;
+  note: string;
+};
 
 function IssueForm({ d, onDone }: { d: Due; onDone: () => void }) {
   const scope = { ownerCompanyId: d.ownerCompanyId, userCompanyId: d.userCompanyId, userBranchId: d.userBranchId, period: d.period };
-  const { data, error } = useLoad(() => api.fwStatAct('draft', scope) as Promise<FwStatDraftRow[]>, [d.ownerCompanyId, d.userCompanyId, d.userBranchId, d.period]);
+  const { data, error } = useLoad(
+    () => api.fwStatAct('draft', scope) as Promise<FwStatDraftRow[]>,
+    [d.ownerCompanyId, d.userCompanyId, d.userBranchId, d.period],
+  );
   const [rows, setRows] = useState<Row[] | null>(null);
   const [note, setNote] = useState('');
   const act = useAction();
@@ -160,8 +188,9 @@ function IssueForm({ d, onDone }: { d: Due; onDone: () => void }) {
   return (
     <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div className="muted small">
-        Enter what {d.ownerName} paid KWSP and PERKESO for each worker for the whole of {d.period}, with the receipt numbers. The figures start from the published
-        rates on the wage; change them to what was paid, and say why when they differ. The user repays its share for the days it used the worker.
+        Enter what {d.ownerName} paid KWSP and PERKESO for each worker for the whole of {d.period}, with the receipt numbers. The figures
+        start from the published rates on the wage; change them to what was paid, and say why when they differ. The user repays its share
+        for the days it used the worker.
       </div>
       {list.map((r, i) => (
         <div key={r.personId} className="panel" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -172,12 +201,20 @@ function IssueForm({ d, onDone }: { d: Due; onDone: () => void }) {
             {`Used ${r.daysUsed} of ${r.daysInMonth} days`}
             {(() => {
               const lv = data.find((w) => w.personId === r.personId)?.levy;
-              return lv ? ` · levy share ${rm(lv.charged)} (of ${rm(lv.yearly)} a year, added to the debit note)` : ' · no levy recorded on the work permit renewal';
+              return lv
+                ? ` · levy share ${rm(lv.charged)} (of ${rm(lv.yearly)} a year, added to the debit note)`
+                : ' · no levy recorded on the work permit renewal';
             })()}
           </div>
           <label className="field">
             <span className="label">Wage for the month (RM)</span>
-            <input className="input" inputMode="decimal" aria-label={`Wage ${r.staffNo}`} value={r.wage} onChange={(e) => set(i, { wage: e.target.value })} />
+            <input
+              className="input"
+              inputMode="decimal"
+              aria-label={`Wage ${r.staffNo}`}
+              value={r.wage}
+              onChange={(e) => set(i, { wage: e.target.value })}
+            />
           </label>
           <div className="grid-2">
             {KEYS.map((k) => {
@@ -187,19 +224,57 @@ function IssueForm({ d, onDone }: { d: Due; onDone: () => void }) {
                   <span className="label">
                     {KEY_LABEL[k]} paid (RM){off ? ` · rate gives ${rm(r.expected[k])}` : ''}
                   </span>
-                  <input className="input" inputMode="decimal" aria-label={`${KEY_LABEL[k]} ${r.staffNo}`} value={r.paid[k]} onChange={(e) => set(i, { paid: { ...r.paid, [k]: e.target.value } })} />
+                  <input
+                    className="input"
+                    inputMode="decimal"
+                    aria-label={`${KEY_LABEL[k]} ${r.staffNo}`}
+                    value={r.paid[k]}
+                    onChange={(e) => set(i, { paid: { ...r.paid, [k]: e.target.value } })}
+                  />
                 </label>
               );
             })}
           </div>
           <div className="grid-2">
-            <Named label={`KWSP receipt ${r.staffNo}`}><input className="input" aria-label={`KWSP receipt ${r.staffNo}`} placeholder="KWSP receipt number" value={r.kwspRef} onChange={(e) => set(i, { kwspRef: e.target.value })} /></Named>
-            <Named label={`PERKESO receipt ${r.staffNo}`}><input className="input" aria-label={`PERKESO receipt ${r.staffNo}`} placeholder="PERKESO receipt number" value={r.perkesoRef} onChange={(e) => set(i, { perkesoRef: e.target.value })} /></Named>
+            <Named label={`KWSP receipt ${r.staffNo}`}>
+              <input
+                className="input"
+                aria-label={`KWSP receipt ${r.staffNo}`}
+                placeholder="KWSP receipt number"
+                value={r.kwspRef}
+                onChange={(e) => set(i, { kwspRef: e.target.value })}
+              />
+            </Named>
+            <Named label={`PERKESO receipt ${r.staffNo}`}>
+              <input
+                className="input"
+                aria-label={`PERKESO receipt ${r.staffNo}`}
+                placeholder="PERKESO receipt number"
+                value={r.perkesoRef}
+                onChange={(e) => set(i, { perkesoRef: e.target.value })}
+              />
+            </Named>
           </div>
-          <Named label={`Note ${r.staffNo}`}><input className="input" aria-label={`Note ${r.staffNo}`} placeholder="Why a figure differs from the rate (if it does)" value={r.note} onChange={(e) => set(i, { note: e.target.value })} /></Named>
+          <Named label={`Note ${r.staffNo}`}>
+            <input
+              className="input"
+              aria-label={`Note ${r.staffNo}`}
+              placeholder="Why a figure differs from the rate (if it does)"
+              value={r.note}
+              onChange={(e) => set(i, { note: e.target.value })}
+            />
+          </Named>
         </div>
       ))}
-      <Named label="Note on the debit note"><input className="input" aria-label="Note on the debit note" placeholder="Note on the debit note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+      <Named label="Note on the debit note">
+        <input
+          className="input"
+          aria-label="Note on the debit note"
+          placeholder="Note on the debit note (optional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </Named>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
         <button
@@ -257,11 +332,7 @@ function ChargeRow({ c }: { c: Charge }) {
               {`Repaid ${rm(c.paid.amount)} on ${dateLabel(c.paid.paidOn)}, bank reference ${c.paid.bankRef} (${c.paid.by})`}
             </div>
           )}
-          {c.received && (
-            <div className="small">
-              {`Checked in by ${c.received.by}: ${c.received.note}`}
-            </div>
-          )}
+          {c.received && <div className="small">{`Checked in by ${c.received.by}: ${c.received.note}`}</div>}
           {c.cancelled && <div className="small">{`Cancelled by ${c.cancelled.by}: ${c.cancelled.reason}`}</div>}
         </div>
         <div className="row" style={{ gap: 4 }}>
@@ -289,7 +360,9 @@ function ChargeRow({ c }: { c: Charge }) {
           </button>
         )}
       </div>
-      {c.status === 'paid' && !c.canReceive && c.paid && <div className="muted small">Waiting for {c.names.owner}'s Finance to match it to the bank.</div>}
+      {c.status === 'paid' && !c.canReceive && c.paid && (
+        <div className="muted small">Waiting for {c.names.owner}'s Finance to match it to the bank.</div>
+      )}
       {open && (
         <div className="list" style={{ gap: 4 }}>
           {c.lines.map((l) => (
@@ -309,10 +382,16 @@ function ChargeRow({ c }: { c: Charge }) {
       )}
       {step === 'repay' && (
         <div className="panel" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div className="muted small">Repay the full {rm(c.total)} in one transfer to {c.names.owner}, then record it here.</div>
+          <div className="muted small">
+            Repay the full {rm(c.total)} in one transfer to {c.names.owner}, then record it here.
+          </div>
           <div className="grid-2">
-            <Named label="Bank transfer reference"><input className="input" aria-label="Bank transfer reference" value={bankRef} onChange={(e) => setBankRef(e.target.value)} /></Named>
-            <Named label="Transfer date"><input className="input" type="date" aria-label="Transfer date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} /></Named>
+            <Named label="Bank transfer reference">
+              <input className="input" aria-label="Bank transfer reference" value={bankRef} onChange={(e) => setBankRef(e.target.value)} />
+            </Named>
+            <Named label="Transfer date">
+              <input className="input" type="date" aria-label="Transfer date" value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+            </Named>
           </div>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
@@ -320,7 +399,13 @@ function ChargeRow({ c }: { c: Charge }) {
               className="btn btn-primary btn-sm"
               disabled={act.busy || bankRef.trim().length < 3}
               onClick={async () => {
-                if (await act.run(() => api.fwStatAct('repaid', { pairId: c.pairId, bankRef: bankRef.trim(), paidOn, amount: c.total }), 'Repayment recorded.')) done();
+                if (
+                  await act.run(
+                    () => api.fwStatAct('repaid', { pairId: c.pairId, bankRef: bankRef.trim(), paidOn, amount: c.total }),
+                    'Repayment recorded.',
+                  )
+                )
+                  done();
               }}
             >
               Save
@@ -333,16 +418,19 @@ function ChargeRow({ c }: { c: Charge }) {
       )}
       {(step === 'receive' || step === 'cancel') && (
         <div className="panel" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <Named label={step === 'receive' ? 'Bank statement line' : 'Why it is cancelled'}><input
-            className="input"
-            aria-label={step === 'receive' ? 'Bank statement line' : 'Why it is cancelled'}
-            placeholder={step === 'receive' ? 'Bank statement line or comment (needed)' : 'Why it is cancelled (needed)'}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          /></Named>
+          <Named label={step === 'receive' ? 'Bank statement line' : 'Why it is cancelled'}>
+            <input
+              className="input"
+              aria-label={step === 'receive' ? 'Bank statement line' : 'Why it is cancelled'}
+              placeholder={step === 'receive' ? 'Bank statement line or comment (needed)' : 'Why it is cancelled (needed)'}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
             <button
+              data-step="final"
               className="btn btn-primary btn-sm"
               disabled={act.busy || text.trim().length < (step === 'cancel' ? 5 : 3)}
               onClick={async () => {

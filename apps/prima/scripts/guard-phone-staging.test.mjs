@@ -94,12 +94,19 @@ const env = (name) => {
   return e ? (e.value ?? `secretref:${e.secretRef}`) : '';
 };
 function run(...args) {
-  const r = spawnSync('bash', [script, ...args], { encoding: 'utf8', env: { ...process.env, PATH: `${temporary}:${process.env.PATH}`, GUARD_PHONE_WAIT_SECONDS: '0' } });
+  const r = spawnSync('bash', [script, ...args], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: `${temporary}:${process.env.PATH}`, GUARD_PHONE_WAIT_SECONDS: '0' },
+  });
   return { code: r.status, out: r.stdout + r.stderr };
 }
 /** The same decision infra/check-staging.sh makes on the API's WEB_ORIGIN. */
 function originState() {
-  const r = spawnSync('bash', ['-c', `. "${origins}"; guard_origin_state "$1" "$2" "$3"`, 'x', WEB, env('WEB_ORIGIN'), env('GUARD_PHONE')], { encoding: 'utf8' });
+  const r = spawnSync(
+    'bash',
+    ['-c', `. "${origins}"; guard_origin_state "$1" "$2" "$3"`, 'x', WEB, env('WEB_ORIGIN'), env('GUARD_PHONE')],
+    { encoding: 'utf8' },
+  );
   return r.stdout.trim();
 }
 
@@ -140,7 +147,9 @@ describe('guard phone trial on staging, and switching it off', () => {
 
   it('without the read right on that one secret, apply stops and leaves the API unchanged', () => {
     reset();
-    const st = state(); st.readGranted = false; writeFileSync(STATE, JSON.stringify(st));
+    const st = state();
+    st.readGranted = false;
+    writeFileSync(STATE, JSON.stringify(st));
     const r = run('--apply');
     assert.equal(r.code, 1, r.out);
     assert.match(r.out, /may not read guard-phone-secret yet/);
@@ -185,7 +194,9 @@ describe('guard phone trial on staging, and switching it off', () => {
     assert.equal(originState(), 'leftover');
     // Anything other than the website followed by the app origins is still wrong.
     const bad = (value, phone = 'on') =>
-      spawnSync('bash', ['-c', `. "${origins}"; guard_origin_state "$1" "$2" "$3"`, 'x', WEB, value, phone], { encoding: 'utf8' }).stdout.trim();
+      spawnSync('bash', ['-c', `. "${origins}"; guard_origin_state "$1" "$2" "$3"`, 'x', WEB, value, phone], {
+        encoding: 'utf8',
+      }).stdout.trim();
     assert.equal(bad(`https://localhost,${WEB}`), 'wrong');
     assert.equal(bad(`${WEB},https://evil.example.net`), 'wrong');
     assert.equal(bad(`${WEB},https://localhost,https://evil.example.net`), 'wrong');

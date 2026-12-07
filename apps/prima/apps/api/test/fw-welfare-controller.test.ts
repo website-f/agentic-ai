@@ -52,7 +52,13 @@ it('record route refuses unknown kinds, concerns, types and dates, and binds the
 
 it('close route needs a note and a numeric repaid amount', async () => {
   const { c, calls } = harness();
-  for (const bad of [{}, { note: 5 }, { note: 'Paid back', repaid: '100' }, { note: 'x'.repeat(501) }, { note: 'Given back', custody: 'agent' }]) {
+  for (const bad of [
+    {},
+    { note: 5 },
+    { note: 'Paid back', repaid: '100' },
+    { note: 'x'.repeat(501) },
+    { note: 'Given back', custody: 'agent' },
+  ]) {
     assert.throws(() => c.fwCheckClose('u-signed-in', 'fwc-1', bad as never), JSON.stringify(bad));
   }
   await c.fwCheckClose('u-signed-in', 'fwc-1', { note: 'Paid back in full', repaid: 100 } as never);

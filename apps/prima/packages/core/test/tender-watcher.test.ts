@@ -62,8 +62,13 @@ describe('tender watcher flow (AH11)', () => {
     await expect(svc.tenderWatchPlan(mgr)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setTenderSourceWatch(exec, site.id, { allowed: true, note: 'Terms read' })).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setTenderSourceWatch(mgr, site.id, { allowed: true, note: '' })).rejects.toThrow(/terms/);
-    await expect(svc.recordTenderWatch(watcher, site.id, { pages: [{ url: PAGE, outcome: 'READ', note: '' }], finds: [] })).rejects.toThrow(/not allowed/);
-    await svc.setTenderSourceWatch(mgr, site.id, { allowed: true, note: 'Terms of use page read 23 Nov: public notices, no ban on reading' });
+    await expect(svc.recordTenderWatch(watcher, site.id, { pages: [{ url: PAGE, outcome: 'READ', note: '' }], finds: [] })).rejects.toThrow(
+      /not allowed/,
+    );
+    await svc.setTenderSourceWatch(mgr, site.id, {
+      allowed: true,
+      note: 'Terms of use page read 23 Nov: public notices, no ban on reading',
+    });
     expect(await svc.tenderWatchPlan(watcher)).toEqual([{ id: site.id, buyer: 'Buyer Example (mock)', urls: [PAGE], known: [] }]);
 
     const finds = watchPage(HTML, PAGE);
@@ -71,7 +76,10 @@ describe('tender watcher flow (AH11)', () => {
     expect(r1).toMatchObject({ read: 1, found: 3, fresh: 3 });
     // A page not on the site's list is ignored; the same notices again are not new.
     const r2 = await svc.recordTenderWatch(watcher, site.id, {
-      pages: [{ url: PAGE, outcome: 'READ', note: '' }, { url: 'https://elsewhere.example/x', outcome: 'READ', note: '' }],
+      pages: [
+        { url: PAGE, outcome: 'READ', note: '' },
+        { url: 'https://elsewhere.example/x', outcome: 'READ', note: '' },
+      ],
       finds,
     });
     expect(r2).toMatchObject({ pages: 1, fresh: 0 });
@@ -83,11 +91,18 @@ describe('tender watcher flow (AH11)', () => {
     expect((await svc.marketingBoard(mgr)).alerts.some((a) => a.tag === 'Watcher')).toBe(true);
 
     const [a, b] = row.watchFinds!;
-    await expect(svc.answerTenderWatchFind(await svc.user('u-cm-sasa'), site.id, a.key, { action: 'NOT_FOR_US', note: 'Cleaning only' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.answerTenderWatchFind(await svc.user('u-cm-sasa'), site.id, a.key, { action: 'NOT_FOR_US', note: 'Cleaning only' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.answerTenderWatchFind(mgr, site.id, a.key, { action: 'NOT_FOR_US', note: '' })).rejects.toThrow(/reason/);
     await svc.answerTenderWatchFind(exec, site.id, a.key, { action: 'NOT_FOR_US', note: 'Outside our areas' });
     await expect(svc.answerTenderWatchFind(mgr, site.id, a.key, { action: 'NOT_FOR_US', note: 'Again' })).rejects.toThrow(/already/);
-    await svc.answerTenderWatchFind(mgr, site.id, b.key, { action: 'RECORD', channel: 'GOVERNMENT', kind: 'TENDER', closesOn: b.closesOn ?? '2026-12-20' });
+    await svc.answerTenderWatchFind(mgr, site.id, b.key, {
+      action: 'RECORD',
+      channel: 'GOVERNMENT',
+      kind: 'TENDER',
+      closesOn: b.closesOn ?? '2026-12-20',
+    });
     const recorded = ds.tenderSources.find((x) => x.id === site.id)!.watchFinds!.find((f) => f.key === b.key)!;
     expect(recorded.state).toBe('RECORDED');
     const opp = ds.tenderOpportunities.find((o) => o.id === recorded.answer!.opportunityId)!;

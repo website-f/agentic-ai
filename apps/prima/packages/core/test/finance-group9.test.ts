@@ -41,7 +41,10 @@ describe('Purchases paid against the three-way match', () => {
     const { store, svc } = setup();
     const f = (await store.get('finStatus', `fin-${C}`))!;
     await store.update('finStatus', f.id, {
-      payees: [payee('payee-sasa-up', 'Uniform Pro Supplies Sdn Bhd (mock)', '7889'), payee('payee-sasa-x', 'Other Supplies (mock)', '1111')],
+      payees: [
+        payee('payee-sasa-up', 'Uniform Pro Supplies Sdn Bhd (mock)', '7889'),
+        payee('payee-sasa-x', 'Other Supplies (mock)', '1111'),
+      ],
     });
     const lead = await svc.user('u-fin-t4-lead');
     const desk = await svc.finance.desk(lead);
@@ -54,15 +57,15 @@ describe('Purchases paid against the three-way match', () => {
     const base = { purpose: 'Uniforms', dueOn: '2026-11-10', bankId: co.banks[0].id, sqlRef: 'PI-00991', purchaseId: pur.id };
     await expect(svc.finance.createPayment(lead, C, { ...base, payeeId: 'payee-sasa-up', amount: 2900 })).rejects.toThrow(/2800/);
     await expect(svc.finance.createPayment(lead, C, { ...base, payeeId: 'payee-sasa-x', amount: 2800 })).rejects.toThrow(/7889/);
-    await expect(svc.finance.createPayment(lead, C, { ...base, purchaseId: 'pr-co-sasa-5', payeeId: 'payee-sasa-up', amount: 2760 })).rejects.toThrow(
-      /not ready/,
-    );
+    await expect(
+      svc.finance.createPayment(lead, C, { ...base, purchaseId: 'pr-co-sasa-5', payeeId: 'payee-sasa-up', amount: 2760 }),
+    ).rejects.toThrow(/not ready/);
     const p = await svc.finance.createPayment(lead, C, { ...base, payeeId: 'payee-sasa-up', amount: 2800, subject: 'finance' });
     // Procurement & Inventory is the COO's department: the COO or the CEO approves, whatever the preparer chose.
     expect(p).toMatchObject({ purchaseId: pur.id, subject: 'inventory', needs: 'coo' });
-    await expect(svc.finance.createPayment(lead, C, { ...base, payeeId: 'payee-sasa-up', amount: 2800, sqlRef: 'PI-00992' })).rejects.toThrow(
-      /already being paid/,
-    );
+    await expect(
+      svc.finance.createPayment(lead, C, { ...base, payeeId: 'payee-sasa-up', amount: 2800, sqlRef: 'PI-00992' }),
+    ).rejects.toThrow(/already being paid/);
     const board = await svc.purBoard(await svc.user('u-fd'));
     expect(board.requests.find((r) => r.req.id === pur.id)!.paid).toMatchObject({ paymentId: p.id, status: 'prepared' });
   });
@@ -76,14 +79,22 @@ describe('Client credit limits', () => {
     const post = { siteId: client.siteIds[0], name: 'Gate B (mock)', shiftStructure: 'A', guardsPerShift: 1 };
     // No limit and nothing overdue: no warning.
     await svc.saveRecord(cm, 'post', null, C, post);
-    await expect(svc.financeControls.creditAction(cm, C, 'limit', { clientAccountId: client.id, limit: 1, comment: 'x' })).rejects.toThrow();
-    await expect(svc.financeControls.creditAction(lead, C, 'balance', { clientAccountId: client.id, owed: 1 })).rejects.toThrow(/limit first/);
+    await expect(
+      svc.financeControls.creditAction(cm, C, 'limit', { clientAccountId: client.id, limit: 1, comment: 'x' }),
+    ).rejects.toThrow();
+    await expect(svc.financeControls.creditAction(lead, C, 'balance', { clientAccountId: client.id, owed: 1 })).rejects.toThrow(
+      /limit first/,
+    );
     await svc.financeControls.creditAction(fd, C, 'limit', { clientAccountId: client.id, limit: 50000, comment: 'Two months of billing' });
     await svc.financeControls.creditAction(lead, C, 'balance', { clientAccountId: client.id, owed: 62000, oldestUnpaidOn: '2026-09-15' });
     const f = (await store.get('finStatus', `fin-${C}`))!;
     expect(finCreditStatus(f, client, '2026-11-03').reasons[0]).toMatch(/over its credit limit/);
     await expect(svc.saveRecord(cm, 'post', null, C, { ...post, name: 'Gate C (mock)' })).rejects.toThrow(/Finance warning/);
-    await svc.saveRecord(cm, 'post', null, C, { ...post, name: 'Gate C (mock)', creditReason: 'Client signed a variation order for the new gate (mock)' });
+    await svc.saveRecord(cm, 'post', null, C, {
+      ...post,
+      name: 'Gate C (mock)',
+      creditReason: 'Client signed a variation order for the new gate (mock)',
+    });
     expect((await svc.financeControls.home(fd)).some((t) => /post\(s\) added for clients Finance warned about/.test(t.title))).toBe(true);
     const o = (await store.get('finStatus', `fin-${C}`))!.creditOverrides![0];
     await svc.financeControls.creditAction(lead, C, 'seen', { overrideId: o.id, comment: 'Chasing the September invoice with the client' });
@@ -95,7 +106,9 @@ describe('Client credit limits', () => {
     const client = (await store.get('clientAccounts', 'cl-st-sasa-001'))!;
     const f = (await store.get('finStatus', `fin-${C}`))!;
     expect(finCreditStatus(f, client, '2026-11-03').warn).toBe(false);
-    expect(finCreditStatus(f, { ...client, billing: { ...client.billing!, overdueDays: 100 } }, '2026-11-03').reasons[0]).toMatch(/unpaid for 1\d\d days/);
+    expect(finCreditStatus(f, { ...client, billing: { ...client.billing!, overdueDays: 100 } }, '2026-11-03').reasons[0]).toMatch(
+      /unpaid for 1\d\d days/,
+    );
   });
 });
 
@@ -105,7 +118,11 @@ describe('Key numbers on the home screen', () => {
     const fd = await svc.user('u-fd');
     const tiles = await svc.financeControls.keyTiles(fd);
     expect(tiles.map((t) => t.label)).toEqual(
-      expect.arrayContaining(['Cash in the banks (RM thousand)', 'Payments due in 7 days (RM thousand)', 'Invoices over 90 days (RM thousand)']),
+      expect.arrayContaining([
+        'Cash in the banks (RM thousand)',
+        'Payments due in 7 days (RM thousand)',
+        'Invoices over 90 days (RM thousand)',
+      ]),
     );
     const home = await svc.home(fd);
     expect(home.tiles.some((t) => t.label === 'Cash in the banks (RM thousand)')).toBe(true);
@@ -130,7 +147,11 @@ describe('Supplier statements', () => {
       releasedOn: on,
     });
     await store.update('finStatus', f.id, {
-      payees: [...(f.payees ?? []), payee('payee-big', 'Big Supplier (mock)', '2222'), payee('payee-small', 'Small Supplier (mock)', '3333')],
+      payees: [
+        ...(f.payees ?? []),
+        payee('payee-big', 'Big Supplier (mock)', '2222'),
+        payee('payee-small', 'Small Supplier (mock)', '3333'),
+      ],
       payments: [...(f.payments ?? []), pay('pay-x1', 'payee-big', 90000, '2026-08-01'), pay('pay-x2', 'payee-small', 500, '2026-08-02')],
     });
     const [de, dep] = await Promise.all(['u-fin-t1-de1', 'u-fin-t1-dep'].map((id) => svc.user(id)));
@@ -154,8 +175,13 @@ describe('Supplier statements', () => {
       comment: 'Invoice INV-77 dated 30 Sep not yet received by us',
     })) as { id: string; diff: number };
     expect(c.diff).toBe(2000);
-    await expect(svc.financeControls.supplierStatementAction(de, 'co-09', 'review', { checkId: c.id, comment: 'Looked at INV-77' })).rejects.toThrow();
-    await svc.financeControls.supplierStatementAction(dep, 'co-09', 'review', { checkId: c.id, comment: 'Saw INV-77 in the supplier statement' });
+    await expect(
+      svc.financeControls.supplierStatementAction(de, 'co-09', 'review', { checkId: c.id, comment: 'Looked at INV-77' }),
+    ).rejects.toThrow();
+    await svc.financeControls.supplierStatementAction(dep, 'co-09', 'review', {
+      checkId: c.id,
+      comment: 'Saw INV-77 in the supplier statement',
+    });
     v = (await svc.financeControls.view(de, 'co-09')).supplierStatements;
     expect(v.rows.find((r) => r.payeeId === 'payee-big')!.check!.reviewed).toBeTruthy();
     // After the due day, the ones not done keep the close open.

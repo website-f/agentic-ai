@@ -33,17 +33,29 @@ describe('PgStore date windows and company filters', () => {
       // A date field with only a lower bound, and a company list through the company index.
       const sAll = await store.list('shifts', { companyId: ['co-sasa', 'co-arsh'] });
       const sWin = { field: 'date' as const, from: day };
-      assert.deepEqual(ids(await store.list('shifts', { companyId: ['co-sasa', 'co-arsh'] }, sWin)), ids(sAll.filter((s) => inRange(s, sWin))));
+      assert.deepEqual(
+        ids(await store.list('shifts', { companyId: ['co-sasa', 'co-arsh'] }, sWin)),
+        ids(sAll.filter((s) => inRange(s, sWin))),
+      );
       assert.ok(sAll.every((s) => s.companyId === 'co-sasa' || s.companyId === 'co-arsh'));
       // Company filter plus another field (company index and containment together).
       const one = sAll.find((s) => s.companyId === 'co-sasa')!;
-      assert.deepEqual(ids(await store.list('shifts', { companyId: 'co-sasa', date: one.date })), ids(sAll.filter((s) => s.companyId === 'co-sasa' && s.date === one.date)));
+      assert.deepEqual(
+        ids(await store.list('shifts', { companyId: 'co-sasa', date: one.date })),
+        ids(sAll.filter((s) => s.companyId === 'co-sasa' && s.date === one.date)),
+      );
       // Person and site filters through their own btree indexes match the in-memory filter.
       const who = sAll.find((s) => s.personId)!;
       assert.deepEqual(ids(await store.list('shifts', { personId: who.personId! })), ids(sAll.filter((s) => s.personId === who.personId)));
-      assert.deepEqual(ids(await store.list('shifts', { siteId: who.siteId, personId: who.personId! })), ids(sAll.filter((s) => s.personId === who.personId && s.siteId === who.siteId)));
+      assert.deepEqual(
+        ids(await store.list('shifts', { siteId: who.siteId, personId: who.personId! })),
+        ids(sAll.filter((s) => s.personId === who.personId && s.siteId === who.siteId)),
+      );
       const att = all.find((a) => a.personId)!;
-      assert.deepEqual(ids(await store.list('attendance', { personId: att.personId })), ids(all.filter((a) => a.personId === att.personId)));
+      assert.deepEqual(
+        ids(await store.list('attendance', { personId: att.personId })),
+        ids(all.filter((a) => a.personId === att.personId)),
+      );
       assert.deepEqual(await store.list('shifts', { personId: "x' OR '1'='1" }), []);
       // Rows by id on a company table (primary key) match the in-memory filter.
       const people = await store.list('people', { companyId: 'co-sasa' });

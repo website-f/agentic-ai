@@ -98,13 +98,41 @@ export interface SpInboxItem extends SpRequest {
 }
 
 export const CONNECTOR_INFO: Record<ConnectorKey, { name: string; reads: string; manual: string }> = {
-  cloudflare: { name: 'Cloudflare', reads: 'Pages projects, latest deployment, DNS records (read-only token)', manual: 'Hosting and publication are recorded by hand' },
-  github: { name: 'GitHub', reads: 'Website repositories and latest commit (read-only)', manual: 'Preview links and versions are recorded by hand' },
-  uptime: { name: 'Uptime monitor (UptimeRobot)', reads: 'Up or down and certificate expiry for each monitor (read-only key)', manual: 'Monthly checks are confirmed by a person' },
-  registrar: { name: 'Domain expiry (public RDAP)', reads: 'Registry expiry date per domain; no account or key', manual: 'Expiry dates and renewals are recorded by hand' },
-  maildns: { name: 'Email DNS check (public DNS)', reads: 'SPF, DKIM, DMARC and MX records of each domain; no account or key', manual: 'Email health is recorded by hand' },
-  m365: { name: 'Microsoft 365 email and Teams', reads: 'Sends Prima notices by email (from the IT notices mailbox) and to the IT Teams channel', manual: 'Notices show inside Prima only' },
-  sharepoint: { name: 'SharePoint list "Website requests"', reads: 'IT instructions, proposals and change requests, read-only', manual: 'Requests are raised in Prima by hand' },
+  cloudflare: {
+    name: 'Cloudflare',
+    reads: 'Pages projects, latest deployment, DNS records (read-only token)',
+    manual: 'Hosting and publication are recorded by hand',
+  },
+  github: {
+    name: 'GitHub',
+    reads: 'Website repositories and latest commit (read-only)',
+    manual: 'Preview links and versions are recorded by hand',
+  },
+  uptime: {
+    name: 'Uptime monitor (UptimeRobot)',
+    reads: 'Up or down and certificate expiry for each monitor (read-only key)',
+    manual: 'Monthly checks are confirmed by a person',
+  },
+  registrar: {
+    name: 'Domain expiry (public RDAP)',
+    reads: 'Registry expiry date per domain; no account or key',
+    manual: 'Expiry dates and renewals are recorded by hand',
+  },
+  maildns: {
+    name: 'Email DNS check (public DNS)',
+    reads: 'SPF, DKIM, DMARC and MX records of each domain; no account or key',
+    manual: 'Email health is recorded by hand',
+  },
+  m365: {
+    name: 'Microsoft 365 email and Teams',
+    reads: 'Sends Prima notices by email (from the IT notices mailbox) and to the IT Teams channel',
+    manual: 'Notices show inside Prima only',
+  },
+  sharepoint: {
+    name: 'SharePoint list "Website requests"',
+    reads: 'IT instructions, proposals and change requests, read-only',
+    manual: 'Requests are raised in Prima by hand',
+  },
 };
 
 export function hostOf(url: string): string {

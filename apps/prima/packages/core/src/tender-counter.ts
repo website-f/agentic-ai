@@ -1,36 +1,24 @@
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { Quotation } from "./types";
-import type { Tender } from "./types";
-
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { Quotation } from './types';
+import type { Tender } from './types';
 
 /** A tender counts as entered once the bid was lodged (with the slip) or an outcome was recorded after lodging. */
 export function tenderEntered(t: Tender): boolean {
-  return (
-    !!t.submission ||
-    t.status === "submitted" ||
-    t.status === "won" ||
-    t.status === "lost"
-  );
+  return !!t.submission || t.status === 'submitted' || t.status === 'won' || t.status === 'lost';
 }
 
 /** The month a tender was entered: the day the slip was recorded, or the closing date for older records without it. */
-export function tenderEnteredOn(
-  t: Tender,
-): { on: IsoDate; fromClosing: boolean } | null {
+export function tenderEnteredOn(t: Tender): { on: IsoDate; fromClosing: boolean } | null {
   if (!tenderEntered(t)) return null;
-  if (t.submission?.at)
-    return { on: t.submission.at.slice(0, 10), fromClosing: false };
+  if (t.submission?.at) return { on: t.submission.at.slice(0, 10), fromClosing: false };
   return { on: t.closesOn, fromClosing: true };
 }
 
 /** The day a win was recorded, or the closing date for older records without it. */
-export function tenderWonOn(
-  t: Tender,
-): { on: IsoDate; fromClosing: boolean } | null {
-  if (t.status !== "won") return null;
-  if (t.outcome?.status === "won" && t.outcome.at)
-    return { on: t.outcome.at.slice(0, 10), fromClosing: false };
+export function tenderWonOn(t: Tender): { on: IsoDate; fromClosing: boolean } | null {
+  if (t.status !== 'won') return null;
+  if (t.outcome?.status === 'won' && t.outcome.at) return { on: t.outcome.at.slice(0, 10), fromClosing: false };
   return { on: t.closesOn, fromClosing: true };
 }
 
@@ -50,7 +38,7 @@ export function lastMonths(today: IsoDate, n: number): string[] {
   let m = Number(today.slice(5, 7));
   const out: string[] = [];
   for (let i = 0; i < n; i++) {
-    out.unshift(`${y}-${String(m).padStart(2, "0")}`);
+    out.unshift(`${y}-${String(m).padStart(2, '0')}`);
     m -= 1;
     if (m === 0) {
       m = 12;
@@ -77,8 +65,8 @@ export function lastHalves(today: IsoDate, n: number): string[] {
 }
 
 export function halfLabel(key: string): string {
-  const [y, h] = key.split("-H");
-  return h === "1" ? `Jan-Jun ${y}` : `Jul-Dec ${y}`;
+  const [y, h] = key.split('-H');
+  return h === '1' ? `Jan-Jun ${y}` : `Jul-Dec ${y}`;
 }
 
 export interface TenderCounterStaff {
@@ -112,10 +100,7 @@ function bump(rec: Record<string, number>, key: string) {
 }
 
 /** Counts one company's tenders. Months and periods with nothing stay out of the records (read as zero). */
-export function countCompanyTenders(
-  companyId: Id,
-  tenders: Tender[],
-): TenderCounterCompany {
+export function countCompanyTenders(companyId: Id, tenders: Tender[]): TenderCounterCompany {
   const out: TenderCounterCompany = {
     companyId,
     enteredByMonth: {},
@@ -146,49 +131,35 @@ export function countCompanyTenders(
     if (!entered) continue;
     bump(out.enteredByMonth, monthKey(entered.on));
     bump(out.enteredByHalf, halfKey(entered.on));
-    if (t.status === "submitted") out.awaitingResult += 1;
+    if (t.status === 'submitted') out.awaitingResult += 1;
     const won = tenderWonOn(t);
     if (won) bump(out.wonByHalf, halfKey(won.on));
     if (entered.fromClosing || won?.fromClosing) out.datedByClosing += 1;
     // A bid can be sent back and signed again; each person counts once per tender.
-    const preparer = [...(t.verifications ?? [])]
-      .reverse()
-      .find((v) => v.level === "PREPARER");
+    const preparer = [...(t.verifications ?? [])].reverse().find((v) => v.level === 'PREPARER');
     if (preparer) {
       const s = person(preparer.userId, preparer.by);
       bump(s.completedByMonth, monthKey(entered.on));
       bump(s.completedByHalf, halfKey(entered.on));
     }
-    const manager = [...(t.verifications ?? [])]
-      .reverse()
-      .find((v) => v.level === "MANAGER");
-    if (manager)
-      bump(
-        person(manager.userId, manager.by).verifiedByHalf,
-        halfKey(entered.on),
-      );
+    const manager = [...(t.verifications ?? [])].reverse().find((v) => v.level === 'MANAGER');
+    if (manager) bump(person(manager.userId, manager.by).verifiedByHalf, halfKey(entered.on));
   }
   out.staff = [...staff.values()].sort((a, b) => a.name.localeCompare(b.name));
   return out;
 }
 
 /** A quotation counts as sent once marked sent; accepted or rejected ones were sent first. */
-export function quotationSentOn(
-  q: Quotation,
-): { on: IsoDate; estimated: boolean } | null {
-  if (q.status !== "sent" && q.status !== "accepted" && q.status !== "rejected")
-    return null;
+export function quotationSentOn(q: Quotation): { on: IsoDate; estimated: boolean } | null {
+  if (q.status !== 'sent' && q.status !== 'accepted' && q.status !== 'rejected') return null;
   if (q.sent?.at) return { on: q.sent.at.slice(0, 10), estimated: false };
   return { on: (q.approvedAt ?? q.preparedAt).slice(0, 10), estimated: true };
 }
 
 /** The day the client accepted, or the sent date for older records without it. */
-export function quotationAcceptedOn(
-  q: Quotation,
-): { on: IsoDate; estimated: boolean } | null {
-  if (q.status !== "accepted") return null;
-  if (q.decided?.status === "accepted" && q.decided.at)
-    return { on: q.decided.at.slice(0, 10), estimated: false };
+export function quotationAcceptedOn(q: Quotation): { on: IsoDate; estimated: boolean } | null {
+  if (q.status !== 'accepted') return null;
+  if (q.decided?.status === 'accepted' && q.decided.at) return { on: q.decided.at.slice(0, 10), estimated: false };
   const sent = quotationSentOn(q);
   return sent ? { on: sent.on, estimated: true } : null;
 }
@@ -217,10 +188,7 @@ export interface QuotationCounterCompany {
 }
 
 /** Counts one company's quotations and proposals sent and accepted. */
-export function countCompanyQuotations(
-  companyId: Id,
-  quotations: Quotation[],
-): QuotationCounterCompany {
+export function countCompanyQuotations(companyId: Id, quotations: Quotation[]): QuotationCounterCompany {
   const out: QuotationCounterCompany = {
     companyId,
     sentByMonth: {},
@@ -237,7 +205,7 @@ export function countCompanyQuotations(
     if (!sent) continue;
     bump(out.sentByMonth, monthKey(sent.on));
     bump(out.sentByHalf, halfKey(sent.on));
-    if (q.status === "sent") out.awaitingAnswer += 1;
+    if (q.status === 'sent') out.awaitingAnswer += 1;
     const accepted = quotationAcceptedOn(q);
     if (accepted) bump(out.acceptedByHalf, halfKey(accepted.on));
     if (sent.estimated || accepted?.estimated) out.estimatedDates += 1;

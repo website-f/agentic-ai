@@ -36,9 +36,12 @@ export function oshEmployers(people: Person[], records: OfficeOsh[], today: IsoD
   const ids = [...new Set([...staff.keys(), ...records.map((r) => r.companyId)])].sort();
   return ids.map((companyId) => {
     const mine = records.filter((r) => r.companyId === companyId);
-    const coordinator = (mine.filter((r) => r.kind === 'coordinator' && !r.endedOn) as OshCoordinator[]).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
+    const coordinator =
+      (mine.filter((r) => r.kind === 'coordinator' && !r.endedOn) as OshCoordinator[]).sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
     const latest = new Map<string, OshOfficeAssessment>();
-    for (const a of mine.filter((r): r is OshOfficeAssessment => r.kind === 'assessment').sort((a, b) => a.assessedOn.localeCompare(b.assessedOn) || a.at.localeCompare(b.at)))
+    for (const a of mine
+      .filter((r): r is OshOfficeAssessment => r.kind === 'assessment')
+      .sort((a, b) => a.assessedOn.localeCompare(b.assessedOn) || a.at.localeCompare(b.at)))
       latest.set(a.workplace.toLowerCase(), a);
     const assessments = [...latest.values()].map((a) => ({ ...a, overdue: a.nextReviewOn < today }));
     const incidents = mine
@@ -46,6 +49,14 @@ export function oshEmployers(people: Person[], records: OfficeOsh[], today: IsoD
       .map((i) => ({ ...i, late: !i.reported && i.reportBy < today, form: oshForm(i.incident) }))
       .sort((a, b) => Number(!!a.reported) - Number(!!b.reported) || b.occurredOn.localeCompare(a.occurredOn));
     const n = staff.get(companyId) ?? 0;
-    return { companyId, staff: n, needsCoordinator: n >= RULES.officeOsh.value.coordinatorMinStaff && !coordinator, coordinator, assessments, noAssessment: n > 0 && assessments.length === 0, incidents };
+    return {
+      companyId,
+      staff: n,
+      needsCoordinator: n >= RULES.officeOsh.value.coordinatorMinStaff && !coordinator,
+      coordinator,
+      assessments,
+      noAssessment: n > 0 && assessments.length === 0,
+      incidents,
+    };
   });
 }

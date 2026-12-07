@@ -34,12 +34,21 @@ const FLAG: Record<string, string> = {
 
 export function ClientCodesPanel({ siteId }: { siteId: string }) {
   const board = useLoad(() => api.clientCodeBoard(siteId), [siteId]);
-  const [mode, setMode] = useState<{ k: 'none' } | { k: 'new' } | { k: 'edit'; code: Code } | { k: 'inspect'; code: Code; kind: 'site' | 'hostel' }>({ k: 'none' });
+  const [mode, setMode] = useState<
+    { k: 'none' } | { k: 'new' } | { k: 'edit'; code: Code } | { k: 'inspect'; code: Code; kind: 'site' | 'hostel' }
+  >({ k: 'none' });
   if (board.error) return <ErrorNotice error={board.error} />;
   if (!board.data) return <Loading what="client requirements" />;
   const b = board.data;
   if (mode.k === 'new' || mode.k === 'edit')
-    return <CodeForm siteId={siteId} templates={b.templates} code={mode.k === 'edit' ? mode.code.code : null} onDone={() => setMode({ k: 'none' })} />;
+    return (
+      <CodeForm
+        siteId={siteId}
+        templates={b.templates}
+        code={mode.k === 'edit' ? mode.code.code : null}
+        onDone={() => setMode({ k: 'none' })}
+      />
+    );
   if (mode.k === 'inspect') return <InspectionForm site={b.site} code={mode.code} kind={mode.kind} onDone={() => setMode({ k: 'none' })} />;
   const active = b.codes.filter((c) => c.code.status === 'active');
   return (
@@ -60,20 +69,46 @@ export function ClientCodesPanel({ siteId }: { siteId: string }) {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 12 }}>
           {active.map((c) => (
-            <CodeCard key={c.code.id} c={c} canKeep={b.canKeep} canDecideReport={b.canDecideReport} site={b.site} onEdit={() => setMode({ k: 'edit', code: c })} onInspect={(kind) => setMode({ k: 'inspect', code: c, kind })} />
+            <CodeCard
+              key={c.code.id}
+              c={c}
+              canKeep={b.canKeep}
+              canDecideReport={b.canDecideReport}
+              site={b.site}
+              onEdit={() => setMode({ k: 'edit', code: c })}
+              onInspect={(kind) => setMode({ k: 'inspect', code: c, kind })}
+            />
           ))}
         </div>
       )}
       {b.codes.some((c) => c.code.status === 'stopped') && (
         <div className="muted small" style={{ padding: '0 12px 12px' }}>
-          Stopped: {b.codes.filter((c) => c.code.status === 'stopped').map((c) => `${c.code.name} (${c.code.stopped?.reason ?? ''})`).join('; ')}
+          Stopped:{' '}
+          {b.codes
+            .filter((c) => c.code.status === 'stopped')
+            .map((c) => `${c.code.name} (${c.code.stopped?.reason ?? ''})`)
+            .join('; ')}
         </div>
       )}
     </section>
   );
 }
 
-function CodeCard({ c, canKeep, canDecideReport, site, onEdit, onInspect }: { c: Code; canKeep: boolean; canDecideReport: boolean; site: ClientCodeBoard['site']; onEdit: () => void; onInspect: (kind: 'site' | 'hostel') => void }) {
+function CodeCard({
+  c,
+  canKeep,
+  canDecideReport,
+  site,
+  onEdit,
+  onInspect,
+}: {
+  c: Code;
+  canKeep: boolean;
+  canDecideReport: boolean;
+  site: ClientCodeBoard['site'];
+  onEdit: () => void;
+  onInspect: (kind: 'site' | 'hostel') => void;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   const act = useAction();
   const areas = [...new Set(c.rows.map((r) => r.area))];
@@ -83,7 +118,8 @@ function CodeCard({ c, canKeep, canDecideReport, site, onEdit, onInspect }: { c:
         <div>
           <div style={{ fontWeight: 600 }}>{c.code.name}</div>
           <div className="muted small">
-            Added by {c.code.setBy.name} ({c.code.setBy.desk === 'act' ? 'ACT' : 'Operations'}) · last check {c.lastCheck ? c.lastCheck.slice(0, 10) : 'none yet'}
+            Added by {c.code.setBy.name} ({c.code.setBy.desk === 'act' ? 'ACT' : 'Operations'}) · last check{' '}
+            {c.lastCheck ? c.lastCheck.slice(0, 10) : 'none yet'}
           </div>
         </div>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -98,8 +134,8 @@ function CodeCard({ c, canKeep, canDecideReport, site, onEdit, onInspect }: { c:
       </div>
       {c.siteCheck && (
         <div className="small">
-          <Chip tone={c.siteCheck.overdue ? 'crit' : 'ok'}>{c.siteCheck.overdue ? 'Site check due' : 'Site check done'}</Chip>{' '}
-          Site health and safety check every {c.siteCheck.everyDays} days: last {c.siteCheck.lastOn ?? 'never'}
+          <Chip tone={c.siteCheck.overdue ? 'crit' : 'ok'}>{c.siteCheck.overdue ? 'Site check due' : 'Site check done'}</Chip> Site health
+          and safety check every {c.siteCheck.everyDays} days: last {c.siteCheck.lastOn ?? 'never'}
           {c.siteCheck.dueOn ? `, next by ${c.siteCheck.dueOn}` : ''}. Use Site inspection to record it.
         </div>
       )}
@@ -137,7 +173,8 @@ function CodeCard({ c, canKeep, canDecideReport, site, onEdit, onInspect }: { c:
       {areas.map((area) => (
         <details key={area}>
           <summary style={{ cursor: 'pointer', fontWeight: 600 }}>
-            {area} ({c.rows.filter((r) => r.area === area && r.check?.result === 'met').length}/{c.rows.filter((r) => r.area === area).length} met)
+            {area} ({c.rows.filter((r) => r.area === area && r.check?.result === 'met').length}/
+            {c.rows.filter((r) => r.area === area).length} met)
           </summary>
           <div className="list">
             {c.rows
@@ -156,8 +193,14 @@ function CodeCard({ c, canKeep, canDecideReport, site, onEdit, onInspect }: { c:
                       )}
                     </div>
                     <div className="row" style={{ gap: 6 }}>
-                      {r.check ? <Chip tone={RESULT[r.check.result].tone}>{RESULT[r.check.result].t}</Chip> : <Chip tone="warn">Not checked</Chip>}
-                      {r.check?.grade && r.check.grade !== 'green' && <Chip tone={GRADE[r.check.grade].tone}>{GRADE[r.check.grade].t}</Chip>}
+                      {r.check ? (
+                        <Chip tone={RESULT[r.check.result].tone}>{RESULT[r.check.result].t}</Chip>
+                      ) : (
+                        <Chip tone="warn">Not checked</Chip>
+                      )}
+                      {r.check?.grade && r.check.grade !== 'green' && (
+                        <Chip tone={GRADE[r.check.grade].tone}>{GRADE[r.check.grade].t}</Chip>
+                      )}
                       {canKeep && (
                         <button className="btn btn-sm" onClick={() => setOpen(open === r.code ? null : r.code)}>
                           Check
@@ -165,7 +208,15 @@ function CodeCard({ c, canKeep, canDecideReport, site, onEdit, onInspect }: { c:
                       )}
                     </div>
                   </div>
-                  {open === r.code && <CheckForm codeId={c.code.id} reqCode={r.code} site={site} rba={c.code.template === 'RBA'} onDone={() => setOpen(null)} />}
+                  {open === r.code && (
+                    <CheckForm
+                      codeId={c.code.id}
+                      reqCode={r.code}
+                      site={site}
+                      rba={c.code.template === 'RBA'}
+                      onDone={() => setOpen(null)}
+                    />
+                  )}
                 </div>
               ))}
           </div>
@@ -180,7 +231,8 @@ function HoursBlock({ h, rule }: { h: NonNullable<Code['hours']>; rule: NonNulla
     <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <b>Hours and breaks (this client's rule)</b>
       <span className="muted">
-        At most {rule.maxWeekHours} hours in any 7 days, {rule.maxDaysInRow} days in a row, a {rule.breakMinutes}-minute break after {rule.breakAfterHours} hours. {h.checked} workers checked from clock-ins and the roster.
+        At most {rule.maxWeekHours} hours in any 7 days, {rule.maxDaysInRow} days in a row, a {rule.breakMinutes}-minute break after{' '}
+        {rule.breakAfterHours} hours. {h.checked} workers checked from clock-ins and the roster.
       </span>
       {h.flags.length === 0 ? (
         <span>
@@ -198,7 +250,10 @@ function HoursBlock({ h, rule }: { h: NonNullable<Code['hours']>; rule: NonNulla
       )}
       {h.flags.length > 8 && <span className="muted">and {h.flags.length - 8} more</span>}
       <span>
-        <Chip tone={h.breaks.ok === null ? 'warn' : h.breaks.ok ? 'ok' : 'crit'}>{h.breaks.ok === null ? 'Break plan missing' : h.breaks.ok ? 'Break plan meets the rule' : 'Break plan short'}</Chip> {h.breaks.why}
+        <Chip tone={h.breaks.ok === null ? 'warn' : h.breaks.ok ? 'ok' : 'crit'}>
+          {h.breaks.ok === null ? 'Break plan missing' : h.breaks.ok ? 'Break plan meets the rule' : 'Break plan short'}
+        </Chip>{' '}
+        {h.breaks.why}
       </span>
       <span className="muted">Breaks are not clocked, so they are checked against the break plan agreed for the site.</span>
     </div>
@@ -223,10 +278,17 @@ function Inspections({ c, canKeep, site }: { c: Code; canKeep: boolean; site: Cl
                   <span>
                     {l.text}
                     {l.note ? <span className="muted"> · {l.note}</span> : null}
-                    {l.fix ? <span className="muted"> · fixed {l.fix.at.slice(0, 10)} by {l.fix.by}: {l.fix.note}</span> : null}
+                    {l.fix ? (
+                      <span className="muted">
+                        {' '}
+                        · fixed {l.fix.at.slice(0, 10)} by {l.fix.by}: {l.fix.note}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="row" style={{ gap: 6 }}>
-                    <Chip tone={l.result === 'ok' ? 'ok' : l.result === 'na' ? 'neutral' : l.fix ? 'ok' : 'crit'}>{l.result === 'ok' ? 'OK' : l.result === 'na' ? 'N/A' : l.fix ? 'Fixed' : 'Not right'}</Chip>
+                    <Chip tone={l.result === 'ok' ? 'ok' : l.result === 'na' ? 'neutral' : l.fix ? 'ok' : 'crit'}>
+                      {l.result === 'ok' ? 'OK' : l.result === 'na' ? 'N/A' : l.fix ? 'Fixed' : 'Not right'}
+                    </Chip>
                     {canKeep && l.result === 'not_ok' && !l.fix && (
                       <button className="btn btn-sm" onClick={() => setFix({ id: i.id, index: k })}>
                         Record fix
@@ -234,7 +296,13 @@ function Inspections({ c, canKeep, site }: { c: Code; canKeep: boolean; site: Cl
                     )}
                   </span>
                 </div>
-                {fix && fix.id === i.id && fix.index === k && <FixForm site={site} onSave={(note, proof) => api.fixInspectionLine(i.id, k, { note, proof })} onDone={() => setFix(null)} />}
+                {fix && fix.id === i.id && fix.index === k && (
+                  <FixForm
+                    site={site}
+                    onSave={(note, proof) => api.fixInspectionLine(i.id, k, { note, proof })}
+                    onDone={() => setFix(null)}
+                  />
+                )}
               </div>
             ))}
             {i.rooms.length > 0 && (
@@ -249,7 +317,19 @@ function Inspections({ c, canKeep, site }: { c: Code; canKeep: boolean; site: Cl
   );
 }
 
-function CheckForm({ codeId, reqCode, site, rba, onDone }: { codeId: string; reqCode: string; site: ClientCodeBoard['site']; rba: boolean; onDone: () => void }) {
+function CheckForm({
+  codeId,
+  reqCode,
+  site,
+  rba,
+  onDone,
+}: {
+  codeId: string;
+  reqCode: string;
+  site: ClientCodeBoard['site'];
+  rba: boolean;
+  onDone: () => void;
+}) {
   const [result, setResult] = useState<'met' | 'not_met' | 'na'>('met');
   const [grade, setGrade] = useState<'yellow' | 'orange' | 'red' | null>(null);
   const [note, setNote] = useState('');
@@ -274,7 +354,10 @@ function CheckForm({ codeId, reqCode, site, rba, onDone }: { codeId: string; req
               </button>
             ))}
           </div>
-          <span className="muted small">Red is for a possible forced labour, recruitment fee, wage, passport, safety or other serious worker-rights issue. It goes to ACT, the Chief of Staff and the COO today.</span>
+          <span className="muted small">
+            Red is for a possible forced labour, recruitment fee, wage, passport, safety or other serious worker-rights issue. It goes to
+            ACT, the Chief of Staff and the COO today.
+          </span>
         </div>
       )}
       <textarea
@@ -282,7 +365,9 @@ function CheckForm({ codeId, reqCode, site, rba, onDone }: { codeId: string; req
         value={note}
         maxLength={600}
         onChange={(e) => setNote(e.target.value)}
-        placeholder={result === 'met' ? 'Where the proof is, if not attached' : result === 'not_met' ? 'What is not met' : 'Why it does not apply here'}
+        placeholder={
+          result === 'met' ? 'Where the proof is, if not attached' : result === 'not_met' ? 'What is not met' : 'Why it does not apply here'
+        }
       />
       <ProofPicker site={site} refText={reqCode} items={proof} onChange={setProof} />
       <ErrorNotice error={act.error} />
@@ -290,7 +375,13 @@ function CheckForm({ codeId, reqCode, site, rba, onDone }: { codeId: string; req
         className="btn btn-primary btn-sm"
         disabled={act.busy}
         onClick={async () => {
-          if (await act.run(() => api.checkClientRequirement(codeId, { reqCode, result, note, proof, grade: result === 'not_met' ? grade : null }), 'Check saved')) onDone();
+          if (
+            await act.run(
+              () => api.checkClientRequirement(codeId, { reqCode, result, note, proof, grade: result === 'not_met' ? grade : null }),
+              'Check saved',
+            )
+          )
+            onDone();
         }}
       >
         Save check
@@ -299,7 +390,17 @@ function CheckForm({ codeId, reqCode, site, rba, onDone }: { codeId: string; req
   );
 }
 
-function FixForm({ site, onSave, onDone, documentsOnly }: { site: ClientCodeBoard['site'] | null; onSave: (note: string, proof: ProofInput[]) => Promise<unknown>; onDone: () => void; documentsOnly?: boolean }) {
+function FixForm({
+  site,
+  onSave,
+  onDone,
+  documentsOnly,
+}: {
+  site: ClientCodeBoard['site'] | null;
+  onSave: (note: string, proof: ProofInput[]) => Promise<unknown>;
+  onDone: () => void;
+  documentsOnly?: boolean;
+}) {
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
@@ -329,7 +430,17 @@ const linesOf = (t: string) =>
     .filter((x) => x.length >= 3);
 
 /** Add or change a client code: start from IKEA IWAY or type the client's own list, then set what this client asks for. */
-function CodeForm({ siteId, templates, code, onDone }: { siteId: string; templates: Template[]; code: Code['code'] | null; onDone: () => void }) {
+function CodeForm({
+  siteId,
+  templates,
+  code,
+  onDone,
+}: {
+  siteId: string;
+  templates: Template[];
+  code: Code['code'] | null;
+  onDone: () => void;
+}) {
   const [template, setTemplate] = useState<'IWAY' | 'RBA' | 'CUSTOM'>(code?.template ?? 'IWAY');
   const base = templates.find((t) => t.template === template)!;
   const src = code ?? base;
@@ -381,53 +492,101 @@ function CodeForm({ siteId, templates, code, onDone }: { siteId: string; templat
         )}
         <label className="field">
           <span className="label">Name</span>
-          <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} placeholder="e.g. Client X supplier code" />
+          <input
+            className="input"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Client X supplier code"
+          />
         </label>
         {template === 'CUSTOM' && !code ? (
           <label className="field">
             <span className="label">The client's requirements, one a line (start with its number if it has one)</span>
-            <textarea className="textarea" rows={6} value={reqs} onChange={(e) => setReqs(e.target.value)} placeholder={'C1 Guards are vetted every year\nC2 Daily report by 9 am'} />
+            <textarea
+              className="textarea"
+              rows={6}
+              value={reqs}
+              onChange={(e) => setReqs(e.target.value)}
+              placeholder={'C1 Guards are vetted every year\nC2 Daily report by 9 am'}
+            />
           </label>
         ) : (
-          <span className="muted small">{(code ?? base).requirements.length} requirements from the {code ? 'current list' : `${base.label} list`}. Each starts as not checked.</span>
+          <span className="muted small">
+            {(code ?? base).requirements.length} requirements from the {code ? 'current list' : `${base.label} list`}. Each starts as not
+            checked.
+          </span>
         )}
         <label className="row" style={{ gap: 6 }}>
-          <input type="checkbox" checked={useHours} onChange={(e) => setUseHours(e.target.checked)} /> This client limits working hours and breaks
+          <input type="checkbox" checked={useHours} onChange={(e) => setUseHours(e.target.checked)} /> This client limits working hours and
+          breaks
         </label>
         {useHours && (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <label className="field">
               <span className="label">Hours in 7 days</span>
-              <input className="input" type="number" value={hours.maxWeekHours} onChange={(e) => setHours({ ...hours, maxWeekHours: num(e.target.value) })} />
+              <input
+                className="input"
+                type="number"
+                value={hours.maxWeekHours}
+                onChange={(e) => setHours({ ...hours, maxWeekHours: num(e.target.value) })}
+              />
             </label>
             <label className="field">
               <span className="label">Days in a row</span>
-              <input className="input" type="number" value={hours.maxDaysInRow} onChange={(e) => setHours({ ...hours, maxDaysInRow: num(e.target.value) })} />
+              <input
+                className="input"
+                type="number"
+                value={hours.maxDaysInRow}
+                onChange={(e) => setHours({ ...hours, maxDaysInRow: num(e.target.value) })}
+              />
             </label>
             <label className="field">
               <span className="label">Break after (hours)</span>
-              <input className="input" type="number" step="0.5" value={hours.breakAfterHours} onChange={(e) => setHours({ ...hours, breakAfterHours: num(e.target.value) })} />
+              <input
+                className="input"
+                type="number"
+                step="0.5"
+                value={hours.breakAfterHours}
+                onChange={(e) => setHours({ ...hours, breakAfterHours: num(e.target.value) })}
+              />
             </label>
             <label className="field">
               <span className="label">Break at least (minutes)</span>
-              <input className="input" type="number" value={hours.breakMinutes} onChange={(e) => setHours({ ...hours, breakMinutes: num(e.target.value) })} />
+              <input
+                className="input"
+                type="number"
+                value={hours.breakMinutes}
+                onChange={(e) => setHours({ ...hours, breakMinutes: num(e.target.value) })}
+              />
             </label>
           </div>
         )}
         {useHours && (
           <>
             <label className="row" style={{ gap: 6 }}>
-              <input type="checkbox" checked={useBreakPlan} onChange={(e) => setUseBreakPlan(e.target.checked)} /> Break plan agreed for this site
+              <input type="checkbox" checked={useBreakPlan} onChange={(e) => setUseBreakPlan(e.target.checked)} /> Break plan agreed for
+              this site
             </label>
             {useBreakPlan && (
               <div className="row" style={{ gap: 8 }}>
                 <label className="field">
                   <span className="label">Breaks in a shift</span>
-                  <input className="input" type="number" value={breaks.count} onChange={(e) => setBreaks({ ...breaks, count: num(e.target.value) })} />
+                  <input
+                    className="input"
+                    type="number"
+                    value={breaks.count}
+                    onChange={(e) => setBreaks({ ...breaks, count: num(e.target.value) })}
+                  />
                 </label>
                 <label className="field">
                   <span className="label">Minutes each</span>
-                  <input className="input" type="number" value={breaks.minutes} onChange={(e) => setBreaks({ ...breaks, minutes: num(e.target.value) })} />
+                  <input
+                    className="input"
+                    type="number"
+                    value={breaks.minutes}
+                    onChange={(e) => setBreaks({ ...breaks, minutes: num(e.target.value) })}
+                  />
                 </label>
               </div>
             )}
@@ -442,37 +601,69 @@ function CodeForm({ siteId, templates, code, onDone }: { siteId: string; templat
           <textarea className="textarea" rows={5} value={hostelForm} onChange={(e) => setHostelForm(e.target.value)} />
         </label>
         <label className="row" style={{ gap: 6 }}>
-          <input type="checkbox" checked={checkEvery != null} onChange={(e) => setCheckEvery(e.target.checked ? 30 : null)} /> The OM does the site inspection on a repeating schedule
+          <input type="checkbox" checked={checkEvery != null} onChange={(e) => setCheckEvery(e.target.checked ? 30 : null)} /> The OM does
+          the site inspection on a repeating schedule
         </label>
         {checkEvery != null && (
           <label className="field">
             <span className="label">Every how many days (RBA: 30, the monthly site health and safety check)</span>
-            <input className="input" type="number" min={7} max={92} value={checkEvery} onChange={(e) => setCheckEvery(num(e.target.value))} />
+            <input
+              className="input"
+              type="number"
+              min={7}
+              max={92}
+              value={checkEvery}
+              onChange={(e) => setCheckEvery(num(e.target.value))}
+            />
           </label>
         )}
         <label className="row" style={{ gap: 6 }}>
-          <input type="checkbox" checked={useRooms} onChange={(e) => setUseRooms(e.target.checked)} /> This client sets room space in hostels
+          <input type="checkbox" checked={useRooms} onChange={(e) => setUseRooms(e.target.checked)} /> This client sets room space in
+          hostels
         </label>
         {useRooms && (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <label className="field">
               <span className="label">m2 a person</span>
-              <input className="input" type="number" step="0.1" value={rooms.m2PerPerson} onChange={(e) => setRooms({ ...rooms, m2PerPerson: num(e.target.value) })} />
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                value={rooms.m2PerPerson}
+                onChange={(e) => setRooms({ ...rooms, m2PerPerson: num(e.target.value) })}
+              />
             </label>
             <label className="field">
               <span className="label">Ceiling at least (m)</span>
-              <input className="input" type="number" step="0.1" value={rooms.minCeilingM} onChange={(e) => setRooms({ ...rooms, minCeilingM: num(e.target.value) })} />
+              <input
+                className="input"
+                type="number"
+                step="0.1"
+                value={rooms.minCeilingM}
+                onChange={(e) => setRooms({ ...rooms, minCeilingM: num(e.target.value) })}
+              />
             </label>
             <label className="field">
               <span className="label">Most in a room</span>
-              <input className="input" type="number" value={rooms.maxPerRoom} onChange={(e) => setRooms({ ...rooms, maxPerRoom: num(e.target.value) })} />
+              <input
+                className="input"
+                type="number"
+                value={rooms.maxPerRoom}
+                onChange={(e) => setRooms({ ...rooms, maxPerRoom: num(e.target.value) })}
+              />
             </label>
           </div>
         )}
         {code && (
           <label className="field">
             <span className="label">What changed and why</span>
-            <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Client sent a new version" />
+            <input
+              className="input"
+              value={note}
+              maxLength={300}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="e.g. Client sent a new version"
+            />
           </label>
         )}
         <ErrorNotice error={act.error} />
@@ -504,11 +695,23 @@ function CodeForm({ siteId, templates, code, onDone }: { siteId: string; templat
 }
 
 /** A site or hostel inspection: every item on the client's form answered, rooms measured where the client sets space. */
-function InspectionForm({ site, code, kind, onDone }: { site: ClientCodeBoard['site']; code: Code; kind: 'site' | 'hostel'; onDone: () => void }) {
+function InspectionForm({
+  site,
+  code,
+  kind,
+  onDone,
+}: {
+  site: ClientCodeBoard['site'];
+  code: Code;
+  kind: 'site' | 'hostel';
+  onDone: () => void;
+}) {
   const form = kind === 'site' ? code.code.siteForm : code.code.hostelForm;
   const [place, setPlace] = useState('');
   const [lines, setLines] = useState(form.map((text) => ({ text, result: 'ok' as 'ok' | 'not_ok' | 'na', note: '' })));
-  const [rooms, setRooms] = useState<{ name: string; areaM2: number; ceilingM: number; residents: number }[]>(kind === 'hostel' && code.code.rooms ? [{ name: 'Room 1', areaM2: 0, ceilingM: 0, residents: 0 }] : []);
+  const [rooms, setRooms] = useState<{ name: string; areaM2: number; ceilingM: number; residents: number }[]>(
+    kind === 'hostel' && code.code.rooms ? [{ name: 'Room 1', areaM2: 0, ceilingM: 0, residents: 0 }] : [],
+  );
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
   return (
@@ -533,18 +736,31 @@ function InspectionForm({ site, code, kind, onDone }: { site: ClientCodeBoard['s
             <span className="small">{l.text}</span>
             <div className="seg" style={{ alignSelf: 'flex-start' }}>
               {(['ok', 'not_ok', 'na'] as const).map((r) => (
-                <button key={r} aria-pressed={l.result === r} onClick={() => setLines(lines.map((x, k) => (k === i ? { ...x, result: r } : x)))}>
+                <button
+                  key={r}
+                  aria-pressed={l.result === r}
+                  onClick={() => setLines(lines.map((x, k) => (k === i ? { ...x, result: r } : x)))}
+                >
                   {r === 'ok' ? 'OK' : r === 'not_ok' ? 'Not right' : 'N/A'}
                 </button>
               ))}
             </div>
-            {l.result === 'not_ok' && <input className="input" value={l.note} maxLength={400} placeholder="What is wrong" onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, note: e.target.value } : x)))} />}
+            {l.result === 'not_ok' && (
+              <input
+                className="input"
+                value={l.note}
+                maxLength={400}
+                placeholder="What is wrong"
+                onChange={(e) => setLines(lines.map((x, k) => (k === i ? { ...x, note: e.target.value } : x)))}
+              />
+            )}
           </div>
         ))}
         {code.code.rooms && kind === 'hostel' && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <b className="small">
-              Rooms (client rule: {code.code.rooms.m2PerPerson} m2 a person, ceiling {code.code.rooms.minCeilingM} m, at most {code.code.rooms.maxPerRoom} a room)
+              Rooms (client rule: {code.code.rooms.m2PerPerson} m2 a person, ceiling {code.code.rooms.minCeilingM} m, at most{' '}
+              {code.code.rooms.maxPerRoom} a room)
             </b>
             <div className="row muted small" style={{ gap: 6 }}>
               <span style={{ width: 110 }}>Room</span>
@@ -554,29 +770,81 @@ function InspectionForm({ site, code, kind, onDone }: { site: ClientCodeBoard['s
             </div>
             {rooms.map((r, i) => (
               <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <Named label="Room name"><input className="input" style={{ width: 110 }} value={r.name} aria-label="Room name" onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))} /></Named>
-                <Named label="Floor area m2"><input className="input" style={{ width: 90 }} type="number" step="0.1" aria-label="Floor area m2" placeholder="m2" value={r.areaM2 || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, areaM2: Number(e.target.value) } : x)))} /></Named>
-                <Named label="Ceiling m"><input className="input" style={{ width: 90 }} type="number" step="0.1" aria-label="Ceiling m" value={r.ceilingM || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, ceilingM: Number(e.target.value) } : x)))} /></Named>
-                <Named label="Residents"><input className="input" style={{ width: 90 }} type="number" aria-label="Residents" value={r.residents || ''} onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, residents: Number(e.target.value) } : x)))} /></Named>
+                <Named label="Room name">
+                  <input
+                    className="input"
+                    style={{ width: 110 }}
+                    value={r.name}
+                    aria-label="Room name"
+                    onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
+                  />
+                </Named>
+                <Named label="Floor area m2">
+                  <input
+                    className="input"
+                    style={{ width: 90 }}
+                    type="number"
+                    step="0.1"
+                    aria-label="Floor area m2"
+                    placeholder="m2"
+                    value={r.areaM2 || ''}
+                    onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, areaM2: Number(e.target.value) } : x)))}
+                  />
+                </Named>
+                <Named label="Ceiling m">
+                  <input
+                    className="input"
+                    style={{ width: 90 }}
+                    type="number"
+                    step="0.1"
+                    aria-label="Ceiling m"
+                    value={r.ceilingM || ''}
+                    onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, ceilingM: Number(e.target.value) } : x)))}
+                  />
+                </Named>
+                <Named label="Residents">
+                  <input
+                    className="input"
+                    style={{ width: 90 }}
+                    type="number"
+                    aria-label="Residents"
+                    value={r.residents || ''}
+                    onChange={(e) => setRooms(rooms.map((x, k) => (k === i ? { ...x, residents: Number(e.target.value) } : x)))}
+                  />
+                </Named>
               </div>
             ))}
-            <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setRooms([...rooms, { name: `Room ${rooms.length + 1}`, areaM2: 0, ceilingM: 0, residents: 0 }])}>
+            <button
+              className="btn btn-sm"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => setRooms([...rooms, { name: `Room ${rooms.length + 1}`, areaM2: 0, ceilingM: 0, residents: 0 }])}
+            >
               Add a room
             </button>
-            {roomProblems(code.code.rooms, rooms.filter((r) => r.areaM2 > 0 && r.ceilingM > 0)).map((p) => (
+            {roomProblems(
+              code.code.rooms,
+              rooms.filter((r) => r.areaM2 > 0 && r.ceilingM > 0),
+            ).map((p) => (
               <span key={p.name} className="small">
                 <Chip tone="crit">Below the client rule</Chip> {p.name}: {p.why}. It is saved as an item not right, so attach a photo.
               </span>
             ))}
           </div>
         )}
-        <ProofPicker site={site} refText={kind === 'site' ? 'Site' : 'Hostel'} items={proof} onChange={setProof} required={lines.some((l) => l.result === 'not_ok')} />
+        <ProofPicker
+          site={site}
+          refText={kind === 'site' ? 'Site' : 'Hostel'}
+          items={proof}
+          onChange={setProof}
+          required={lines.some((l) => l.result === 'not_ok')}
+        />
         <ErrorNotice error={act.error} />
         <button
           className="btn btn-primary"
           disabled={act.busy}
           onClick={async () => {
-            if (await act.run(() => api.saveClientInspection(code.code.id, { kind, place, lines, rooms, proof }), 'Inspection saved')) onDone();
+            if (await act.run(() => api.saveClientInspection(code.code.id, { kind, place, lines, rooms, proof }), 'Inspection saved'))
+              onDone();
           }}
         >
           Save inspection
@@ -601,20 +869,31 @@ function ClientReportChoice({ c, canDecide, site }: { c: Code; canDecide: boolea
     const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch] as string);
     const notMet = c.rows.filter((x) => x.check?.result === 'not_met');
     const insp = c.inspections.slice(0, 3);
-    void printHtml(`${c.code.name} report`, `<!doctype html><meta charset="utf-8"><title>${esc(c.code.name)} report</title><body style="font-family:sans-serif;max-width:760px;margin:24px auto;line-height:1.45">
+    void printHtml(
+      `${c.code.name} report`,
+      `<!doctype html><meta charset="utf-8"><title>${esc(c.code.name)} report</title><body style="font-family:sans-serif;max-width:760px;margin:24px auto;line-height:1.45">
 <h2>${esc(c.code.name)}: ${esc(site.code)} ${esc(site.name)}</h2>
 <p>Prepared ${new Date().toISOString().slice(0, 10)} from Prima. Last check ${esc(c.lastCheck ? c.lastCheck.slice(0, 10) : 'none yet')}.</p>
 <p><b>${c.counted.met}</b> met, <b>${c.counted.notMet}</b> not met, <b>${c.counted.na}</b> not applicable, <b>${c.counted.unknown}</b> not checked yet.</p>
 ${notMet.length ? `<h3>Being fixed</h3><ul>${notMet.map((x) => `<li>${esc(x.code)} ${esc(x.text)}: ${esc(x.check?.note ?? '')}</li>`).join('')}</ul>` : ''}
 ${insp.length ? `<h3>Latest inspections</h3><ul>${insp.map((i) => `<li>${esc(i.kind === 'hostel' ? 'Hostel' : 'Site')} ${esc(i.date)}: ${i.open ? `${i.open} to fix` : 'nothing open'}</li>`).join('')}</ul>` : ''}
-</body>`);
+</body>`,
+    );
   };
   return (
     <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
         <span className="label">Report to the client</span>
-        {r ? <Chip tone={r.send ? 'info' : 'neutral'}>{r.send ? `Sent: ${r.how}` : 'Kept inside'}</Chip> : <Chip tone="neutral">Not decided: nothing goes to the client</Chip>}
-        {r && <span className="muted">{r.by}, {r.at.slice(0, 10)}: {r.reason}</span>}
+        {r ? (
+          <Chip tone={r.send ? 'info' : 'neutral'}>{r.send ? `Sent: ${r.how}` : 'Kept inside'}</Chip>
+        ) : (
+          <Chip tone="neutral">Not decided: nothing goes to the client</Chip>
+        )}
+        {r && (
+          <span className="muted">
+            {r.by}, {r.at.slice(0, 10)}: {r.reason}
+          </span>
+        )}
         {r?.send && (
           <button className="btn btn-sm btn-ghost" onClick={printReport}>
             Print client report
@@ -637,7 +916,15 @@ ${insp.length ? `<h3>Latest inspections</h3><ul>${insp.map((i) => `<li>${esc(i.k
               Keep inside
             </button>
           </div>
-          {send && <input className="input" value={how} maxLength={120} placeholder="How often or with what" onChange={(e) => setHow(e.target.value)} />}
+          {send && (
+            <input
+              className="input"
+              value={how}
+              maxLength={120}
+              placeholder="How often or with what"
+              onChange={(e) => setHow(e.target.value)}
+            />
+          )}
           <input className="input" value={reason} maxLength={300} placeholder="Reason" onChange={(e) => setReason(e.target.value)} />
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
@@ -645,7 +932,10 @@ ${insp.length ? `<h3>Latest inspections</h3><ul>${insp.map((i) => `<li>${esc(i.k
               className="btn btn-sm btn-primary"
               disabled={act.busy || reason.trim().length < 5 || (send && how.trim().length < 3)}
               onClick={async () => {
-                if (await act.run(() => api.setClientReport(c.code.id, { send, how: send ? how : '', reason }), 'Client report choice saved')) setEditing(false);
+                if (
+                  await act.run(() => api.setClientReport(c.code.id, { send, how: send ? how : '', reason }), 'Client report choice saved')
+                )
+                  setEditing(false);
               }}
             >
               Save

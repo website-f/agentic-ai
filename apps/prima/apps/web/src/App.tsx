@@ -4,7 +4,7 @@ import { installScrollStrips } from './scroll-strip';
 import { CleanupReceiptRecovery } from './views/ItCleanup';
 import { isNativeApp } from './native-guard';
 import { Component, createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
-import { type Company, type User, RULES, archiveAllowed, assistantAllowed, dataCleanupAllowed, hasOwnStaffRecord, isActHead, isGroupLeader, isOwnerAdmin, jaOwns, seesArmsDetail, workKpiScope, finRequestInMenu, canSeeJaSwitch, staffPayStepper, fromMs, idleMinutesFor } from '@prima/core';
+import { type Company, type User, RULES, archiveAllowed, assistantAllowed, dataCleanupAllowed, hasOwnStaffRecord, isActHead, isGroupLeader, isOwnerAdmin, jaOwns, seesArmsDetail, switchesArmsTrading, workKpiScope, finRequestInMenu, canSeeJaSwitch, staffPayStepper, fromMs, idleMinutesFor } from '@prima/core';
 import { DemoAdminBar, DemoAdminCard, demoAdminOn } from './DemoAdmin';
 import { StaffViewAsBar } from './StaffViewAs';
 import { watchFieldNames } from './field-names';
@@ -13,6 +13,7 @@ import { CaretRightIcon, ChatCircleDotsIcon, HouseIcon, MagnifyingGlassIcon, Squ
 import { publishPage, rulesFor } from './prima-page';
 import { backClosedSheet, useBackClose } from './back-close';
 import { ViewIcon } from './icons';
+import { screenFailureKind, screenFailureLine } from './screen-failure';
 import { SESSION_ENDED } from './api/http';
 import { idleSeconds, markLocked } from './api/web-session';
 import { Chip, Icon, Loading, RefreshContext, ToastHost, hhmm } from './ui';
@@ -359,16 +360,61 @@ interface AppCtx {
  * A screen's file could not be fetched (no signal, or Prima was updated and the old file is gone). Say so plainly and
  * offer to reload, instead of a blank page.
  */
-class ScreenLoadGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+/**
+ * A screen that fails (retest of 6 Dec 2026, step 3). A screen file that could not be fetched is a signal problem and
+ * says so; any other failure is a fault in Prima, says so plainly, and is sent to IT support as a problem report
+ * (screen name and the error's first line only, once per screen per visit), so IT knows without the person writing in.
+ */
+class ScreenLoadGuard extends Component<{ children: ReactNode; screen: string }, { failed: boolean; kind: 'network' | 'fault'; report: 'sending' | 'sent' | 'not_sent' }> {
+  state = { failed: false, kind: 'fault' as 'network' | 'fault', report: 'sending' as 'sending' | 'sent' | 'not_sent' };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, kind: screenFailureKind(error) };
+  }
+  componentDidCatch(error: unknown) {
+    if (screenFailureKind(error) === 'network') return;
+    const key = `prima.crash.${this.props.screen}`;
+    try {
+      if (sessionStorage.getItem(key)) return this.setState({ report: 'sent' });
+    } catch {
+      /* private window: send anyway */
+    }
+    api
+      .reportProblem({ what: `Prima sent this by itself: the screen stopped with an error. ${screenFailureLine(error)}`, screen: this.props.screen })
+      .then(
+        () => {
+          try {
+            sessionStorage.setItem(key, '1');
+          } catch {
+            /* nothing to keep */
+          }
+          this.setState({ report: 'sent' });
+        },
+        () => this.setState({ report: 'not_sent' }),
+      );
   }
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.state.kind === 'network')
+      return (
+        <div className="notice" data-tone="warn" role="alert">
+          This screen could not load. Check your signal, then reload Prima.
+          <div style={{ marginTop: 8 }}>
+            <button className="btn" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </div>
+        </div>
+      );
     return (
-      <div className="notice" data-tone="warn" role="alert">
-        This screen could not open. Check your signal, then reload Prima.
+      <div className="notice" data-tone="crit" role="alert" data-screen-fault>
+        Something went wrong in Prima on this screen. It is not your signal and not something you did.
+        <div className="small" style={{ marginTop: 4 }}>
+          {this.state.report === 'sent'
+            ? 'IT support has been told. Their reply will be under Report a problem.'
+            : this.state.report === 'sending'
+              ? 'Telling IT support…'
+              : 'Prima could not tell IT support. Please use Report a problem and say which screen.'}
+        </div>
         <div style={{ marginTop: 8 }}>
           <button className="btn" onClick={() => window.location.reload()}>
             Reload
@@ -1414,7 +1460,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       // P90: the owner sees Clock to test check-in and check-out (a test only, never attendance or pay).
       (n.view !== 'clock' || hasOwnStaffRecord(me.user) || isOwnerAdmin(me.user)) &&
       // Arms detail: CMS, Arms Control, COO or higher, the company manager and the supervisor for their own people (Fauzan, 26 Oct 2026).
-      (n.view !== 'arms' || !isGroup || seesArmsDetail(me.user)) &&
+      (n.view !== 'arms' || !isGroup || seesArmsDetail(me.user) || switchesArmsTrading(me.user)) &&
       // An admin executive sees Arms only as the Amra or on a vault's written authorised list (B1, 23 Nov 2026).
       (n.view !== 'arms' || role !== 'admin_exec' || (me.keptVaultCompanyIds ?? []).length > 0) &&
       // Operations sees foreign workers only as OM or Regional OM; the FWM despatch sees tasks.
@@ -1496,15 +1542,15 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   // P151 (Fitri, 30 Nov 2026: adopt Fauzan's quiet screens, 6015797f): a screen that refuses this person or has nothing
   // for them leaves the menu (Prima's side menu, the phone tabs, More and the office sidebar alike). It stays reachable by
   // its link (canOpen keeps the whole menu) and the server still checks every call; the open screen is never hidden.
-  const quiet = useQuietScreens(me.user.id, nav.map((n) => n.view));
+  const pilots = me.companies.filter((c) => c.isPilot);
+  const [companyId, setCompanyId] = useState<string>((pilots[0] ?? me.companies[0])?.id ?? '');
+  const quiet = useQuietScreens(me.user.id, nav.map((n) => n.view), companyId);
   const shownNav = quiet.size ? nav.filter((n) => !quiet.has(n.view) || n.view === route.view) : nav;
   // Phones show four tabs; the rest and Switch person live under More.
   const tabNav = shownNav.length > 5 ? shownNav.slice(0, 4) : shownNav;
   const moreNav = shownNav.length > 5 ? shownNav.slice(4) : [];
   // P129: the person's own first screens head the menu as "Main screens" (as in Prima).
   const mainCount = shownNav.filter((n) => rank(n.view) < first.length).length;
-  const pilots = me.companies.filter((c) => c.isPilot);
-  const [companyId, setCompanyId] = useState<string>((pilots[0] ?? me.companies[0])?.id ?? '');
   const company = me.companies.find((c) => c.id === companyId);
   const [clock, setClock] = useState(me.now);
   // Start each sign-in at the top, not where the sign-in list was scrolled to.
@@ -1573,6 +1619,19 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     return () => window.removeEventListener('popstate', onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apps]);
+
+  // A first screen that turns out to have nothing for this person (retest of 6 Dec 2026: Marketing staff landed on the
+  // paused Marketing desk) gives way to their next menu screen; a screen opened by its link stays.
+  const landed = useRef(!VIEW_TOKENS.includes(location.hash.slice(1) as ViewName));
+  useEffect(() => {
+    if (!landed.current || !quiet.has(route.view)) return;
+    landed.current = false;
+    const next = nav.find((n) => !quiet.has(n.view));
+    if (next) go({ view: next.view });
+  }, [quiet, route.view, nav, go]);
+  useEffect(() => {
+    if (route.view !== nav[0]?.view) landed.current = false;
+  }, [route.view, nav]);
 
   const navKey = nav.map((n) => n.view).join(',');
   const canOpen = useCallback((v: ViewName) => navKey.split(',').includes(v), [navKey]);
@@ -2077,7 +2136,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
           <div className="view-host" ref={contentRef} data-screen-content="">
             {/* P103: a screen's code arrives the first time it opens (lazyView); this shows meanwhile. Upstream's guard: a
                 screen whose file cannot be fetched says so and offers a reload instead of a blank page. */}
-            <ScreenLoadGuard key={route.view}>
+            <ScreenLoadGuard key={route.view} screen={route.view}>
               <Suspense fallback={<Loading what="the screen" />}>{view}</Suspense>
             </ScreenLoadGuard>
           </div>

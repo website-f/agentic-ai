@@ -1,20 +1,19 @@
-import type { AuditEntry } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { TableName } from "./types";
-import type { User } from "./types";
-import type { AuditBody } from "./store";
-import type { Store } from "./store";
-import type { HrItRequest } from "./hr-it-types";
-import { addDays } from "./time";
-import { dateOf } from "./time";
-import { daysBetween } from "./time";
-import { actRole } from "./access";
-import { isCentralEmployer } from "./access";
-import { isGroupLeader } from "./access";
-import { visibleCompanyIds } from "./access";
-
+import type { AuditEntry } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { TableName } from './types';
+import type { User } from './types';
+import type { AuditBody } from './store';
+import type { Store } from './store';
+import type { HrItRequest } from './hr-it-types';
+import { addDays } from './time';
+import { dateOf } from './time';
+import { daysBetween } from './time';
+import { actRole } from './access';
+import { isCentralEmployer } from './access';
+import { isGroupLeader } from './access';
+import { visibleCompanyIds } from './access';
 
 // ---------- Who receives ----------
 
@@ -86,9 +85,7 @@ export function deskPeople(
   financeTeam: number | null = null,
   runBy: Id | null = null,
 ): User[] {
-  const active = users.filter(
-    (u) => !u.integration && u.role !== 'site_device' && !(u.accessClosedFrom && u.accessClosedFrom <= today),
-  );
+  const active = users.filter((u) => !u.integration && u.role !== 'site_device' && !(u.accessClosedFrom && u.accessClosedFrom <= today));
   switch (desk) {
     case 'finance': {
       const team =
@@ -207,11 +204,22 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     record: 'Office staff record (HR form)',
     actions: ['record.add.officeStaff'],
     targets: [
-      { desk: 'hr', kind: 'todo', task: 'Open the HR/IT joining request for this person, so IT can prepare the account and device.', dueDays: 1, toKeyer: true },
+      {
+        desk: 'hr',
+        kind: 'todo',
+        task: 'Open the HR/IT joining request for this person, so IT can prepare the account and device.',
+        dueDays: 1,
+        toKeyer: true,
+      },
       { desk: 'it', kind: 'todo', task: 'Prepare the Microsoft account, device and Prima access through the joining intake.', dueDays: 3 },
-      { desk: 'finance', kind: 'todo', task: 'Add the new staff to the staff payroll; the salary account is verified separately.', dueDays: 7 },
+      {
+        desk: 'finance',
+        kind: 'todo',
+        task: 'Add the new staff to the staff payroll; the salary account is verified separately.',
+        dueDays: 7,
+      },
       { desk: 'chief_of_staff', kind: 'todo', task: 'Check the new staff is added to the group medical and insurance cover.', dueDays: 7 },
-      { desk: 'company_office', kind: 'info', task: 'A new staff member is joining your company.' , officeDesk: 'people' },
+      { desk: 'company_office', kind: 'info', task: 'A new staff member is joining your company.', officeDesk: 'people' },
     ],
     status: 'live',
     note: 'HR keys the staff once on the record form. IT works from the HR/IT joining request (hr-it-intake) for that person; the hand-over is done only once IT has recorded the Microsoft identity there, and not needed only when HR cancels it.',
@@ -288,7 +296,12 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     actions: ['store.issue'],
     targets: [
       { desk: 'finance', kind: 'info', task: 'A Goodwill billing line was added for this company (rental or sale).' },
-      { desk: 'company_office', kind: 'info', task: 'Equipment was issued to one of your guards; it will be billed by Goodwill.' , officeDesk: 'people' },
+      {
+        desk: 'company_office',
+        kind: 'info',
+        task: 'Equipment was issued to one of your guards; it will be billed by Goodwill.',
+        officeDesk: 'people',
+      },
     ],
     status: 'live',
     note: 'The billing draft itself is Gov Ops #54.',
@@ -314,7 +327,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     actions: ['it.rental.bill'],
     targets: [
       { desk: 'finance', kind: 'todo', task: 'Record the Merdeka rental invoice in SQL Account for this company.', dueDays: 7 },
-      { desk: 'company_office', kind: 'info', task: 'Merdeka sent this month’s device rental bill.' , officeDesk: 'office' },
+      { desk: 'company_office', kind: 'info', task: 'Merdeka sent this month’s device rental bill.', officeDesk: 'office' },
     ],
     status: 'live',
     note: 'Payment is recorded by Finance on the same bill (IT pilot).',
@@ -347,7 +360,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     actions: ['fwm.renewal'],
     targets: [
       { desk: 'finance', kind: 'todo', task: 'Prepare payment of the levy and renewal fees for this renewal.', dueDays: 5 },
-      { desk: 'company_office', kind: 'info', task: 'A permit renewal was submitted for one of your workers.' , officeDesk: 'people' },
+      { desk: 'company_office', kind: 'info', task: 'A permit renewal was submitted for one of your workers.', officeDesk: 'people' },
     ],
     status: 'live',
     note: '',
@@ -360,7 +373,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     actions: ['socso.start'],
     targets: [
       { desk: 'finance', kind: 'info', task: 'A SOCSO claim may change sick pay (EA s.60F(4)); hold the affected days until settled.' },
-      { desk: 'company_office', kind: 'info', task: 'A SOCSO claim was started for one of your staff.' , officeDesk: 'people' },
+      { desk: 'company_office', kind: 'info', task: 'A SOCSO claim was started for one of your staff.', officeDesk: 'people' },
     ],
     status: 'live',
     note: '',
@@ -462,7 +475,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     actions: ['credit.loan'],
     targets: [
       { desk: 'legal', kind: 'todo', task: 'Prepare the loan agreement and stamping.', dueDays: 7 },
-      { desk: 'company_office', kind: 'info', task: 'A PWVSB loan to your company was recorded.' , officeDesk: 'office' },
+      { desk: 'company_office', kind: 'info', task: 'A PWVSB loan to your company was recorded.', officeDesk: 'office' },
     ],
     status: 'live',
     note: 'Enforcement stays off until counsel validates (V10).',
@@ -474,7 +487,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     record: 'Legal matter',
     actions: ['legal.matter'],
     targets: [
-      { desk: 'company_office', kind: 'info', task: 'A legal matter was opened for your company.' , officeDesk: 'licences' },
+      { desk: 'company_office', kind: 'info', task: 'A legal matter was opened for your company.', officeDesk: 'licences' },
       { desk: 'finance', kind: 'info', task: 'A legal matter was opened; consider a provision.' },
     ],
     status: 'live',
@@ -508,7 +521,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     actions: ['finance.ar.writeoff'],
     targets: [
       { desk: 'act', kind: 'info', task: 'A receivable was written off.' },
-      { desk: 'company_office', kind: 'info', task: 'A client debt of your company was written off.' , officeDesk: 'clients' },
+      { desk: 'company_office', kind: 'info', task: 'A client debt of your company was written off.', officeDesk: 'clients' },
     ],
     status: 'in_pr',
     note: 'Finance #49.',
@@ -531,7 +544,7 @@ export const ORG_FLOWS: readonly OrgFlow[] = Object.freeze([
     actions: ['finance.guarantee.called', 'finance.guarantee.claimed'],
     targets: [
       { desk: 'legal', kind: 'todo', task: 'Review the guarantee call and the contract position.', dueDays: 3 },
-      { desk: 'company_office', kind: 'info', task: 'A guarantee of your company was called or claimed.' , officeDesk: 'licences' },
+      { desk: 'company_office', kind: 'info', task: 'A guarantee of your company was called or claimed.', officeDesk: 'licences' },
     ],
     status: 'in_pr',
     note: 'Finance #49.',
@@ -648,11 +661,16 @@ export type OrgOpen =
   | { view: string; screen: string; exact: false; find: string }
   | { refused: string };
 
-export function openFor(task: Pick<OrgTask, 'flowId' | 'companyId' | 'entity' | 'entityId'>, user: User, seesCompany: (companyId: Id) => boolean): OrgOpen {
+export function openFor(
+  task: Pick<OrgTask, 'flowId' | 'companyId' | 'entity' | 'entityId'>,
+  user: User,
+  seesCompany: (companyId: Id) => boolean,
+): OrgOpen {
   const o = ORG_FLOW_OPENS[task.flowId];
   if (!o) return { refused: 'This record has no screen to open yet.' };
   if (user.integration) return { refused: 'A system feed opens nothing.' };
-  if (task.companyId && !seesCompany(task.companyId)) return { refused: `Kept on ${o.screen} of a company you do not have access to. Ask its office.` };
+  if (task.companyId && !seesCompany(task.companyId))
+    return { refused: `Kept on ${o.screen} of a company you do not have access to. Ask its office.` };
   if (o.route) return { view: o.view, screen: o.screen, exact: true, [o.route]: task.entityId };
   return { view: o.view, screen: o.screen, exact: false, find: `${task.entity} ${task.entityId}` };
 }
@@ -667,8 +685,14 @@ export function openFor(task: Pick<OrgTask, 'flowId' | 'companyId' | 'entity' | 
  * People access is not widened: IT works from the HR/IT joining screen it already has.
  */
 export type JoiningState = 'ready' | 'waiting' | 'cancelled' | 'missing';
-export function joiningState(requests: readonly HrItRequest[], companyId: Id | null, personId: Id): { state: JoiningState; requestId: Id | null } {
-  const mine = requests.filter((r) => r.workflow === 'onboard' && r.companyId === companyId && r.subject.kind === 'hr_person' && r.subject.id === personId);
+export function joiningState(
+  requests: readonly HrItRequest[],
+  companyId: Id | null,
+  personId: Id,
+): { state: JoiningState; requestId: Id | null } {
+  const mine = requests.filter(
+    (r) => r.workflow === 'onboard' && r.companyId === companyId && r.subject.kind === 'hr_person' && r.subject.id === personId,
+  );
   const ready = mine.find((r) => r.status === 'submitted' && !!r.technical?.oid && !!r.technical?.recordedById);
   if (ready) return { state: 'ready', requestId: ready.id };
   const open = mine.find((r) => r.status !== 'cancelled');
@@ -783,7 +807,9 @@ export function fanOut(
     events.push(event);
     for (const t of flow.targets) {
       // The person who keyed it is not told about their own work.
-      const people = deskPeople(t.desk, users, entry.companyId, today, financeTeam, runBy).filter((u) => t.toKeyer || u.name !== entry.actor);
+      const people = deskPeople(t.desk, users, entry.companyId, today, financeTeam, runBy).filter(
+        (u) => t.toKeyer || u.name !== entry.actor,
+      );
       // A central employer (PWVSB, Merdeka) has no company office: nothing to tell, nothing to flag. A security company
       // whose office has nobody on the desk today still gets the line, marked unassigned, so it is never dropped.
       if (t.desk === 'company_office' && (!entry.companyId || isCentralEmployer(entry.companyId))) continue;
@@ -807,7 +833,8 @@ export function fanOut(
         unassigned: people.length === 0,
       };
       tasks.push(task);
-      for (const u of people) notices.push({ id: `on-${task.id}-${u.id}`, userId: u.id, taskId: task.id, at: entry.at, channel: 'in_app', readAt: null });
+      for (const u of people)
+        notices.push({ id: `on-${task.id}-${u.id}`, userId: u.id, taskId: task.id, at: entry.at, channel: 'in_app', readAt: null });
     }
   }
   return { events, tasks, notices };
@@ -869,7 +896,7 @@ export function orgRunByOf(links: OrgRunLink[], companyId: Id): Id | null {
 async function writeHandOvers(store: Store, entry: AuditEntry) {
   const users = await store.list('users', {});
   const table = tableOfFlow(entry);
-  const row = table ? ((await store.get(table, entry.entityId)) as unknown as Record<string, unknown> | undefined) ?? null : null;
+  const row = table ? (((await store.get(table, entry.entityId)) as unknown as Record<string, unknown> | undefined) ?? null) : null;
   // Which Finance team keeps this company's books (set by the Finance Director). Unreadable or unset: the FD.
   const needsTeam = !!entry.companyId && flowsFor(entry.action).some((f) => f.targets.some((t) => t.desk === 'finance'));
   // On PostgreSQL the team is read by prima.org_finance_team, the same function the database check uses, so a person
@@ -948,8 +975,7 @@ export function overseesHandOvers(user: User): boolean {
 
 export function taskState(t: OrgTask, today: IsoDate) {
   const overdueDays = t.status === 'open' && t.dueOn ? Math.max(0, daysBetween(t.dueOn, today)) : 0;
-  const tone: 'crit' | 'warn' | 'info' | 'ok' =
-    t.status !== 'open' ? 'ok' : overdueDays > 0 ? 'crit' : t.kind === 'todo' ? 'warn' : 'info';
+  const tone: 'crit' | 'warn' | 'info' | 'ok' = t.status !== 'open' ? 'ok' : overdueDays > 0 ? 'crit' : t.kind === 'todo' ? 'warn' : 'info';
   return { overdueDays, tone };
 }
 
@@ -973,7 +999,17 @@ export class OrgLinkService {
     // Switched off here: nothing is routed, so there is nothing to read, and the hand-over tables may not be installed
     // yet. Say so plainly instead of reading them (stress database, 3 Nov: the read failed as a configuration error).
     if (!orgLinksOn(this.store))
-      return { items: [], total: 0, offset: 0, nextOffset: null, unread: 0, open: 0, overdue: 0, off: true as const, channels: { inApp: false, email: 'not connected', teams: 'not connected' } };
+      return {
+        items: [],
+        total: 0,
+        offset: 0,
+        nextOffset: null,
+        unread: 0,
+        open: 0,
+        overdue: 0,
+        off: true as const,
+        channels: { inApp: false, email: 'not connected', teams: 'not connected' },
+      };
     const today = this.today();
     const [tasks, notices, grants, intake] = await Promise.all([
       this.store.list('orgTasks', {}),
@@ -1101,8 +1137,20 @@ export class OrgLinkService {
     const late = tasks.filter((t) => taskState(t, today).overdueDays > 0).length;
     const nobody = tasks.filter((t) => t.unassigned).length;
     return [
-      { key: 'handover_late', area: 'ORGANISATION', label: 'Hand-overs between departments past their due date', count: late, tone: late ? 'crit' : 'ok' },
-      { key: 'handover_unassigned', area: 'ORGANISATION', label: 'Hand-overs with nobody in the receiving desk', count: nobody, tone: nobody ? 'warn' : 'ok' },
+      {
+        key: 'handover_late',
+        area: 'ORGANISATION',
+        label: 'Hand-overs between departments past their due date',
+        count: late,
+        tone: late ? 'crit' : 'ok',
+      },
+      {
+        key: 'handover_unassigned',
+        area: 'ORGANISATION',
+        label: 'Hand-overs with nobody in the receiving desk',
+        count: nobody,
+        tone: nobody ? 'warn' : 'ok',
+      },
     ] as const;
   }
 }

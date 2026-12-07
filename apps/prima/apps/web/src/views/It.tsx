@@ -32,6 +32,7 @@ import { ItPolicyPanel } from './ItPolicyPanel';
 import { ProofPicker } from './Proof';
 import { RecordPrimaConfirm, ServiceReport, TicketPolicyFacts, TicketPolicyTools } from './ItPolicies';
 import { takeScreenTab } from '../screenTarget';
+import { rm } from '../money';
 
 /**
  * IT (Fauzan, 27 Oct 2026). IT runs the full lifecycle of IT and electronic assets: request, purchase, receive and tag,
@@ -52,7 +53,6 @@ type Asset = AssetRow['asset'];
 const manualRecord=(row:unknown)=>(row as {manual?:{kind?:string;unitLabel?:string;companyId?:string|null;purchaseDateUnknown?:boolean;personUserId?:string|null}}).manual;
 const assetProvenance=(row:AssetRow)=>manualRecord(row.asset)?.kind==='asset'?`Existing-stock record · ${manualRecord(row.asset)?.companyId?row.ownerName:(manualRecord(row.asset)?.unitLabel||'Unlinked organization')} (registration alone does not establish rental charges)`:`Rented to ${row.ownerName}`;
 
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const KIND: Record<Asset['kind'], string> = {
   LAPTOP: 'Laptops',
   DESKTOP: 'Desktops',

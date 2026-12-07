@@ -13,7 +13,15 @@ import { SopHelp } from '../sop/SopHelp';
  * Every rule is checked again on the server; this panel only offers the steps.
  */
 
-type Paper = { item: string; label: string; form: 'hardcopy' | 'softcopy'; name: string; done: boolean; na: string | null; files: string[] };
+type Paper = {
+  item: string;
+  label: string;
+  form: 'hardcopy' | 'softcopy';
+  name: string;
+  done: boolean;
+  na: string | null;
+  files: string[];
+};
 type Row = {
   licenceId: string;
   companyId: string;
@@ -26,8 +34,19 @@ type Row = {
   appointment: { session: number; on: string; time: string; ref: string; attendee: string } | null;
   results: { kind: string; on: string; lacking: string[] }[];
   sst: { on: string; ref: string } | null;
-  counts: { csg: { notTrained: number; unknown: number }; tng: { notTrained: number; unknown: number }; local: number; nepali: number; by: string } | null;
-  liveCounts: { csg: { notTrained: number; unknown: number }; tng: { notTrained: number; unknown: number }; local: number; nepali: number } | null;
+  counts: {
+    csg: { notTrained: number; unknown: number };
+    tng: { notTrained: number; unknown: number };
+    local: number;
+    nepali: number;
+    by: string;
+  } | null;
+  liveCounts: {
+    csg: { notTrained: number; unknown: number };
+    tng: { notTrained: number; unknown: number };
+    local: number;
+    nepali: number;
+  } | null;
   nepali: { entered: number; total: number };
   twoB: boolean;
   investigators: boolean;
@@ -36,13 +55,25 @@ type Row = {
   director: { name: string; position: string } | null;
   counter: boolean;
   signBlocks: string[];
-  countdown: { nextSession: { no: number; from: string; to: string } | null; daysToNext: number | null; daysToClose: number; open: boolean };
+  countdown: {
+    nextSession: { no: number; from: string; to: string } | null;
+    daysToNext: number | null;
+    daysToClose: number;
+    open: boolean;
+  };
   late: 'DCoS' | 'CoS' | 'CEO' | null;
   hints: Record<string, string[]> | null;
   papersDetail: Paper[] | null;
 };
 type Board = {
-  window: { year: number; opens: string; closes: string; sessions: { no: number; from: string; to: string }[]; returnOnlySessions: number[]; place?: string };
+  window: {
+    year: number;
+    opens: string;
+    closes: string;
+    sessions: { no: number; from: string; to: string }[];
+    returnOnlySessions: number[];
+    place?: string;
+  };
   giftLine: { bm: string; en: string };
   declaration: { bm: string; en: string };
   rows: Row[];
@@ -66,7 +97,9 @@ const send = (op: string) => (i: Record<string, unknown>) => api.kdnAct(op, i);
  * from the paper on the person's own device and marked to check. EPF, SOCSO, HRD, tax, SST and accounts papers and bank
  * statements are never sent to the online reader. The checks themselves stay the fixed rules of the renewal service.
  */
-function kdnKeyIn(item: string | undefined): { paper: 'certificate' | 'statement' | 'bank-statement'; map: Record<string, string> } | undefined {
+function kdnKeyIn(
+  item: string | undefined,
+): { paper: 'certificate' | 'statement' | 'bank-statement'; map: Record<string, string> } | undefined {
   if (item === '1.2' || item === '1.3') return { paper: 'certificate', map: { docDate: 'paperDate' } };
   if (item === '3.1' || item === '3.2') return { paper: 'statement', map: { from: 'periodFrom', to: 'periodTo' } };
   if (item === '3.3' || item === '3.4' || item === '3.5') return { paper: 'statement', map: { year: 'year' } };
@@ -83,7 +116,10 @@ function paperFields(p: Paper): Field[] {
   if (item === '3.3') f.push({ k: 'both', l: 'Kedua-dua CP204 dan SST dilampirkan', t: 'check' });
   if (item === '3.7') f.push({ k: 'month', l: 'Bulan penyata (YYYY-MM)' });
   if (item === '1.4') f.push({ k: 'signer', l: 'Pengarah yang menandatangani' });
-  f.push({ k: 'docs', l: p.form === 'softcopy' ? 'Fail PDF' : 'Imbasan salinan bertandatangan', t: 'proof' }, { k: 'ref', l: 'Nota (pilihan)' });
+  f.push(
+    { k: 'docs', l: p.form === 'softcopy' ? 'Fail PDF' : 'Imbasan salinan bertandatangan', t: 'proof' },
+    { k: 'ref', l: 'Nota (pilihan)' },
+  );
   return f;
 }
 
@@ -105,7 +141,11 @@ export function KdnRenewalPanel() {
       </div>
       <p className="muted small">
         Sesi Hari Bertemu Pelanggan:{' '}
-        {w.sessions.map((s) => `${s.no}: ${dateLabel(s.from)}-${dateLabel(s.to)}${w.returnOnlySessions.includes(s.no) ? ' (dikembalikan sahaja)' : ''}`).join(' · ')}
+        {w.sessions
+          .map(
+            (s) => `${s.no}: ${dateLabel(s.from)}-${dateLabel(s.to)}${w.returnOnlySessions.includes(s.no) ? ' (dikembalikan sahaja)' : ''}`,
+          )
+          .join(' · ')}
       </p>
       <p className="notice" data-tone="info">
         Prima merekod sahaja: tiada log masuk eSIMS, tiada penghantaran dan tiada bayaran dari sini. {data.giftLine.bm}
@@ -146,8 +186,21 @@ const KDN_COLUMNS: DtColumn<Row>[] = [
     phone: 'sub',
   },
   { id: 'ref', label: 'Reference', value: (r) => r.reference, hideBelow: 1100 },
-  { id: 'expires', label: 'Expires', value: (r) => r.expiresOn, sort: 'date', render: (r) => (r.expiresOn ? dateLabel(r.expiresOn) : 'tiada rekod') },
-  { id: 'papers', label: 'Papers', value: (r) => (r.papers.of ? r.papers.ready / r.papers.of : 0), sort: 'number', search: false, render: (r) => `${r.papers.ready}/${r.papers.of}` },
+  {
+    id: 'expires',
+    label: 'Expires',
+    value: (r) => r.expiresOn,
+    sort: 'date',
+    render: (r) => (r.expiresOn ? dateLabel(r.expiresOn) : 'tiada rekod'),
+  },
+  {
+    id: 'papers',
+    label: 'Papers',
+    value: (r) => (r.papers.of ? r.papers.ready / r.papers.of : 0),
+    sort: 'number',
+    search: false,
+    render: (r) => `${r.papers.ready}/${r.papers.of}`,
+  },
   {
     id: 'appointment',
     label: 'Appointment',
@@ -165,7 +218,17 @@ const KDN_COLUMNS: DtColumn<Row>[] = [
 ];
 const KDN_FILTERS: DtFilter<Row>[] = [
   { id: 'stage', label: 'Stage', value: (r) => STAGE[r.stage][1] },
-  { id: 'late', label: 'Late', value: (r) => (r.late ? r.late : 'no'), options: [{ value: 'no', label: 'Not late' }, { value: 'DCoS', label: 'DCoS' }, { value: 'CoS', label: 'CoS' }, { value: 'CEO', label: 'CEO' }] },
+  {
+    id: 'late',
+    label: 'Late',
+    value: (r) => (r.late ? r.late : 'no'),
+    options: [
+      { value: 'no', label: 'Not late' },
+      { value: 'DCoS', label: 'DCoS' },
+      { value: 'CoS', label: 'CoS' },
+      { value: 'CEO', label: 'CEO' },
+    ],
+  },
 ];
 
 function KdnRow({ r, b }: { r: Row; b: Board }) {
@@ -195,11 +258,17 @@ function KdnRow({ r, b }: { r: Row; b: Board }) {
         </span>
         <div className="muted small">
           {r.reference} · tamat {r.expiresOn ? dateLabel(r.expiresOn) : 'tiada rekod'} · dokumen {r.papers.ready}/{r.papers.of}
-          {r.appointment ? ` · janji temu sesi ${r.appointment.session}, ${dateLabel(r.appointment.on)} ${r.appointment.time}` : r.countdown.nextSession ? ` · sesi seterusnya ${r.countdown.nextSession.no} dalam ${r.countdown.daysToNext} hari` : ''}
+          {r.appointment
+            ? ` · janji temu sesi ${r.appointment.session}, ${dateLabel(r.appointment.on)} ${r.appointment.time}`
+            : r.countdown.nextSession
+              ? ` · sesi seterusnya ${r.countdown.nextSession.no} dalam ${r.countdown.daysToNext} hari`
+              : ''}
           {` · SST ${r.sst ? 'disahkan' : 'belum'} · Nepal eSIMS ${r.nepali.entered}/${r.nepali.total}`}
           {r.counter ? ' · dihantar di kaunter (akan lewat)' : ''}
         </div>
-        {r.signBlocks.length > 0 && r.stage !== 'not_opened' && <p className="small muted">Sebelum tandatangan: {r.signBlocks.join('; ')}.</p>}
+        {r.signBlocks.length > 0 && r.stage !== 'not_opened' && (
+          <p className="small muted">Sebelum tandatangan: {r.signBlocks.join('; ')}.</p>
+        )}
         {r.papersDetail && r.papersDetail.length > 0 && (
           <ul className="small">
             {r.papersDetail.map((p) => (
@@ -210,8 +279,24 @@ function KdnRow({ r, b }: { r: Row; b: Board }) {
                 {r.hints?.[p.item] && <div className="muted">Petunjuk Prima: {r.hints[p.item].join('; ')}</div>}
                 {own && !p.done && p.item !== '1.1' && p.item !== 'Akhir' && r.stage === 'papers' && (
                   <div className="row">
-                    <OpForm title="Sedia" op="paper" send={send('paper')} fixed={{ ...L, item: p.item }} fields={paperFields(p)} done="Dokumen disimpan." keyIn={kdnKeyIn(p.item)} />
-                    {p.item === '2.1' && <OpForm title="Tidak berkenaan" op="paper" send={send('paper')} fixed={{ ...L, item: p.item, na: true }} fields={[{ k: 'reason', l: 'Sebab' }]} />}
+                    <OpForm
+                      title="Sedia"
+                      op="paper"
+                      send={send('paper')}
+                      fixed={{ ...L, item: p.item }}
+                      fields={paperFields(p)}
+                      done="Dokumen disimpan."
+                      keyIn={kdnKeyIn(p.item)}
+                    />
+                    {p.item === '2.1' && (
+                      <OpForm
+                        title="Tidak berkenaan"
+                        op="paper"
+                        send={send('paper')}
+                        fixed={{ ...L, item: p.item, na: true }}
+                        fields={[{ k: 'reason', l: 'Sebab' }]}
+                      />
+                    )}
                   </div>
                 )}
               </li>
@@ -220,7 +305,8 @@ function KdnRow({ r, b }: { r: Row; b: Board }) {
         )}
         {r.liveCounts && !r.counts && (
           <p className="small">
-            CSG belum berlatih {r.liveCounts.csg.notTrained} (tiada rekod {r.liveCounts.csg.unknown}) · TNG belum berlatih {r.liveCounts.tng.notTrained} (tiada rekod {r.liveCounts.tng.unknown}) · {r.liveCounts.nepali} pengawal Nepal tidak dikira
+            CSG belum berlatih {r.liveCounts.csg.notTrained} (tiada rekod {r.liveCounts.csg.unknown}) · TNG belum berlatih{' '}
+            {r.liveCounts.tng.notTrained} (tiada rekod {r.liveCounts.tng.unknown}) · {r.liveCounts.nepali} pengawal Nepal tidak dikira
           </p>
         )}
         {r.counts && (
@@ -228,23 +314,75 @@ function KdnRow({ r, b }: { r: Row; b: Board }) {
             Disahkan oleh {r.counts.by}: CSG {r.counts.csg.notTrained}, TNG {r.counts.tng.notTrained}
           </p>
         )}
-        {r.director && <p className="small">Ditandatangani: {r.director.name} ({r.director.position})</p>}
+        {r.director && (
+          <p className="small">
+            Ditandatangani: {r.director.name} ({r.director.position})
+          </p>
+        )}
         <div className="row">
-          {r.stage === 'not_opened' && own !== false && <OpForm title="Buka pembaharuan KDN" op="open" send={send('open')} fixed={L} fields={[]} />}
+          {r.stage === 'not_opened' && own !== false && (
+            <OpForm title="Buka pembaharuan KDN" op="open" send={send('open')} fixed={L} fields={[]} />
+          )}
           {r.stage !== 'not_opened' && own && (
             <>
-              {!r.esims && <OpForm title="eSIMS dikemas kini" op="esims" send={send('esims')} fixed={L} fields={[{ k: 'on', l: 'Tarikh', t: 'date' }]} />}
-              {r.twoB && !r.investigators && <OpForm title="Penyiasat 2(b) dalam eSIMS" op="esims" send={send('esims')} fixed={{ ...L, what: 'investigators' }} fields={[{ k: 'on', l: 'Tarikh', t: 'date' }]} />}
-              {!r.counts && <OpForm title="Sahkan bilangan CSG/TNG" op="counts" send={send('counts')} fixed={L} fields={[{ k: 'reason', l: 'Sebab (contoh: disemak dengan JA)' }]} />}
-              {!r.checked && <OpForm title="Semak dokumen (pengurus)" op="check" send={send('check')} fixed={L} fields={[{ k: 'note', l: 'Nota' }]} />}
-              {r.stage === 'papers' && <OpForm title="Tandatangan pengarah" op="sign" send={send('sign')} fixed={L} fields={[{ k: 'declaration', l: b.declaration.bm, t: 'check' }]} done="Ditandatangani." />}
+              {!r.esims && (
+                <OpForm
+                  title="eSIMS dikemas kini"
+                  op="esims"
+                  send={send('esims')}
+                  fixed={L}
+                  fields={[{ k: 'on', l: 'Tarikh', t: 'date' }]}
+                />
+              )}
+              {r.twoB && !r.investigators && (
+                <OpForm
+                  title="Penyiasat 2(b) dalam eSIMS"
+                  op="esims"
+                  send={send('esims')}
+                  fixed={{ ...L, what: 'investigators' }}
+                  fields={[{ k: 'on', l: 'Tarikh', t: 'date' }]}
+                />
+              )}
+              {!r.counts && (
+                <OpForm
+                  title="Sahkan bilangan CSG/TNG"
+                  op="counts"
+                  send={send('counts')}
+                  fixed={L}
+                  fields={[{ k: 'reason', l: 'Sebab (contoh: disemak dengan JA)' }]}
+                />
+              )}
+              {!r.checked && (
+                <OpForm title="Semak dokumen (pengurus)" op="check" send={send('check')} fixed={L} fields={[{ k: 'note', l: 'Nota' }]} />
+              )}
+              {r.stage === 'papers' && (
+                <OpForm
+                  title="Tandatangan pengarah"
+                  op="sign"
+                  send={send('sign')}
+                  fixed={L}
+                  fields={[{ k: 'declaration', l: b.declaration.bm, t: 'check' }]}
+                  done="Ditandatangani."
+                />
+              )}
               <OpForm
                 title={r.appointment ? 'Tukar janji temu' : 'Rekod janji temu'}
                 op="appointment"
                 send={send('appointment')}
                 fixed={L}
                 fields={[
-                  { k: 'session', l: 'Sesi', t: 'select', o: b.window.sessions.map((x) => String(x.no)), labels: Object.fromEntries(b.window.sessions.map((x) => [String(x.no), `Sesi ${x.no}: ${dateLabel(x.from)} - ${dateLabel(x.to)}${b.window.returnOnlySessions.includes(x.no) ? ' (dikembalikan sahaja)' : ''}`])) },
+                  {
+                    k: 'session',
+                    l: 'Sesi',
+                    t: 'select',
+                    o: b.window.sessions.map((x) => String(x.no)),
+                    labels: Object.fromEntries(
+                      b.window.sessions.map((x) => [
+                        String(x.no),
+                        `Sesi ${x.no}: ${dateLabel(x.from)} - ${dateLabel(x.to)}${b.window.returnOnlySessions.includes(x.no) ? ' (dikembalikan sahaja)' : ''}`,
+                      ]),
+                    ),
+                  },
                   { k: 'on', l: 'Tarikh', t: 'date' },
                   { k: 'time', l: 'Masa (HH:MM)' },
                   { k: 'ref', l: 'Rujukan janji temu eSIMS' },
@@ -259,7 +397,13 @@ function KdnRow({ r, b }: { r: Row; b: Board }) {
                   send={send('result')}
                   fixed={L}
                   fields={[
-                    { k: 'kind', l: 'Keputusan', t: 'select', o: ['accepted', 'lacking', 'counter'], labels: { accepted: 'Diterima KDN', lacking: 'Dokumen tidak lengkap', counter: 'Ditinggalkan di kaunter' } },
+                    {
+                      k: 'kind',
+                      l: 'Keputusan',
+                      t: 'select',
+                      o: ['accepted', 'lacking', 'counter'],
+                      labels: { accepted: 'Diterima KDN', lacking: 'Dokumen tidak lengkap', counter: 'Ditinggalkan di kaunter' },
+                    },
                     { k: 'on', l: 'Tarikh', t: 'date' },
                     { k: 'ref', l: 'Rujukan KDN' },
                     { k: 'lacking', l: 'Item tidak lengkap (cth 1.2, 3.7)', t: 'list' },
@@ -272,8 +416,27 @@ function KdnRow({ r, b }: { r: Row; b: Board }) {
               </button>
             </>
           )}
-          {b.can.finance && !r.sst && <OpForm title="Tiada tunggakan SST" op="sst" send={send('sst')} fixed={{ companyId: r.companyId }} fields={[{ k: 'ref', l: 'Rujukan penyata MySST' }, { k: 'on', l: 'Tarikh', t: 'date' }]} />}
-          {b.can.central && r.stage !== 'not_opened' && <OpForm title={r.twoB ? 'Matikan 2(b)' : 'Hidupkan 2(b)'} op="twoB" send={send('twoB')} fixed={{ ...L, on: !r.twoB }} fields={[{ k: 'reason', l: 'Sebab' }]} />}
+          {b.can.finance && !r.sst && (
+            <OpForm
+              title="Tiada tunggakan SST"
+              op="sst"
+              send={send('sst')}
+              fixed={{ companyId: r.companyId }}
+              fields={[
+                { k: 'ref', l: 'Rujukan penyata MySST' },
+                { k: 'on', l: 'Tarikh', t: 'date' },
+              ]}
+            />
+          )}
+          {b.can.central && r.stage !== 'not_opened' && (
+            <OpForm
+              title={r.twoB ? 'Matikan 2(b)' : 'Hidupkan 2(b)'}
+              op="twoB"
+              send={send('twoB')}
+              fixed={{ ...L, on: !r.twoB }}
+              fields={[{ k: 'reason', l: 'Sebab' }]}
+            />
+          )}
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
-import { AccessDenied, pdpaRole } from "./access";
-import { BadRequest, NotFound } from "./service";
-import type { Store } from "./store";
-import type { Id, IsoDate, IsoDateTime, PdpaConsent, User } from "./types";
+import { AccessDenied, pdpaRole } from './access';
+import { BadRequest, NotFound } from './service';
+import type { Store } from './store';
+import type { Id, IsoDate, IsoDateTime, PdpaConsent, User } from './types';
 
 /**
  * Part N18 (Fauzan, 14 Nov 2026: "Yes start now. Pdpa will collect written not in system."): the PDPA officer collects
@@ -69,8 +69,11 @@ export class PaperConsentService {
 
   /** The PDPA officer or the Chief of Staff switches the gate on or off, with a reason. */
   async setGate(user: User, on: boolean, reason: string) {
-    if (pdpaRole(user) !== 'officer' && !(!user.integration && user.leadership === 'cos')) throw new AccessDenied('view', '(the PDPA officer or the Chief of Staff)');
-    const why = String(reason ?? '').trim().slice(0, 300);
+    if (pdpaRole(user) !== 'officer' && !(!user.integration && user.leadership === 'cos'))
+      throw new AccessDenied('view', '(the PDPA officer or the Chief of Staff)');
+    const why = String(reason ?? '')
+      .trim()
+      .slice(0, 300);
     if (why.length < 3) throw new BadRequest('Give the reason for the change.');
     if (!(await this.installed())) throw new BadRequest('Paper consent is not switched on yet. Ask IT (module paper-consent-v1).');
     const at = this.now();
@@ -79,38 +82,77 @@ export class PaperConsentService {
       const cur = await tx.get('consentGates', 'switch');
       if ((cur?.on ?? false) === on) throw new BadRequest('Nothing changed.');
       const what = `Paper consent gate switched ${on ? 'on' : 'off'}: ${why}`;
-      const row: ConsentGate = { id: 'switch', personId: null, companyId: null, scope: null, on, consentId: null, by: user.name, at, reason: why, history: [...(cur?.history ?? []), { at, by: user.name, what }].slice(-50) };
+      const row: ConsentGate = {
+        id: 'switch',
+        personId: null,
+        companyId: null,
+        scope: null,
+        on,
+        consentId: null,
+        by: user.name,
+        at,
+        reason: why,
+        history: [...(cur?.history ?? []), { at, by: user.name, what }].slice(-50),
+      };
       if (cur) {
         const { id: _id, ...patch } = row;
         await tx.update('consentGates', 'switch', patch);
       } else await tx.insert('consentGates', row);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'pdpa.consent_gate', entity: 'consent_gate', entityId: 'switch', summary: what });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'pdpa.consent_gate',
+        entity: 'consent_gate',
+        entityId: 'switch',
+        summary: what,
+      });
       return row;
     });
   }
 
   /** Record a paper consent: person, face, location or both, date signed and the paper reference. No scan is needed. */
-  async record(user: User, input: { personId?: unknown; staffNo?: unknown; scope?: unknown; signedOn?: unknown; paperRef?: unknown; noticeVersion?: unknown }) {
+  async record(
+    user: User,
+    input: { personId?: unknown; staffNo?: unknown; scope?: unknown; signedOn?: unknown; paperRef?: unknown; noticeVersion?: unknown },
+  ) {
     this.officer(user);
     if (!(await this.installed())) throw new BadRequest('Paper consent is not switched on yet. Ask IT (module paper-consent-v1).');
-    const personId = String(input.personId ?? '').trim().slice(0, 80);
-    const staffNo = String(input.staffNo ?? '').trim().toLowerCase().slice(0, 40);
-    const p = personId ? await this.store.get('people', personId) : staffNo ? ((await this.store.list('people', {})).find((x) => x.staffNo.toLowerCase() === staffNo) ?? null) : null;
+    const personId = String(input.personId ?? '')
+      .trim()
+      .slice(0, 80);
+    const staffNo = String(input.staffNo ?? '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 40);
+    const p = personId
+      ? await this.store.get('people', personId)
+      : staffNo
+        ? ((await this.store.list('people', {})).find((x) => x.staffNo.toLowerCase() === staffNo) ?? null)
+        : null;
     if (!p) throw new NotFound('Person');
-    const scopes: ConsentScope[] = input.scope === 'both' ? ['face', 'location'] : input.scope === 'face' || input.scope === 'location' ? [input.scope] : [];
+    const scopes: ConsentScope[] =
+      input.scope === 'both' ? ['face', 'location'] : input.scope === 'face' || input.scope === 'location' ? [input.scope] : [];
     if (!scopes.length) throw new BadRequest('Say what was consented to: face, location or both.');
     const signedOn = String(input.signedOn ?? '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(signedOn) || signedOn > this.today()) throw new BadRequest('Give the date signed, not in the future.');
-    const paperRef = String(input.paperRef ?? '').trim().slice(0, 60);
+    const paperRef = String(input.paperRef ?? '')
+      .trim()
+      .slice(0, 60);
     if (paperRef.length < 2) throw new BadRequest('Give the paper reference number.');
-    const noticeVersion = String(input.noticeVersion ?? '').trim().slice(0, 40) || 'paper';
+    const noticeVersion =
+      String(input.noticeVersion ?? '')
+        .trim()
+        .slice(0, 40) || 'paper';
     const at = this.now();
     return this.store.transaction(async (tx) => {
       const out: PdpaConsent[] = [];
       for (const scope of scopes) {
         const registerId = PAPER_CONSENT_REGISTER[scope];
         await tx.lock?.('consentGates', `${p.id}.${scope}`);
-        const live = (await tx.list('pdpaConsents', { registerId })).some((c) => !c.withdrawn && c.subjectRef.toLowerCase() === p.staffNo.toLowerCase());
+        const live = (await tx.list('pdpaConsents', { registerId })).some(
+          (c) => !c.withdrawn && c.subjectRef.toLowerCase() === p.staffNo.toLowerCase(),
+        );
         if (live) throw new BadRequest(`This person already has a live ${scope} consent.`);
         const row: PdpaConsent = {
           id: `pdc-paper-${scope}-${p.id}-${Date.parse(at).toString(36)}`,
@@ -130,14 +172,31 @@ export class PaperConsentService {
           paperRef,
         };
         await tx.insert('pdpaConsents', row);
-        const gate: ConsentGate = { id: `${p.id}.${scope}`, personId: p.id, companyId: p.companyId, scope, on: true, consentId: row.id, by: user.name, at };
+        const gate: ConsentGate = {
+          id: `${p.id}.${scope}`,
+          personId: p.id,
+          companyId: p.companyId,
+          scope,
+          on: true,
+          consentId: row.id,
+          by: user.name,
+          at,
+        };
         if (await tx.get('consentGates', gate.id)) {
           const { id: _id, ...patch } = gate;
           await tx.update('consentGates', gate.id, patch);
         } else await tx.insert('consentGates', gate);
         out.push(row);
       }
-      await tx.audit({ at, actor: user.name, companyId: p.companyId, action: 'pdpa.paper_consent.record', entity: 'person', entityId: p.id, summary: `Paper consent (${scopes.join(' and ')}) recorded for ${p.staffNo}, ref ${paperRef}, signed ${signedOn}.` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: p.companyId,
+        action: 'pdpa.paper_consent.record',
+        entity: 'person',
+        entityId: p.id,
+        summary: `Paper consent (${scopes.join(' and ')}) recorded for ${p.staffNo}, ref ${paperRef}, signed ${signedOn}.`,
+      });
       return out;
     });
   }
@@ -145,7 +204,9 @@ export class PaperConsentService {
   /** A recorded withdrawal switches face or location off for that person; the consent stays on the register as history. */
   async withdraw(user: User, consentId: Id, on: IsoDate, note: string) {
     this.officer(user);
-    const text = String(note ?? '').trim().slice(0, 300);
+    const text = String(note ?? '')
+      .trim()
+      .slice(0, 300);
     if (text.length < 3) throw new BadRequest('Say how the person withdrew (letter, form) and what stops now.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(on ?? '') || on > this.today()) throw new BadRequest('Give the date withdrawn, not in the future.');
     const at = this.now();
@@ -158,7 +219,15 @@ export class PaperConsentService {
       const saved = await tx.update('pdpaConsents', consentId, { withdrawn: { on, note: text, by: user.name, at } });
       const gid = `${c.personId}.${c.scope}`;
       if (await tx.get('consentGates', gid)) await tx.update('consentGates', gid, { on: false, consentId, by: user.name, at });
-      await tx.audit({ at, actor: user.name, companyId: c.companyId, action: 'pdpa.paper_consent.withdraw', entity: 'person', entityId: c.personId, summary: `Paper consent (${c.scope}) withdrawn by ${c.subjectRef} on ${on}; ${c.scope} stops now.` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: c.companyId,
+        action: 'pdpa.paper_consent.withdraw',
+        entity: 'person',
+        entityId: c.personId,
+        summary: `Paper consent (${c.scope}) withdrawn by ${c.subjectRef} on ${on}; ${c.scope} stops now.`,
+      });
       return saved;
     });
   }

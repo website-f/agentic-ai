@@ -4,7 +4,18 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, MemoryStore, NotFound, PrimaService, addDays, generateDataset, primaTicks, TENDER_ANCHORS, tenderClosesAt, type Tender } from '../src';
+import {
+  AccessDenied,
+  MemoryStore,
+  NotFound,
+  PrimaService,
+  addDays,
+  generateDataset,
+  primaTicks,
+  TENDER_ANCHORS,
+  tenderClosesAt,
+  type Tender,
+} from '../src';
 
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
@@ -12,14 +23,26 @@ const NOW = '2026-11-23T03:00:00.000Z';
 function pdf(name: string, lines: string[]) {
   const content = deflateSync(Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${l}) Tj ET`).join('\n')));
   const body = Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`,
+    ),
     content,
     Buffer.from('\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF'),
   ]);
   return { kind: 'document' as const, name, data: 'data:application/pdf;base64,' + body.toString('base64') };
 }
 const ARAHAN = ['Petender hendaklah berdaftar dengan MOF kod bidang 220801.', 'Penyata bank tiga bulan terkini.'];
-const base = { kind: 'TENDER' as const, ref: 'FL-0001', title: 'Guarding services, flow zone (mock)', buyer: 'Test Council (mock)', channel: 'GOVERNMENT' as const, source: 'Tender watcher', closesOn: addDays(TODAY, 20), guards: 8, note: '' };
+const base = {
+  kind: 'TENDER' as const,
+  ref: 'FL-0001',
+  title: 'Guarding services, flow zone (mock)',
+  buyer: 'Test Council (mock)',
+  channel: 'GOVERNMENT' as const,
+  source: 'Tender watcher',
+  closesOn: addDays(TODAY, 20),
+  guards: 8,
+  note: '',
+};
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -91,7 +114,9 @@ describe('Tender filling and submission, shorter (Fauzan, 1 Dec 2026)', () => {
     // Fill the rest, leaving the price approval and the items Prima proves.
     r = await row();
     const rest = [
-      ...r.protocol.filter((s) => !s.done && !s.step.auto && !s.step.managerOnly && !['g05_01', 'g05_04'].includes(s.step.id)).map((s) => s.step.id),
+      ...r.protocol
+        .filter((s) => !s.done && !s.step.auto && !s.step.managerOnly && !['g05_01', 'g05_04'].includes(s.step.id))
+        .map((s) => s.step.id),
       ...r.checklist.filter((c) => !c.done).map((c) => c.item.id),
     ];
     await svc.doTenderSteps(ae, t().id, rest, '');
@@ -107,10 +132,16 @@ describe('Tender filling and submission, shorter (Fauzan, 1 Dec 2026)', () => {
     expect(r.protocol.find((s) => s.step.id === 'g05_04')!.done).toMatchObject({ prima: true });
     expect(r.next).toMatchObject({ who: 'MANAGER', anchor: 'tender-guide' });
     expect(r.next.what).toMatch(/Approve the final price \(04\.09\)/);
-    expect((await svc.home(cm, 'co-sasa')).todo.some((i) => i.go?.tenderId === t().id && i.go.anchor === 'tender-guide' && /Approve the final price/.test(i.title))).toBe(true);
+    expect(
+      (await svc.home(cm, 'co-sasa')).todo.some(
+        (i) => i.go?.tenderId === t().id && i.go.anchor === 'tender-guide' && /Approve the final price/.test(i.title),
+      ),
+    ).toBe(true);
 
     // The paper library: current copies of this company's papers only.
-    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'SSM_PROFILE', issuedOn: addDays(TODAY, -10) }, [pdf('SSM old.pdf', ['SSM search 1'])]);
+    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'SSM_PROFILE', issuedOn: addDays(TODAY, -10) }, [
+      pdf('SSM old.pdf', ['SSM search 1']),
+    ]);
     const oldId = (await svc.companyPapers(ae, 'co-sasa')).papers.find((p) => p.kind === 'SSM_PROFILE')!.id;
     await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'SSM_PROFILE', issuedOn: addDays(TODAY, -1) }, [pdf('SSM new.pdf', ['SSM search 2'])]);
     const lib = await svc.companyPapers(ae, 'co-sasa');
@@ -143,8 +174,24 @@ describe('Tender filling and submission, shorter (Fauzan, 1 Dec 2026)', () => {
 
   it('uses the closing time on the tender record and ticks 02.07 only when every mandatory slip is on file', () => {
     const t = {
-      id: 't1', companyId: 'co-x', ref: 'R', title: 'T', buyer: 'B', channel: 'GOVERNMENT', source: '', owner: '', closesOn: '2026-12-10', guards: 0, sites: 0, status: 'preparing', estMonthly: null,
-      record: { closesAt: '15:30', briefing: { on: '2026-12-01', mandatory: true, place: 'Hall', outcome: '' }, siteVisit: { on: '2026-12-02', mandatory: false, place: 'Site', outcome: '' } },
+      id: 't1',
+      companyId: 'co-x',
+      ref: 'R',
+      title: 'T',
+      buyer: 'B',
+      channel: 'GOVERNMENT',
+      source: '',
+      owner: '',
+      closesOn: '2026-12-10',
+      guards: 0,
+      sites: 0,
+      status: 'preparing',
+      estMonthly: null,
+      record: {
+        closesAt: '15:30',
+        briefing: { on: '2026-12-01', mandatory: true, place: 'Hall', outcome: '' },
+        siteVisit: { on: '2026-12-02', mandatory: false, place: 'Site', outcome: '' },
+      },
       attendance: [],
     } as unknown as Tender;
     expect(tenderClosesAt(t)).toBe('2026-12-10T15:30:00+08:00');
@@ -157,7 +204,10 @@ describe('Tender filling and submission, shorter (Fauzan, 1 Dec 2026)', () => {
 
   it('every part a next step or Home line opens at is marked on the tender screen', () => {
     const dir = resolve(__dirname, '../../../apps/web/src/views');
-    const text = readdirSync(dir).filter((f) => /^(Commercial|TenderFlow|TenderProtocol)\.tsx$/.test(f)).map((f) => readFileSync(resolve(dir, f), 'utf8')).join('\n');
+    const text = readdirSync(dir)
+      .filter((f) => /^(Commercial|TenderFlow|TenderProtocol)\.tsx$/.test(f))
+      .map((f) => readFileSync(resolve(dir, f), 'utf8'))
+      .join('\n');
     expect(TENDER_ANCHORS.filter((a) => !text.includes(`data-anchor="${a}"`))).toEqual([]);
   });
 });
