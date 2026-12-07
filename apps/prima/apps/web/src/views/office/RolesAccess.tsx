@@ -13,6 +13,7 @@ import { SearchSelect } from '../../SearchSelect';
 import { Chip, ErrorNotice, Loading, useLoad } from '../../ui';
 import { ConfirmDialog, ROLES, ROLE_INFO, roleLabel, useChange, usePowers } from './shared';
 import { CustomRolesSection } from './CustomRoles';
+import { PostRolesSection } from './PostRoles';
 
 export interface Area {
   key: string;
@@ -193,17 +194,29 @@ const permName = (perm: string) => areaOf(perm)?.label ?? perm;
 
 export function RolesAccessTab() {
   const p = usePowers();
-  // P159: custom roles first (people who manage members read them; owners and global admins change them).
+  // P179p (Fitri, 8 Dec 2026: "roles are actually posts"): Prima's posts first, each with what it opens in Prima and
+  // may do in the office; then the custom roles named by hand (only when there are any); the office's own levels last,
+  // folded, for owners.
   return (
     <div className="oa-stack">
-      {(p.members || p.owner) && <CustomRolesSection />}
-      {p.owner ? <RolesMatrix /> : <RolesExplained />}
+      {(p.members || p.owner) && <PostRolesSection />}
+      {(p.members || p.owner) && <CustomRolesSection handMadeOnly />}
+      {p.owner && (
+        <details className="oa-more pr-levels">
+          <summary>Office access levels (advanced)</summary>
+          <p className="small muted">
+            What each office level may do. A post gives one of these levels (set on the post above); change a level here only when every post on it
+            should change.
+          </p>
+          <RolesMatrix />
+        </details>
+      )}
     </div>
   );
 }
 
 /** Not an owner: what each role is for (the office shows the permission table to owners only). */
-function RolesExplained() {
+export function RolesExplained() {
   return (
     <div className="oa-stack">
       <p className="notice" data-tone="info">

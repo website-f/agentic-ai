@@ -23,7 +23,14 @@ const crypto = require('node:crypto');
 const root = path.resolve(process.argv[2] || '.');
 const need = (name) => require(require.resolve(name, { paths: [root, path.join(root, 'apps/web')] }));
 const ts = need('typescript');
-const core = need('@prima/core');
+// P179p: this checkout's own core first (packages/core/dist, built by the tsc line above), else the installed one.
+const core = (() => {
+  try {
+    return require(path.join(root, 'packages/core'));
+  } catch {
+    return need('@prima/core');
+  }
+})();
 
 const app = fs.readFileSync(path.join(root, 'apps/web/src/App.tsx'), 'utf8').replace(/\r\n/g, '\n');
 
@@ -89,24 +96,61 @@ for (const role of OFFICE_ROLES)
 
 // Prima's own jobs, given only in Prima (Accounts and access), with a team or sector where the job needs one.
 const jobs = {};
-for (const t of core.ACCOUNT_TEMPLATES) {
-  const user = {
+/** A kind of account's job fields, with a team or sector where the job needs one. */
+function shapeOf(t) {
+  return {
     ...t.shape,
-    id: 'u-acc-preview',
-    name: 'Preview',
-    title: '',
     companyIds: t.where === 'office' ? ['co-preview'] : [],
-    siteIds: [],
-    personId: 'p-preview',
     ...(t.needs?.includes('financeTeam') ? { financeTeam: 1 } : {}),
     ...(t.needs?.includes('actTeam') ? { actTeam: 1 } : {}),
     ...(t.needs?.includes('opsSector') ? { opsSector: 'government' } : {}),
     ...(t.needs?.includes('areaStates') ? { areaStates: ['Selangor'] } : {}),
     ...(t.needs?.includes('regionIds') ? { regionIds: [] } : {}),
   };
+}
+for (const t of core.ACCOUNT_TEMPLATES) {
+  const user = { id: 'u-acc-preview', name: 'Preview', title: '', siteIds: [], personId: 'p-preview', ...shapeOf(t) };
   jobs[t.key] = { label: { en: t.label, ms: malay.get(t.label) ?? t.label }, views: views(user).sort() };
 }
 // Prima's top record, the CEO (role director, opsTier ceo): owners and admins open Prima as it (client.py opens_as_top).
 const leaders = views({ id: 'u-top-preview', name: 'Preview', title: '', role: 'director', opsTier: 'ceo', companyIds: [], siteIds: [] }).sort();
 
-process.stdout.write(`${JSON.stringify({ source, profiles, jobs, leaders }, null, 1)}\n`);
+// P179p (Fitri, 8 Dec 2026: "roles are actually posts"): what every Prima post opens, for the office's post roles
+// (prima/post_roles.py). A post is the job fields on an account (core staff-posts.ts): the kind-of-account shape
+// (ACCOUNT_TEMPLATES) when the post has one, else the fields its own decision sets (specialPost: leadership, the
+// operations tier, officers, the ACT and Asset Directors, the credit officer, a branch; the sector head and the Deputy
+// FD sit on top of a company head's and a Finance team leader's post). Each shape is checked with core's holdsPost.
+const SPECIAL = {
+  chairman: { role: 'pwvsb_officer', leadership: 'chairman' },
+  vice_chairman: { role: 'pwvsb_officer', leadership: 'vice_chairman' },
+  finance_director: { role: 'pwvsb_officer', leadership: 'finance_director' },
+  cos: { role: 'pwvsb_officer', department: 'chief_of_staff', leadership: 'cos' },
+  deputy_cos: { role: 'pwvsb_officer', department: 'chief_of_staff', leadership: 'deputy_cos' },
+  ceo: { role: 'director', opsTier: 'ceo' },
+  coo: { role: 'pwvsb_officer', department: 'operations', opsTier: 'coo' },
+  ogm: { role: 'pwvsb_officer', department: 'operations', opsTier: 'ogm' },
+  ops_director: { role: 'pwvsb_officer', department: 'operations', opsTier: 'ops_director' },
+  patrol_officer: { role: 'supervisor', opsTier: 'patrol', companyIds: ['co-preview'] },
+  site_officer: { role: 'supervisor', companyIds: ['co-preview'] },
+  act_director: { role: 'pwvsb_officer', department: 'audit', actRole: 'lead' },
+  asset_director: { role: 'pwvsb_officer', department: 'asset', assetRole: 'director' },
+  credit_officer: { role: 'pwvsb_officer', department: 'finance', creditOfficer: true },
+  branch_manager: { role: 'admin_exec', companyIds: ['co-preview'], branchId: 'br-preview' },
+  sector_head: { role: 'company_manager', companyIds: ['co-preview'], sectorOf: ['co-preview'] },
+  finance_deputy_director: { role: 'pwvsb_officer', department: 'finance', financeRole: 'leader', financeTeam: 1, deputyOf: ['d_finance'] },
+};
+const posts = {};
+for (const p of core.POSTS) {
+  const t = core.ACCOUNT_TEMPLATES.find((x) => x.key === p.key);
+  const shape = t ? shapeOf(t) : SPECIAL[p.key];
+  if (!shape) {
+    process.stderr.write(`post ${p.key}: no account shape known here; left out\n`);
+    continue;
+  }
+  const user = { id: 'u-post-preview', name: 'Preview', title: '', companyIds: [], siteIds: [], personId: 'p-preview', ...shape };
+  const holds = core.holdsPost ? core.holdsPost(user, p.key) : core.postOf(user) === p.key;
+  if (!holds) process.stderr.write(`post ${p.key}: the preview account reads as ${core.postOf(user)} in core; check its shape\n`);
+  posts[p.key] = { label: { en: p.label, ms: malay.get(p.label) ?? p.label }, group: p.group, unit: p.unit, role: user.role, views: views(user).sort() };
+}
+
+process.stdout.write(`${JSON.stringify({ source, profiles, jobs, leaders, posts }, null, 1)}\n`);

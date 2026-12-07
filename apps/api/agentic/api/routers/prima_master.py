@@ -43,6 +43,8 @@ class HeldOut(BaseModel):
     kind: str  # "down": a lower access level; "close": Prima closed their access
     from_role: str | None = None
     to_role: str | None = None
+    # P179p: the Prima post whose role comes with the lower level.
+    post: str | None = None
 
 
 class MasterOut(BaseModel):
@@ -63,6 +65,7 @@ async def _state(db: AsyncSession, p: Principal) -> MasterOut:
             kind=str(h.get("kind") or ""),
             from_role=h.get("from"),
             to_role=h.get("to"),
+            post=h.get("post"),
         )
         for h in (st.get("held") or [])
         if isinstance(h, dict)

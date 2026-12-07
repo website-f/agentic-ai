@@ -196,6 +196,14 @@ class CustomRole(Timestamps, Base):
     __table_args__ = (
         UniqueConstraint("workspace_id", "name", name="uq_custom_roles_ws_name"),
         CheckConstraint(_BASE_ROLE_CHECK, name="ck_custom_roles_base_role"),
+        # P179p: one role per Prima post (migration 0100).
+        Index(
+            "uq_custom_roles_ws_prima_post",
+            "workspace_id",
+            "prima_post",
+            unique=True,
+            postgresql_where=text("prima_post IS NOT NULL"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("cr"))
@@ -211,6 +219,9 @@ class CustomRole(Timestamps, Base):
     prima_add: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     prima_hide: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # P179p: the Prima post this role stands for (prima/post_roles.py): a core POSTS key, or
+    # "custom:<org position id>" for a post added on Staff posts. None: a role named by hand.
+    prima_post: Mapped[str | None] = mapped_column(String(60))
 
 
 class MembershipBranch(Base):

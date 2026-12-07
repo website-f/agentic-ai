@@ -24,6 +24,7 @@ import { Facts, Stat, Stats } from '../../kit';
 import { SearchSelect, type SelectOption } from '../../SearchSelect';
 import { Chip, Drawer, ErrorNotice, dateLabel, useAction, useLoad, useToast, type Tone } from '../../ui';
 import { openMember } from './member-route';
+import { isSystemRole } from './PostPicker';
 import {
   ConfirmDialog,
   Field,
@@ -88,7 +89,7 @@ export function MembersTab() {
     {
       id: 'role',
       label: 'Role',
-      // P159: the custom role they follow, by name (its base role under it).
+      // P179p: their role is their Prima post (the office level under it); P159: or the custom role they follow.
       value: (m) => m.custom_role_name ?? roleLabel(m.role),
       translate: true,
       render: (m) =>
@@ -97,10 +98,15 @@ export function MembersTab() {
             <span data-no-translate>
               <Chip tone="info">{m.custom_role_name}</Chip>
             </span>
+            <small className="muted">{m.prima_post ? roleLabel(m.role) : `Custom · ${roleLabel(m.role)}`}</small>
+          </span>
+        ) : isSystemRole(m.role) ? (
+          <Chip tone="info">{roleLabel(m.role)}</Chip>
+        ) : (
+          <span className="oa-name">
+            <span className="muted">No post yet</span>
             <small className="muted">{roleLabel(m.role)}</small>
           </span>
-        ) : (
-          <Chip tone="info">{roleLabel(m.role)}</Chip>
         ),
     },
     {
@@ -136,9 +142,16 @@ export function MembersTab() {
 
   const companyName = useMemo(() => new Map((companies.data ?? []).map((c) => [c.id, c.name])), [companies.data]);
   const filters: DtFilter<OfficeMember>[] = [
-    { id: 'role', label: 'Role', value: (m) => m.role, optionLabel: roleLabel, allLabel: 'Every role' },
-    // P159: who follows which custom role.
-    { id: 'custom_role', label: 'Custom role', value: (m) => m.custom_role_name ?? null, allLabel: 'Any custom role' },
+    // P179p: roles are Prima posts; the office level stays a filter of its own.
+    {
+      id: 'post',
+      label: 'Role (post)',
+      value: (m) => (m.prima_post ? (m.custom_role_name ?? null) : isSystemRole(m.role) ? null : 'No post yet'),
+      allLabel: 'Every post',
+    },
+    { id: 'role', label: 'Office level', value: (m) => m.role, optionLabel: roleLabel, allLabel: 'Every level' },
+    // P159: who follows which custom role (named by hand).
+    { id: 'custom_role', label: 'Custom role', value: (m) => (m.prima_post ? null : (m.custom_role_name ?? null)), allLabel: 'Any custom role' },
     { id: 'company', label: 'Company', value: (m) => companyIdsOf(m), optionLabel: (id) => companyName.get(id) ?? id, allLabel: 'Every company' },
     { id: 'department', label: 'Department', value: (m) => m.department_name ?? null, allLabel: 'Every department' },
     { id: 'status', label: 'Status', value: (m) => memberStatus(m), optionLabel: (s) => STATUS_TEXT[s as MemberStatus] ?? s, allLabel: 'Any status' },
@@ -263,7 +276,10 @@ export function PlaceFields({
   const home = pool.find((c) => c.id === value.companyIds[0]) ?? null;
   const others = value.companyIds.slice(1);
   const [find, setFind] = useState('');
-  const roleOptions: SelectOption[] = roles.map((r) => ({ value: r, label: r === 'hod' ? 'Head of department (HOD)' : ROLE_INFO[r].label }));
+  const roleOptions: SelectOption[] = roles.map((r) => ({
+    value: r,
+    label: r === 'staff' ? 'Staff (level follows their Prima post)' : r === 'hod' ? 'Head of department (HOD)' : ROLE_INFO[r].label,
+  }));
   const deptOptions: SelectOption[] = [
     { value: '', label: NEEDS_DEPARTMENT.includes(value.role) ? 'Choose a department' : 'No department' },
     ...(home ? [...home.departments].sort((a, b) => a.name.localeCompare(b.name)).map((d) => ({ value: d.id, label: d.name })) : []),
@@ -340,6 +356,16 @@ export function PlaceFields({
   );
 }
 
+/**
+ * P179p (roles are Prima posts): the levels a role picker offers: staff and the office's own system roles (owner,
+ * global admin, IT support) among those this person may give; every other level comes with a Prima post. `current`
+ * stays listed so a level someone has from before shows.
+ */
+export function pickableRoles(assignable: OfficeRole[], current?: OfficeRole): OfficeRole[] {
+  const out = assignable.filter((r) => r === 'staff' || isSystemRole(r));
+  return current && !out.includes(current) ? [current, ...out] : out;
+}
+
 export const placeOf = (m: OfficeMember): Place => ({ role: m.role, companyIds: companyIdsOf(m), departmentId: m.department_id ?? '' });
 export const samePlace = (a: Place, b: Place) => a.role === b.role && a.departmentId === b.departmentId && a.companyIds.join() === b.companyIds.join();
 
@@ -382,7 +408,8 @@ function TempPassword({ email, password }: { email: string; password: string }) 
 function AddMember({ companies, onClose }: { companies: OfficeCompany[]; onClose: () => void }) {
   const p = usePowers();
   const act = useAction();
-  const roles = assignableRoles(p.me);
+  // P179p: a new member is staff (their level follows the Prima post they are put in) or a system role.
+  const roles = pickableRoles(assignableRoles(p.me));
   const allowed = allowedCompanies(p.me);
   const firstCompany = allowed?.[0] ?? null;
   const [name, setName] = useState('');
@@ -488,7 +515,7 @@ export function MemberDrawer({
   const [removing, setRemoving] = useState(false);
   const [resettingMs, setResettingMs] = useState(false);
   const assignable = assignableRoles(p.me);
-  const roles = assignable.includes(member.role) ? assignable : [member.role, ...assignable];
+  const roles = pickableRoles(assignable, member.role);
   // The office lets nobody touch a role above what they may give (an admin and an owner).
   const touchable = assignable.includes(member.role);
   const status = memberStatus(member);

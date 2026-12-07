@@ -1764,9 +1764,13 @@
    "POST companies/:/branches"
   ],
   "branchwork": [
+   "GET acting",
    "GET branch-work",
    "GET finance/cash/advances-overdue",
    "GET finance/cash/mine",
+   "GET keys/:",
+   "GET lost-found/:",
+   "GET mandatory-leave",
    "GET me/remote",
    "GET me/work",
    "GET remote",
@@ -1774,10 +1778,17 @@
    "GET work/rebalance",
    "GET work/summary",
    "GET work/team",
+   "POST acting",
+   "POST acting/:/end",
    "POST branch-work/:/check",
    "POST branch-work/:/visit",
    "POST coo-notices/:/:/seen",
    "POST finance/:/controls/:/:",
+   "POST keys/:",
+   "POST keys/item/:/:",
+   "POST lost-found/:",
+   "POST lost-found/item/:/close",
+   "POST mandatory-leave",
    "POST me/remote/apply",
    "POST me/remote/check-in",
    "POST me/remote/plan",
@@ -2972,6 +2983,9 @@
    "POST it/act/:"
   ],
   "items": [
+   "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET items",
    "GET items/counts/:",
    "GET items/finance",
@@ -2980,10 +2994,15 @@
    "GET items/passport/:",
    "GET items/reports/:",
    "GET items/site/:",
+   "GET key-in",
+   "GET org/chart",
+   "POST inventory/:",
+   "POST it/act/:",
    "POST items/act",
    "POST items/import/read",
    "POST items/resolve",
-   "POST items/scan-check"
+   "POST items/scan-check",
+   "POST key-in/:"
   ],
   "ja": [
    "GET ja"
@@ -3067,9 +3086,13 @@
    "POST meetings/:/prep",
    "POST meetings/:/summary-check",
    "POST registers/:",
-   "POST toolbox/:"
+   "POST toolbox/:",
+   "POST work/tasks/:/review"
   ],
-  "members": [],
+  "members": [
+   "GET org/posts",
+   "POST org/posts/:"
+  ],
   "memos": [
    "GET memos",
    "POST memos",
@@ -3317,6 +3340,7 @@
    "GET org/posts",
    "POST org/head",
    "POST org/line",
+   "POST org/posts/:",
    "POST org/unit"
   ],
   "overview": [
@@ -3906,9 +3930,13 @@
    "POST websites/:"
   ],
   "work": [
+   "GET acting",
    "GET branch-work",
    "GET finance/cash/advances-overdue",
    "GET finance/cash/mine",
+   "GET keys/:",
+   "GET lost-found/:",
+   "GET mandatory-leave",
    "GET me/remote",
    "GET me/work",
    "GET remote",
@@ -3916,10 +3944,17 @@
    "GET work/rebalance",
    "GET work/summary",
    "GET work/team",
+   "POST acting",
+   "POST acting/:/end",
    "POST branch-work/:/check",
    "POST branch-work/:/visit",
    "POST coo-notices/:/:/seen",
    "POST finance/:/controls/:/:",
+   "POST keys/:",
+   "POST keys/item/:/:",
+   "POST lost-found/:",
+   "POST lost-found/item/:/close",
+   "POST mandatory-leave",
    "POST me/remote/apply",
    "POST me/remote/check-in",
    "POST me/remote/plan",

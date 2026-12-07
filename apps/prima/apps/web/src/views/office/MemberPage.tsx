@@ -70,6 +70,7 @@ import { LibraryEntry } from './LibraryEntry';
 import { OrgPanel, lineOf } from './MemberOrg';
 import { PayPanel } from './MemberPay';
 import { customRoleChanges, customRoleScreens } from './CustomRoles';
+import { MemberPost, isSystemRole } from './PostPicker';
 import { EmailSignin, PlaceFields, RemoveMember, ResetMicrosoft, STATUS_TONE, placeOf, placeProblem, samePlace, type Place } from './Members';
 import { AREAS as ALL_AREAS, SECTIONS as ALL_SECTIONS, type Area } from './RolesAccess';
 
@@ -215,8 +216,15 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
             <span data-no-translate>{m.email}</span>
           </p>
           <div className="mp-chips">
-            <Chip tone="info">{roleLabel(m.role)}</Chip>
-            {m.custom_role_name && <Chip tone="info">{`Custom: ${m.custom_role_name}`}</Chip>}
+            {/* P179p: their role is their Prima post (the office level after it). */}
+            {m.prima_post && m.custom_role_name ? (
+              <span data-no-translate>
+                <Chip tone="info">{m.custom_role_name}</Chip>
+              </span>
+            ) : (
+              m.custom_role_name && <Chip tone="info">{`Custom: ${m.custom_role_name}`}</Chip>
+            )}
+            <Chip tone={m.prima_post ? 'neutral' : 'info'}>{roleLabel(m.role)}</Chip>
             <Chip tone={STATUS_TONE[status]}>{STATUS_TEXT[status]}</Chip>
             {m.access === 'prima_only' && <Chip tone="neutral">Prima only</Chip>}
             {m.heads_department && <Chip tone="ok">Heads the department</Chip>}
@@ -289,8 +297,9 @@ export function MemberPage({ userId, onBack, backLabel }: { userId: string; onBa
           <>
             <Stats>
               <Stat
-                label="Office role"
+                label={m.prima_post ? 'Role (post)' : 'Office role'}
                 value={m.custom_role_name ? <span data-no-translate>{m.custom_role_name}</span> : roleLabel(m.role)}
+                note={m.prima_post ? `Office level: ${roleLabel(m.role)}` : undefined}
                 onClick={() => setTab('access')}
               />
               <Stat label="What they open" value={m.access === 'prima_only' ? 'Prima only' : 'Agentic + Prima'} onClick={() => setTab('access')} />
@@ -358,7 +367,7 @@ function AccessGlance({ member }: { member: OfficeMember }) {
           <span className="mpa-title">Agentic Office</span>
           <span className="mpa-chips">
             {member.access === 'prima_only' && !owner ? <Chip tone="neutral">No office: Prima only</Chip> : <Chip tone="info">{roleLabel(member.role)}</Chip>}
-            {member.custom_role_name && <Chip tone="info">{`Custom: ${member.custom_role_name}`}</Chip>}
+            {member.custom_role_name && <Chip tone="info">{member.prima_post ? `Post: ${member.custom_role_name}` : `Custom: ${member.custom_role_name}`}</Chip>}
             {grant.length > 0 && <Chip tone="ok">{`+${grant.length} permissions`}</Chip>}
             {revoke.length > 0 && <Chip tone="warn">{`−${revoke.length} permissions`}</Chip>}
             {!grant.length && !revoke.length && !owner && <Chip tone="neutral">As their role</Chip>}
@@ -832,14 +841,30 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
   const act = useAction();
   const assignable = assignableRoles(p.me);
   const touchable = assignable.includes(member.role);
-  const roles = touchable ? assignable : [member.role, ...assignable];
-  // P159: custom roles (people who manage members put people in them; the office checks the ceilings again).
+  // P179p (roles are Prima posts): the levels a person is given by hand are the office's own system roles; every other
+  // level comes from their post. A level they have from before stays shown.
+  const systemRoles = assignable.filter((r) => isSystemRole(r));
+  const roles = touchable ? systemRoles : [member.role, ...systemRoles];
+  // P159: custom roles (people who manage members put people in them; the office checks the ceilings again). P179p:
+  // only the ones named by hand: a post's role follows the post.
   const customQ = useLoad(() => (p.members && member.role !== 'owner' ? office.customRoles() : Promise.resolve(null)), [p.members, member.role]);
-  const customRoles = customQ.data?.roles ?? [];
-  const startPick = member.custom_role_id ? `custom:${member.custom_role_id}` : member.role;
+  const allCustom = customQ.data?.roles ?? [];
+  const customRoles = allCustom.filter((r) => !r.prima_post);
+  const postRole = member.prima_post ? (allCustom.find((r) => r.id === member.custom_role_id) ?? null) : null;
+  const startPick = member.custom_role_id && !member.prima_post ? `custom:${member.custom_role_id}` : isSystemRole(member.role) ? member.role : 'post';
   const [pick, setPick] = useState<string>(startPick);
   const pickedCustom = pick.startsWith('custom:') ? (customRoles.find((r) => `custom:${r.id}` === pick) ?? null) : null;
-  const role: OfficeRole = pickedCustom ? pickedCustom.base_role : pick.startsWith('custom:') ? member.role : (pick as OfficeRole);
+  // "post": their post's level (staff until their post is set, then the post's level within seconds).
+  const postLevel: OfficeRole = postRole?.base_role ?? (isSystemRole(member.role) || member.custom_role_id ? 'staff' : member.role);
+  const role: OfficeRole = pickedCustom
+    ? pickedCustom.base_role
+    : pick.startsWith('custom:')
+      ? member.role
+      : pick === 'post'
+        ? pick === startPick
+          ? member.role
+          : postLevel
+        : (pick as OfficeRole);
   const followed = member.custom_role_id ? (customRoles.find((r) => r.id === member.custom_role_id) ?? null) : null;
   const start = placeOf(member);
   const [place, setPlace] = useState<Place>(start);
@@ -869,6 +894,12 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
       );
       return;
     }
+    if (pick === 'post' && member.custom_role_id && !member.prima_post && !roleChanged) {
+      // P179p: out of the custom role named by hand; their post's role follows within seconds.
+      await act.run(() => office.setMemberCustomRole(member.user_id, { custom_role_id: null }), saved('Saved. Their role follows their Prima post.'));
+      return;
+    }
+    if (pick === 'post' && !roleChanged) return;
     if (!roleChanged && member.custom_role_id) {
       // The same office role as their custom role's base: only the custom role goes.
       await act.run(() => office.setMemberCustomRole(member.user_id, { custom_role_id: null }), saved('Office role saved.'));
@@ -879,7 +910,11 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
   };
 
   const roleOptions: SelectOption[] = [
-    ...roles.map((r) => ({ value: r, label: r === 'hod' ? 'Head of department (HOD)' : ROLE_INFO[r].label, group: customRoles.length ? 'Office roles' : undefined })),
+    { value: 'post', label: 'Follows their Prima post', group: 'Role' },
+    ...roles
+      .filter((r) => r === member.role || isSystemRole(r))
+      .filter((r) => isSystemRole(r) || startPick !== 'post')
+      .map((r) => ({ value: r, label: r === 'hod' ? 'Head of department (HOD)' : ROLE_INFO[r].label, group: 'Kept by the office' })),
     ...customRoles
       .filter((r) => assignable.includes(r.base_role) || r.id === member.custom_role_id)
       .map((r) => ({ value: `custom:${r.id}`, label: `Custom: ${r.name}`, group: 'Custom roles' })),
@@ -891,6 +926,7 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
   return (
     <Card id="mp-agentic" title="Agentic access" sub="Their office role: what they may do in the Agentic Office (AI team, tasks, Library, approvals, people).">
       <div className="oa-stack">
+        <MemberPost member={member} isMe={isMe} />
         <form
           className="oa-form"
           onSubmit={(e) => {
@@ -898,10 +934,14 @@ function AgenticCard({ member, companies, isMe }: { member: OfficeMember; compan
             void save();
           }}
         >
-          <Field label="Office role" hint={locked ?? undefined} wide>
-            <SearchSelect className="select" aria-label="Office role" value={pick} options={roleOptions} disabled={!!locked} onChange={setPick} />
+          <Field
+            label="Office access"
+            hint={locked ?? 'Their office level follows their Prima post. Owners, global admins and IT support are kept by the office.'}
+            wide
+          >
+            <SearchSelect className="select" aria-label="Office access" value={pick} options={roleOptions} disabled={!!locked} onChange={setPick} />
           </Field>
-          {(shownCustom || (pick === startPick && member.custom_role_name)) && (
+          {(shownCustom || (pick === startPick && member.custom_role_name && !member.prima_post)) && (
             <div className="cr-follows oa-wide" aria-live="polite">
               <p>
                 <span>Follows custom role</span> <b data-no-translate>{shownCustom?.name ?? member.custom_role_name}</b>

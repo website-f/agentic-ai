@@ -50,13 +50,15 @@ export function customRoleScreens(r: Pick<CustomRole, 'prima_modules' | 'prima_a
   return parts.join(' · ');
 }
 
-export function CustomRolesSection() {
+export function CustomRolesSection({ handMadeOnly }: { /** P179p: only the roles named by hand (not Prima's posts); nothing when there are none. */ handMadeOnly?: boolean } = {}) {
   const p = usePowers();
   const q = useLoad(() => office.customRoles(), []);
   const [editing, setEditing] = useState<CustomRole | 'new' | null>(null);
   const [deleting, setDeleting] = useState<CustomRole | null>(null);
-  const data = q.data;
+  const raw = q.data;
+  const data = useMemo(() => (raw && handMadeOnly ? { ...raw, roles: raw.roles.filter((r) => !r.prima_post) } : raw), [raw, handMadeOnly]);
   const canEdit = !!data?.can_edit;
+  if (handMadeOnly && (!data || !data.roles.length)) return null;
   return (
     <Card
       title="Custom roles"

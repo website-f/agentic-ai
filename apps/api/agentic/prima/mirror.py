@@ -16,6 +16,11 @@ org chart, Add company). Each run (with the org sync, every 30 minutes, prima/or
   The owner, global admins and IT support keep theirs (the office's own list), as do practice
   accounts (P131). A higher level is applied; a LOWER one and an account Prima closed are only
   listed ("held") until the owner applies them (`apply_held`), so nobody loses access by surprise.
+- P179p, roles are Prima posts: someone whose Prima account holds a post follows that post's role
+  (prima/post_roles.py: a custom role per post) whoever linked them: their access level is the
+  role's base level (a lower one held, as above, the role with it) and they follow the role. A post
+  taken away in Prima drops the role. The owner, global admins, IT support and practice accounts
+  keep theirs; people with no post are as before.
 
 `python -m agentic.prima.mirror` shows what a run would do; `--apply` runs it (`--held` also applies
 what was held).
@@ -38,9 +43,18 @@ from ..core import workspace_settings
 from ..core.db import SessionLocal
 from ..core.ids import new_id
 from ..core.security import hash_password, new_token
-from ..models import Branch, Department, Membership, MembershipBranch, PrimaLink, User, Workspace
+from ..models import (
+    Branch,
+    CustomRole,
+    Department,
+    Membership,
+    MembershipBranch,
+    PrimaLink,
+    User,
+    Workspace,
+)
 from ..services import audit
-from . import client
+from . import client, post_roles
 
 log = logging.getLogger(__name__)
 
@@ -101,6 +115,71 @@ def rank(role: str) -> int:
     return RANK.index(role) if role in RANK else len(RANK)
 
 
+async def _follow_post(
+    db: AsyncSession,
+    ws_id: str,
+    m: Membership,
+    r: client.StaffRecord,
+    follows: tuple[str, CustomRole] | None,
+    post_role_ids: set[str],
+    report: Report,
+    held: list[dict],
+) -> bool:
+    """P179p: the member follows their Prima post's role. True when the post decided their level
+    (the caller then leaves the level alone). A higher or equal level is applied with the role; a
+    lower one is held with it. No post: a post role they followed is dropped (False: their level
+    is then as before)."""
+    if follows is None:
+        if m.custom_role_id and m.custom_role_id in post_role_ids:
+            before = m.custom_role_id
+            m.custom_role_id = None
+            report.posts.append(f"{r.name}: no post")
+            await audit.record(
+                db,
+                ws_id,
+                ACTOR,
+                "member.post_role_from_prima",
+                target=m.user_id,
+                before={"custom_role_id": before},
+                after={"custom_role_id": None, "post": None},
+            )
+        return False
+    key, role = follows
+    target = role.base_role
+    if m.custom_role_id == role.id and m.role == target:
+        return True
+    if rank(target) <= rank(m.role):
+        before = {"role": m.role, "custom_role_id": m.custom_role_id}
+        if m.role != target:
+            report.raised.append(f"{r.name}: {m.role} -> {target}")
+        m.role = target
+        m.heads_department = target == "hod" or m.heads_department
+        m.custom_role_id = role.id
+        report.posts.append(f"{r.name}: {role.name}")
+        await audit.record(
+            db,
+            ws_id,
+            ACTOR,
+            "member.post_role_from_prima",
+            target=m.user_id,
+            before=before,
+            after={"role": target, "custom_role_id": role.id, "post": key},
+        )
+    else:
+        held.append(
+            {
+                "user_id": m.user_id,
+                "name": r.name,
+                "kind": "down",
+                "from": m.role,
+                "to": target,
+                "custom_role_id": role.id,
+                "post": role.name,
+            }
+        )
+    return True
+
+
 @dataclass
 class Report:
     companies_made: list[str] = field(default_factory=list)
@@ -114,6 +193,8 @@ class Report:
     errors: list[str] = field(default_factory=list)
     # P134: office staff records HR added in Prima (People) without a sign-in account yet.
     added_from_records: list[str] = field(default_factory=list)
+    # P179p: people who now follow their Prima post's role (or dropped it: no post any more).
+    posts: list[str] = field(default_factory=list)
 
     def summary(self) -> dict:
         return {
@@ -240,6 +321,11 @@ async def run(
             report.companies_renamed.append(f"{branches[have[0]].name} -> {c.name}")
             branches[have[0]].name = c.name[:120]
 
+    # P179p: a role per Prima post (made when missing; edits kept).
+    post_role_map = await post_roles.ensure(db, ws_id)
+    customs = await post_roles.custom_posts(db, ws_id)
+    post_role_ids = {r.id for r in post_role_map.values()}
+
     # People.
     staff, heads = prima.staff, prima.heads
     links = {
@@ -279,6 +365,7 @@ async def run(
             m = by_oid.get(r.entra_oid)
         home = next((office_of[c][0] for c in r.company_ids if office_of.get(c)), None)
         want = derive(r, heads.get(r.id, []))
+        follows = post_roles.role_for(post_role_map, customs, r.post, r.title)
         if m is None:
             if r.closed or r.top:
                 continue  # closed, or the top record (owners open Prima as it)
@@ -297,6 +384,8 @@ async def run(
                 db.add(user)
                 await db.flush()
             dept = await _department(db, ws_id, home, r.department, report)
+            if follows is not None:
+                want = follows[1].base_role
             m = Membership(
                 workspace_id=ws_id,
                 user_id=user.id,
@@ -305,6 +394,7 @@ async def run(
                 department_id=dept,
                 job_title=(r.title or None) and r.title[:120],
                 heads_department=want == "hod",
+                custom_role_id=follows[1].id if follows is not None else None,
             )
             db.add(m)
             await db.flush()
@@ -370,6 +460,11 @@ async def run(
                     }
                 )
             continue
+        # P179p: their Prima post is their role, whoever linked them.
+        if m.role not in PINNED:
+            done = await _follow_post(db, ws_id, m, r, follows, post_role_ids, report, held)
+        else:
+            done = False
         # P135: people the office manages (its own Members screens, shown inside Prima) keep the
         # role and place set there; only people who came from Prima (linked by this mirror) follow
         # Prima's role, company and department.
@@ -399,7 +494,7 @@ async def run(
                 m.department_id = dept
                 report.moved.append(f"{r.name}: department {DEPARTMENT_LABEL.get(r.department)}")
         # Access level.
-        if m.role in PINNED or m.role == want:
+        if done or m.role in PINNED or m.role == want:
             continue
         if rank(want) < rank(m.role):
             report.raised.append(f"{r.name}: {m.role} -> {want}")
@@ -478,6 +573,8 @@ async def run(
             elif h["kind"] == "down":
                 m.role = h["to"]
                 m.heads_department = h["to"] == "hod"
+                if "custom_role_id" in h:  # P179p: the post's role goes with its level
+                    m.custom_role_id = h["custom_role_id"]
             await audit.record(
                 db,
                 ws_id,
