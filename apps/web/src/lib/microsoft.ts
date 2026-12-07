@@ -223,6 +223,12 @@ export interface CopilotStatus {
   /** P168: the work account Copilot uses (an extra one when the main account is personal). */
   account_id?: string | null;
   email?: string | null;
+  /** P179c: the delegated Microsoft Graph permissions Copilot still needs on that account (no_scope). */
+  missing?: string[];
+  /** P179c: what Microsoft said when it refused Copilot, if it did. */
+  reason?: string | null;
+  /** P179c: the only Microsoft account here is a personal one (Outlook.com). */
+  personal_only?: boolean;
   /** The owner switched "Microsoft 365 Copilot first" on (AI Engine > Settings). */
   on: boolean;
   use_retrieval: boolean;
@@ -550,7 +556,7 @@ export function readMsReturn(search: Record<string, unknown>, param: "ms" | "ms_
   if (typeof v !== "string" || !v) return null;
   const m = search.msg;
   // P124: "pending": a work account that waits for approval (message: its address).
-  return { ok: v === "connected" || v === "ok", ...(v === "pending" ? { pending: true as const } : {}), message: typeof m === "string" && m ? m.slice(0, 300) : null };
+  return { ok: v === "connected" || v === "ok", ...(v === "pending" ? { pending: true as const } : {}), message: typeof m === "string" && m ? m.slice(0, 700) : null };
 }
 
 /** Where an action chip on the Mail page leads. Drafts open where the person approves them. */

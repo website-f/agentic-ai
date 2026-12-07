@@ -459,7 +459,8 @@ async def microsoft_callback(
         home, extra = "/mail", {"app": "mail"}
 
     def back(result: str, msg: str = "") -> RedirectResponse:
-        q = urllib.parse.urlencode({**extra, "ms": result, **({"msg": msg[:200]} if msg else {})})
+        # P179c: up to 700 characters (the Copilot consent message names every permission).
+        q = urllib.parse.urlencode({**extra, "ms": result, **({"msg": msg[:700]} if msg else {})})
         return RedirectResponse(f"{home}?{q}", status_code=303)
 
     if error and files:
@@ -482,12 +483,12 @@ async def microsoft_callback(
         return back(
             "error",
             tr(
-                "Microsoft 365 Copilot was not allowed. Your Microsoft 365 admin must grant admin "
-                "consent for this app's Copilot permissions (Sites.Read.All, Files.Read.All, "
-                "Mail.Read, People.Read.All, OnlineMeetingTranscript.Read.All, Chat.Read, "
-                "ChannelMessage.Read.All, ExternalItem.Read.All) in the Azure portal > App "
-                "registrations > API permissions, then try again. Your sign-in and mail keep "
-                "working."
+                "Microsoft 365 Copilot was not allowed. Your Microsoft 365 admin must add these "
+                "delegated Microsoft Graph permissions to this app and grant admin consent "
+                "(Microsoft Entra admin center > App registrations > API permissions > Grant "
+                "admin consent): {scopes}. Then press Allow Copilot again. Your sign-in and mail "
+                "keep working, and your AI uses the office's AI engines meanwhile.",
+                scopes=", ".join(app.COPILOT_SCOPES),
             ),
         )
     if error and shared_ask:

@@ -36,9 +36,12 @@ from typing import Any
 
 from .ms import MS
 from .ms_p177a import MS_P177A
+from .ms_p179 import MS_P179
 
 # P177a: merged here, not in ms.py (kept out of that big shared file on purpose).
 MS.update({k: v for k, v in MS_P177A.items() if k not in MS})
+# P179c: the same (Microsoft 365 Copilot on the person's work account).
+MS.update({k: v for k, v in MS_P179.items() if k not in MS})
 
 LANGS: tuple[str, ...] = ("en", "ms")
 DEFAULT = "en"

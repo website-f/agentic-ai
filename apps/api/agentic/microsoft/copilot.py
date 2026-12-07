@@ -30,7 +30,20 @@ the token for it), no_licence (no Copilot service plan in /me/licenseDetails, or
 throttled (until a time), ready. The licence check is kept in Valkey for 6 hours and on the
 account (MicrosoftAccount.copilot).
 
+P179c (Fitri, 8 Dec 2026: "Copilot can't be used, the error says personal account, but people use
+their work account"): Copilot uses the person's WORK (Entra) account whenever they have one
+connected (main or extra; one not known to lack the licence first), never a personal one; a
+person whose sign-in email is an Outlook.com address but whose Microsoft account is a work one
+is not "personal" (microsoft/auth._personal_main reads the account's tenant first). `missing`
+names the exact delegated scopes the token lacks (live, 8 Dec: 112 of 113 work accounts had every
+Copilot scope but Mail.Read; Mail.ReadWrite does not stand in for it, Microsoft's table says
+"Higher privileged permissions: Not supported"). A 403 that is about permissions is no_scope, not
+no_licence. People without the Microsoft 365 Copilot licence only have Microsoft 365 Copilot Chat
+(the free, web-grounded one): Microsoft offers it to no other app (the Chat API needs the licence
+for every user), so their AI uses our engines, silently.
+
 Valkey keys: copilot:lic:{account} ("1"/"0", 6 h), copilot:denied:{account} (6 h),
+copilot:licwait:{account} (10 min after a licence check Microsoft did not answer),
 copilot:busy:{account} (until, the rest), copilot:strikes:{account} (1 h, for the back-off),
 copilot:conv:{account}:{thread} (the Copilot conversation of one chat, 12 h).
 """
@@ -64,6 +77,7 @@ LICENCES = f"{GRAPH}/me/licenseDetails"
 CHAT_TIMEOUT = 45.0  # seconds: a person is waiting; our engine answers after that
 SEARCH_TIMEOUT = 20.0
 LICENCE_TTL = 6 * 3600
+LICENCE_WAIT = 600  # P179c: a licence check Microsoft did not answer is not asked again for 10 min
 CONVERSATION_TTL = 12 * 3600
 STRIKES_TTL = 3600
 REST_MIN, REST_MAX = 60, 1800  # the back-off after a 429/503, doubled per strike
@@ -134,6 +148,8 @@ async def licensed(
             return bool(record["licensed"])
     if not check:
         return None
+    if not force and await valkey().get(_key("licwait", acct.id)):
+        return None  # P179c: asked a moment ago and Microsoft did not say: no 20 s wait per chat
     try:
         token = await auth.access_token(db, acct)
         async with http.client() as c:
@@ -144,14 +160,17 @@ async def licensed(
                 timeout=SEARCH_TIMEOUT,
             )
     except (MicrosoftError, httpx.HTTPError):
-        log.info("Copilot licence check failed for %s", acct.id, exc_info=True)
+        log.warning("Copilot licence check failed for %s", acct.id, exc_info=True)
+        await valkey().set(_key("licwait", acct.id), "1", ex=LICENCE_WAIT)
         return None
     if r.status_code >= 400:
-        log.info("Copilot licence check answered %s for %s", r.status_code, acct.id)
+        log.warning("Copilot licence check answered %s for %s", r.status_code, acct.id)
+        await valkey().set(_key("licwait", acct.id), "1", ex=LICENCE_WAIT)
         return None
     try:
         value = (r.json() or {}).get("value") or []
     except ValueError:
+        await valkey().set(_key("licwait", acct.id), "1", ex=LICENCE_WAIT)
         return None
     ok, skus = has_licence(value if isinstance(value, list) else [])
     await remember_licence(db, acct, ok, skus)
@@ -159,13 +178,23 @@ async def licensed(
 
 
 async def remember_licence(
-    db: AsyncSession, acct: MicrosoftAccount, ok: bool, skus: list[str] | None = None
+    db: AsyncSession,
+    acct: MicrosoftAccount,
+    ok: bool,
+    skus: list[str] | None = None,
+    reason: str | None = None,
 ) -> None:
+    record_before = dict(acct.copilot or {})
     acct.copilot = {
         "licensed": ok,
         "checked_at": datetime.now(UTC).isoformat(),
         "skus": (skus if skus is not None else (acct.copilot or {}).get("skus") or [])[:10],
     }
+    # P179c: what Microsoft said when it refused Copilot (shown to the person), kept until a
+    # good answer.
+    reason = reason or (record_before or {}).get("reason")
+    if reason:
+        acct.copilot["reason"] = str(reason)[:300]
     await db.commit()
     await valkey().set(_key("lic", acct.id), "1" if ok else "0", ex=LICENCE_TTL)
 
@@ -179,6 +208,10 @@ class Status:
     until: datetime | None = None
     account: MicrosoftAccount | None = field(default=None, repr=False)
     licensed: bool | None = None
+    # P179c: the delegated scopes Copilot still needs on this account (no_scope), and whether
+    # the person has only a personal Microsoft account (no_microsoft).
+    missing: list[str] = field(default_factory=list)
+    personal_only: bool = False
 
     @property
     def ready(self) -> bool:
@@ -195,6 +228,11 @@ class Status:
             # P168: the work account Copilot uses (an extra one when the main one is personal).
             "account_id": self.account.id if self.account is not None else None,
             "email": self.account.email if self.account is not None else None,
+            # P179c: what the admin must grant (no_scope), Microsoft's own reason when it
+            # refused Copilot, and whether the only Microsoft account here is a personal one.
+            "missing": list(self.missing),
+            "reason": record.get("reason"),
+            "personal_only": self.personal_only,
         }
 
 
@@ -202,26 +240,35 @@ def is_personal(acct: MicrosoftAccount) -> bool:
     return (acct.tenant_id or "").lower() == CONSUMER_TENANT
 
 
+def missing_scopes(granted: str) -> list[str]:
+    """P179c: the Copilot scopes this connection was not given (exact names: Microsoft's Chat
+    API takes no higher-privileged stand-in, so Mail.ReadWrite does not count for Mail.Read)."""
+    from . import app
+
+    return [s for s in app.COPILOT_SCOPES if not auth.has_scope(granted or "", s)]
+
+
+async def work_accounts(
+    db: AsyncSession, workspace_id: str, user_id: str
+) -> list[MicrosoftAccount]:
+    """P179c: the person's own connected WORK (Entra, not consumer) accounts, the main one
+    first, then the extra ones in the order they were connected."""
+    mine = await access.accounts_of(db, workspace_id, user_id)
+    return [a for a in mine if a.status == "connected" and not is_personal(a)]
+
+
 async def account_of(db: AsyncSession, workspace_id: str, user_id: str) -> MicrosoftAccount | None:
     """The person's own work account for Copilot, connected: their main one; P168: or, when their
     main account is personal (Outlook.com) or missing, the work account they connected beside
-    it (the first one). Never a waiting, broken or personal account."""
-    from sqlalchemy import select
-
-    acct = await access.personal_account_of(db, workspace_id, user_id)
-    if acct is not None and acct.status == "connected" and not is_personal(acct):
-        return acct
-    extras = await db.scalars(
-        select(MicrosoftAccount)
-        .where(
-            MicrosoftAccount.workspace_id == workspace_id,
-            MicrosoftAccount.user_id == user_id,
-            MicrosoftAccount.is_primary.is_(False),
-            MicrosoftAccount.status == "connected",
-        )
-        .order_by(MicrosoftAccount.created_at)
-    )
-    return next((a for a in extras.all() if not is_personal(a)), None)
+    it (the first one). Never a waiting, broken or personal account. P179c: with more than one
+    work account, the first one that is not known to lack the Copilot licence (else the first)."""
+    work = await work_accounts(db, workspace_id, user_id)
+    if not work:
+        return None
+    for a in work:
+        if (a.copilot or {}).get("licensed") is not False:
+            return a
+    return work[0]
 
 
 async def busy_until(account_id: str) -> datetime | None:
@@ -240,9 +287,11 @@ async def status(
 ) -> Status:
     acct = await account_of(db, workspace_id, user_id)
     if acct is None:
-        return Status(NO_MICROSOFT)
-    if not auth.copilot_granted(acct.scopes or "") or await valkey().get(_key("denied", acct.id)):
-        return Status(NO_SCOPE, account=acct)
+        mine = await access.accounts_of(db, workspace_id, user_id)
+        return Status(NO_MICROSOFT, personal_only=any(is_personal(a) for a in mine))
+    missing = missing_scopes(acct.scopes or "")
+    if missing or await valkey().get(_key("denied", acct.id)):
+        return Status(NO_SCOPE, account=acct, missing=missing)
     lic = await licensed(db, acct, check=check)
     if lic is False:
         return Status(NO_LICENCE, account=acct, licensed=False)
@@ -281,6 +330,12 @@ async def rest(account_id: str, retry_after: float | None) -> datetime:
     return until
 
 
+async def _note(db: AsyncSession, acct: MicrosoftAccount, reason: str) -> None:
+    """P179c: keep Microsoft's reason for refusing Copilot on the account (shown to the person)."""
+    acct.copilot = {**(acct.copilot or {}), "reason": reason[:300]}
+    await db.commit()
+
+
 async def deny(account_id: str) -> None:
     """Microsoft refused the token for Copilot (401 after a fresh token): no_scope for 6 h, or
     until the person allows Copilot again (a new sign-in clears it)."""
@@ -289,7 +344,7 @@ async def deny(account_id: str) -> None:
 
 async def forget(account_id: str) -> None:
     """A new "Allow Microsoft 365 Copilot": start afresh (licence asked again, no rest)."""
-    for kind in ("lic", "denied", "busy", "strikes"):
+    for kind in ("lic", "licwait", "denied", "busy", "strikes"):
         await valkey().delete(_key(kind, account_id))
 
 
@@ -298,6 +353,24 @@ def _retry_after(r: httpx.Response) -> float | None:
         return float(r.headers.get("retry-after", ""))
     except ValueError:
         return None
+
+
+_SCOPE_WORDS = re.compile(
+    r"scope|permission|consent|scp\b|roles claim|not authori[sz]ed|unauthori[sz]ed", re.I
+)
+_LICENCE_WORDS = re.compile(r"licen[cs]e|subscription|not entitled|entitlement", re.I)
+
+
+def forbidden_kind(why: str) -> str:
+    """P179c: what a 403 from Copilot is about. "licence" when Microsoft names the licence;
+    "scope" when it names permissions or consent (an admin must grant them: no_scope, not
+    no_licence, so the person is told the right thing); else "licence" (Microsoft's answer for a
+    user without Microsoft 365 Copilot)."""
+    if _LICENCE_WORDS.search(why or ""):
+        return "licence"
+    if _SCOPE_WORDS.search(why or ""):
+        return "scope"
+    return "licence"
 
 
 def _why(r: httpx.Response) -> str:
@@ -346,10 +419,18 @@ async def _post(
             continue
         if r.status_code == 401:
             await deny(acct.id)
+            await _note(db, acct, _why(r))
+            log.warning("Copilot refused %s (401): %s", acct.id, _why(r))
             raise CopilotFailed("unauthorized", _why(r), ms)
         if r.status_code == 403:
-            await remember_licence(db, acct, False)
-            raise CopilotFailed("forbidden", _why(r), ms)
+            why = _why(r)
+            log.warning("Copilot refused %s (403): %s", acct.id, why)
+            if forbidden_kind(why) == "scope":  # P179c: permissions, not the licence
+                await deny(acct.id)
+                await _note(db, acct, why)
+                raise CopilotFailed("unauthorized", why, ms)
+            await remember_licence(db, acct, False, reason=why)
+            raise CopilotFailed("forbidden", why, ms)
         if r.status_code in (429, 503):
             until = await rest(acct.id, _retry_after(r))
             raise CopilotFailed("throttled", f"{_why(r)} (resting until {until.isoformat()})", ms)
@@ -458,6 +539,9 @@ async def chat(
         raise CopilotFailed("empty", answer[:200] or "no answer", ms)
     with contextlib.suppress(Exception):  # a good answer: the back-off starts over
         await valkey().delete(_key("strikes", acct.id))
+    if (acct.copilot or {}).get("reason"):  # P179c: and an old refusal is forgotten
+        acct.copilot = {k: v for k, v in (acct.copilot or {}).items() if k != "reason"}
+        await db.commit()
     return Answer(answer, cid, ms, sources)
 
 

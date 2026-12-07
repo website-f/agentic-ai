@@ -27,8 +27,9 @@ NOT_READY = {
         "Microsoft 365 Copilot on the Microsoft 365 page; until then use search_library."
     ),
     copilot.NO_LICENCE: (
-        "Error: your person has no Microsoft 365 Copilot licence, so Microsoft 365 search is not "
-        "available. Use search_library for the office's own documents."
+        "Error: your person's work account has no Microsoft 365 Copilot licence (Microsoft 365 "
+        "Copilot Chat, the free one, is not available to other apps), so Microsoft 365 search is "
+        "not available. Use search_library for the office's own documents."
     ),
     copilot.THROTTLED: (
         "Error: Microsoft 365 is busy for your person right now. Try again in a few minutes, or "
@@ -44,10 +45,12 @@ async def _search(ctx: ToolContext, args: dict[str, Any]) -> str:
     cf = copilot_first(ctx.workspace.settings)
     if not (cf.on and cf.use_retrieval):
         return "Error: Microsoft 365 search is switched off here. Use search_library."
-    acct = await access.teams_account(ctx.db, ctx.agent)
-    if acct is None or copilot.is_personal(acct):
+    agent = ctx.agent
+    if agent is None or agent.status == "retired" or not access.personal_ai(agent):
         return NOT_READY[copilot.NO_MICROSOFT]
-    st = await copilot.status(ctx.db, acct.workspace_id, acct.user_id)
+    # P179c: the person's own WORK account (an extra one beside a personal main one too), as
+    # the chat's Copilot uses; never only the main account.
+    st = await copilot.status(ctx.db, agent.workspace_id, agent.owner_user_id or "")
     if not st.ready or st.account is None:
         return NOT_READY.get(st.state, NOT_READY[copilot.NO_LICENCE])
     where = str(args.get("where") or "both").lower()

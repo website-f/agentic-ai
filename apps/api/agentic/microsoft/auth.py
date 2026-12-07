@@ -236,11 +236,19 @@ async def auth_url(
                 },
                 login_hint=account.email,
             )
-    if with_copilot and (another or personal or await _personal_main(db, workspace_id, user_id)):
+    # P179c: a work main account named for Copilot is never refused as personal.
+    work_main = account is not None and account.is_primary
+    if (
+        with_copilot
+        and not work_main
+        and (another or personal or await _personal_main(db, workspace_id, user_id))
+    ):
         raise MicrosoftError(
             Msg(
-                "Microsoft 365 Copilot works only with a work account. Personal Microsoft "
-                "accounts (Outlook.com, Hotmail) cannot use it."
+                "Microsoft 365 Copilot works only with a work or school account, and the "
+                "Microsoft account connected here is a personal one (Outlook.com, Hotmail). Add "
+                "your work account with Add another Microsoft account, then press Allow Copilot "
+                "on it. Your AI keeps using the office's AI engines meanwhile."
             )
         )
     if personal and not open_to_personal:
@@ -255,7 +263,11 @@ async def auth_url(
         # owner allowed personal Microsoft accounts (and the app is multi-tenant).
         scope = app.EXTRA_SCOPES
         authority = app.COMMON if open_to_personal else cfg.tenant
-    elif open_to_personal and (personal or await _personal_main(db, workspace_id, user_id)):
+    elif (
+        open_to_personal
+        and not work_main
+        and (personal or await _personal_main(db, workspace_id, user_id))
+    ):
         # P142 (Fitri, 27 Nov 2026: "people who sign in with a personal account, because their
         # work account is sometimes shared, could not connect Outlook.com on the Microsoft 365
         # page"): the company's own sign-in page refuses a personal Microsoft account, so their
@@ -393,16 +405,19 @@ async def _authorize(
 
 
 async def _personal_main(db: AsyncSession, workspace_id: str, user_id: str) -> bool:
-    """P142: this person's Microsoft side is personal: their sign-in email is a personal
-    Microsoft address (outlook.com and the like), or their main account already is one."""
+    """P142: this person's Microsoft side is personal: their main account already is one, or
+    (no main account known yet) their sign-in email is a personal Microsoft address
+    (outlook.com and the like).
+
+    P179c (live, 8 Dec 2026: 47 people sign in to the office with an Outlook.com address while
+    their main Microsoft account is a work one in the company's tenant): the account's own
+    tenant decides first. Reading the sign-in email first refused their "Allow Copilot" with
+    "personal Microsoft accounts cannot use it" and sent their reconnects through the
+    personal-account page with mail and calendar only."""
     from ..models import User
     from .domains import CONSUMER_TENANT
     from .signin import CONSUMER_DOMAINS
 
-    user = await db.get(User, user_id)
-    email = (user.email if user else "").strip().lower()
-    if "@" in email and email.rsplit("@", 1)[-1] in CONSUMER_DOMAINS:
-        return True
     tid = await db.scalar(
         select(MicrosoftAccount.tenant_id).where(
             MicrosoftAccount.workspace_id == workspace_id,
@@ -410,7 +425,11 @@ async def _personal_main(db: AsyncSession, workspace_id: str, user_id: str) -> b
             MicrosoftAccount.is_primary.is_(True),
         )
     )
-    return (tid or "").lower() == CONSUMER_TENANT
+    if (tid or "").strip():
+        return tid.strip().lower() == CONSUMER_TENANT
+    user = await db.get(User, user_id)
+    email = (user.email if user else "").strip().lower()
+    return "@" in email and email.rsplit("@", 1)[-1] in CONSUMER_DOMAINS
 
 
 async def _started(state: str, key: str) -> bool:

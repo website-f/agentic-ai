@@ -9,6 +9,7 @@ import { BUILDERS } from "./builders";
 import { CHAT } from "./chat";
 import { CHAT_P159 } from "./chat-p159";
 import { SHARED_MAILBOX_P163 } from "./shared-mailbox-p163";
+import { COPILOT_P179 } from "./copilot-p179";
 import { COMMON } from "./common";
 import { COMPUTERS } from "./computers";
 import { DESK } from "./desk";
@@ -193,4 +194,5 @@ export const MS: Record<string, string> = {
   ...ACCOUNT_NAME_P141, // P141: Settings > Your name
   ...CHAT_P159, // P159: files attached to a chat message
   ...SHARED_MAILBOX_P163, // P163: shared mailboxes under a person's own Microsoft 365 sign-in
+  ...COPILOT_P179, // P179c: Microsoft 365 Copilot on the person's work account, and why not
 };
