@@ -390,7 +390,7 @@ import { REQUIRED_POLICY_LANGS, STAFF_LANG_LABEL, isStaffLang, languageGaps, liv
 import { NEED_TOPIC_KEYS } from "./client-needs";
 import { SITE_TASK_FOR_LABEL } from "./client-needs";
 import { CLIENT_CODE_LABEL, breakPlanCheck, clientCodeDefaults, hoursReport, roomProblems, selfAuditDue, selfAuditItems } from "./client-codes";
-import { ETHICS_STATEMENTS, WORKER_FOLDERS, pctKpi, pickTraceSample, traceRow, workerFile, zeroKpi, type RbaKpi } from "./rba";
+import { ETHICS_STATEMENTS, WORKER_FOLDERS, ethicsCompanies, needsEthicsDeclaration, pctKpi, pickTraceSample, traceRow, workerFile, zeroKpi, type RbaKpi } from "./rba";
 import type { EthicsDeclaration, RbaCommittee, RbaCommitteeRoster, RbaGrade, RbaTraceReview } from "./types";
 import type { ClientCode, ClientCodeCheck, ClientInspection, InspectionLine, InspectionRoom, SelfAudit, SelfAuditScope } from "./types";
 import { DEFAULT_STATUTORY } from "./statutory";
@@ -48742,7 +48742,22 @@ export class PrimaService {
   // 5. Staff ethics declaration, signed once on entering service (Fauzan, 8 Nov 2026).
 
   private ethicsCompanyOf(user: User): Id {
-    return user.companyIds[0] ?? GROUP_EMPLOYER_ID;
+    return ethicsCompanies(user)[0];
+  }
+
+  /** P179r: the person's own declaration, where it is filed now or where an earlier version filed it. */
+  private async myEthicsDeclaration(user: User, store: Store = this.store): Promise<EthicsDeclaration | null> {
+    return (await store.list('ethicsDeclarations', { companyId: ethicsCompanies(user) })).find((d) => d.userId === user.id) ?? null;
+  }
+
+  /**
+   * P179r: what the person still has to sign before Prima opens (null: nothing, or not theirs to sign, or RBA readiness
+   * is not installed). /me carries it, and the API refuses every other route until it is null (ethics-gate.ts).
+   */
+  async ethicsDue(user: User): Promise<{ statements: typeof ETHICS_STATEMENTS } | null> {
+    if (!needsEthicsDeclaration(user)) return null;
+    if (this.store.hasTable && !(await this.store.hasTable('ethicsDeclarations'))) return null;
+    return (await this.myEthicsDeclaration(user)) ? null : { statements: ETHICS_STATEMENTS };
   }
 
   /** The person's own declaration (signed once on entering service), and for HR, ACT and leaders who has not signed. */
@@ -48750,7 +48765,7 @@ export class PrimaService {
     if (user.integration || user.role === 'guard' || user.role === 'site_device') throw new AccessDenied('view', '(ethics declaration)');
     const year = Number(this.today().slice(0, 4));
     const mineCompany = this.ethicsCompanyOf(user);
-    const mine = (await this.store.list('ethicsDeclarations', { companyId: mineCompany })).find((d) => d.userId === user.id) ?? null;
+    const mine = await this.myEthicsDeclaration(user);
     const role = this.rbaRoleOf(user);
     const watch = role === 'act' || role === 'leader' || role === 'hr' || (role === 'company' && !!companyId && user.companyIds.includes(companyId));
     let list: { companyId: Id; signed: { userId: Id; name: string; at: IsoDateTime; interests: string; interestsNone: boolean; review: EthicsDeclaration['review']; id: Id }[]; missing: { userId: Id; name: string; title: string }[] } | null = null;
@@ -48758,7 +48773,7 @@ export class PrimaService {
       const cid = companyId ?? mineCompany;
       if (role === 'company' && !user.companyIds.includes(cid)) throw new AccessDenied('view', cid);
       const [decl, users] = await Promise.all([this.store.list('ethicsDeclarations', { companyId: cid }), this.store.list('users')]);
-      const staff = users.filter((u) => !u.integration && !['guard', 'site_device'].includes(u.role) && (cid === GROUP_EMPLOYER_ID ? !u.companyIds.length && u.role !== 'director' : u.companyIds[0] === cid) && !(u.accessClosedFrom && u.accessClosedFrom <= this.today()));
+      const staff = users.filter((u) => needsEthicsDeclaration(u) && ethicsCompanies(u)[0] === cid && !(cid === GROUP_EMPLOYER_ID && u.role === 'director') && !(u.accessClosedFrom && u.accessClosedFrom <= this.today()));
       list = {
         companyId: cid,
         signed: decl.map((d) => ({ id: d.id, userId: d.userId, name: d.name, at: d.at, interests: d.interests, interestsNone: d.interestsNone, review: d.review })),
@@ -48782,7 +48797,7 @@ export class PrimaService {
     const at = this.now();
     return this.store.transaction(async (tx) => {
       // Signed once on entering service; a transfer is fresh employment, so the new company gets its own declaration.
-      if ((await tx.list('ethicsDeclarations', { companyId })).some((d) => d.userId === user.id)) throw new BadRequest('You already signed your ethics declaration.');
+      if (await this.myEthicsDeclaration(user, tx)) throw new BadRequest('You already signed your ethics declaration.');
       const d: EthicsDeclaration = { id: `ethics-${user.id}-${companyId}`, companyId, userId: user.id, personId: user.personId ?? null, name: user.name, year, statements: ETHICS_STATEMENTS.map((s) => s.key), interests, interestsNone: none, review: null, at };
       await tx.insert('ethicsDeclarations', d);
       await tx.audit({ at, actor: user.name, companyId, action: 'rba.ethics', entity: 'ethics_declaration', entityId: d.id, summary: `Ethics declaration signed on entering service${none ? ', no interests' : ', interests declared for ACT review'}` });
@@ -48837,8 +48852,7 @@ export class PrimaService {
     if (isHrDirector(user) && !(await this.rbaCommitteeNow(year)))
       items.push({ tone: 'warn', tag: 'RBA', title: `Name the ${year} RBA committee`, detail: 'The Operations Director and a few company heads', go: { view: 'rba', tab: 'committee' } });
     {
-      const mine = (await this.store.list('ethicsDeclarations', { companyId: this.ethicsCompanyOf(user) })).some((d) => d.userId === user.id);
-      if (!mine) items.push({ tone: 'info', tag: 'Ethics', title: 'Sign your ethics declaration', detail: 'Anti-bribery, gifts, confidentiality, respect, speaking up and interests', go: { view: 'rba', tab: 'ethics' } });
+      if (!(await this.myEthicsDeclaration(user))) items.push({ tone: 'info', tag: 'Ethics', title: 'Sign your ethics declaration', detail: 'Anti-bribery, gifts, confidentiality, respect, speaking up and interests', go: { view: 'rba', tab: 'ethics' } });
     }
     return items;
   }

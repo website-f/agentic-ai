@@ -41,6 +41,7 @@
   "POST arisha/summary",
   "POST auth/dev-login",
   "POST draft-help/:",
+  "POST ethics",
   "POST exports/log",
   "POST me/alert-prefs",
   "POST me/clock/session-start",
@@ -3523,7 +3524,6 @@
    "GET ethics",
    "GET rba",
    "POST companies/:/rba-traces",
-   "POST ethics",
    "POST ethics/:/review",
    "POST rba-traces/:/settle",
    "POST rba/committee"
