@@ -139,6 +139,9 @@ def _out(
         # P159: the custom role they follow.
         custom_role_id=cr.id if cr is not None else None,
         custom_role_name=cr.name if cr is not None else None,
+        # P179p: their Prima post (the post role they follow) and their own Prima account.
+        prima_post=cr.prima_post if cr is not None else None,
+        prima_user_id=org.links.get(u.id),
     )
 
 
@@ -171,11 +174,13 @@ class Org:
         manages: dict[str, int] | None = None,
         heads: dict[str, list] | None = None,
         custom: dict[str, CustomRole] | None = None,
+        links: dict[str, str] | None = None,
     ):
         self.people = people_ or {}
         self.manages = manages or {}
         self.heads = heads or {}  # P109: the departments each heads
         self.custom = custom or {}  # P159: the custom roles they follow, by id
+        self.links = links or {}  # P179p: their own Prima account, by user id
 
     def custom_of(self, m: Membership) -> CustomRole | None:
         """P159: the custom role this member follows (never an owner's)."""
@@ -218,11 +223,25 @@ class Org:
             if wanted
             else {}
         )
+        links = (
+            dict(
+                (
+                    await db.execute(
+                        select(PrimaLink.user_id, PrimaLink.prima_user_id).where(
+                            PrimaLink.workspace_id == ws, PrimaLink.user_id.in_(ids)
+                        )
+                    )
+                ).all()
+            )
+            if ids
+            else {}
+        )
         return cls(
             await people.names(db, bosses),
             manages,
             await dept_heads.heads_of(db, ws, ids),
             custom,
+            links,
         )
 
 

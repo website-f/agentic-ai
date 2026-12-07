@@ -76,6 +76,8 @@ def test_the_table_is_prima_menu_rule_as_it_is_now():
             "library",
             "forms",
             "aireports",
+            # P171: From the Library is the office's too (docs, like the Library).
+            "fromlibrary",
         )
     ]
     assert missing == [], f"screens no Prima account opens: {missing}"
@@ -91,21 +93,23 @@ def test_riduans_finance_modules_explained():
     them only their own things, and each ticked module says what it needs."""
     e = screen_access.explain("pwvsb_officer", None, RIDUAN)
     assert e.department is None and e.how == "none"
-    assert set(e.screens) <= set(modules.ALWAYS)
+    # P179p (screen_access.json made again from App.tsx): Prima now gives every central staff
+    # member Requests.
+    assert set(e.screens) <= set(modules.ALWAYS) | {"requests"}
     needs = {n.screen: n for n in e.needs}
-    assert set(needs) == set(RIDUAN)
+    assert set(needs) == set(RIDUAN) - {"requests"}
     # Finance is a Finance team job, given only in Prima (it opens the salary accounts wall).
     assert needs["finance"].kind == "job"
     assert any(j["en"].startswith("Finance team") for j in needs["finance"].jobs)
     assert needs["credit"].kind == "department" and "legal" in needs["credit"].departments
-    assert needs["requests"].departments == ["chief_of_staff"]
     assert needs["insurance"].departments == ["chief_of_staff"]
     assert "procurement" in needs["purchasing"].departments
     assert needs["branches"].kind == "branch_manager"
-    # The department that opens most of them is offered, flagged, never given.
+    # The department that opens most of them is offered, never given (a tie: the one with the
+    # fewest powers of its own, first in screen_access.ORDER).
     tip = e.suggestion
-    assert tip is not None and tip.department == "chief_of_staff" and tip.sensitive
-    assert tip.adds == ["requests", "insurance"]
+    assert tip is not None and tip.department == "transport" and not tip.sensitive
+    assert tip.adds == ["payreq"]
 
     # With that department chosen by name, those screens open (and the rest still say why).
     e = screen_access.explain("pwvsb_officer", "chief_of_staff", RIDUAN)
@@ -165,8 +169,9 @@ async def test_members_access_shows_what_they_really_get_and_previews_the_form(c
     e = d["effective"]
     assert e["role"] == "pwvsb_officer" and e["department"] is None and e["how"] == "none"
     assert {n["id"]: n["kind"] for n in e["needs"]}["finance"] == "job"
-    assert e["suggestion"]["department"] == "chief_of_staff" and e["suggestion"]["sensitive"]
-    assert [s["title"] for s in e["suggestion"]["adds"]] == ["Requests", "Insurance"]
+    # P179p: Prima now gives central staff Requests; the tie goes to Transport (Payment requests).
+    assert e["suggestion"]["department"] == "transport" and not e["suggestion"]["sensitive"]
+    assert [s["id"] for s in e["suggestion"]["adds"]] == ["payreq"]
     # The form before Save: another department, other modules; nothing is saved.
     e = (await _explain(client, uid, modules="credit,purchasing", department="legal"))["effective"]
     assert e["department"] == "legal" and "credit" in [s["id"] for s in e["screens"]]

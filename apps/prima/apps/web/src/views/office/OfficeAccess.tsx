@@ -14,7 +14,7 @@ import { useApp, type ViewName } from '../../App';
 import { Card, Search } from '../../kit';
 import { SearchSelect } from '../../SearchSelect';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad } from '../../ui';
-import { EmailSignin, ResetMicrosoft } from './Members';
+import { EmailSignin, ResetMicrosoft, pickableRoles } from './Members';
 import { UploadLimitCard } from './UploadLimits';
 import { ConfirmDialog, Field, NEEDS_DEPARTMENT, PLACED, allowedCompanies, assignableRoles, placementBody, roleLabel, sortedCompanies, useChange, usePowers, when } from './shared';
 
@@ -111,7 +111,7 @@ function PrimaMasterPanel() {
                 <li key={`${h.user_id}:${h.kind}`}>
                   <b data-no-translate>{h.name}</b>{' '}
                   <span className="muted">
-                    {h.kind === 'close' ? 'Prima closed their access: sign-in would be switched off' : `${roleLabel(h.from_role)} → ${roleLabel(h.to_role)}`}
+                    {h.kind === 'close' ? 'Prima closed their access: sign-in would be switched off' : `${roleLabel(h.from_role)} → ${roleLabel(h.to_role)}${h.post ? ` (post: ${h.post})` : ''}`}
                   </span>
                 </li>
               ))}
@@ -453,7 +453,8 @@ function NotRegistered() {
 function AddUnknown({ people, onClose }: { people: { email: string; name: string }[]; onClose: () => void }) {
   const p = usePowers();
   const act = useAction();
-  const roles = assignableRoles(p.me);
+  // P179p: staff or a system role; every other level comes with the Prima post they are put in.
+  const roles = pickableRoles(assignableRoles(p.me));
   const [role, setRole] = useState<OfficeRole>(roles.includes('staff') ? 'staff' : (roles[0] ?? 'staff'));
   const companies = useLoad(() => office.companies(), []);
   const reach = allowedCompanies(p.me);

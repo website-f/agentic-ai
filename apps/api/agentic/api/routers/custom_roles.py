@@ -28,6 +28,12 @@ Change the role and everyone who follows it has the change from their next click
                                                themselves, never an owner, never above their own)
 Every change is audited; IT support's are held for approval (org/held.py: /api/org and
 /api/members are held areas).
+
+P179p, roles are Prima posts (prima/post_roles.py): one custom role per Prima post (prima_post).
+- GET    /api/org/post-roles                  every post with its role, the Prima screens the post
+                                               opens and who is in it (same readers as above)
+A post role is changed with PUT above (its name stays the post's; the post cannot be changed);
+it is never deleted, and people are put in it by setting their post in Prima (the mirror follows).
 """
 
 from typing import Any
@@ -37,7 +43,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...core.access import AGENTIC, docs_given
+from ...core.access import AGENTIC, DOCS, docs_given
 from ...core.db import get_db
 from ...core.security import (
     GRANTABLE,
@@ -48,8 +54,8 @@ from ...core.security import (
     member_effective,
     role_permissions,
 )
-from ...models import CustomRole, Membership, Workspace
-from ...prima import autolink, modules
+from ...models import CustomRole, Membership, User, Workspace
+from ...prima import autolink, modules, post_roles
 from ...services import audit, events
 from ..deps import Principal, api_error, current_principal, require
 from ..schemas import (
@@ -60,6 +66,9 @@ from ..schemas import (
     CustomRolesOut,
     MemberCustomRoleIn,
     MemberOut,
+    PostHolder,
+    PostRoleOut,
+    PostRolesOut,
 )
 from . import members as members_router
 
@@ -111,6 +120,7 @@ def _out(cr: CustomRole, ws_settings: dict[str, Any] | None, members: int) -> Cu
         members=members,
         created_at=cr.created_at,
         updated_at=cr.updated_at,
+        prima_post=cr.prima_post,
     )
 
 
@@ -281,6 +291,90 @@ async def list_roles(
     )
 
 
+# ---------------------------------------------------------------- P179p: the posts' roles
+
+# Levels a post may be based on: the owner, global admin and IT support are the office's own.
+POST_LEVELS = tuple(r for r in ROLES if r not in ("owner", "admin", "it_support"))
+
+
+@router.get("/api/org/post-roles")
+async def list_post_roles(
+    principal: Principal = Depends(require("members.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> PostRolesOut:
+    """Every Prima post with its office role (made when missing), the Prima screens the post
+    opens by Prima's own menu rule, and the people in it."""
+    ws = principal.workspace_id
+    roles = await post_roles.ensure(db, ws)
+    await db.commit()
+    customs = await post_roles.custom_posts(db, ws)
+    settings = await _ws_settings(db, ws)
+    ids = [r.id for r in roles.values()]
+    people: dict[str, list[PostHolder]] = {}
+    if ids:
+        rows = await db.execute(
+            select(Membership.custom_role_id, User.id, User.name)
+            .join(User, User.id == Membership.user_id)
+            .where(
+                Membership.workspace_id == ws,
+                Membership.custom_role_id.in_(ids),
+                User.hidden.is_(False),
+            )
+            .order_by(func.lower(User.name))
+        )
+        for rid, uid, name in rows.all():
+            people.setdefault(rid, []).append(PostHolder(id=uid, name=name))
+    table = post_roles.posts()
+    out: list[PostRoleOut] = []
+    for key, p in table.items():
+        r = roles.get(key)
+        if r is None:
+            continue
+        out.append(
+            PostRoleOut(
+                key=key,
+                label=dict(p["label"]),
+                group=str(p["group"]),
+                unit=str(p.get("unit") or ""),
+                role=_out(r, settings, len(people.get(r.id, []))),
+                views=list(p["views"]),
+                holders=people.get(r.id, []),
+            )
+        )
+    for c in customs:
+        r = roles.get(c.key)
+        if r is None:
+            continue
+        like = table.get(c.like)
+        out.append(
+            PostRoleOut(
+                key=c.key,
+                label={"en": c.title, "ms": c.title},
+                group="added",
+                unit=str(like["unit"]) if like else "",
+                works_like=c.like,
+                under=c.under or None,
+                role=_out(r, settings, len(people.get(r.id, []))),
+                views=list(like["views"]) if like else [],
+                holders=people.get(r.id, []),
+            )
+        )
+    return PostRolesOut(
+        posts=out,
+        can_edit=principal.role in SHOWN_EDITORS,
+        grantable=sorted(GRANTABLE),
+        bases={r: sorted(effective(r, settings)) for r in POST_LEVELS},
+        givable=sorted(
+            GRANTABLE
+            if principal.role == "owner"
+            else (set(role_permissions(principal.role)) | {"team.manage"}) & GRANTABLE
+        ),
+        levels=list(POST_LEVELS),
+        always=list(modules.ALWAYS),
+        docs=list(DOCS),
+    )
+
+
 @router.post("/api/org/custom-roles", status_code=status.HTTP_201_CREATED)
 async def create_role(
     body: CustomRoleIn,
@@ -348,6 +442,17 @@ async def update_role(
     cr = await _role(db, ws, role_id)
     _within_own(principal, cr)  # nobody changes a role above their own
     clean = _clean(principal, body)
+    if cr.prima_post:
+        # P179p: a post's role keeps the post's name (Prima names it; post_roles.ensure), and
+        # its level is one a post may have (never global admin or IT support).
+        clean["name"] = cr.name
+        if clean["base_role"] not in POST_LEVELS:
+            raise api_error(
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+                "post_level",
+                "A post cannot give global admin or IT support. Give those to the person on "
+                "their page.",
+            )
     await _name_free(db, ws, clean["name"], but=cr.id)
     before = _state(cr)
     followers = await _followers(db, ws, cr.id)
@@ -399,6 +504,13 @@ async def delete_role(
     _editor(principal)
     ws = principal.workspace_id
     cr = await _role(db, ws, role_id)
+    if cr.prima_post:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "post_role",
+            "This role is a Prima post, so it stays. Change what it may do instead, or delete "
+            "an added post on Staff posts.",
+        )
     _within_own(principal, cr)
     target = None
     if replace_with:
@@ -519,6 +631,13 @@ async def set_member_custom_role(
             "Owners always have everything, so they follow no custom role.",
         )
     cr = await _role(db, ws, body.custom_role_id) if body.custom_role_id else None
+    if cr is not None and cr.prima_post:
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "post_role",
+            "This role is a Prima post. Put the person in the post (Staff posts, or Change post "
+            "on their page); their role follows it.",
+        )
     members_router._check_can_touch(principal, m.role, cr.base_role if cr is not None else None)
     placed = bool({"branch_id", "department_id", "branch_ids"} & body.model_fields_set)
     role_before = m.role

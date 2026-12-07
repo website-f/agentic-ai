@@ -84,7 +84,8 @@ def test_hidden_screens_are_refused_and_nothing_else():
     have = screen_access.views("pwvsb_officer", None)
     assert modules.allows_hidden(method, path, [], have)
     assert not modules.allows_hidden(method, path, ["fleet"], have)
-    assert not modules.allows_hidden(method, path, ["fleet"], None)
+    # P171: From the Library reads the fleet list too; hidden with it, the call is refused.
+    assert not modules.allows_hidden(method, path, ["fleet", "fromlibrary"], None)
     assert modules.allows_hidden("GET", "me", ["fleet"], have)  # Prima's frame: every screen
     assert modules.allows_hidden("GET", "claims", ["fleet"], have)  # a screen they keep
     # Screens everyone keeps are never hidden, unknown ones are dropped, never both.

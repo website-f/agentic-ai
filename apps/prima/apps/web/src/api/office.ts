@@ -113,6 +113,9 @@ export interface OfficeMember {
   /** P159: the custom role they follow (null or missing: their office role only). */
   custom_role_id?: string | null;
   custom_role_name?: string | null;
+  /** P179p: their Prima post (the post their role follows; null: none yet), and their own Prima account. */
+  prima_post?: string | null;
+  prima_user_id?: string | null;
 }
 
 /** P159: a custom role (routers/custom_roles.py): a base office role, permissions given or taken on top, and the Prima
@@ -135,6 +138,37 @@ export interface CustomRole {
   members: number;
   created_at: string;
   updated_at: string;
+  /** P179p: the Prima post this role is (a post key, or "custom:<id>" for a post added on Staff posts); null: named by hand. */
+  prima_post?: string | null;
+}
+
+/** P179p: GET /api/org/post-roles: every Prima post with its office role, what it opens in Prima and who is in it. */
+export type PostGroup = 'leaders' | 'central' | 'operations' | 'company' | 'added';
+export interface PostRole {
+  key: string;
+  label: { en: string; ms: string };
+  group: PostGroup;
+  unit: string;
+  /** A post added on Staff posts: the Prima post whose access it carries, and the post it sits under. */
+  works_like: string | null;
+  under: string | null;
+  role: CustomRole;
+  /** The Prima screens the post opens by Prima's own menu rule. */
+  views: string[];
+  holders: { id: string; name: string }[];
+}
+export interface PostRoles {
+  posts: PostRole[];
+  can_edit: boolean;
+  grantable: string[];
+  bases: Partial<Record<OfficeRole, string[]>>;
+  givable: string[];
+  /** Office levels a post may have. */
+  levels: OfficeRole[];
+  /** Screens everyone keeps. */
+  always: string[];
+  /** The Library, Forms and AI reports: given by the role, not by Prima's menu. */
+  docs: DocsScreen[];
 }
 
 export interface CustomRoles {
@@ -370,7 +404,7 @@ export type RoleChanges = Partial<Record<OfficeRole, { grant: string[]; revoke: 
 export interface PrimaMaster {
   on: boolean;
   summary: Record<string, number>;
-  held: { user_id: string; name: string; kind: string; from_role: string | null; to_role: string | null }[];
+  held: { user_id: string; name: string; kind: string; from_role: string | null; to_role: string | null; /** P179p: the post whose role comes with it. */ post?: string | null }[];
   can_run: boolean;
   can_apply_held: boolean;
 }
@@ -596,6 +630,8 @@ export const office = {
 
   // Custom roles (routers/custom_roles.py, P159): people who manage members read; owners and global admins change
   customRoles: () => officeFetch<CustomRoles>('GET', '/api/org/custom-roles'),
+  /** P179p: every Prima post and its role (a post's role is changed with updateCustomRole, never deleted). */
+  postRoles: () => officeFetch<PostRoles>('GET', '/api/org/post-roles'),
   createCustomRole: (body: CustomRoleIn) => officeFetch<CustomRoleSaved | Held>('POST', '/api/org/custom-roles', body),
   updateCustomRole: (roleId: string, body: CustomRoleIn) => officeFetch<CustomRoleSaved | Held>('PUT', `/api/org/custom-roles/${id(roleId)}`, body),
   /** The people who follow it move to `replaceWith` (another custom role), else keep their base office role. */

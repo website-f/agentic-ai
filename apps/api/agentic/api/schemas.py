@@ -197,6 +197,10 @@ class MemberOut(BaseModel):
     # P159: the custom role they follow (null: their office role only).
     custom_role_id: str | None = None
     custom_role_name: str | None = None
+    # P179p: their Prima post (the post their custom role stands for), and their own Prima
+    # account (for setting the post from Members and organization).
+    prima_post: str | None = None
+    prima_user_id: str | None = None
 
 
 class MembersSummary(BaseModel):
@@ -378,6 +382,9 @@ class CustomRoleOut(BaseModel):
     members: int = 0
     created_at: datetime
     updated_at: datetime
+    # P179p: the Prima post this role stands for (a core POSTS key or "custom:<position id>");
+    # None for a role named by hand.
+    prima_post: str | None = None
 
 
 class CustomRolesOut(BaseModel):
@@ -389,6 +396,42 @@ class CustomRolesOut(BaseModel):
     # the reader may give (a custom role never gives more than its maker has).
     bases: dict[str, list[str]] = {}
     givable: list[str] = []
+
+
+class PostHolder(BaseModel):
+    id: str
+    name: str
+
+
+class PostRoleOut(BaseModel):
+    """P179p: one Prima post and the office role that goes with it."""
+
+    key: str
+    label: dict[str, str]  # {"en", "ms"}
+    group: str  # leaders | central | operations | company | added
+    unit: str
+    # An added post (Staff posts): the Prima post whose access it carries, and the post above.
+    works_like: str | None = None
+    under: str | None = None
+    role: CustomRoleOut
+    # The Prima screens the post opens by Prima's own menu rule (screen_access.json).
+    views: list[str] = []
+    holders: list[PostHolder] = []
+
+
+class PostRolesOut(BaseModel):
+    posts: list[PostRoleOut]
+    can_edit: bool
+    grantable: list[str]
+    bases: dict[str, list[str]] = {}
+    givable: list[str] = []
+    # Office levels a post may be based on (the owner, global admin and IT support are kept for
+    # people the office names itself).
+    levels: list[str] = []
+    # Screens everyone keeps (always on).
+    always: list[str] = []
+    # Office screens Prima draws (Library, Forms, AI reports): given by the role, not by a post.
+    docs: list[str] = []
 
 
 class CustomRoleSaved(BaseModel):

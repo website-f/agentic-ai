@@ -31,7 +31,7 @@ import type {
   ClientRenewalDecision,
   ClientRequestKind,
 } from '@prima/core';
-import { type DispatchLevel, type DispatchProof, type PostLogKind, type SealedBundle, type VisitorIdKind, type ItemAction, type FinSiteFlagKind, type SitePnlEntryKind, CLIENT_LOST_REASON, CLIENT_PERSON_ROLE, CLIENT_RENEWAL_ANSWER, CLIENT_RENEWAL_DECISION, CLIENT_REQUEST_KIND, CLIENT_VIA, isRealDate, rebalanceAiNames, CMS_READINESS_KEYS, type CmsDeviceKind, type CmsReadinessKey, RECORD_KINDS, RULES, arishaFormView, dataModeOf, arishaKind, arishaToolsFor, inPilot, type ArishaTurn, type AmJobKind, type ArishaReviewDraft, QUALITY_OPS_ACTIONS, ITEM_REPORT_KINDS, type ScanPurpose, CENTRAL_ALIASES, CENTRAL_EMPLOYER_IDS, CENTRAL_FULL_NAMES, accessClosed, arishaMayConsult, dateOf, fromMs, type CaseReplyStatus, type GateHomeInput, type GateInsideCheck, type GateRefusalReason } from '@prima/core';
+import { type DispatchLevel, type DispatchProof, type PostLogKind, type SealedBundle, type VisitorIdKind, type ItemAction, type FinSiteFlagKind, type SitePnlEntryKind, CLIENT_LOST_REASON, CLIENT_PERSON_ROLE, CLIENT_RENEWAL_ANSWER, CLIENT_RENEWAL_DECISION, CLIENT_REQUEST_KIND, CLIENT_VIA, isRealDate, rebalanceAiNames, CMS_READINESS_KEYS, type CmsDeviceKind, type CmsReadinessKey, RECORD_KINDS, RULES, arishaFormView, dataModeOf, arishaKind, arishaToolsFor, inPilot, type ArishaTurn, type AmJobKind, type ArishaReviewDraft, QUALITY_OPS_ACTIONS, ITEM_REPORT_KINDS, type ScanPurpose, CENTRAL_ALIASES, CENTRAL_EMPLOYER_IDS, CENTRAL_FULL_NAMES, accessClosed, postOf, arishaMayConsult, dateOf, fromMs, type CaseReplyStatus, type GateHomeInput, type GateInsideCheck, type GateRefusalReason } from '@prima/core';
 import { ArishaBusy, ArishaUnavailable, IdentityToken, askArisha, askArishaOn, type ArishaModel } from './arisha';
 // P80: Arisha runs on the office's AI inside the Agentic Office (arisha-office.ts); Azure OpenAI stays the fallback.
 import { arishaProvider, officeModel, type ArishaProvider } from './arisha-office';
@@ -586,6 +586,8 @@ export class OfficeController {
         canSignIn: !accessClosed(u, today) && (!pilotSignInOnly() || pilotAdmits(u)),
         // P112: the staff record this account belongs to, so the office can say which member a Prima person is.
         personId: u.personId ?? null,
+        // P179p (office): the post this account holds (staff-posts.ts), so the office role follows Prima's post.
+        post: postOf(u),
       };
     });
   }

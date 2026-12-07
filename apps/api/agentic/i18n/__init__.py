@@ -36,9 +36,12 @@ from typing import Any
 
 from .ms import MS
 from .ms_p177a import MS_P177A
+from .ms_p179p import MS_P179P
 
 # P177a: merged here, not in ms.py (kept out of that big shared file on purpose).
 MS.update({k: v for k, v in MS_P177A.items() if k not in MS})
+# P179p: roles are Prima posts.
+MS.update({k: v for k, v in MS_P179P.items() if k not in MS})
 
 LANGS: tuple[str, ...] = ("en", "ms")
 DEFAULT = "en"

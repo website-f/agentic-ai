@@ -9,6 +9,7 @@ with no Prima record of their own gets their own account in that company.
 """
 
 import json
+import re
 import time
 from difflib import SequenceMatcher
 from typing import Literal
@@ -25,7 +26,7 @@ from ...core.db import get_db
 from ...core.security import can
 from ...i18n import Msg, render, tr
 from ...models import Branch, Membership, PrimaLink, Workspace
-from ...prima import client, modules, org_link, people
+from ...prima import client, modules, org_link, people, post_roles
 from ...prima.client import PrimaError
 from ...services import audit
 from ..deps import (
@@ -563,9 +564,18 @@ async def _forward(
             if m is not None
             else frozenset(),
         )
+    if request.method == "POST" and 200 <= ans.status < 300 and _POST_CHANGE.match(path):
+        # P179p: a post set or cleared in Prima: the office role follows within seconds (the
+        # mirror runs for this workspace in a moment), not at the next half-hourly run.
+        post_roles.sync_soon(principal.workspace_id)
     if started:
         headers["server-timing"] = _timing(started, ans)
     return Response(body_out, status_code=ans.status, media_type=ans.content_type, headers=headers)
+
+
+# P179p: Prima's staff post changes (orgPostsAct 'set' and 'clear': prima.set_staff_post and
+# prima.clear_staff_post).
+_POST_CHANGE = re.compile(r"^/?api/org/posts/(set|clear)/?$")
 
 
 def _with_office(

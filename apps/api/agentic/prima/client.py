@@ -201,6 +201,9 @@ class StaffRecord:
     leadership: str | None = None
     ops_tier: str | None = None
     closed: bool = False
+    # P179p: the Prima post the account holds (core staff-posts.ts postOf), from a newer Prima;
+    # None: no post (or an older Prima). The office role follows it (prima/post_roles.py).
+    post: str | None = None
 
 
 @dataclass(frozen=True)
@@ -276,6 +279,7 @@ async def staff() -> list[StaffRecord]:
             leadership=(str(r["leadership"])[:40] if r.get("leadership") else None),
             ops_tier=(str(r["opsTier"])[:40] if r.get("opsTier") else None),
             closed=bool(r.get("closed")),
+            post=(str(r["post"])[:60] if isinstance(r.get("post"), str) and r["post"] else None),
         )
         for r in (rows if isinstance(rows, list) else [])
         if isinstance(r, dict) and r.get("id")

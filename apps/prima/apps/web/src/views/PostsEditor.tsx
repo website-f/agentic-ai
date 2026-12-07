@@ -28,12 +28,14 @@ import { onStructureChanged, structure, type PositionRow, type Structure } from 
  */
 
 type Map = Awaited<ReturnType<typeof api.orgPosts>>;
+/** P179p: the posts map, for the office's post picker (views/office/PostPicker.tsx). */
+export type PostsMap = Map;
 type PrimaRow = Map['rows'][number];
 type Holder = PrimaRow['holders'][number];
 type Template = Map['templates'][number];
 type Status = 'ok' | 'vacant' | 'short' | 'over' | 'open';
 
-interface Row {
+export interface Row {
   key: string;
   label: string;
   unit: string;
@@ -68,6 +70,25 @@ function notHere(r: PrimaRow): string | null {
   if (r.group === 'leaders' || ['coo', 'ogm', 'ops_director', 'finance_director', 'cos', 'deputy_cos', 'act_director', 'asset_director'].includes(r.key))
     return "A leader's post. It is set on the leader's account in Accounts and access, not here.";
   return 'This post is set by its own decision in Prima (its own screen), not here.';
+}
+
+/** P179p: Roles and access asks for the add-a-post form (a flag for this browser tab, read once). */
+const ADD_ASK = 'prima.posts.add';
+export function askAddPost() {
+  try {
+    sessionStorage.setItem(ADD_ASK, '1');
+  } catch {
+    /* private mode: the form is opened by hand */
+  }
+}
+function takeAddAsk(): boolean {
+  try {
+    const v = sessionStorage.getItem(ADD_ASK);
+    sessionStorage.removeItem(ADD_ASK);
+    return v === '1';
+  } catch {
+    return false;
+  }
 }
 
 export function buildRows(m: Map, s: Structure | null): Row[] {
@@ -151,6 +172,11 @@ export function PostsEditor() {
   const [placing, setPlacing] = useState<{ id: string; name: string; title: string } | null>(null);
   const m = load.data;
   const s = office.data ?? null;
+  // P179p: "Add a role" on Members & organization > Roles and access opens the add-a-post form here (roles are posts).
+  const canAdd = !!m?.canSet && !!s?.can_edit;
+  useEffect(() => {
+    if (canAdd && takeAddAsk()) setEditing({ post: null });
+  }, [canAdd]);
   const rows = useMemo(() => (m ? buildRows(m, s) : []), [m, s]);
   const reload = () => {
     load.reload();
@@ -313,7 +339,7 @@ export function PostsEditor() {
 }
 
 /** The details a post needs (company, Finance team, ACT team, side, regions, states), and the reason. */
-interface Detail {
+export interface Detail {
   companyId: string;
   financeTeam: string;
   actTeam: string;
@@ -322,9 +348,9 @@ interface Detail {
   areaStates: string[];
   reason: string;
 }
-const noDetail: Detail = { companyId: '', financeTeam: '', actTeam: '', opsSector: '', regionIds: [], areaStates: [], reason: REASON };
+export const noDetail: Detail = { companyId: '', financeTeam: '', actTeam: '', opsSector: '', regionIds: [], areaStates: [], reason: REASON };
 
-function detailOk(t: Template | undefined, d: Detail): boolean {
+export function detailOk(t: Template | undefined, d: Detail): boolean {
   if (!t) return false;
   if (t.where === 'office' && !d.companyId) return false;
   if (t.needs.includes('financeTeam') && !d.financeTeam) return false;
@@ -347,7 +373,7 @@ function Ticks({ all, value, onChange, label }: { all: { id: string; name: strin
   );
 }
 
-function DetailFields({ m, t, d, set }: { m: Map; t: Template | undefined; d: Detail; set: (d: Detail) => void }) {
+export function DetailFields({ m, t, d, set }: { m: Map; t: Template | undefined; d: Detail; set: (d: Detail) => void }) {
   if (!t) return null;
   return (
     <>
@@ -424,7 +450,7 @@ const body = (userId: string, post: string, title: string, d: Detail) => ({
 });
 
 /** Puts each person in, one by one; returns a line per person that did not go through. */
-async function putIn(ids: string[], names: Record<string, string>, post: string, title: string, d: Detail): Promise<{ done: number; waiting: number; failed: string[] }> {
+export async function putIn(ids: string[], names: Record<string, string>, post: string, title: string, d: Detail): Promise<{ done: number; waiting: number; failed: string[] }> {
   let done = 0;
   let waiting = 0;
   const failed: string[] = [];
